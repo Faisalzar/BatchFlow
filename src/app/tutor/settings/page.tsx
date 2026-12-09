@@ -98,7 +98,7 @@ export default function TutorSettingsPage() {
       upi_qr_url: upiQrUrl,
       whatsapp_mode: whatsappMode,
     });
-    toast.success('Classora workspace settings updated!');
+    toast.success('BatchFlow workspace settings updated!');
   };
 
   const handleAddLevel = async () => {
@@ -148,7 +148,7 @@ export default function TutorSettingsPage() {
   const previewUpiUri = upiId.trim()
     ? buildUpiPayLink({
         upiId,
-        payeeName: upiPayeeName || name || 'Classora Tuition',
+        payeeName: upiPayeeName || name || 'BatchFlow Tuition',
         amount: 1000,
         note: 'Tuition Fee',
       })

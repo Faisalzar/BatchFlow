@@ -20,7 +20,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Classora — Multi-Tenant Tuition & Coaching Management SaaS',
+  title: 'BatchFlow — Multi-Tenant Tuition & Coaching Management SaaS',
   description:
     'Built for modern Indian tutors & coaching institutes — KG to 10th, 11th–12th Jr. College, JEE/NEET, College & Skill Academies. Zero-fee UPI & Cash ledger, attendance, homework, PDFs & WhatsApp alerts.',
   manifest: '/manifest.json',
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Classora',
+    title: 'BatchFlow',
   },
 };
 

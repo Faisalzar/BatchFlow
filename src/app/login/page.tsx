@@ -26,7 +26,7 @@ export default function LoginPage() {
       toast.error(res.error || 'Login failed.');
       return;
     }
-    toast.success('Signed in to Classora!');
+    toast.success('Signed in to BatchFlow!');
     if (res.role === 'parent') router.push('/parent');
     else if (res.role === 'super_admin') router.push('/admin');
     else router.push('/tutor');
@@ -52,7 +52,7 @@ export default function LoginPage() {
       <div className="mx-auto w-full max-w-md my-8">
         <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-6 sm:p-8 shadow-editorial">
           <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
-            Welcome Back to Classora
+            Welcome Back to BatchFlow
           </h1>
           <p className="text-sm text-[#52525B] dark:text-zinc-400 mt-1">
             Sign in as a Tutor or Parent to access your isolated class portal.
@@ -148,7 +148,7 @@ export default function LoginPage() {
       <div className="text-center text-xs text-[#52525B] dark:text-zinc-400">
         New tutor?{' '}
         <Link href="/register" className="font-semibold text-[#1D4ED8] dark:text-[#3B82F6] hover:underline">
-          Create your free Classora workspace →
+          Create your free BatchFlow workspace →
         </Link>
       </div>
     </DotGrid>

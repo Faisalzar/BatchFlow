@@ -118,7 +118,7 @@ export default function TutorOverviewPage() {
   const newInquiries = useMemo(() => inquiries.filter((i) => i.status === 'new'), [inquiries]);
 
   const copyShareUrl = (path: string, label: string) => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://classora.in';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://batchflow.in';
     const full = `${origin}${path}`;
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(full).then(
@@ -137,7 +137,7 @@ export default function TutorOverviewPage() {
           <div>
             <BlurText
               as="h1"
-              text={`Welcome, ${activeTuition?.name ?? 'Classora Tutor'}`}
+              text={`Welcome, ${activeTuition?.name ?? 'BatchFlow Tutor'}`}
               className="text-2xl sm:text-3xl font-bold text-[#09090B] dark:text-white"
             />
             <p className="text-sm text-[#52525B] dark:text-zinc-400 mt-1">

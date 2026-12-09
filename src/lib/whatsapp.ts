@@ -62,7 +62,7 @@ export function formatWhatsAppMessage(payload: WhatsAppPayload): string {
         ``,
         `This is to inform you that *${data.studentName}*${data.level ? ` (${data.level})` : ''} was marked *Absent* for the *${data.session || 'Class'}* session on *${data.date || 'today'}*.`,
         ``,
-        `Please let us know if everything is alright. — Powered by Classora`,
+        `Please let us know if everything is alright. — Powered by BatchFlow`,
       ].join('\n');
 
     case 'daily_homework':

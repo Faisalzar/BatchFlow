@@ -82,7 +82,7 @@ export function ClassoraLogo({
               textDims
             )}
           >
-            Class<span className="text-[#1D4ED8] dark:text-[#3B82F6]">ora</span>
+            Batch<span className="text-[#1D4ED8] dark:text-[#3B82F6]">Flow</span>
           </span>
           {subtitle && (
             <span className="text-[11px] font-medium text-[#52525B] dark:text-zinc-400 mt-0.5 truncate max-w-[165px]">

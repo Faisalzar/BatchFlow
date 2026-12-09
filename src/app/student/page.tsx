@@ -670,7 +670,7 @@ export default function StudentPortalPage() {
 
         <p className="flex items-center justify-center gap-1.5 text-xs text-[#52525B] pt-4">
           <ShieldCheck className="h-3.5 w-3.5 text-[#059669]" />
-          Student Academic Portal — Protected by Classora
+          Student Academic Portal — Protected by BatchFlow
         </p>
       </main>
     </div>

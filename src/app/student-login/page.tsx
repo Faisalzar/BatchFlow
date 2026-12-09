@@ -47,7 +47,7 @@ export default function StudentLoginPage() {
               const t = parsed.tuitions?.find((x) => x.id === found.tuition_id);
               localCandidate = {
                 ...found,
-                tuition_name: t?.name ?? 'Classora Tuition',
+                tuition_name: t?.name ?? 'BatchFlow Tuition',
                 tuition_slug: t?.slug ?? '',
               };
             }
@@ -215,7 +215,7 @@ export default function StudentLoginPage() {
       </div>
 
       <div className="text-center text-xs text-[#52525B] dark:text-zinc-400">
-        Powered by <span className="font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">Classora</span>
+        Powered by <span className="font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">BatchFlow</span>
       </div>
     </Waves>
   );

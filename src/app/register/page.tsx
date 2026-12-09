@@ -270,7 +270,7 @@ export default function RegisterPage() {
     } catch {
       // Ignore
     }
-    toast.success(`Welcome to Classora! ${className} workspace is ready.`);
+    toast.success(`Welcome to BatchFlow! ${className} workspace is ready.`);
     router.push('/tutor');
   };
 
@@ -363,7 +363,7 @@ export default function RegisterPage() {
                     Create Your Free Tuition Workspace
                   </h1>
                   <p className="text-sm text-[#52525B] dark:text-zinc-400 mt-1">
-                    Set up your isolated Classora workspace in under 60 seconds.
+                    Set up your isolated BatchFlow workspace in under 60 seconds.
                   </p>
                 </div>
 
@@ -445,7 +445,7 @@ export default function RegisterPage() {
                       Public Mini-Website URL Slug
                     </label>
                     <div className="flex items-center rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2.5 text-sm">
-                      <span className="text-zinc-400 text-xs mr-1 shrink-0">classora.in/t/</span>
+                      <span className="text-zinc-400 text-xs mr-1 shrink-0">batchflow.in/t/</span>
                       <input
                         type="text"
                         value={slug}
@@ -839,7 +839,7 @@ export default function RegisterPage() {
                           <input type="file" accept="image/*" onChange={handleQrUpload} className="hidden" />
                         </label>
                         <p className="text-[11px] text-[#52525B] dark:text-zinc-400 mt-1">
-                          Or enter your UPI ID above — Classora auto-generates dynamic amount QR codes!
+                          Or enter your UPI ID above — BatchFlow auto-generates dynamic amount QR codes!
                         </p>
                       </div>
                       {previewUpiUri && (

@@ -599,7 +599,7 @@ export default function LandingPage() {
                 ],
               },
               {
-                name: 'Classora Pro',
+                name: 'BatchFlow Pro',
                 price: '₹399',
                 period: '/ month',
                 desc: 'For established tuitions & coaching classes.',

@@ -18,7 +18,7 @@ export function buildUpiPayLink(params: {
   if (!upiId.trim()) return '';
   const query = new URLSearchParams({
     pa: upiId.trim(),
-    pn: payeeName.trim() || 'Classora Tuition',
+    pn: payeeName.trim() || 'BatchFlow Tuition',
     am: Math.max(1, Math.round(amount)).toString(),
     cu: 'INR',
     tn: note.trim() || 'Tuition Fee Payment',

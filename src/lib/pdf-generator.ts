@@ -172,9 +172,9 @@ export function downloadFeeReceiptPDF(params: {
   doc.text('This is a computer-generated receipt and requires no physical signature.', 40, pageHeight - 36);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(29, 78, 216);
-  doc.text('Powered by Classora', pageWidth - 40, pageHeight - 36, { align: 'right' });
+  doc.text('Powered by BatchFlow', pageWidth - 40, pageHeight - 36, { align: 'right' });
 
-  const fileName = `Classora_Receipt_${student.student_code}_${fee.billing_month}.pdf`;
+  const fileName = `BatchFlow_Receipt_${student.student_code}_${fee.billing_month}.pdf`;
   doc.save(fileName);
   return fileName;
 }
@@ -273,9 +273,9 @@ export function downloadProgressReportPDF(params: {
   );
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(29, 78, 216);
-  doc.text('Powered by Classora', pageWidth - 40, pageHeight - 36, { align: 'right' });
+  doc.text('Powered by BatchFlow', pageWidth - 40, pageHeight - 36, { align: 'right' });
 
-  const fileName = `Classora_ReportCard_${student.student_code}.pdf`;
+  const fileName = `BatchFlow_ReportCard_${student.student_code}.pdf`;
   doc.save(fileName);
   return fileName;
 }

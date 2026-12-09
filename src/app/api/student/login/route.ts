@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
         student_code: demoStudent.student_code,
         streak_days: demoStudent.streak_days,
         stars_count: demoStudent.stars_count,
-        tuition_name: tuition?.name ?? 'Classora Demo',
+        tuition_name: tuition?.name ?? 'BatchFlow Demo',
         tuition_slug: tuition?.slug ?? 'brightspark-demo',
       };
       const token = await signStudentSession({

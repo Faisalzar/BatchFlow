@@ -132,7 +132,7 @@ export function DashboardShell({
   if (!ready) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F9F9FB] dark:bg-[#09090B] text-sm text-[#52525B] dark:text-zinc-400">
-        Loading Classora workspace...
+        Loading BatchFlow workspace...
       </div>
     );
   }
@@ -376,7 +376,7 @@ export function DashboardShell({
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-semibold uppercase tracking-wider text-[#1D4ED8] dark:text-[#3B82F6] truncate">
-                    {activeTuition ? activeTuition.name : 'Classora Founder Admin'}
+                    {activeTuition ? activeTuition.name : 'BatchFlow Founder Admin'}
                   </p>
                   <p className="text-xs text-[#52525B] dark:text-zinc-400 truncate">
                     {currentUser.full_name} ·{' '}

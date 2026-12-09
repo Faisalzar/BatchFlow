@@ -96,7 +96,7 @@ export default function PublicTuitionMiniSite() {
           No active tuition workspace matched <code className="font-mono-num">/t/{slug}</code>.
         </p>
         <Link href="/" className="rounded-xl bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white">
-          Back to Classora Home
+          Back to BatchFlow Home
         </Link>
       </div>
     );
@@ -123,7 +123,7 @@ export default function PublicTuitionMiniSite() {
                 {tuition.name}
               </h1>
               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1D4ED8] dark:text-[#3B82F6]">
-                <ShieldCheck className="h-3 w-3" /> Verified on Classora
+                <ShieldCheck className="h-3 w-3" /> Verified on BatchFlow
               </span>
             </div>
           </div>
@@ -387,7 +387,7 @@ export default function PublicTuitionMiniSite() {
         >
           <ClassoraLogo size="sm" showWordmark={false} />
           <span>
-            Powered by <strong>Classora</strong> — Build your free class mini-site
+            Powered by <strong>BatchFlow</strong> — Build your free class mini-site
           </span>
         </Link>
       </footer>

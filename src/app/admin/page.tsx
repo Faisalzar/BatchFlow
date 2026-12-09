@@ -30,7 +30,7 @@ export default function SuperAdminPage() {
       <div className="space-y-6">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
-            <Shield className="h-3.5 w-3.5" /> Classora Founder Console
+            <Shield className="h-3.5 w-3.5" /> BatchFlow Founder Console
           </span>
           <h1 className="text-2xl sm:text-3xl font-bold text-[#09090B] dark:text-white mt-2">
             Multi-Tenant Platform Overview

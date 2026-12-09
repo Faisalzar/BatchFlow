@@ -1,6 +1,6 @@
 {
-  "name": "Classora — Tuition & Coaching Management",
-  "short_name": "Classora",
+  "name": "BatchFlow — Tuition & Coaching Management",
+  "short_name": "BatchFlow",
   "description": "Multi-Tenant Tuition & Coaching Management SaaS for Indian Tutors, Parents & Students.",
   "start_url": "/",
   "display": "standalone",
