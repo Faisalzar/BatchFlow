@@ -16,11 +16,14 @@ import {
   FileText,
   GraduationCap,
   IndianRupee,
+  KeyRound,
   LayoutDashboard,
+  LogOut,
   Play,
   ShieldCheck,
   Sparkles,
   Star,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import { ClassoraLogo } from '@/components/brand/Logo';
@@ -37,12 +40,15 @@ import {
   SplitText,
   type MagicBentoItem,
 } from '@/components/reactbits';
+import { getDashboardPathForRole } from '@/lib/auth-routes';
 import { useClassora } from '@/lib/data-provider';
 
 export default function LandingPage() {
   const router = useRouter();
   const { theme } = useTheme();
-  const { enterDemoMode } = useClassora();
+  const { ready, currentUser, activeTuition, mode, enterDemoMode, logout } = useClassora();
+  const isAuthenticatedUser = ready && Boolean(currentUser) && mode !== 'demo';
+  const dashboardHref = isAuthenticatedUser ? getDashboardPathForRole(currentUser?.role) : '/tutor';
   const heroRef = useRef<HTMLDivElement>(null);
 
   const { scrollYProgress } = useScroll({
@@ -234,11 +240,10 @@ export default function LandingPage() {
   );
 
   const navItems = [
+    { label: 'Portals', href: '#portals' },
     { label: 'Features', href: '#features' },
-    { label: 'Solutions', href: '#solutions' },
     { label: 'Pricing', href: '#pricing' },
     { label: 'Demo', href: '#sandbox' },
-    { label: 'Student Login', href: '/student-login' },
   ];
 
   const pricingPlans = [
@@ -336,19 +341,47 @@ export default function LandingPage() {
 
           <div className="flex items-center gap-2 sm:gap-2.5">
             <ThemeToggle />
-            <Link
-              href="/login"
-              className="hidden sm:inline-flex items-center rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3.5 py-2 text-xs sm:text-sm font-medium text-[#09090B] dark:text-zinc-100 hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800 transition-colors"
-            >
-              Log in
-            </Link>
-            <Link
-              href="/register"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm transition-all"
-            >
-              <span>Start Free</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            {isAuthenticatedUser ? (
+              <>
+                <span className="hidden md:inline-flex items-center rounded-full border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-2.5 py-1 text-[11px] font-semibold text-[#1D4ED8] dark:text-sky-300 capitalize">
+                  {currentUser?.role?.replace('_', ' ')}
+                </span>
+                <Link
+                  href={dashboardHref}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm transition-all"
+                >
+                  <span>My Dashboard</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await logout();
+                  }}
+                  title="Sign Out"
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold text-[#BE123C] dark:text-rose-400 hover:bg-[#FFF1F2] dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Sign Out</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="inline-flex items-center rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3.5 py-2 text-xs sm:text-sm font-medium text-[#09090B] dark:text-zinc-100 hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800 transition-colors"
+                >
+                  Log in
+                </Link>
+                <Link
+                  href="/register"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm transition-all"
+                >
+                  <span>Start Free</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -419,10 +452,10 @@ export default function LandingPage() {
                 <Magnet>
                   <ClickSpark sparkColor={['#1D4ED8', '#1D4ED8', '#93C5FD']} sparkCount={10}>
                     <Link
-                      href="/register"
+                      href={isAuthenticatedUser ? dashboardHref : '/register'}
                       className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition-all"
                     >
-                      Start Free <ArrowRight className="h-4 w-4" />
+                      {isAuthenticatedUser ? 'Open My Dashboard' : 'Start Free'} <ArrowRight className="h-4 w-4" />
                     </Link>
                   </ClickSpark>
                 </Magnet>
@@ -430,18 +463,72 @@ export default function LandingPage() {
                 <button
                   type="button"
                   onClick={() =>
-                    document.getElementById('sandbox')?.scrollIntoView({ behavior: 'smooth' })
+                    document
+                      .getElementById(isAuthenticatedUser ? 'sandbox' : 'portals')
+                      ?.scrollIntoView({ behavior: 'smooth' })
                   }
                   className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/15 bg-white dark:bg-[#121215] px-5 py-3.5 text-sm font-semibold text-[#09090B] dark:text-white hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800 transition-colors shadow-xs cursor-pointer"
                 >
-                  <Play className="h-3.5 w-3.5 text-[#1D4ED8] fill-current" />
-                  Try Interactive Demo
+                  {isAuthenticatedUser ? (
+                    <>
+                      <Play className="h-3.5 w-3.5 text-[#1D4ED8] fill-current" />
+                      Try Interactive Demo
+                    </>
+                  ) : (
+                    <>
+                      <Users className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                      Sign Up / Login by Role
+                    </>
+                  )}
                 </button>
               </div>
 
-              <p className="text-[11px] font-medium text-[#52525B] dark:text-zinc-400">
-                Free plan (20 students) · No credit card required · Set up in 60 seconds
-              </p>
+              {isAuthenticatedUser ? (
+                <div className="rounded-xl border border-[#A7F3D0] dark:border-emerald-800/70 bg-[#ECFDF5] dark:bg-emerald-950/40 px-3.5 py-2.5 text-xs text-[#065F46] dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    Signed in as <strong>{currentUser?.full_name}</strong>
+                    {activeTuition ? ` · ${activeTuition.name}` : ''}
+                  </span>
+                  <Link href={dashboardHref} className="font-semibold underline hover:text-[#059669]">
+                    Continue to workspace →
+                  </Link>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-[11px] font-medium text-[#52525B] dark:text-zinc-400">
+                    Free plan (20 students) · No credit card required · Set up in 60 seconds
+                  </p>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[#52525B] dark:text-zinc-400">
+                    <span className="font-semibold text-[#09090B] dark:text-zinc-200">Quick Portals:</span>
+                    <span>
+                      Tutor:{' '}
+                      <Link href="/register" className="font-semibold text-[#1D4ED8] dark:text-sky-400 hover:underline">
+                        Sign Up
+                      </Link>
+                      {' · '}
+                      <Link href="/login?portal=tutor" className="font-semibold text-[#09090B] dark:text-zinc-200 hover:underline">
+                        Login
+                      </Link>
+                    </span>
+                    <span>
+                      Parent:{' '}
+                      <Link href="/join" className="font-semibold text-[#059669] dark:text-emerald-400 hover:underline">
+                        Join Class
+                      </Link>
+                      {' · '}
+                      <Link href="/login?portal=parent" className="font-semibold text-[#09090B] dark:text-zinc-200 hover:underline">
+                        Login
+                      </Link>
+                    </span>
+                    <span>
+                      Student:{' '}
+                      <Link href="/student-login" className="font-semibold text-[#0369A1] dark:text-sky-300 hover:underline">
+                        ID &amp; PIN Login
+                      </Link>
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Right Column — Floating Multi-Layered App Dashboard Mockup */}
@@ -615,6 +702,148 @@ export default function LandingPage() {
                 </div>
               </motion.div>
             </motion.div>
+          </div>
+        </div>
+      </section>
+
+      {/* Clear Role-Based Signup & Login Directory */}
+      <section id="portals" className="py-14 sm:py-16 px-4 sm:px-6 bg-white dark:bg-[#0D0D10] border-b border-[#E4E4E7] dark:border-white/[0.08]">
+        <div className="mx-auto max-w-7xl space-y-8">
+          <div className="text-center max-w-2xl mx-auto space-y-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300">
+              Choose Your Role
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#09090B] dark:text-white">
+              Dedicated Sign Up &amp; Login for Every Role
+            </h2>
+            <p className="text-sm text-[#52525B] dark:text-zinc-400">
+              Tutors create classes, Parents connect using their Tutor&apos;s Invite Code, and Students unlock learning portals with a Tutor-issued ID &amp; 4-digit PIN.
+            </p>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-3">
+            {/* Tutor Portal Card */}
+            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-[#F9F9FB] dark:bg-[#121215] p-6 flex flex-col justify-between gap-5 shadow-xs">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 text-[#1D4ED8] dark:text-sky-300">
+                    <LayoutDashboard className="h-5 w-5" />
+                  </div>
+                  <span className="rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#1D4ED8] dark:text-sky-300">
+                    Class Owner
+                  </span>
+                </div>
+                <h3 className="text-lg font-semibold text-[#09090B] dark:text-white">
+                  Tutor / Coaching Class
+                </h3>
+                <p className="text-xs leading-relaxed text-[#52525B] dark:text-zinc-400">
+                  Launch an isolated workspace for your tuition or institute. Manage students, Morning/Evening attendance, Cash &amp; zero-fee UPI fees, and WhatsApp alerts.
+                </p>
+              </div>
+
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    href="/register"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-3 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                    Tutor Sign Up
+                  </Link>
+                  <Link
+                    href="/login?portal=tutor"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-2.5 text-xs font-semibold text-[#09090B] dark:text-zinc-100 hover:bg-[#F0F9FF]/60 transition-colors"
+                  >
+                    Tutor Login
+                  </Link>
+                </div>
+                <p className="text-[11px] text-[#52525B] dark:text-zinc-400">
+                  Includes free public mini-site &amp; Parent Invite Code.
+                </p>
+              </div>
+            </div>
+
+            {/* Parent Portal Card */}
+            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-[#F9F9FB] dark:bg-[#121215] p-6 flex flex-col justify-between gap-5 shadow-xs">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 text-[#059669] dark:text-emerald-300">
+                    <Users className="h-5 w-5" />
+                  </div>
+                  <span className="rounded-full bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#059669] dark:text-emerald-300">
+                    Invite Code
+                  </span>
+                </div>
+                <h3 className="text-lg font-semibold text-[#09090B] dark:text-white">
+                  Parent / Guardian Portal
+                </h3>
+                <p className="text-xs leading-relaxed text-[#52525B] dark:text-zinc-400">
+                  Check daily attendance, view homework photos, switch siblings under one login, pay fees directly via UPI QR or Cash, and download PDF receipts.
+                </p>
+              </div>
+
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    href="/join"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#09090B] hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 px-3 py-2.5 text-xs font-semibold text-white dark:text-[#09090B] shadow-xs transition-colors"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                    Parent Sign Up
+                  </Link>
+                  <Link
+                    href="/login?portal=parent"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-2.5 text-xs font-semibold text-[#09090B] dark:text-zinc-100 hover:bg-[#ECFDF5]/60 transition-colors"
+                  >
+                    Parent Login
+                  </Link>
+                </div>
+                <p className="text-[11px] text-[#52525B] dark:text-zinc-400">
+                  Sign up using the Class Invite Code shared by your tutor.
+                </p>
+              </div>
+            </div>
+
+            {/* Student Portal Card */}
+            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-[#F9F9FB] dark:bg-[#121215] p-6 flex flex-col justify-between gap-5 shadow-xs">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 text-[#0369A1] dark:text-sky-300">
+                    <GraduationCap className="h-5 w-5" />
+                  </div>
+                  <span className="rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#0369A1] dark:text-sky-300">
+                    ID + 4-Digit PIN
+                  </span>
+                </div>
+                <h3 className="text-lg font-semibold text-[#09090B] dark:text-white">
+                  Student Portal
+                </h3>
+                <p className="text-xs leading-relaxed text-[#52525B] dark:text-zinc-400">
+                  Access assigned homework, whiteboard notes, interactive MCQ exit quizzes, streaks &amp; badges, and test marks with strict zero fee visibility.
+                </p>
+              </div>
+
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    href="/student-login"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0369A1] hover:bg-[#075985] dark:bg-sky-600 dark:hover:bg-sky-500 px-3 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    Student Login
+                  </Link>
+                  <Link
+                    href="/student-login?tab=access"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-2.5 text-xs font-semibold text-[#09090B] dark:text-zinc-100 hover:bg-[#F0F9FF]/60 transition-colors"
+                  >
+                    Get ID &amp; PIN
+                  </Link>
+                </div>
+                <p className="text-[11px] text-[#52525B] dark:text-zinc-400">
+                  Student IDs &amp; PINs are issued inside your Tutor&apos;s Student tab.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -1113,13 +1342,16 @@ export default function LandingPage() {
           </div>
           <div className="flex flex-wrap items-center gap-4 text-xs">
             <Link href="/register" className="hover:text-[#1D4ED8] dark:hover:text-white">
-              Create Workspace
+              Tutor Sign Up
+            </Link>
+            <Link href="/join" className="hover:text-[#1D4ED8] dark:hover:text-white">
+              Parent Join (Invite Code)
             </Link>
             <Link href="/login" className="hover:text-[#1D4ED8] dark:hover:text-white">
               Tutor / Parent Login
             </Link>
             <Link href="/student-login" className="hover:text-[#1D4ED8] dark:hover:text-white">
-              Student Portal
+              Student Login (ID &amp; PIN)
             </Link>
             <Link href="/t/brightspark-demo" className="hover:text-[#1D4ED8] dark:hover:text-white">
               BrightSpark Mini-Site

@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
+import { AuthRedirectGuard } from '@/components/auth/AuthRedirectGuard';
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { ClickSpark, DotGrid, Magnet, Step, Stepper } from '@/components/reactbits';
@@ -344,7 +345,7 @@ export default function RegisterPage() {
     }
     if (res.needsEmailConfirm) {
       toast.success(res.error || 'Check your email to confirm and sign in!');
-      router.push('/login');
+      router.replace('/login');
       return;
     }
 
@@ -354,7 +355,7 @@ export default function RegisterPage() {
       // Ignore
     }
     toast.success(`Welcome to BatchFlow! ${className} workspace is ready.`);
-    router.push('/tutor');
+    router.replace('/tutor');
   };
 
   const previewUpiUri = upiId.trim()
@@ -367,7 +368,8 @@ export default function RegisterPage() {
     : '';
 
   return (
-    <DotGrid className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] py-8 px-4 sm:px-6">
+    <AuthRedirectGuard>
+      <DotGrid className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] py-8 px-4 sm:px-6">
       <div className="mx-auto max-w-3xl">
         <div className="flex items-center justify-between mb-6">
           <Link href="/">
@@ -1040,5 +1042,6 @@ export default function RegisterPage() {
         </form>
       </div>
     </DotGrid>
+    </AuthRedirectGuard>
   );
 }

@@ -1,0 +1,89 @@
+'use client';
+
+import React, { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { ClassoraLogo } from '@/components/brand/Logo';
+import { getDashboardPathForRole } from '@/lib/auth-routes';
+import { useClassora } from '@/lib/data-provider';
+
+interface AuthRedirectGuardProps {
+  /** Also check `/api/student/me` cookie session (for `/student-login`). */
+  checkStudent?: boolean;
+  /** Skip checking tutor/parent/admin session (for pages intended purely for students). */
+  studentOnly?: boolean;
+  children: React.ReactNode;
+}
+
+/**
+ * Redirects already-authenticated users away from login/signup routes back to
+ * their active dashboard (including when restored from browser bfcache).
+ */
+export function AuthRedirectGuard({
+  checkStudent = false,
+  studentOnly = false,
+  children,
+}: AuthRedirectGuardProps) {
+  const router = useRouter();
+  const { ready, currentUser, mode } = useClassora();
+  const [studentRedirecting, setStudentRedirecting] = useState(false);
+
+  const isStaffOrParentAuthenticated = !studentOnly && ready && Boolean(currentUser) && mode !== 'demo';
+
+  const checkStudentSession = useCallback(async () => {
+    if (!checkStudent) return;
+    try {
+      const res = await fetch('/api/student/me', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as { authenticated?: boolean };
+      if (data.authenticated) {
+        setStudentRedirecting(true);
+        router.replace('/student');
+      }
+    } catch {
+      // Ignore network errors
+    }
+  }, [checkStudent, router]);
+
+  useEffect(() => {
+    if (isStaffOrParentAuthenticated && currentUser) {
+      router.replace(getDashboardPathForRole(currentUser.role));
+    }
+  }, [isStaffOrParentAuthenticated, currentUser, router]);
+
+  useEffect(() => {
+    if (!checkStudent) return;
+    checkStudentSession();
+
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        checkStudentSession();
+      }
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, [checkStudent, checkStudentSession]);
+
+  useEffect(() => {
+    if (studentOnly) return;
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted && ready && currentUser && mode !== 'demo') {
+        router.replace(getDashboardPathForRole(currentUser.role));
+      }
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, [studentOnly, ready, currentUser, mode, router]);
+
+  if (isStaffOrParentAuthenticated || studentRedirecting) {
+    return (
+      <div className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] flex flex-col items-center justify-center p-6 text-center space-y-4">
+        <ClassoraLogo />
+        <p className="text-sm font-medium text-[#52525B] dark:text-zinc-400">
+          You are already signed in — taking you to your dashboard...
+        </p>
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}

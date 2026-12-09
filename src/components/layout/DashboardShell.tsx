@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -25,6 +25,7 @@ import {
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { Dock, type DockItemData } from '@/components/reactbits';
+import { getDashboardPathForRole } from '@/lib/auth-routes';
 import { useClassora } from '@/lib/data-provider';
 import { detectActiveSession } from '@/lib/upi';
 import { cn } from '@/lib/utils';
@@ -70,6 +71,19 @@ export function DashboardShell({
 
   const [collapsed, setCollapsed] = useState(false);
   const { theme } = useTheme();
+
+  const wrongRoleRedirect =
+    ready &&
+    Boolean(currentUser) &&
+    mode !== 'demo' &&
+    currentUser?.role !== role &&
+    currentUser?.role !== 'super_admin';
+
+  useEffect(() => {
+    if (wrongRoleRedirect && currentUser) {
+      router.replace(getDashboardPathForRole(currentUser.role));
+    }
+  }, [wrongRoleRedirect, currentUser, router]);
 
   const pendingVerifications = useMemo(
     () => fees.filter((f) => f.status === 'verification_pending').length,
@@ -130,10 +144,10 @@ export function DashboardShell({
     activeSession ||
     (activeTuition ? detectActiveSession(activeTuition.sessions_offered) : 'Morning');
 
-  if (!ready) {
+  if (!ready || wrongRoleRedirect) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F9F9FB] dark:bg-[#09090B] text-sm text-[#52525B] dark:text-zinc-400">
-        Loading BatchFlow workspace...
+        {wrongRoleRedirect ? 'Redirecting to your portal...' : 'Loading BatchFlow workspace...'}
       </div>
     );
   }
@@ -352,7 +366,7 @@ export function DashboardShell({
               type="button"
               onClick={async () => {
                 await logout();
-                router.push('/');
+                router.replace('/');
               }}
               className={cn(
                 'w-full flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#BE123C] dark:text-rose-400 hover:bg-[#FFF1F2] dark:hover:bg-rose-950/30 transition-colors cursor-pointer',
@@ -426,7 +440,7 @@ export function DashboardShell({
                   type="button"
                   onClick={async () => {
                     await logout();
-                    router.push('/');
+                    router.replace('/');
                   }}
                   title="Sign Out"
                   className="md:hidden rounded-xl border border-[#E4E4E7] dark:border-white/10 p-2 text-[#BE123C] dark:text-rose-400 hover:bg-[#FFF1F2] dark:hover:bg-rose-950/40 cursor-pointer"

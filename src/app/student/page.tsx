@@ -236,7 +236,7 @@ export default function StudentPortalPage() {
 
   const handleLogout = async () => {
     await fetch('/api/student/logout', { method: 'POST' });
-    router.push('/student-login');
+    router.replace('/student-login');
   };
 
   if (authChecking) {

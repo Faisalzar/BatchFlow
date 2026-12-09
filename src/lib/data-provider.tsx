@@ -243,7 +243,7 @@ interface DataContextValue {
     email: string;
     password: string;
     inviteCode: string;
-  }) => Promise<{ ok: boolean; error?: string }>;
+  }) => Promise<{ ok: boolean; error?: string; needsEmailConfirm?: boolean }>;
   // Tenant operations
   updateTuitionSettings: (patch: Partial<Tuition>) => Promise<void>;
   addStudent: (input: AddStudentInput) => Promise<Student | null>;
@@ -408,6 +408,34 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       .select('*')
       .eq('id', user.id)
       .maybeSingle();
+
+    if (!profileRow) {
+      const metaPendingParent = user.user_metadata?.pending_parent as
+        | { tuition_id?: string; full_name?: string; phone?: string; email?: string }
+        | undefined;
+
+      if (metaPendingParent?.tuition_id) {
+        const parentProfile: Profile = {
+          id: user.id,
+          tuition_id: metaPendingParent.tuition_id,
+          role: 'parent',
+          full_name: metaPendingParent.full_name?.trim() || 'Parent',
+          phone: metaPendingParent.phone?.trim() || '',
+          email: (metaPendingParent.email || user.email || '').trim(),
+          avatar_url: '',
+          created_at: new Date().toISOString(),
+        };
+        const { error: parentInsertErr } = await supabase.from('profiles').insert(parentProfile);
+        if (!parentInsertErr) {
+          const { data: createdProf } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', user.id)
+            .maybeSingle();
+          profileRow = createdProf;
+        }
+      }
+    }
 
     if (!profileRow) {
       const localPending = readLocalStorage<PendingTutorSetup | null>(PENDING_TUTOR_SETUP_KEY, null);
@@ -1073,7 +1101,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       email: string;
       password: string;
       inviteCode: string;
-    }): Promise<{ ok: boolean; error?: string }> => {
+    }): Promise<{ ok: boolean; error?: string; needsEmailConfirm?: boolean }> => {
       const tuition = await getPublicTuitionByInviteCode(input.inviteCode);
       if (!tuition) {
         return { ok: false, error: 'Invalid Class Invite Code. Ask your tutor for the invite link.' };
@@ -1088,11 +1116,34 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           email: input.email.trim(),
           password: input.password,
           options: {
-            data: { full_name: input.fullName.trim(), phone: input.phone.trim(), role: 'parent' },
+            data: {
+              full_name: input.fullName.trim(),
+              phone: input.phone.trim(),
+              role: 'parent',
+              pending_parent: {
+                tuition_id: tuition.id,
+                full_name: input.fullName.trim(),
+                phone: input.phone.trim(),
+                email: input.email.trim(),
+              },
+            },
           },
         });
         if (authErr || !authData.user) {
           return { ok: false, error: authErr?.message || 'Unable to sign up.' };
+        }
+        if (Array.isArray(authData.user.identities) && authData.user.identities.length === 0) {
+          return {
+            ok: false,
+            error: 'An account with this email already exists. Please login instead.',
+          };
+        }
+        if (!authData.session) {
+          return {
+            ok: true,
+            needsEmailConfirm: true,
+            error: 'Parent account created! Please confirm your email from your inbox and then sign in.',
+          };
         }
         const profile: Profile = {
           id: authData.user.id,
