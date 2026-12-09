@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -201,17 +201,17 @@ function TutorFeesContent() {
       <div className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#0F172A] dark:text-white">
+            <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
               Zero-Fee UPI &amp; Cash Fee Ledger
             </h1>
-            <p className="text-xs sm:text-sm text-[#475569] dark:text-slate-400">
+            <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
               Track UPI transfers, Cash handovers, and carry-forward arrears cleanly with branded PDF receipts.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex items-center gap-2 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] px-3 py-2">
-              <Calendar className="h-4 w-4 text-[#4F46E5] dark:text-[#818CF8]" />
+            <div className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2">
+              <Calendar className="h-4 w-4 text-[#1D4ED8] dark:text-[#3B82F6]" />
               <input
                 type="month"
                 value={selectedMonth}
@@ -237,7 +237,7 @@ function TutorFeesContent() {
             <button
               type="button"
               onClick={handleGenerateMonth}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-gradient hover:opacity-95 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm shadow-indigo-500/20 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               Generate Monthly Fees
@@ -251,13 +251,13 @@ function TutorFeesContent() {
             theme={theme === 'dark' ? 'dark' : 'light'}
             proximity={80}
             ambient={true}
-            spotlightColor={theme === 'dark' ? 'rgba(99, 102, 241, 0.2)' : 'rgba(79, 70, 229, 0.1)'}
-            className="!p-4 !rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08]"
+            spotlightColor={theme === 'dark' ? 'rgba(59, 130, 246, 0.2)' : 'rgba(29, 78, 216, 0.1)'}
+            className="!p-4 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
           >
-            <p className="text-xs font-medium text-[#475569] dark:text-slate-400">
+            <p className="text-xs font-medium text-[#52525B] dark:text-zinc-400">
               Total Expected ({formatBillingMonthLabel(selectedMonth)})
             </p>
-            <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#0F172A] dark:text-white">
+            <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#09090B] dark:text-white">
               <Counter value={summary.expected} prefix="₹" locale="en-IN" motionBlur={true} fontSize={24} fontWeight={700} />
             </div>
           </SpotlightCard>
@@ -267,7 +267,7 @@ function TutorFeesContent() {
             proximity={80}
             ambient={true}
             spotlightColor="rgba(3, 105, 161, 0.12)"
-            className="!p-4 !rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08]"
+            className="!p-4 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
           >
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold text-[#0369A1] dark:text-sky-400">Collected via UPI</p>
@@ -283,7 +283,7 @@ function TutorFeesContent() {
             proximity={80}
             ambient={true}
             spotlightColor="rgba(180, 83, 9, 0.12)"
-            className="!p-4 !rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08]"
+            className="!p-4 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
           >
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold text-[#B45309] dark:text-amber-400">Collected via Cash</p>
@@ -299,7 +299,7 @@ function TutorFeesContent() {
             proximity={80}
             ambient={true}
             spotlightColor="rgba(190, 18, 60, 0.1)"
-            className="!p-4 !rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08]"
+            className="!p-4 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
           >
             <p className="text-xs font-semibold text-[#BE123C] dark:text-rose-400">Total Pending (incl. Arrears)</p>
             <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#BE123C] dark:text-rose-400">
@@ -314,7 +314,7 @@ function TutorFeesContent() {
         </div>
 
         {/* Dual Shared-Element Spring Filters */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-3.5 shadow-editorial">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-3.5 shadow-editorial">
           <div className="flex flex-wrap gap-1.5">
             {(
               [
@@ -336,14 +336,14 @@ function TutorFeesContent() {
                   type="button"
                   onClick={() => setStatusFilter(tab.id)}
                   className={`relative inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                    active ? 'text-white' : 'text-[#475569] dark:text-slate-300 hover:bg-[#EEF2FF]/60 dark:hover:bg-slate-800'
+                    active ? 'text-white' : 'text-[#52525B] dark:text-zinc-300 hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800'
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="feeStatusPill"
                       transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                      className="absolute inset-0 rounded-xl bg-brand-gradient"
+                      className="absolute inset-0 rounded-xl bg-[#1D4ED8] dark:bg-[#3B82F6]"
                     />
                   )}
                   <span className="relative z-10">{tab.label}</span>
@@ -358,7 +358,7 @@ function TutorFeesContent() {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-semibold text-[#475569] dark:text-slate-400 mr-1">Mode:</span>
+            <span className="text-xs font-semibold text-[#52525B] dark:text-zinc-400 mr-1">Mode:</span>
             {(
               [
                 { id: 'all', label: 'All Modes' },
@@ -375,7 +375,7 @@ function TutorFeesContent() {
                   className={`relative rounded-xl px-3 py-1.5 text-xs font-semibold border transition-colors cursor-pointer ${
                     active
                       ? 'text-white border-transparent'
-                      : 'border-[#E2E8F0] dark:border-white/10 text-[#475569] dark:text-slate-300'
+                      : 'border-[#E4E4E7] dark:border-white/10 text-[#52525B] dark:text-zinc-300'
                   }`}
                 >
                   {active && (
@@ -387,7 +387,7 @@ function TutorFeesContent() {
                           ? 'bg-[#B45309]'
                           : m.id === 'upi'
                             ? 'bg-[#0369A1]'
-                            : 'bg-[#4F46E5] dark:bg-[#6366F1]'
+                            : 'bg-[#1D4ED8] dark:bg-[#3B82F6]'
                       }`}
                     />
                   )}
@@ -400,8 +400,8 @@ function TutorFeesContent() {
 
         {/* Fee Rows */}
         {filteredFees.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] p-10 text-center space-y-3">
-            <IndianRupee className="h-9 w-9 text-[#4F46E5] mx-auto" />
+          <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-3">
+            <IndianRupee className="h-9 w-9 text-[#1D4ED8] mx-auto" />
             <p className="text-base font-semibold">
               No fee entries for {formatBillingMonthLabel(selectedMonth)} matching these filters.
             </p>
@@ -409,7 +409,7 @@ function TutorFeesContent() {
               <button
                 type="button"
                 onClick={handleGenerateMonth}
-                className="rounded-xl bg-brand-gradient px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+                className="rounded-xl bg-[#1D4ED8] dark:bg-[#3B82F6] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
               >
                 Generate Monthly Fees Now
               </button>
@@ -426,14 +426,14 @@ function TutorFeesContent() {
               return (
                 <div
                   key={fee.id}
-                  className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-editorial"
+                  className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-editorial"
                 >
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-base font-semibold text-[#0F172A] dark:text-white">
+                      <span className="text-base font-semibold text-[#09090B] dark:text-white">
                         {stu.full_name}
                       </span>
-                      <span className="rounded-lg bg-[#EEF2FF] dark:bg-indigo-950/60 border border-[#C7D2FE] dark:border-indigo-800/60 px-2 py-0.5 text-[11px] font-semibold text-[#4F46E5] dark:text-indigo-300">
+                      <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800/60 px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8] dark:text-sky-300">
                         {stu.level}
                       </span>
                       <FeeStatusBadge status={fee.status} paymentMode={fee.payment_mode} />
@@ -447,10 +447,10 @@ function TutorFeesContent() {
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#475569] dark:text-slate-400">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#52525B] dark:text-zinc-400">
                       <span className="font-mono-num">
                         Current:{' '}
-                        <strong className="text-[#0F172A] dark:text-slate-200">
+                        <strong className="text-[#09090B] dark:text-zinc-200">
                           {formatINR(fee.amount_due)}
                         </strong>
                       </span>
@@ -491,9 +491,9 @@ function TutorFeesContent() {
                           toast.success(`Switched payment mode to ${nextMode.toUpperCase()}`);
                         }}
                         title="Switch UPI / Cash if logged by mistake"
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#E2E8F0] dark:border-white/10 px-2.5 py-2 text-xs font-semibold hover:bg-[#EEF2FF]/60 dark:hover:bg-slate-800 cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-2.5 py-2 text-xs font-semibold hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800 cursor-pointer"
                       >
-                        <ArrowLeftRight className="h-3.5 w-3.5 text-slate-500" />
+                        <ArrowLeftRight className="h-3.5 w-3.5 text-zinc-500" />
                         Switch to {fee.payment_mode === 'upi' ? 'Cash' : 'UPI'}
                       </button>
                     )}
@@ -509,7 +509,7 @@ function TutorFeesContent() {
                           });
                           toast.success(`Downloaded ${fileName}`);
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#C7D2FE] dark:border-indigo-800 bg-[#EEF2FF] dark:bg-indigo-950/50 px-3 py-2 text-xs font-semibold text-[#4F46E5] dark:text-indigo-300 hover:bg-indigo-100 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/50 px-3 py-2 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300 hover:bg-sky-100 cursor-pointer"
                       >
                         <FileDown className="h-3.5 w-3.5" />
                         PDF Receipt
@@ -597,7 +597,7 @@ function TutorFeesContent() {
                   className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 p-4 transition-all cursor-pointer ${
                     modalMode === 'upi'
                       ? 'border-[#0369A1] bg-[#F0F9FF] dark:bg-sky-950/60 text-[#0369A1] dark:text-sky-200 shadow-sm'
-                      : 'border-[#E2E8F0] dark:border-white/10 opacity-70 hover:opacity-100'
+                      : 'border-[#E4E4E7] dark:border-white/10 opacity-70 hover:opacity-100'
                   }`}
                 >
                   <Smartphone className="h-6 w-6" />
@@ -611,7 +611,7 @@ function TutorFeesContent() {
                   className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 p-4 transition-all cursor-pointer ${
                     modalMode === 'cash'
                       ? 'border-[#B45309] bg-[#FFFBEB] dark:bg-amber-950/50 text-[#B45309] dark:text-amber-200 shadow-sm'
-                      : 'border-[#E2E8F0] dark:border-white/10 opacity-70 hover:opacity-100'
+                      : 'border-[#E4E4E7] dark:border-white/10 opacity-70 hover:opacity-100'
                   }`}
                 >
                   <Banknote className="h-6 w-6" />
@@ -630,7 +630,7 @@ function TutorFeesContent() {
                   min={1}
                   value={modalAmount}
                   onChange={(e) => setModalAmount(e.target.value)}
-                  className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num font-bold outline-none"
+                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num font-bold outline-none"
                 />
               </div>
               <div>
@@ -639,7 +639,7 @@ function TutorFeesContent() {
                   type="date"
                   value={modalDate}
                   onChange={(e) => setModalDate(e.target.value)}
-                  className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
                 />
               </div>
             </div>
@@ -654,7 +654,7 @@ function TutorFeesContent() {
                     value={modalUtr}
                     onChange={(e) => setModalUtr(e.target.value)}
                     placeholder="e.g., 8842"
-                    className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
+                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
                   />
                 </div>
                 {paymentModalFee.payment_proof_url && (
@@ -663,7 +663,7 @@ function TutorFeesContent() {
                     <img
                       src={paymentModalFee.payment_proof_url}
                       alt="UPI proof"
-                      className="h-32 rounded-xl border border-[#E2E8F0] object-cover"
+                      className="h-32 rounded-xl border border-[#E4E4E7] object-cover"
                     />
                   </div>
                 )}
@@ -683,7 +683,7 @@ function TutorFeesContent() {
                     ? 'e.g., Received cash from mother at evening pickup'
                     : 'e.g., GPay from father phone'
                 }
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
               />
             </div>
 
@@ -691,7 +691,7 @@ function TutorFeesContent() {
               <button
                 type="button"
                 onClick={() => setPaymentModalFee(null)}
-                className="rounded-xl border border-[#E2E8F0] dark:border-white/10 px-4 py-2 text-sm font-semibold cursor-pointer"
+                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-sm font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -721,9 +721,9 @@ function TutorFeesContent() {
       >
         <div className="space-y-3">
           {reminderQueueItems.length === 0 ? (
-            <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/10 p-6 text-center space-y-2">
+            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 p-6 text-center space-y-2">
               <CheckCircle2 className="h-8 w-8 text-[#059669] mx-auto" />
-              <p className="text-sm font-semibold text-[#0F172A] dark:text-white">
+              <p className="text-sm font-semibold text-[#09090B] dark:text-white">
                 All students have cleared dues for {formatBillingMonthLabel(selectedMonth)}!
               </p>
             </div>
@@ -733,14 +733,14 @@ function TutorFeesContent() {
               return (
                 <div
                   key={fee.id}
-                  className="rounded-2xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-[#0F172A] dark:text-white">
+                      <span className="text-sm font-semibold text-[#09090B] dark:text-white">
                         {stu.full_name}
                       </span>
-                      <span className="rounded-md bg-[#EEF2FF] dark:bg-indigo-950/60 px-2 py-0.5 text-[10px] font-semibold text-[#4F46E5] dark:text-indigo-300">
+                      <span className="rounded-md bg-[#F0F9FF] dark:bg-sky-950/60 px-2 py-0.5 text-[10px] font-semibold text-[#1D4ED8] dark:text-sky-300">
                         {stu.level}
                       </span>
                       {reminded && (
@@ -749,7 +749,7 @@ function TutorFeesContent() {
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-[#475569] dark:text-slate-400 font-mono-num">
+                    <p className="text-xs text-[#52525B] dark:text-zinc-400 font-mono-num">
                       {breakdown.previousArrears > 0
                         ? `Prev ${formatINR(breakdown.previousArrears)} + Current ${formatINR(breakdown.currentMonthBalance)} = Total ${formatINR(breakdown.totalDueWithArrears)}`
                         : `Total Due: ${formatINR(breakdown.totalDueWithArrears)}`}
@@ -797,7 +797,7 @@ function TutorFeesContent() {
 
 export default function TutorFeesPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-[#475569]">Loading fee ledger...</div>}>
+    <Suspense fallback={<div className="p-8 text-sm text-[#52525B]">Loading fee ledger...</div>}>
       <TutorFeesContent />
     </Suspense>
   );

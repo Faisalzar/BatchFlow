@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -101,7 +101,7 @@ export default function ParentDailyFeedPage() {
         <SiblingSwitcher />
 
         {!activeChild ? (
-          <div className="rounded-2xl border border-dashed border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] p-10 text-center space-y-2">
+          <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-2">
             <p className="text-lg font-bold">No Linked Child Found</p>
             <p className="text-sm text-[#52525B] dark:text-zinc-400">
               Ask your tutor to ensure your phone number matches the student&apos;s parent phone.
@@ -140,7 +140,7 @@ export default function ParentDailyFeedPage() {
                 proximity={80}
                 ambient={true}
                 spotlightColor="rgba(5, 150, 105, 0.1)"
-                className="!p-5 !rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] space-y-3"
+                className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] space-y-3"
               >
                 <div className="flex items-center justify-between">
                   <h2 className="text-base font-semibold flex items-center gap-2">
@@ -159,7 +159,7 @@ export default function ParentDailyFeedPage() {
                             ? 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309] dark:bg-amber-950/50 dark:text-amber-300'
                             : s.status === 'absent'
                               ? 'border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C] dark:bg-rose-950/50 dark:text-rose-300'
-                              : 'border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 text-[#475569] dark:text-slate-400'
+                              : 'border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 text-[#52525B] dark:text-zinc-400'
                       }`}
                     >
                       {s.slot}: {s.status ? s.status.toUpperCase() : 'Not Marked Yet'}
@@ -172,24 +172,24 @@ export default function ParentDailyFeedPage() {
                 theme={theme === 'dark' ? 'dark' : 'light'}
                 proximity={80}
                 ambient={true}
-                spotlightColor="rgba(79, 70, 229, 0.1)"
-                className="!p-5 !rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] flex items-center justify-between gap-4"
+                spotlightColor="rgba(29, 78, 216, 0.1)"
+                className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] flex items-center justify-between gap-4"
               >
                 <div>
-                  <p className="text-xs font-medium text-[#475569] dark:text-slate-400">
+                  <p className="text-xs font-medium text-[#52525B] dark:text-zinc-400">
                     Pending Fee Balance
                   </p>
-                  <p className="font-mono-num text-2xl font-bold text-[#0F172A] dark:text-white mt-1">
+                  <p className="font-mono-num text-2xl font-bold text-[#09090B] dark:text-white mt-1">
                     {formatINR(childPendingFeeAmount)}
                   </p>
-                  <p className="text-xs text-[#475569] dark:text-slate-400 mt-0.5">
+                  <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5">
                     Pay via Direct UPI QR or report Cash payment
                   </p>
                 </div>
                 <Magnet>
                   <Link
                     href="/parent/fees"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-brand-gradient hover:opacity-95 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm shrink-0"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm shrink-0"
                   >
                     <IndianRupee className="h-4 w-4" />
                     {childPendingFeeAmount > 0 ? 'Pay / Report Fee' : 'View Receipts'}
@@ -200,12 +200,12 @@ export default function ParentDailyFeedPage() {
 
             <div className="space-y-3">
               <h2 className="text-lg font-bold flex items-center gap-2">
-                <BookOpen className="h-5 w-5 text-[#4F46E5] dark:text-[#818CF8]" />
+                <BookOpen className="h-5 w-5 text-[#1D4ED8] dark:text-[#3B82F6]" />
                 Homework &amp; Notebook Tasks ({childHomework.length})
               </h2>
 
               {childHomework.length === 0 ? (
-                <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-8 text-center text-sm text-[#475569]">
+                <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-8 text-center text-sm text-[#52525B]">
                   No homework posted for {activeChild.level} yet!
                 </div>
               ) : (
@@ -217,7 +217,7 @@ export default function ParentDailyFeedPage() {
                   showGradients={false}
                   selectOnHover={false}
                   enableArrowNavigation={false}
-                  accentColor="#4F46E5"
+                  accentColor="#1D4ED8"
                   gap={12}
                   itemClassName="!p-0 !bg-transparent !shadow-none !cursor-default"
                   items={childHomework.map((h) => ({ id: h.id, title: h.title }))}
@@ -230,7 +230,7 @@ export default function ParentDailyFeedPage() {
                     const done = st && (st.status === 'submitted' || st.status === 'checked');
 
                     return (
-                      <div className="w-full rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-5 space-y-3 shadow-editorial">
+                      <div className="w-full rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-3 shadow-editorial">
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                           <div className="space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
@@ -258,7 +258,7 @@ export default function ParentDailyFeedPage() {
                               <img
                                 src={hw.attachment_url}
                                 alt="Tutor attachment"
-                                className="mt-2 h-32 rounded-xl border border-[#E2E8F0] object-cover"
+                                className="mt-2 h-32 rounded-xl border border-[#E4E4E7] object-cover"
                               />
                             )}
                             {st?.tutor_feedback && (
@@ -285,8 +285,8 @@ export default function ParentDailyFeedPage() {
                               </span>
                             )}
 
-                            <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] dark:border-white/10 px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800">
-                              <Upload className="h-3.5 w-3.5 text-[#4F46E5]" />
+                            <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                              <Upload className="h-3.5 w-3.5 text-[#1D4ED8]" />
                               <span>
                                 {uploadingHwId === hw.id ? 'Uploading...' : 'Upload Notebook Photo'}
                               </span>

@@ -28,7 +28,7 @@ export function ClassoraLogo({
         whileHover={{ scale: 1.04 }}
         transition={{ type: 'spring', stiffness: 400, damping: 24 }}
         className={cn(
-          'relative flex items-center justify-center rounded-xl bg-brand-gradient border border-indigo-400/30 dark:border-indigo-400/40 shadow-sm shadow-indigo-500/20 overflow-hidden shrink-0',
+          'relative flex items-center justify-center rounded-xl bg-[#09090B] dark:bg-[#1D4ED8] border border-zinc-800 dark:border-blue-500/40 shadow-sm overflow-hidden shrink-0',
           iconDims
         )}
       >
@@ -52,7 +52,7 @@ export function ClassoraLogo({
           />
           <motion.path
             d="M16 33L32 42L48 33"
-            stroke="#E0E7FF"
+            stroke="#60A5FA"
             strokeWidth="3.2"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -63,7 +63,7 @@ export function ClassoraLogo({
           <motion.path
             d="M16 42.5L32 51.5L48 42.5"
             stroke="#FFFFFF"
-            strokeOpacity="0.72"
+            strokeOpacity="0.65"
             strokeWidth="3.2"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -78,14 +78,14 @@ export function ClassoraLogo({
         <div className="flex flex-col leading-none">
           <span
             className={cn(
-              'font-semibold tracking-[-0.03em] text-[#0F172A] dark:text-white',
+              'font-semibold tracking-[-0.03em] text-[#09090B] dark:text-white',
               textDims
             )}
           >
-            Batch<span className="text-[#4F46E5] dark:text-[#818CF8]">Flow</span>
+            Batch<span className="text-[#1D4ED8] dark:text-[#3B82F6]">Flow</span>
           </span>
           {subtitle && (
-            <span className="text-[11px] font-medium text-[#475569] dark:text-slate-400 mt-0.5 truncate max-w-[165px]">
+            <span className="text-[11px] font-medium text-[#52525B] dark:text-zinc-400 mt-0.5 truncate max-w-[165px]">
               {subtitle}
             </span>
           )}

@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
@@ -110,24 +110,24 @@ export default function ParentFeesPage() {
         <SiblingSwitcher />
 
         <div>
-          <h1 className="text-2xl font-bold text-[#0F172A] dark:text-white">
+          <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
             Fee Ledger &amp; UPI / Cash Payments
           </h1>
-          <p className="text-xs sm:text-sm text-[#475569] dark:text-slate-400">
+          <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
             Zero convenience fees. Pay directly to your tutor via UPI QR or report a Cash handover, and download receipts anytime.
           </p>
         </div>
 
         {activeChild && childArrearsBreakdown && childArrearsBreakdown.totalDueWithArrears > 0 && (
-          <div className="rounded-2xl border border-[#C7D2FE] dark:border-indigo-800/60 bg-[#EEF2FF]/70 dark:bg-indigo-950/35 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800/60 bg-[#F0F9FF]/70 dark:bg-sky-950/35 p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#4F46E5] dark:text-indigo-300">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#1D4ED8] dark:text-sky-300">
                 Total Outstanding Summary ({formatBillingMonthLabel(currentMonth)})
               </p>
-              <p className="text-sm text-[#0F172A] dark:text-white font-mono-num mt-0.5">
+              <p className="text-sm text-[#09090B] dark:text-white font-mono-num mt-0.5">
                 Previous Arrears <strong>{formatINR(childArrearsBreakdown.previousArrears)}</strong> + Current Month{' '}
                 <strong>{formatINR(childArrearsBreakdown.currentMonthBalance)}</strong> ={' '}
-                <strong className="text-[#4F46E5] dark:text-[#818CF8]">
+                <strong className="text-[#1D4ED8] dark:text-[#3B82F6]">
                   Total Due {formatINR(childArrearsBreakdown.totalDueWithArrears)}
                 </strong>
               </p>
@@ -136,11 +136,11 @@ export default function ParentFeesPage() {
         )}
 
         {!activeChild ? (
-          <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-8 text-center text-sm text-[#475569]">
+          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-8 text-center text-sm text-[#52525B]">
             Select a child above to view fee invoices.
           </div>
         ) : childFees.length === 0 ? (
-          <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-8 text-center text-sm text-[#475569]">
+          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-8 text-center text-sm text-[#52525B]">
             No fee invoices generated yet for {activeChild.full_name}.
           </div>
         ) : (
@@ -151,11 +151,11 @@ export default function ParentFeesPage() {
               return (
                 <div
                   key={fee.id}
-                  className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-editorial"
+                  className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-editorial"
                 >
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-lg font-semibold text-[#0F172A] dark:text-white">
+                      <h3 className="text-lg font-semibold text-[#09090B] dark:text-white">
                         {formatBillingMonthLabel(fee.billing_month)}
                       </h3>
                       <FeeStatusBadge status={fee.status} paymentMode={fee.payment_mode} />
@@ -163,10 +163,10 @@ export default function ParentFeesPage() {
                         <PaymentModeBadge mode={fee.payment_mode} utrLast4={fee.utr_last4} />
                       )}
                     </div>
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#475569] dark:text-slate-400">
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#52525B] dark:text-zinc-400">
                       <span className="font-mono-num">
                         Total Due:{' '}
-                        <strong className="text-[#0F172A] dark:text-slate-200">
+                        <strong className="text-[#09090B] dark:text-zinc-200">
                           {formatINR(fee.amount_due)}
                         </strong>
                       </span>
@@ -193,7 +193,7 @@ export default function ParentFeesPage() {
                         <button
                           type="button"
                           onClick={() => openPayModal(fee)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-gradient hover:opacity-95 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm shadow-indigo-500/20 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
                         >
                           Pay / Report Fee
                         </button>
@@ -211,7 +211,7 @@ export default function ParentFeesPage() {
                           });
                           toast.success(`Downloaded ${f}`);
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#C7D2FE] dark:border-indigo-800 bg-[#EEF2FF] dark:bg-indigo-950/60 px-3.5 py-2 text-xs font-semibold text-[#4F46E5] dark:text-indigo-300 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-3.5 py-2 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300 cursor-pointer"
                       >
                         <FileDown className="h-4 w-4" />
                         PDF Receipt
@@ -250,7 +250,7 @@ export default function ParentFeesPage() {
                   <motion.span
                     layoutId="parentPayTabPill"
                     transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                    className="absolute inset-0 rounded-lg bg-brand-gradient"
+                    className="absolute inset-0 rounded-lg bg-[#1D4ED8] dark:bg-[#3B82F6]"
                   />
                 )}
                 <Smartphone className="h-4 w-4 relative z-10" />
@@ -261,7 +261,7 @@ export default function ParentFeesPage() {
                 type="button"
                 onClick={() => setPayTab('cash')}
                 className={`relative inline-flex items-center justify-center gap-2 rounded-lg py-2.5 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-                  payTab === 'cash' ? 'text-white' : 'text-[#475569] dark:text-slate-300'
+                  payTab === 'cash' ? 'text-white' : 'text-[#52525B] dark:text-zinc-300'
                 }`}
               >
                 {payTab === 'cash' && (
@@ -288,9 +288,9 @@ export default function ParentFeesPage() {
                   radius={20}
                   glare={theme === 'dark' ? 0.25 : 0.18}
                   backContent={
-                    <div className="h-full w-full bg-[#1E1B4B] text-white p-5 flex flex-col justify-between">
+                    <div className="h-full w-full bg-[#121215] border border-zinc-800 text-white p-5 flex flex-col justify-between">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-300">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-sky-300">
                           UPI &amp; Cash Instructions
                         </span>
                         <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-medium">
@@ -298,7 +298,7 @@ export default function ParentFeesPage() {
                         </span>
                       </div>
 
-                      <div className="space-y-2 text-xs text-indigo-100">
+                      <div className="space-y-2 text-xs text-sky-100">
                         <p>
                           <strong>Direct Bank UPI:</strong> Zero surcharge. Copy the UPI ID below and pay{' '}
                           <span className="font-mono-num font-bold text-white">
@@ -316,22 +316,22 @@ export default function ParentFeesPage() {
                                 navigator.clipboard?.writeText(activeTuition.upi_id);
                                 toast.success('UPI ID copied!');
                               }}
-                              className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#4F46E5] cursor-pointer"
+                              className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1D4ED8] cursor-pointer"
                             >
                               Copy ID
                             </button>
                           </div>
                         )}
-                        <p className="text-indigo-200/90">
+                        <p className="text-sky-200/90">
                           <strong>Prefer Cash?</strong> Switch to the &ldquo;Paid in Cash&rdquo; tab after handing cash at class.
                         </p>
                       </div>
                     </div>
                   }
                 >
-                  <div className="h-full w-full bg-gradient-to-br from-[#0F172A] via-[#1E1B4B] to-[#312E81] text-white p-4 sm:p-5 flex flex-col justify-between">
-                    <div className="flex items-center justify-between text-[10px] text-indigo-200">
-                      <span className="font-semibold uppercase tracking-wider text-indigo-300">
+                  <div className="h-full w-full bg-[#09090B] border border-zinc-800 text-white p-4 sm:p-5 flex flex-col justify-between">
+                    <div className="flex items-center justify-between text-[10px] text-sky-200">
+                      <span className="font-semibold uppercase tracking-wider text-sky-300">
                         Scan &amp; Pay Directly (0% Fee)
                       </span>
                       <span className="rounded-full bg-white/10 px-2 py-0.5">
@@ -350,7 +350,7 @@ export default function ParentFeesPage() {
                             className="h-28 w-28 object-contain"
                           />
                         ) : (
-                          <div className="h-28 w-28 flex items-center justify-center text-xs text-slate-500 text-center">
+                          <div className="h-28 w-28 flex items-center justify-center text-xs text-zinc-500 text-center">
                             Ask tutor to set UPI ID
                           </div>
                         )}
@@ -362,7 +362,7 @@ export default function ParentFeesPage() {
                         </p>
                         {activeTuition.upi_id && (
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <code className="rounded-lg bg-white/10 px-2 py-1 text-[11px] font-mono-num text-indigo-100 truncate max-w-[165px]">
+                            <code className="rounded-lg bg-white/10 px-2 py-1 text-[11px] font-mono-num text-sky-100 truncate max-w-[165px]">
                               {activeTuition.upi_id}
                             </code>
                             <button
@@ -372,7 +372,7 @@ export default function ParentFeesPage() {
                                 navigator.clipboard?.writeText(activeTuition.upi_id);
                                 toast.success('UPI ID copied!');
                               }}
-                              className="inline-flex items-center gap-1 rounded-lg bg-white text-[#0F172A] px-2 py-1 text-[10px] font-semibold cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg bg-white text-[#09090B] px-2 py-1 text-[10px] font-semibold cursor-pointer"
                             >
                               <Copy className="h-3 w-3" /> Copy
                             </button>
@@ -382,7 +382,7 @@ export default function ParentFeesPage() {
                           <a
                             href={upiDeepLink}
                             onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white px-3 py-1.5 text-[11px] font-semibold shadow-sm"
+                            className="inline-flex items-center gap-1 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white px-3 py-1.5 text-[11px] font-semibold shadow-sm"
                           >
                             <ExternalLink className="h-3 w-3" />
                             GPay / PhonePe
@@ -404,13 +404,13 @@ export default function ParentFeesPage() {
                       value={utrLast4}
                       onChange={(e) => setUtrLast4(e.target.value)}
                       placeholder="e.g., 4419"
-                      className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 px-3 py-2 text-sm font-mono-num outline-none"
+                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold mb-1">Screenshot (Optional)</label>
-                    <label className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 px-3 py-2 text-xs font-semibold cursor-pointer">
-                      <Upload className="h-4 w-4 text-[#4F46E5]" />
+                    <label className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold cursor-pointer">
+                      <Upload className="h-4 w-4 text-[#1D4ED8]" />
                       <span>{proofUrl ? 'Screenshot Ready ✓' : 'Attach Proof'}</span>
                       <input type="file" accept="image/*" onChange={handleProofUpload} className="hidden" />
                     </label>
@@ -424,7 +424,7 @@ export default function ParentFeesPage() {
                     value={paymentNote}
                     onChange={(e) => setPaymentNote(e.target.value)}
                     placeholder="e.g., Paid from father's PhonePe"
-                    className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 px-3 py-2 text-sm outline-none"
+                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
                   />
                 </div>
 
@@ -458,7 +458,7 @@ export default function ParentFeesPage() {
                     value={paymentNote}
                     onChange={(e) => setPaymentNote(e.target.value)}
                     placeholder={`e.g., Gave ${formatINR(remainingForModal)} cash to Ma'am today`}
-                    className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none"
+                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none"
                   />
                 </div>
 

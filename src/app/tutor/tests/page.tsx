@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
@@ -140,7 +140,7 @@ export default function TutorTestsPage() {
                 setTestSubject(subjects[0] ?? 'Mathematics');
                 setTestModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] dark:bg-[#6366F1] px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
             >
               <Plus className="h-4 w-4" /> New Test
             </button>
@@ -159,7 +159,7 @@ export default function TutorTestsPage() {
         </div>
 
         {/* Spring Mode Switcher */}
-        <div className="inline-flex rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] p-1">
+        <div className="inline-flex rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-1">
           {(
             [
               { id: 'tests', label: `Tests & Marks Entry (${tests.length})` },
@@ -180,7 +180,7 @@ export default function TutorTestsPage() {
                   <motion.span
                     layoutId="testsTabPill"
                     transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                    className="absolute inset-0 rounded-lg bg-[#4F46E5] dark:bg-[#6366F1]"
+                    className="absolute inset-0 rounded-lg bg-[#1D4ED8] dark:bg-[#3B82F6]"
                   />
                 )}
                 <span className="relative z-10">{t.label}</span>
@@ -191,8 +191,8 @@ export default function TutorTestsPage() {
 
         {activeTab === 'tests' ? (
           tests.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] p-10 text-center space-y-2">
-              <Award className="h-9 w-9 text-[#4F46E5] mx-auto" />
+            <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-2">
+              <Award className="h-9 w-9 text-[#1D4ED8] mx-auto" />
               <p className="font-bold">No Tests Created Yet</p>
               <p className="text-xs text-[#52525B] dark:text-zinc-400">
                 Create a test to rapidly log marks &amp; export PDF report cards.
@@ -208,12 +208,12 @@ export default function TutorTestsPage() {
                     onClick={() => setSelectedTestId(t.id)}
                     className={`w-full text-left rounded-2xl border p-4 transition-all cursor-pointer ${
                       activeTest?.id === t.id
-                        ? 'border-[#4F46E5] dark:border-[#6366F1] bg-[#F0F9FF]/70 dark:bg-sky-950/30 shadow-editorial'
-                        : 'border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] hover:border-zinc-300'
+                        ? 'border-[#1D4ED8] dark:border-[#3B82F6] bg-[#F0F9FF]/70 dark:bg-sky-950/30 shadow-editorial'
+                        : 'border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] hover:border-zinc-300'
                     }`}
                   >
                     <div className="flex items-center justify-between text-xs text-[#52525B] dark:text-zinc-400">
-                      <span className="font-semibold text-[#4F46E5] dark:text-[#6366F1]">{t.level}</span>
+                      <span className="font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">{t.level}</span>
                       <span className="font-mono-num">{t.test_date}</span>
                     </div>
                     <h3 className="text-sm font-semibold text-[#09090B] dark:text-white mt-1">
@@ -226,7 +226,7 @@ export default function TutorTestsPage() {
                 ))}
               </div>
 
-              <div className="lg:col-span-8 rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-5 shadow-editorial space-y-4">
+              <div className="lg:col-span-8 rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-4">
                 {activeTest && activeTuition && (
                   <>
                     <div className="border-b border-zinc-100 dark:border-white/[0.06] pb-3">
@@ -261,7 +261,7 @@ export default function TutorTestsPage() {
                           return (
                             <div
                               key={stu.id}
-                              className="rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] p-3 space-y-2.5"
+                              className="rounded-xl border border-[#E4E4E7] dark:border-white/[0.08] p-3 space-y-2.5"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div>
@@ -326,7 +326,7 @@ export default function TutorTestsPage() {
                                     setDraftMarks((prev) => ({ ...prev, [stu.id]: e.target.value }))
                                   }
                                   placeholder={`/${activeTest.max_marks}`}
-                                  className="w-24 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-1.5 text-sm font-mono-num font-bold outline-none"
+                                  className="w-24 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-sm font-mono-num font-bold outline-none"
                                 />
                                 <input
                                   type="text"
@@ -338,7 +338,7 @@ export default function TutorTestsPage() {
                                     }))
                                   }
                                   placeholder="Tutor remarks..."
-                                  className="flex-1 min-w-[140px] rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-1.5 text-xs outline-none"
+                                  className="flex-1 min-w-[140px] rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs outline-none"
                                 />
                                 <button
                                   type="button"
@@ -361,7 +361,7 @@ export default function TutorTestsPage() {
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {quizzes.length === 0 ? (
-              <div className="md:col-span-2 rounded-2xl border border-dashed border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] p-10 text-center">
+              <div className="md:col-span-2 rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center">
                 <p className="font-bold">No Exit Quizzes Yet</p>
                 <p className="text-xs text-[#52525B] mt-1">
                   Create 3-question exit drills so students earn stars and you spot weak concepts.
@@ -380,7 +380,7 @@ export default function TutorTestsPage() {
                 return (
                   <div
                     key={qz.id}
-                    className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-5 space-y-3 shadow-editorial"
+                    className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-3 shadow-editorial"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -429,7 +429,7 @@ export default function TutorTestsPage() {
               value={testTitle}
               onChange={(e) => setTestTitle(e.target.value)}
               placeholder="e.g., Unit Test #3 — Trigonometry"
-              className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none"
+              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -438,7 +438,7 @@ export default function TutorTestsPage() {
               <select
                 value={testLevel}
                 onChange={(e) => setTestLevel(e.target.value)}
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
               >
                 {levels.map((l) => (
                   <option key={l} value={l}>
@@ -452,7 +452,7 @@ export default function TutorTestsPage() {
               <select
                 value={testSubject}
                 onChange={(e) => setTestSubject(e.target.value)}
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
               >
                 {Array.from(new Set([...subjects, 'General'])).map((s) => (
                   <option key={s} value={s}>
@@ -470,7 +470,7 @@ export default function TutorTestsPage() {
                 min={1}
                 value={testMaxMarks}
                 onChange={(e) => setTestMaxMarks(e.target.value)}
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
               />
             </div>
             <div>
@@ -479,13 +479,13 @@ export default function TutorTestsPage() {
                 type="date"
                 value={testDate}
                 onChange={(e) => setTestDate(e.target.value)}
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
               />
             </div>
           </div>
           <button
             type="submit"
-            className="w-full rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] py-2.5 text-sm font-semibold text-white cursor-pointer"
+            className="w-full rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-2.5 text-sm font-semibold text-white cursor-pointer"
           >
             Create Test
           </button>
@@ -509,7 +509,7 @@ export default function TutorTestsPage() {
               value={quizTitle}
               onChange={(e) => setQuizTitle(e.target.value)}
               placeholder="e.g., Chapter 4 Quick Exit Check"
-              className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3.5 py-2 text-sm outline-none"
+              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-sm outline-none"
             />
           </div>
 
@@ -519,7 +519,7 @@ export default function TutorTestsPage() {
               <select
                 value={quizLevel}
                 onChange={(e) => setQuizLevel(e.target.value)}
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
               >
                 {levels.map((l) => (
                   <option key={l} value={l}>
@@ -533,7 +533,7 @@ export default function TutorTestsPage() {
               <select
                 value={quizSubject}
                 onChange={(e) => setQuizSubject(e.target.value)}
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
               >
                 {Array.from(new Set([...subjects, 'General'])).map((s) => (
                   <option key={s} value={s}>
@@ -548,10 +548,10 @@ export default function TutorTestsPage() {
             {questions.map((q, qIdx) => (
               <div
                 key={qIdx}
-                className="rounded-2xl border border-[#E2E8F0] dark:border-white/10 p-3.5 space-y-2.5"
+                className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 p-3.5 space-y-2.5"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#4F46E5]">Question {qIdx + 1}</span>
+                  <span className="text-xs font-semibold text-[#1D4ED8]">Question {qIdx + 1}</span>
                   {questions.length > 1 && (
                     <button
                       type="button"
@@ -572,7 +572,7 @@ export default function TutorTestsPage() {
                     setQuestions(copy);
                   }}
                   placeholder="Enter question..."
-                  className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-xs outline-none"
+                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs outline-none"
                 />
                 <div className="grid grid-cols-2 gap-2">
                   {q.options.map((opt, optIdx) => (
@@ -599,7 +599,7 @@ export default function TutorTestsPage() {
                           setQuestions(copy);
                         }}
                         placeholder={`Option ${optIdx + 1}`}
-                        className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-2.5 py-1.5 text-xs outline-none"
+                        className="w-full rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-1.5 text-xs outline-none"
                       />
                     </div>
                   ))}
@@ -613,7 +613,7 @@ export default function TutorTestsPage() {
                     setQuestions(copy);
                   }}
                   placeholder="Short explanation shown after answer..."
-                  className="w-full rounded-lg border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-2.5 py-1.5 text-xs outline-none"
+                  className="w-full rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-1.5 text-xs outline-none"
                 />
               </div>
             ))}
@@ -627,14 +627,14 @@ export default function TutorTestsPage() {
                 { question: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' },
               ])
             }
-            className="text-xs font-semibold text-[#4F46E5] hover:underline cursor-pointer"
+            className="text-xs font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
           >
             + Add Another Question
           </button>
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-[#09090B] hover:bg-zinc-800 dark:bg-[#6366F1] py-2.5 text-sm font-semibold text-white cursor-pointer"
+            className="w-full rounded-xl bg-[#09090B] hover:bg-zinc-800 dark:bg-[#3B82F6] py-2.5 text-sm font-semibold text-white cursor-pointer"
           >
             Publish Exit Quiz
           </button>

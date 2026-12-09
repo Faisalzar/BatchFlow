@@ -170,17 +170,17 @@ export default function TutorAttendancePage() {
       <div className="space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#0F172A] dark:text-white">
+            <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
               Flexible Session Attendance
             </h1>
-            <p className="text-xs sm:text-sm text-[#475569] dark:text-slate-400">
+            <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
               Handles mixed-level drop-ins and double sessions (Morning + Evening) on the same day cleanly.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex items-center gap-2 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] px-3 py-2">
-              <Calendar className="h-4 w-4 text-[#4F46E5] dark:text-[#818CF8]" />
+            <div className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2">
+              <Calendar className="h-4 w-4 text-[#1D4ED8] dark:text-[#3B82F6]" />
               <input
                 type="date"
                 value={selectedDate}
@@ -205,9 +205,9 @@ export default function TutorAttendancePage() {
         </div>
 
         {/* Shared-Element Spring Session Toggle + Summary */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-3.5 shadow-editorial">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-3.5 shadow-editorial">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-semibold text-[#475569] dark:text-slate-400 mr-1.5">
+            <span className="text-xs font-semibold text-[#52525B] dark:text-zinc-400 mr-1.5">
               Active Session:
             </span>
             {sessions.map((slot) => {
@@ -220,14 +220,14 @@ export default function TutorAttendancePage() {
                   className={`relative rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                     isSelected
                       ? 'text-white'
-                      : 'text-[#475569] dark:text-slate-300 hover:bg-[#EEF2FF]/60 dark:hover:bg-slate-800'
+                      : 'text-[#52525B] dark:text-zinc-300 hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800'
                   }`}
                 >
                   {isSelected && (
                     <motion.span
                       layoutId="attendanceSessionPill"
                       transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                      className="absolute inset-0 rounded-xl bg-brand-gradient"
+                      className="absolute inset-0 rounded-xl bg-[#1D4ED8] dark:bg-[#3B82F6]"
                     />
                   )}
                   <span className="relative z-10">{slot}</span>
@@ -245,8 +245,8 @@ export default function TutorAttendancePage() {
 
         {/* Search & Dynamic Level Filter Pills */}
         <div className="space-y-3">
-          <div className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] px-3.5 py-2.5 md:max-w-sm">
-            <Search className="h-4 w-4 text-slate-400" />
+          <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3.5 py-2.5 md:max-w-sm">
+            <Search className="h-4 w-4 text-zinc-400" />
             <input
               type="text"
               value={searchQuery}
@@ -264,8 +264,8 @@ export default function TutorAttendancePage() {
                 onClick={() => setLevelFilter(lvl)}
                 className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors cursor-pointer ${
                   levelFilter === lvl
-                    ? 'border-[#4F46E5] bg-[#4F46E5] dark:bg-[#6366F1] text-white'
-                    : 'border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] text-[#475569] dark:text-slate-300 hover:bg-[#EEF2FF]/60'
+                    ? 'border-[#1D4ED8] bg-[#1D4ED8] dark:bg-[#3B82F6] text-white'
+                    : 'border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] text-[#52525B] dark:text-zinc-300 hover:bg-[#F0F9FF]/60'
                 }`}
               >
                 {lvl}
@@ -276,19 +276,19 @@ export default function TutorAttendancePage() {
 
         {/* Students List */}
         {activeStudents.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#E2E8F0] dark:border-white/10 p-10 text-center space-y-3 bg-white dark:bg-[#121216]">
-            <p className="text-sm font-semibold text-[#0F172A] dark:text-slate-200">
+          <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 p-10 text-center space-y-3 bg-white dark:bg-[#121215]">
+            <p className="text-sm font-semibold text-[#09090B] dark:text-zinc-200">
               No students enrolled yet.
             </p>
             <Link
               href="/tutor/students"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-gradient px-4 py-2 text-xs font-semibold text-white"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] dark:bg-[#3B82F6] px-4 py-2 text-xs font-semibold text-white"
             >
               <UserPlus className="h-4 w-4" /> Add Your First Student
             </Link>
           </div>
         ) : sortedAndFiltered.length === 0 ? (
-          <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] p-8 text-center text-sm text-[#475569]">
+          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-8 text-center text-sm text-[#52525B]">
             No students match this filter.
           </div>
         ) : (
@@ -300,7 +300,7 @@ export default function TutorAttendancePage() {
             showGradients={false}
             selectOnHover={false}
             enableArrowNavigation={false}
-            accentColor="#4F46E5"
+            accentColor="#1D4ED8"
             gap={12}
             itemClassName="!p-0 !bg-transparent !shadow-none !cursor-default"
             items={sortedAndFiltered.map((s) => ({ id: s.id, title: s.full_name }))}
@@ -313,17 +313,17 @@ export default function TutorAttendancePage() {
                 stu.usual_slot.toLowerCase() === 'both';
 
               return (
-                <div className="w-full rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-editorial">
+                <div className="w-full rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-editorial">
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-base font-semibold text-[#0F172A] dark:text-white">
+                      <span className="text-base font-semibold text-[#09090B] dark:text-white">
                         {stu.full_name}
                       </span>
-                      <span className="rounded-lg bg-[#EEF2FF] dark:bg-indigo-950/60 border border-[#C7D2FE] dark:border-indigo-800/60 px-2 py-0.5 text-[11px] font-semibold text-[#4F46E5] dark:text-indigo-300">
+                      <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800/60 px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8] dark:text-sky-300">
                         {stu.level}
                       </span>
                       {!isRegular && (
-                        <span className="rounded-lg bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-[#475569] dark:text-slate-300">
+                        <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-[#52525B] dark:text-zinc-300">
                           Drop-In ({stu.usual_slot})
                         </span>
                       )}
@@ -345,8 +345,8 @@ export default function TutorAttendancePage() {
                             key={slot}
                             className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium border ${
                               slot === effectiveSession
-                                ? 'border-[#C7D2FE] dark:border-indigo-700 bg-[#EEF2FF] dark:bg-indigo-950/40 text-[#4F46E5] dark:text-indigo-200'
-                                : 'border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 text-[#475569] dark:text-slate-400'
+                                ? 'border-[#BAE6FD] dark:border-sky-700 bg-[#F0F9FF] dark:bg-sky-950/40 text-[#1D4ED8] dark:text-sky-200'
+                                : 'border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 text-[#52525B] dark:text-zinc-400'
                             }`}
                           >
                             {slot} {badgeEmoji}
@@ -365,7 +365,7 @@ export default function TutorAttendancePage() {
                         className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                           currentStatus === 'present'
                             ? 'bg-[#059669] text-white shadow-sm'
-                            : 'border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 text-[#0F172A] dark:text-slate-200 hover:bg-[#ECFDF5] hover:text-[#059669]'
+                            : 'border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 text-[#09090B] dark:text-zinc-200 hover:bg-[#ECFDF5] hover:text-[#059669]'
                         }`}
                       >
                         <AnimatedCheckIcon active={currentStatus === 'present'} />
@@ -380,7 +380,7 @@ export default function TutorAttendancePage() {
                       className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                         currentStatus === 'late'
                           ? 'bg-[#D97706] text-white shadow-sm'
-                          : 'border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 text-[#0F172A] dark:text-slate-200 hover:bg-[#FFFBEB] hover:text-[#B45309]'
+                          : 'border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 text-[#09090B] dark:text-zinc-200 hover:bg-[#FFFBEB] hover:text-[#B45309]'
                       }`}
                     >
                       <Clock className="h-3.5 w-3.5" />
@@ -394,7 +394,7 @@ export default function TutorAttendancePage() {
                       className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                         currentStatus === 'absent'
                           ? 'bg-[#BE123C] text-white shadow-sm'
-                          : 'border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 text-[#0F172A] dark:text-slate-200 hover:bg-[#FFF1F2] hover:text-[#BE123C]'
+                          : 'border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 text-[#09090B] dark:text-zinc-200 hover:bg-[#FFF1F2] hover:text-[#BE123C]'
                       }`}
                     >
                       <X className="h-3.5 w-3.5" />

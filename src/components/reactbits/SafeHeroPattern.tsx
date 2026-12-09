@@ -34,7 +34,7 @@ export function SafeHeroPattern({ className = '' }: SafeHeroPatternProps) {
     return (
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-0 bg-[radial-gradient(#C7D2FE_1.2px,transparent_1.2px)] dark:bg-[radial-gradient(rgba(99,102,241,0.22)_1.2px,transparent_1.2px)] [background-size:22px_22px] opacity-65 [mask-image:radial-gradient(ellipse_at_center,black_45%,transparent_85%)] ${className}`}
+        className={`pointer-events-none absolute inset-0 bg-[radial-gradient(#D4D4D8_1.2px,transparent_1.2px)] dark:bg-[radial-gradient(rgba(59,130,246,0.18)_1.2px,transparent_1.2px)] [background-size:22px_22px] opacity-65 [mask-image:radial-gradient(ellipse_at_center,black_45%,transparent_85%)] ${className}`}
       />
     );
   }
@@ -48,9 +48,9 @@ export function SafeHeroPattern({ className = '' }: SafeHeroPatternProps) {
         pattern="dot"
         wave="silk"
         fade="center"
-        color="#6366F1"
-        backgroundColor="rgba(248, 249, 252, 0)"
-        opacity={0.28}
+        color="#1D4ED8"
+        backgroundColor="rgba(249, 249, 251, 0)"
+        opacity={0.2}
         spacing={14}
         markSize={0.9}
         speed={0.32}

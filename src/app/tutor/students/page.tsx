@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useMemo, useState } from 'react';
 import {
@@ -236,7 +236,7 @@ export default function TutorStudentsPage() {
           <button
             type="button"
             onClick={openAddModal}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] dark:bg-[#6366F1] px-4 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] px-4 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer"
           >
             <UserPlus className="h-4 w-4" />
             Add Student
@@ -244,9 +244,9 @@ export default function TutorStudentsPage() {
         </div>
 
         {/* Filters */}
-        <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-4 space-y-3 shadow-editorial">
+        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 space-y-3 shadow-editorial">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 lg:col-span-2">
+            <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 lg:col-span-2">
               <Search className="h-4 w-4 text-zinc-400" />
               <input
                 type="text"
@@ -260,7 +260,7 @@ export default function TutorStudentsPage() {
             <select
               value={levelFilter}
               onChange={(e) => setLevelFilter(e.target.value)}
-              className="rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-xs sm:text-sm outline-none"
+              className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs sm:text-sm outline-none"
             >
               <option value="All">All Levels ({levels.length})</option>
               {levels.map((lvl) => (
@@ -273,7 +273,7 @@ export default function TutorStudentsPage() {
             <select
               value={slotFilter}
               onChange={(e) => setSlotFilter(e.target.value)}
-              className="rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-xs sm:text-sm outline-none"
+              className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs sm:text-sm outline-none"
             >
               <option value="All">All Sessions</option>
               {[...sessions, 'Both'].map((sl) => (
@@ -286,7 +286,7 @@ export default function TutorStudentsPage() {
             <select
               value={payPrefFilter}
               onChange={(e) => setPayPrefFilter(e.target.value as 'all' | PaymentPref)}
-              className="rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-xs sm:text-sm outline-none"
+              className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs sm:text-sm outline-none"
             >
               <option value="all">All Payment Modes</option>
               <option value="upi">Prefers UPI</option>
@@ -304,7 +304,7 @@ export default function TutorStudentsPage() {
                 onClick={() => setPortalFilter(pf)}
                 className={`rounded-lg px-2.5 py-1 font-semibold capitalize cursor-pointer ${
                   portalFilter === pf
-                    ? 'bg-[#4F46E5] dark:bg-[#6366F1] text-white'
+                    ? 'bg-[#1D4ED8] dark:bg-[#3B82F6] text-white'
                     : 'bg-zinc-100 dark:bg-zinc-800 text-[#52525B] dark:text-zinc-300'
                 }`}
               >
@@ -315,8 +315,8 @@ export default function TutorStudentsPage() {
         </div>
 
         {students.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] p-12 text-center space-y-3">
-            <GraduationCap className="h-10 w-10 text-[#4F46E5] mx-auto" />
+          <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-12 text-center space-y-3">
+            <GraduationCap className="h-10 w-10 text-[#1D4ED8] mx-auto" />
             <h2 className="text-lg font-bold text-[#09090B] dark:text-white">
               No Students Enrolled Yet
             </h2>
@@ -326,7 +326,7 @@ export default function TutorStudentsPage() {
             <button
               type="button"
               onClick={openAddModal}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#4F46E5] px-5 py-2.5 text-sm font-semibold text-white cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white cursor-pointer"
             >
               <UserPlus className="h-4 w-4" /> Add First Student
             </button>
@@ -334,9 +334,9 @@ export default function TutorStudentsPage() {
         ) : (
           <>
             {/* Desktop Table */}
-            <div className="hidden md:block rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] overflow-hidden shadow-editorial">
+            <div className="hidden md:block rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] overflow-hidden shadow-editorial">
               <table className="w-full text-left text-sm">
-                <thead className="bg-[#F8F9FC] dark:bg-zinc-900/70 text-xs uppercase text-[#52525B] dark:text-zinc-400 border-b border-[#E2E8F0] dark:border-white/[0.06]">
+                <thead className="bg-[#F9F9FB] dark:bg-zinc-900/70 text-xs uppercase text-[#52525B] dark:text-zinc-400 border-b border-[#E4E4E7] dark:border-white/[0.06]">
                   <tr>
                     <th className="px-4 py-3 font-semibold">Student</th>
                     <th className="px-4 py-3 font-semibold">Level / Course</th>
@@ -357,7 +357,7 @@ export default function TutorStudentsPage() {
                           setDrawerStudent(stu);
                           setDrawerTab('overview');
                         }}
-                        className="hover:bg-[#F8F9FC] dark:hover:bg-zinc-900/50 cursor-pointer transition-colors"
+                        className="hover:bg-[#F9F9FB] dark:hover:bg-zinc-900/50 cursor-pointer transition-colors"
                       >
                         <td className="px-4 py-3">
                           <div className="font-semibold text-[#09090B] dark:text-white">{stu.full_name}</div>
@@ -407,7 +407,7 @@ export default function TutorStudentsPage() {
                               e.stopPropagation();
                               openEditModal(stu);
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] dark:border-white/10 px-2.5 py-1.5 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1.5 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
                           >
                             <Edit2 className="h-3 w-3" /> Edit
                           </button>
@@ -430,7 +430,7 @@ export default function TutorStudentsPage() {
                       setDrawerStudent(stu);
                       setDrawerTab('overview');
                     }}
-                    className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-4 space-y-2.5 shadow-editorial cursor-pointer"
+                    className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 space-y-2.5 shadow-editorial cursor-pointer"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -456,7 +456,7 @@ export default function TutorStudentsPage() {
                           e.stopPropagation();
                           openEditModal(stu);
                         }}
-                        className="rounded-lg border border-[#E2E8F0] dark:border-white/10 px-2.5 py-1 text-xs font-semibold"
+                        className="rounded-lg border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1 text-xs font-semibold"
                       >
                         Edit
                       </button>
@@ -487,7 +487,7 @@ export default function TutorStudentsPage() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="e.g., Aarav Deshmukh"
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
               />
             </div>
 
@@ -497,7 +497,7 @@ export default function TutorStudentsPage() {
                 <button
                   type="button"
                   onClick={() => setShowInlineLevel(!showInlineLevel)}
-                  className="text-[11px] font-semibold text-[#4F46E5] dark:text-[#6366F1] hover:underline cursor-pointer"
+                  className="text-[11px] font-semibold text-[#1D4ED8] dark:text-[#3B82F6] hover:underline cursor-pointer"
                 >
                   + Add New Level
                 </button>
@@ -505,7 +505,7 @@ export default function TutorStudentsPage() {
               <select
                 value={level}
                 onChange={(e) => setLevel(e.target.value)}
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
               >
                 {Array.from(new Set([...levels, level].filter(Boolean))).map((lvl) => (
                   <option key={lvl} value={lvl}>
@@ -523,12 +523,12 @@ export default function TutorStudentsPage() {
                 value={inlineNewLevel}
                 onChange={(e) => setInlineNewLevel(e.target.value)}
                 placeholder="Enter new level e.g. 11th Arts or Spoken English"
-                className="flex-1 rounded-lg border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] px-3 py-1.5 text-xs outline-none"
+                className="flex-1 rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-1.5 text-xs outline-none"
               />
               <button
                 type="button"
                 onClick={handleAddInlineLevel}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#4F46E5] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" /> Save Level
               </button>
@@ -543,7 +543,7 @@ export default function TutorStudentsPage() {
                 value={streamOrBoard}
                 onChange={(e) => setStreamOrBoard(e.target.value)}
                 placeholder="CBSE / SSC / Science"
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
               />
             </div>
             <div>
@@ -551,7 +551,7 @@ export default function TutorStudentsPage() {
               <select
                 value={usualSlot}
                 onChange={(e) => setUsualSlot(e.target.value)}
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
               >
                 {[...sessions, 'Both'].map((s) => (
                   <option key={s} value={s}>
@@ -565,7 +565,7 @@ export default function TutorStudentsPage() {
               <select
                 value={preferredPayMode}
                 onChange={(e) => setPreferredPayMode(e.target.value as PaymentPref)}
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
               >
                 <option value="any">UPI or Cash</option>
                 <option value="upi">UPI</option>
@@ -583,7 +583,7 @@ export default function TutorStudentsPage() {
                 min={0}
                 value={monthlyFee}
                 onChange={(e) => setMonthlyFee(e.target.value)}
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
               />
             </div>
             <div>
@@ -593,7 +593,7 @@ export default function TutorStudentsPage() {
                 min={0}
                 value={siblingDiscount}
                 onChange={(e) => setSiblingDiscount(e.target.value)}
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
               />
             </div>
           </div>
@@ -606,7 +606,7 @@ export default function TutorStudentsPage() {
                 value={parentName}
                 onChange={(e) => setParentName(e.target.value)}
                 placeholder="Parent / Guardian"
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
               />
             </div>
             <div>
@@ -616,7 +616,7 @@ export default function TutorStudentsPage() {
                 value={parentPhone}
                 onChange={(e) => setParentPhone(e.target.value)}
                 placeholder="10-digit parent phone"
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
               />
             </div>
             <div>
@@ -626,12 +626,12 @@ export default function TutorStudentsPage() {
                 value={studentPhone}
                 onChange={(e) => setStudentPhone(e.target.value)}
                 placeholder="Optional WhatsApp"
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
               />
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 p-3.5 space-y-3">
+          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3.5 space-y-3">
             <label className="flex items-center justify-between cursor-pointer">
               <div>
                 <p className="text-sm font-semibold text-[#09090B] dark:text-white">
@@ -645,13 +645,13 @@ export default function TutorStudentsPage() {
                 type="checkbox"
                 checked={portalEnabled}
                 onChange={(e) => setPortalEnabled(e.target.checked)}
-                className="h-4 w-4 accent-[#4F46E5]"
+                className="h-4 w-4 accent-[#1D4ED8]"
               />
             </label>
 
             {portalEnabled && (
               <div className="flex items-center gap-3 pt-1">
-                <KeyRound className="h-4 w-4 text-[#4F46E5] shrink-0" />
+                <KeyRound className="h-4 w-4 text-[#1D4ED8] shrink-0" />
                 <div className="flex-1">
                   <label className="block text-[11px] font-semibold text-[#52525B]">
                     4-Digit Student PIN {editingStudent ? '(Leave blank to keep existing)' : ''}
@@ -662,7 +662,7 @@ export default function TutorStudentsPage() {
                     value={pinInput}
                     onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
                     placeholder="4-digit PIN e.g. 1234"
-                    className="mt-0.5 w-36 rounded-lg border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] px-3 py-1.5 text-sm font-mono-num tracking-widest outline-none"
+                    className="mt-0.5 w-36 rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-1.5 text-sm font-mono-num tracking-widest outline-none"
                   />
                 </div>
               </div>
@@ -673,13 +673,13 @@ export default function TutorStudentsPage() {
             <button
               type="button"
               onClick={() => setFormOpen(false)}
-              className="rounded-xl border border-[#E2E8F0] dark:border-white/10 px-4 py-2 text-sm font-semibold cursor-pointer"
+              className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-sm font-semibold cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] px-5 py-2 text-sm font-semibold text-white shadow-sm cursor-pointer"
+              className="rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-5 py-2 text-sm font-semibold text-white shadow-sm cursor-pointer"
             >
               {editingStudent ? 'Save Changes' : 'Enroll Student'}
             </button>
@@ -708,9 +708,9 @@ export default function TutorStudentsPage() {
               radius={20}
               glare={theme === 'dark' ? 0.25 : 0.18}
               backContent={
-                <div className="h-full w-full bg-[#1E1B4B] text-white p-5 flex flex-col justify-between">
+                <div className="h-full w-full bg-[#121215] border border-zinc-800 text-white p-5 flex flex-col justify-between">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-widest text-indigo-300">
+                    <span className="text-[11px] font-semibold uppercase tracking-widest text-sky-300">
                       Parent Contact &amp; Attendance Summary
                     </span>
                     <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px]">
@@ -719,18 +719,18 @@ export default function TutorStudentsPage() {
                   </div>
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     <div className="rounded-xl bg-white/10 p-3">
-                      <p className="text-indigo-200 text-[10px] uppercase">Parent / Guardian</p>
+                      <p className="text-sky-200 text-[10px] uppercase">Parent / Guardian</p>
                       <p className="font-semibold mt-0.5 truncate">
                         {drawerStudent.parent_name || 'Self-Managed'}
                       </p>
-                      <p className="font-mono-num text-indigo-100 mt-0.5">
+                      <p className="font-mono-num text-sky-100 mt-0.5">
                         {drawerStudent.parent_phone || drawerStudent.student_phone || '-'}
                       </p>
                     </div>
                     <div className="rounded-xl bg-white/10 p-3">
-                      <p className="text-indigo-200 text-[10px] uppercase">Attendance Summary</p>
+                      <p className="text-sky-200 text-[10px] uppercase">Attendance Summary</p>
                       <p className="font-mono-num text-lg font-bold mt-0.5">{drawerStats.attPct}%</p>
-                      <p className="text-indigo-100 text-[11px]">
+                      <p className="text-sky-100 text-[11px]">
                         {drawerStats.stuAtt.length} recorded sessions
                       </p>
                     </div>
@@ -738,20 +738,20 @@ export default function TutorStudentsPage() {
                 </div>
               }
             >
-              <div className="h-full w-full bg-gradient-to-br from-[#0F172A] via-[#1E1B4B] to-[#312E81] text-white p-5 flex flex-col justify-between shadow-editorial">
+              <div className="h-full w-full bg-[#09090B] border border-zinc-800 text-white p-5 flex flex-col justify-between shadow-editorial">
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-widest text-indigo-300">
+                    <p className="text-[11px] font-semibold uppercase tracking-widest text-sky-300">
                       {activeTuition.name} · Digital ID Card
                     </p>
                     <h4 className="text-xl font-bold mt-1">{drawerStudent.full_name}</h4>
-                    <p className="text-xs text-indigo-200 mt-0.5">
+                    <p className="text-xs text-sky-200 mt-0.5">
                       {drawerStudent.level}
                       {drawerStudent.stream_or_board ? ` (${drawerStudent.stream_or_board})` : ''} ·{' '}
                       {drawerStudent.usual_slot} Session
                     </p>
                   </div>
-                  <span className="rounded-xl bg-[#4F46E5] px-3 py-1.5 font-mono-num text-sm font-semibold text-white">
+                  <span className="rounded-xl bg-[#1D4ED8] px-3 py-1.5 font-mono-num text-sm font-semibold text-white">
                     {drawerStudent.student_code}
                   </span>
                 </div>
@@ -768,7 +768,7 @@ export default function TutorStudentsPage() {
                       <CalendarCheck2 className="h-3.5 w-3.5 text-emerald-400" /> {drawerStats.attPct}% Att.
                     </span>
                   </div>
-                  <span className="text-[10px] text-indigo-200 bg-white/10 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] text-sky-200 bg-white/10 px-2 py-0.5 rounded-full">
                     Tap card to flip ↻
                   </span>
                 </div>
@@ -784,8 +784,8 @@ export default function TutorStudentsPage() {
                     onClick={() => setDrawerTab(t)}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize cursor-pointer ${
                       drawerTab === t
-                        ? 'bg-white dark:bg-[#121216] text-[#4F46E5] dark:text-[#818CF8] shadow-sm'
-                        : 'text-[#475569] dark:text-slate-400'
+                        ? 'bg-white dark:bg-[#121215] text-[#1D4ED8] dark:text-[#3B82F6] shadow-sm'
+                        : 'text-[#52525B] dark:text-zinc-400'
                     }`}
                   >
                     {t}
@@ -814,14 +814,14 @@ export default function TutorStudentsPage() {
             {drawerTab === 'overview' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-xl border border-[#E2E8F0] dark:border-white/10 p-3">
+                  <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3">
                     <p className="text-[#52525B] dark:text-zinc-400">Contact Details</p>
                     <p className="font-semibold mt-1">{drawerStudent.parent_name || 'Self-Managed'}</p>
                     <p className="font-mono-num text-[#52525B] dark:text-zinc-400 inline-flex items-center gap-1 mt-0.5">
                       <Phone className="h-3 w-3" /> {drawerStudent.parent_phone || drawerStudent.student_phone || '-'}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#E2E8F0] dark:border-white/10 p-3">
+                  <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3">
                     <p className="text-[#52525B] dark:text-zinc-400">Fee Profile</p>
                     <p className="font-mono-num font-bold text-sm mt-1">
                       {formatINR(computeNetMonthlyFee(drawerStudent.monthly_fee, drawerStudent.sibling_discount))}/mo
@@ -832,12 +832,12 @@ export default function TutorStudentsPage() {
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/10 p-4">
-                  <h5 className="text-xs font-semibold uppercase tracking-wider text-[#475569] mb-3 flex items-center gap-1.5">
-                    <Award className="h-4 w-4 text-[#4F46E5]" /> Test Performance (%)
+                <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 p-4">
+                  <h5 className="text-xs font-semibold uppercase tracking-wider text-[#52525B] mb-3 flex items-center gap-1.5">
+                    <Award className="h-4 w-4 text-[#1D4ED8]" /> Test Performance (%)
                   </h5>
                   {drawerStats.chartData.length === 0 ? (
-                    <p className="text-xs text-[#475569]">No graded tests recorded yet.</p>
+                    <p className="text-xs text-[#52525B]">No graded tests recorded yet.</p>
                   ) : (
                     <div className="h-44">
                       <ResponsiveContainer width="100%" height="100%">
@@ -845,7 +845,7 @@ export default function TutorStudentsPage() {
                           <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                           <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
                           <Tooltip />
-                          <Line type="monotone" dataKey="score" stroke="#4F46E5" strokeWidth={2.5} />
+                          <Line type="monotone" dataKey="score" stroke="#1D4ED8" strokeWidth={2.5} />
                         </LineChart>
                       </ResponsiveContainer>
                     </div>
@@ -862,7 +862,7 @@ export default function TutorStudentsPage() {
                   drawerStats.stuFees.map((f) => (
                     <div
                       key={f.id}
-                      className="flex items-center justify-between rounded-xl border border-[#E2E8F0] dark:border-white/10 p-3"
+                      className="flex items-center justify-between rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3"
                     >
                       <div>
                         <p className="text-sm font-semibold">{formatBillingMonthLabel(f.billing_month)}</p>
@@ -887,7 +887,7 @@ export default function TutorStudentsPage() {
                                 fee: f,
                               })
                             }
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#4F46E5] hover:underline cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
                           >
                             <FileDown className="h-3 w-3" /> Receipt PDF
                           </button>
@@ -941,11 +941,11 @@ export default function TutorStudentsPage() {
                     return (
                       <div
                         key={hw.id}
-                        className="rounded-xl border border-[#E2E8F0] dark:border-white/10 p-3 text-xs space-y-1"
+                        className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3 text-xs space-y-1"
                       >
                         <div className="flex items-center justify-between">
                           <span className="font-semibold text-sm inline-flex items-center gap-1.5">
-                            <BookOpen className="h-3.5 w-3.5 text-[#4F46E5]" /> {hw.title}
+                            <BookOpen className="h-3.5 w-3.5 text-[#1D4ED8]" /> {hw.title}
                           </span>
                           <span className="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 font-semibold capitalize">
                             {st?.status ?? 'pending'}

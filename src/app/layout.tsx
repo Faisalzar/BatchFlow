@@ -48,7 +48,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
-  themeColor: '#4F46E5',
+  themeColor: '#1D4ED8',
 };
 
 export default function RootLayout({
@@ -63,7 +63,7 @@ export default function RootLayout({
       className={`${poppins.variable} ${jetbrainsMono.variable}`}
     >
       <body
-        className={`${poppins.variable} ${jetbrainsMono.variable} font-sans antialiased min-h-screen bg-[#F8F9FC] text-[#0F172A] dark:bg-[#09090B] dark:text-slate-50`}
+        className={`${poppins.variable} ${jetbrainsMono.variable} font-sans antialiased min-h-screen bg-[#F9F9FB] text-[#09090B] dark:bg-[#09090B] dark:text-zinc-50`}
       >
         <ThemeProvider>
           <DataProvider>

@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useMemo, useState } from 'react';
 import { BookOpen, CheckCircle2, MessageCircle, Paperclip, Plus, Star, Upload } from 'lucide-react';
@@ -114,10 +114,10 @@ export default function TutorHomeworkPage() {
       <div className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#0F172A] dark:text-white">
+            <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
               Notebook &amp; Assignment Manager
             </h1>
-            <p className="text-xs sm:text-sm text-[#475569] dark:text-slate-400">
+            <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
               Assign level-wide work or personalized student tasks, upload board photos, and check notebook submissions.
             </p>
           </div>
@@ -128,7 +128,7 @@ export default function TutorHomeworkPage() {
               setSubject(subjects[0] ?? 'Mathematics');
               setDrawerOpen(true);
             }}
-            className="inline-flex items-center gap-2 rounded-xl bg-brand-gradient hover:opacity-95 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-500/20 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             Assign Homework / Notes
@@ -136,10 +136,10 @@ export default function TutorHomeworkPage() {
         </div>
 
         {homework.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] p-10 text-center space-y-3">
-            <BookOpen className="h-9 w-9 text-[#4F46E5] mx-auto" />
+          <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-3">
+            <BookOpen className="h-9 w-9 text-[#1D4ED8] mx-auto" />
             <p className="text-lg font-bold">No Homework Assigned Yet</p>
-            <p className="text-xs text-[#475569] dark:text-slate-400">
+            <p className="text-xs text-[#52525B] dark:text-zinc-400">
               Tap &ldquo;Assign Homework / Notes&rdquo; to post daily notebook practice or worksheets.
             </p>
           </div>
@@ -152,7 +152,7 @@ export default function TutorHomeworkPage() {
             showGradients={false}
             selectOnHover={false}
             enableArrowNavigation={false}
-            accentColor="#4F46E5"
+            accentColor="#1D4ED8"
             gap={12}
             itemClassName="!p-0 !bg-transparent !shadow-none !cursor-default"
             items={homework.map((h) => ({ id: h.id, title: h.title }))}
@@ -168,7 +168,7 @@ export default function TutorHomeworkPage() {
               }).length;
 
               return (
-                <div className="w-full rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-5 shadow-editorial space-y-3">
+                <div className="w-full rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -193,7 +193,7 @@ export default function TutorHomeworkPage() {
                           <img
                             src={hw.attachment_url}
                             alt="Homework attachment"
-                            className="h-28 rounded-xl border border-[#E2E8F0] dark:border-white/10 object-cover"
+                            className="h-28 rounded-xl border border-[#E4E4E7] dark:border-white/10 object-cover"
                           />
                         </div>
                       )}
@@ -203,7 +203,7 @@ export default function TutorHomeworkPage() {
                       <button
                         type="button"
                         onClick={() => setInspectHw(hw)}
-                        className="rounded-xl border border-[#E2E8F0] dark:border-white/10 px-3.5 py-2 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+                        className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3.5 py-2 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
                       >
                         Submissions ({submittedCount}/{targets.length})
                       </button>
@@ -241,7 +241,7 @@ export default function TutorHomeworkPage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder='e.g., "Maths Ex 3.2 Q1–Q4 in notebook"'
-              className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none"
+              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none"
             />
           </div>
 
@@ -251,7 +251,7 @@ export default function TutorHomeworkPage() {
               <select
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
               >
                 {Array.from(new Set([...subjects, 'General'])).map((s) => (
                   <option key={s} value={s}>
@@ -266,7 +266,7 @@ export default function TutorHomeworkPage() {
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
               />
             </div>
           </div>
@@ -279,8 +279,8 @@ export default function TutorHomeworkPage() {
                 onClick={() => setTargetType('level')}
                 className={`rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer ${
                   targetType === 'level'
-                    ? 'border-[#4F46E5] bg-[#4F46E5] text-white'
-                    : 'border-[#E2E8F0] dark:border-white/10'
+                    ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
+                    : 'border-[#E4E4E7] dark:border-white/10'
                 }`}
               >
                 By Level / Course
@@ -290,8 +290,8 @@ export default function TutorHomeworkPage() {
                 onClick={() => setTargetType('specific_students')}
                 className={`rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer ${
                   targetType === 'specific_students'
-                    ? 'border-[#4F46E5] bg-[#4F46E5] text-white'
-                    : 'border-[#E2E8F0] dark:border-white/10'
+                    ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
+                    : 'border-[#E4E4E7] dark:border-white/10'
                 }`}
               >
                 Specific Students
@@ -305,7 +305,7 @@ export default function TutorHomeworkPage() {
               <select
                 value={targetLevel}
                 onChange={(e) => setTargetLevel(e.target.value)}
-                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2.5 text-sm outline-none"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2.5 text-sm outline-none"
               >
                 {levels.map((lvl) => (
                   <option key={lvl} value={lvl}>
@@ -319,7 +319,7 @@ export default function TutorHomeworkPage() {
               <label className="block text-xs font-semibold mb-1.5">
                 Select Students ({targetStudentIds.length} selected)
               </label>
-              <div className="max-h-44 overflow-y-auto space-y-1.5 rounded-xl border border-[#E2E8F0] dark:border-white/10 p-2.5">
+              <div className="max-h-44 overflow-y-auto space-y-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 p-2.5">
                 {activeStudents.map((stu) => {
                   const checked = targetStudentIds.includes(stu.id);
                   return (
@@ -338,7 +338,7 @@ export default function TutorHomeworkPage() {
                             checked ? prev.filter((id) => id !== stu.id) : [...prev, stu.id]
                           )
                         }
-                        className="accent-[#4F46E5]"
+                        className="accent-[#1D4ED8]"
                       />
                     </label>
                   );
@@ -354,13 +354,13 @@ export default function TutorHomeworkPage() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Write instructions, page numbers, or practice tips..."
-              className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3.5 py-2 text-sm outline-none"
+              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-sm outline-none"
             />
           </div>
 
           <div>
-            <label className="inline-flex items-center gap-2 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3.5 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-100">
-              <Upload className="h-4 w-4 text-[#4F46E5]" />
+            <label className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-100">
+              <Upload className="h-4 w-4 text-[#1D4ED8]" />
               <span>{attachmentUrl ? 'Change Board / Worksheet Photo' : 'Attach Whiteboard / Worksheet Photo'}</span>
               <input type="file" accept="image/*" onChange={handleAttachment} className="hidden" />
             </label>
@@ -373,7 +373,7 @@ export default function TutorHomeworkPage() {
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] py-3 text-sm font-semibold text-white shadow cursor-pointer"
+            className="w-full rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-3 text-sm font-semibold text-white shadow cursor-pointer"
           >
             Publish Homework
           </button>
@@ -399,7 +399,7 @@ export default function TutorHomeworkPage() {
               return (
                 <div
                   key={stu.id}
-                  className="rounded-2xl border border-[#E2E8F0] dark:border-white/10 p-3.5 space-y-2.5"
+                  className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 p-3.5 space-y-2.5"
                 >
                   <div className="flex items-center justify-between">
                     <div>
@@ -423,7 +423,7 @@ export default function TutorHomeworkPage() {
                     <img
                       src={st.submission_photo_url}
                       alt={`${stu.full_name} submission`}
-                      className="h-32 rounded-xl border border-[#E2E8F0] object-cover"
+                      className="h-32 rounded-xl border border-[#E4E4E7] object-cover"
                     />
                   )}
 
@@ -435,7 +435,7 @@ export default function TutorHomeworkPage() {
                         setFeedbackDraft((prev) => ({ ...prev, [stu.id]: e.target.value }))
                       }
                       placeholder="Quick feedback e.g. Great work!"
-                      className="flex-1 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-1.5 text-xs outline-none"
+                      className="flex-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs outline-none"
                     />
                     <button
                       type="button"

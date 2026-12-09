@@ -283,7 +283,7 @@ export default function RegisterPage() {
     : '';
 
   return (
-    <DotGrid className="min-h-screen bg-[#F8F9FC] dark:bg-[#09090B] py-8 px-4 sm:px-6">
+    <DotGrid className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] py-8 px-4 sm:px-6">
       <div className="mx-auto max-w-3xl">
         <div className="flex items-center justify-between mb-6">
           <Link href="/">
@@ -293,7 +293,7 @@ export default function RegisterPage() {
             <ThemeToggle />
             <Link
               href="/login"
-              className="text-sm font-semibold text-[#475569] dark:text-slate-300 hover:text-[#4F46E5]"
+              className="text-sm font-semibold text-[#52525B] dark:text-zinc-300 hover:text-[#1D4ED8]"
             >
               Already registered? Login
             </Link>
@@ -301,7 +301,7 @@ export default function RegisterPage() {
         </div>
 
         {!supabaseEnabled && (
-          <div className="mb-5 rounded-2xl border border-[#C7D2FE] dark:border-indigo-800/70 bg-[#EEF2FF] dark:bg-indigo-950/40 px-4 py-3 text-xs sm:text-sm text-[#4F46E5] dark:text-indigo-200 flex items-center gap-2">
+          <div className="mb-5 rounded-2xl border border-[#BAE6FD] dark:border-sky-800/70 bg-[#F0F9FF] dark:bg-sky-950/40 px-4 py-3 text-xs sm:text-sm text-[#1D4ED8] dark:text-sky-200 flex items-center gap-2">
             <Sparkles className="h-4 w-4 shrink-0" />
             <span>
               <strong>Local Workspace Mode:</strong> Supabase keys are not connected yet, so your new
@@ -318,7 +318,7 @@ export default function RegisterPage() {
             orientation="horizontal"
             transition="slide"
             theme={theme === 'dark' ? 'dark' : 'light'}
-            accentColor="#4F46E5"
+            accentColor="#1D4ED8"
             width="100%"
             radius={20}
             showFooter={false}
@@ -327,17 +327,17 @@ export default function RegisterPage() {
             <Step title="Class & Account">
               <div className="space-y-4 pt-1">
                 <div>
-                  <h1 className="text-2xl font-bold text-[#0F172A] dark:text-white">
+                  <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
                     Create Your Free Tuition Workspace
                   </h1>
-                  <p className="text-sm text-[#475569] dark:text-slate-400 mt-1">
+                  <p className="text-sm text-[#52525B] dark:text-zinc-400 mt-1">
                     Set up your isolated BatchFlow workspace in under 60 seconds.
                   </p>
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
+                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
                       Your Full Name *
                     </label>
                     <input
@@ -346,11 +346,11 @@ export default function RegisterPage() {
                       value={ownerName}
                       onChange={(e) => setOwnerName(e.target.value)}
                       placeholder="e.g., Sunita Sharma"
-                      className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#4F46E5]"
+                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
+                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
                       Mobile / WhatsApp Number
                     </label>
                     <input
@@ -358,14 +358,14 @@ export default function RegisterPage() {
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="e.g., 9820012345"
-                      className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 px-3.5 py-2.5 text-sm font-mono-num outline-none focus:border-[#4F46E5]"
+                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-mono-num outline-none focus:border-[#1D4ED8]"
                     />
                   </div>
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
+                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
                       Email Address *
                     </label>
                     <input
@@ -374,11 +374,11 @@ export default function RegisterPage() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="tutor@example.com"
-                      className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#4F46E5]"
+                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
+                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
                       Password (min 6 chars) *
                     </label>
                     <input
@@ -388,13 +388,13 @@ export default function RegisterPage() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Create a secure password"
-                      className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#4F46E5]"
+                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
+                  <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
                     Tuition / Coaching Class Name *
                   </label>
                   <input
@@ -403,17 +403,17 @@ export default function RegisterPage() {
                     value={className}
                     onChange={(e) => setClassName(e.target.value)}
                     placeholder="e.g., Apex Tutorial Classes or QA Test Classes 101"
-                    className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#4F46E5]"
+                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
                   />
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
+                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
                       Public Mini-Website URL Slug
                     </label>
-                    <div className="flex items-center rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 px-3 py-2.5 text-sm">
-                      <span className="text-slate-400 text-xs mr-1 shrink-0">batchflow.in/t/</span>
+                    <div className="flex items-center rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2.5 text-sm">
+                      <span className="text-zinc-400 text-xs mr-1 shrink-0">batchflow.in/t/</span>
                       <input
                         type="text"
                         value={slug}
@@ -435,7 +435,7 @@ export default function RegisterPage() {
                     )}
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
+                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
                       Parent Invite Code
                     </label>
                     <input
@@ -443,14 +443,14 @@ export default function RegisterPage() {
                       value={inviteCode}
                       onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
                       placeholder="AUTO-GENERATED"
-                      className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 px-3.5 py-2.5 text-sm font-mono-num uppercase outline-none focus:border-[#4F46E5]"
+                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-mono-num uppercase outline-none focus:border-[#1D4ED8]"
                     />
                   </div>
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
+                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
                       Tagline (Optional)
                     </label>
                     <input
@@ -458,11 +458,11 @@ export default function RegisterPage() {
                       value={tagline}
                       onChange={(e) => setTagline(e.target.value)}
                       placeholder="e.g., Concept clarity & weekly test series"
-                      className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#4F46E5]"
+                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
+                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
                       Area / Address (Optional)
                     </label>
                     <input
@@ -470,7 +470,7 @@ export default function RegisterPage() {
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
                       placeholder="e.g., Near Station Road, Thane"
-                      className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#4F46E5]"
+                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
                     />
                   </div>
                 </div>
@@ -479,7 +479,7 @@ export default function RegisterPage() {
                   <button
                     type="button"
                     onClick={() => goToStep(2)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-brand-gradient hover:opacity-95 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-500/20 transition-all cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all cursor-pointer"
                   >
                     Next: What Do You Teach?
                     <ArrowRight className="h-4 w-4" />
@@ -491,28 +491,28 @@ export default function RegisterPage() {
             <Step title="What You Teach">
               <div className="space-y-5 pt-1">
                 <div>
-                  <h2 className="text-2xl font-bold text-[#0F172A] dark:text-white">
+                  <h2 className="text-2xl font-bold text-[#09090B] dark:text-white">
                     What Do You Teach?
                   </h2>
-                  <p className="text-sm text-[#475569] dark:text-slate-400 mt-1">
+                  <p className="text-sm text-[#52525B] dark:text-zinc-400 mt-1">
                     Click any preset to load standards/courses, or add your own custom levels anytime.
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-xs font-semibold text-[#475569] dark:text-slate-400 mb-2">
+                  <p className="text-xs font-semibold text-[#52525B] dark:text-zinc-400 mb-2">
                     1-Click Presets (Replace or Combine):
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {LEVEL_PRESETS.map((preset) => (
-                      <div key={preset.id} className="inline-flex rounded-xl border border-[#E2E8F0] dark:border-white/10 overflow-hidden">
+                      <div key={preset.id} className="inline-flex rounded-xl border border-[#E4E4E7] dark:border-white/10 overflow-hidden">
                         <button
                           type="button"
                           onClick={() => replaceWithPreset(preset.id)}
                           className={`px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                             category === preset.category && levelsOffered.some((l) => preset.levels.includes(l))
-                              ? 'bg-[#4F46E5] dark:bg-[#6366F1] text-white'
-                              : 'bg-[#F8F9FC] dark:bg-slate-900 text-[#0F172A] dark:text-slate-200 hover:bg-[#EEF2FF]/60'
+                              ? 'bg-[#1D4ED8] dark:bg-[#3B82F6] text-white'
+                              : 'bg-[#F9F9FB] dark:bg-zinc-900 text-[#09090B] dark:text-zinc-200 hover:bg-[#F0F9FF]/60'
                           }`}
                         >
                           {preset.label}
@@ -521,7 +521,7 @@ export default function RegisterPage() {
                           type="button"
                           title={`Add ${preset.label} levels`}
                           onClick={() => applyPreset(preset.id)}
-                          className="bg-white dark:bg-[#121216] px-2 py-1.5 text-xs font-bold text-[#4F46E5] dark:text-[#818CF8] border-l border-[#E2E8F0] dark:border-white/10 hover:bg-[#EEF2FF] cursor-pointer"
+                          className="bg-white dark:bg-[#121215] px-2 py-1.5 text-xs font-bold text-[#1D4ED8] dark:text-[#3B82F6] border-l border-[#E4E4E7] dark:border-white/10 hover:bg-[#F0F9FF] cursor-pointer"
                         >
                           +
                         </button>
@@ -531,14 +531,14 @@ export default function RegisterPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-2">
+                  <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-2">
                     Standards / Courses / Batches Offered ({levelsOffered.length})
                   </label>
                   <div className="flex flex-wrap gap-2 mb-3">
                     {levelsOffered.map((lvl) => (
                       <span
                         key={lvl}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF2FF] dark:bg-indigo-950/60 border border-[#C7D2FE] dark:border-indigo-800 px-3 py-1 text-xs font-semibold text-[#4F46E5] dark:text-indigo-300"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300"
                       >
                         {lvl}
                         <button
@@ -564,12 +564,12 @@ export default function RegisterPage() {
                         }
                       }}
                       placeholder="Add custom level e.g., 12th Commerce, MHT-CET, Spoken English..."
-                      className="flex-1 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 px-3.5 py-2 text-sm outline-none focus:border-[#4F46E5]"
+                      className="flex-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-sm outline-none focus:border-[#1D4ED8]"
                     />
                     <button
                       type="button"
                       onClick={addCustomLevel}
-                      className="inline-flex items-center gap-1 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-slate-900 px-4 py-2 text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8] hover:bg-[#EEF2FF] cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-4 py-2 text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6] hover:bg-[#F0F9FF] cursor-pointer"
                     >
                       <Plus className="h-4 w-4" /> Add
                     </button>
@@ -577,14 +577,14 @@ export default function RegisterPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-2">
+                  <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-2">
                     Subjects Taught
                   </label>
                   <div className="flex flex-wrap gap-2 mb-2.5">
                     {subjects.map((sub) => (
                       <span
                         key={sub}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1 text-xs font-medium text-[#0F172A] dark:text-slate-200"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 px-3 py-1 text-xs font-medium text-[#09090B] dark:text-zinc-200"
                       >
                         {sub}
                         <button
@@ -609,12 +609,12 @@ export default function RegisterPage() {
                         }
                       }}
                       placeholder="Add subject e.g., Accountancy, Organic Chemistry..."
-                      className="flex-1 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 px-3.5 py-2 text-sm outline-none focus:border-[#4F46E5]"
+                      className="flex-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-sm outline-none focus:border-[#1D4ED8]"
                     />
                     <button
                       type="button"
                       onClick={addCustomSubject}
-                      className="inline-flex items-center gap-1 rounded-xl border border-[#E2E8F0] dark:border-white/10 px-4 py-2 text-xs font-semibold hover:bg-[#EEF2FF] cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold hover:bg-[#F0F9FF] cursor-pointer"
                     >
                       <Plus className="h-4 w-4" /> Add
                     </button>
@@ -625,14 +625,14 @@ export default function RegisterPage() {
                   <button
                     type="button"
                     onClick={() => setStep(1)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] dark:border-white/10 px-4 py-2.5 text-sm font-semibold hover:bg-[#EEF2FF]/60 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2.5 text-sm font-semibold hover:bg-[#F0F9FF]/60 cursor-pointer"
                   >
                     <ArrowLeft className="h-4 w-4" /> Back
                   </button>
                   <button
                     type="button"
                     onClick={() => goToStep(3)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-brand-gradient hover:opacity-95 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-500/20 cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer"
                   >
                     Next: Sessions &amp; Payments
                     <ArrowRight className="h-4 w-4" />
@@ -644,16 +644,16 @@ export default function RegisterPage() {
             <Step title="Sessions & UPI/Cash">
               <div className="space-y-5 pt-1">
                 <div>
-                  <h2 className="text-2xl font-bold text-[#0F172A] dark:text-white">
+                  <h2 className="text-2xl font-bold text-[#09090B] dark:text-white">
                     Batch Sessions &amp; Fee Collection
                   </h2>
-                  <p className="text-sm text-[#475569] dark:text-slate-400 mt-1">
+                  <p className="text-sm text-[#52525B] dark:text-zinc-400 mt-1">
                     Configure Morning/Evening slots and enable zero-commission Cash + UPI fee tracking.
                   </p>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-2">
+                  <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-2">
                     Class Sessions Offered
                   </label>
                   <div className="flex flex-wrap gap-2 mb-2.5">
@@ -670,8 +670,8 @@ export default function RegisterPage() {
                           }
                           className={`rounded-xl px-4 py-2 text-xs font-semibold border transition-all cursor-pointer ${
                             active
-                              ? 'border-[#4F46E5] bg-[#4F46E5] dark:bg-[#6366F1] text-white'
-                              : 'border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 text-[#0F172A] dark:text-slate-300'
+                              ? 'border-[#1D4ED8] bg-[#1D4ED8] dark:bg-[#3B82F6] text-white'
+                              : 'border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 text-[#09090B] dark:text-zinc-300'
                           }`}
                         >
                           {active ? `✓ ${slot}` : slot}
@@ -683,7 +683,7 @@ export default function RegisterPage() {
                       .map((custom) => (
                         <span
                           key={custom}
-                          className="inline-flex items-center gap-1 rounded-xl bg-[#4F46E5] px-3 py-2 text-xs font-semibold text-white"
+                          className="inline-flex items-center gap-1 rounded-xl bg-[#1D4ED8] px-3 py-2 text-xs font-semibold text-white"
                         >
                           {custom}
                           <button
@@ -704,12 +704,12 @@ export default function RegisterPage() {
                       value={customSessionInput}
                       onChange={(e) => setCustomSessionInput(e.target.value)}
                       placeholder="Add custom batch slot e.g., Weekend Special"
-                      className="flex-1 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 px-3.5 py-2 text-sm outline-none"
+                      className="flex-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-sm outline-none"
                     />
                     <button
                       type="button"
                       onClick={addCustomSession}
-                      className="rounded-xl border border-[#E2E8F0] dark:border-white/10 px-4 py-2 text-xs font-semibold hover:bg-[#EEF2FF] cursor-pointer"
+                      className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold hover:bg-[#F0F9FF] cursor-pointer"
                     >
                       + Add Slot
                     </button>
@@ -723,15 +723,15 @@ export default function RegisterPage() {
                     className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
                       acceptsCash
                         ? 'border-[#FDE68A] bg-[#FFFBEB] dark:border-amber-700 dark:bg-amber-950/30'
-                        : 'border-[#E2E8F0] dark:border-white/10 opacity-65'
+                        : 'border-[#E4E4E7] dark:border-white/10 opacity-65'
                     }`}
                   >
                     <Banknote className="h-5 w-5 text-[#B45309] dark:text-amber-400 shrink-0 mt-0.5" />
                     <div>
-                      <p className="text-sm font-semibold text-[#0F172A] dark:text-white">
+                      <p className="text-sm font-semibold text-[#09090B] dark:text-white">
                         Accept Cash {acceptsCash ? '✓' : ''}
                       </p>
-                      <p className="text-xs text-[#475569] dark:text-slate-400">
+                      <p className="text-xs text-[#52525B] dark:text-zinc-400">
                         Track cash handovers with instant receipts &amp; notes
                       </p>
                     </div>
@@ -743,15 +743,15 @@ export default function RegisterPage() {
                     className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
                       acceptsUpi
                         ? 'border-[#BAE6FD] bg-[#F0F9FF] dark:border-sky-700 dark:bg-sky-950/30'
-                        : 'border-[#E2E8F0] dark:border-white/10 opacity-65'
+                        : 'border-[#E4E4E7] dark:border-white/10 opacity-65'
                     }`}
                   >
                     <Smartphone className="h-5 w-5 text-[#0369A1] dark:text-sky-400 shrink-0 mt-0.5" />
                     <div>
-                      <p className="text-sm font-semibold text-[#0F172A] dark:text-white">
+                      <p className="text-sm font-semibold text-[#09090B] dark:text-white">
                         Accept Direct UPI {acceptsUpi ? '✓' : ''}
                       </p>
-                      <p className="text-xs text-[#475569] dark:text-slate-400">
+                      <p className="text-xs text-[#52525B] dark:text-zinc-400">
                         0% transaction fee — money goes straight to your bank
                       </p>
                     </div>
@@ -759,7 +759,7 @@ export default function RegisterPage() {
                 </div>
 
                 {acceptsUpi && (
-                  <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900/60 p-4 space-y-4">
+                  <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/60 p-4 space-y-4">
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div>
                         <label className="block text-xs font-semibold mb-1">
@@ -770,7 +770,7 @@ export default function RegisterPage() {
                           value={upiId}
                           onChange={(e) => setUpiId(e.target.value)}
                           placeholder="e.g., yourname@okicici"
-                          className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] px-3.5 py-2 text-sm font-mono-num outline-none"
+                          className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3.5 py-2 text-sm font-mono-num outline-none"
                         />
                       </div>
                       <div>
@@ -780,24 +780,24 @@ export default function RegisterPage() {
                           value={upiPayeeName}
                           onChange={(e) => setUpiPayeeName(e.target.value)}
                           placeholder="e.g., Apex Tutorial Classes"
-                          className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] px-3.5 py-2 text-sm outline-none"
+                          className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3.5 py-2 text-sm outline-none"
                         />
                       </div>
                     </div>
 
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                       <div>
-                        <label className="inline-flex items-center gap-2 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] px-3.5 py-2 text-xs font-semibold cursor-pointer hover:bg-[#EEF2FF]">
-                          <Upload className="h-4 w-4 text-[#4F46E5]" />
+                        <label className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3.5 py-2 text-xs font-semibold cursor-pointer hover:bg-[#F0F9FF]">
+                          <Upload className="h-4 w-4 text-[#1D4ED8]" />
                           <span>{upiQrUrl ? 'Change Static QR Image' : 'Upload Static UPI QR (Optional)'}</span>
                           <input type="file" accept="image/*" onChange={handleQrUpload} className="hidden" />
                         </label>
-                        <p className="text-[11px] text-[#475569] dark:text-slate-400 mt-1">
+                        <p className="text-[11px] text-[#52525B] dark:text-zinc-400 mt-1">
                           Or enter your UPI ID above — BatchFlow auto-generates dynamic amount QR codes!
                         </p>
                       </div>
                       {previewUpiUri && (
-                        <div className="rounded-xl bg-white p-2 border border-[#E2E8F0] shadow-sm shrink-0">
+                        <div className="rounded-xl bg-white p-2 border border-[#E4E4E7] shadow-sm shrink-0">
                           <QRCodeSVG value={previewUpiUri} size={76} />
                         </div>
                       )}
@@ -809,16 +809,16 @@ export default function RegisterPage() {
                   <button
                     type="button"
                     onClick={() => setStep(2)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] dark:border-white/10 px-4 py-2.5 text-sm font-semibold hover:bg-[#EEF2FF]/60 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2.5 text-sm font-semibold hover:bg-[#F0F9FF]/60 cursor-pointer"
                   >
                     <ArrowLeft className="h-4 w-4" /> Back
                   </button>
                   <Magnet>
-                    <ClickSpark sparkColor={['#4F46E5', '#7C3AED', '#A5B4FC']}>
+                    <ClickSpark sparkColor={['#1D4ED8', '#1D4ED8', '#93C5FD']}>
                       <button
                         type="submit"
                         disabled={submitting}
-                        className="inline-flex items-center gap-2 rounded-xl bg-brand-gradient hover:opacity-95 px-6 py-3 text-sm font-semibold text-white shadow-editorial disabled:opacity-60 cursor-pointer"
+                        className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-6 py-3 text-sm font-semibold text-white shadow-editorial disabled:opacity-60 cursor-pointer"
                       >
                         <CheckCircle2 className="h-4 w-4" />
                         {submitting ? 'Creating Workspace...' : 'Launch My Tuition Workspace'}

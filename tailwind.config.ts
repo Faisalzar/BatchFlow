@@ -11,16 +11,13 @@ const config: Config = {
         mono: ['var(--font-mono)', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       colors: {
-        indigoBrand: {
-          DEFAULT: '#4F46E5',
-          hover: '#4338CA',
-          violet: '#7C3AED',
-          soft: '#EEF2FF',
-          border: '#C7D2FE',
-          dark: '#6366F1',
+        cobalt: {
+          DEFAULT: '#1D4ED8',
+          hover: '#1E40AF',
+          dark: '#3B82F6',
         },
-        obsidian: '#0F172A',
-        alabaster: '#F8F9FC',
+        obsidian: '#09090B',
+        porcelain: '#F9F9FB',
       },
     },
   },

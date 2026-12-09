@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useMemo } from 'react';
 import { Award, CalendarCheck2, FileDown, Flame, Star } from 'lucide-react';
@@ -53,7 +53,7 @@ export default function ParentProgressPage() {
         <SiblingSwitcher />
 
         {!activeChild || !stats || !activeTuition ? (
-          <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-8 text-center text-sm text-[#475569]">
+          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-8 text-center text-sm text-[#52525B]">
             Select a child above to view academic progress.
           </div>
         ) : (
@@ -63,9 +63,9 @@ export default function ParentProgressPage() {
                 <BlurText
                   as="h1"
                   text={`${activeChild.full_name} — Progress & Report Card`}
-                  className="text-2xl font-bold text-[#0F172A] dark:text-white"
+                  className="text-2xl font-bold text-[#09090B] dark:text-white"
                 />
-                <p className="text-xs sm:text-sm text-[#475569] dark:text-slate-400">
+                <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
                   {activeChild.level} · {activeTuition.name}
                 </p>
               </div>
@@ -82,7 +82,7 @@ export default function ParentProgressPage() {
                     });
                     toast.success(`Downloaded ${file}`);
                   }}
-                  className="inline-flex items-center gap-2 rounded-xl bg-brand-gradient hover:opacity-95 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-500/20 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer"
                 >
                   <FileDown className="h-4 w-4" />
                   Download PDF Report Card
@@ -96,13 +96,13 @@ export default function ParentProgressPage() {
                 proximity={80}
                 ambient={true}
                 spotlightColor="rgba(5, 150, 105, 0.12)"
-                className="!p-5 !rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08]"
+                className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
               >
-                <div className="flex items-center justify-between text-xs font-medium text-[#475569] dark:text-slate-400">
+                <div className="flex items-center justify-between text-xs font-medium text-[#52525B] dark:text-zinc-400">
                   <span>Attendance Rate</span>
                   <CalendarCheck2 className="h-4 w-4 text-[#059669]" />
                 </div>
-                <div className="mt-2 font-mono-num text-3xl font-bold text-[#0F172A] dark:text-white">
+                <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white">
                   <Counter value={stats.attPct} suffix="%" locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
                 </div>
               </SpotlightCard>
@@ -112,13 +112,13 @@ export default function ParentProgressPage() {
                 proximity={80}
                 ambient={true}
                 spotlightColor="rgba(180, 83, 9, 0.12)"
-                className="!p-5 !rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08]"
+                className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
               >
-                <div className="flex items-center justify-between text-xs font-medium text-[#475569] dark:text-slate-400">
+                <div className="flex items-center justify-between text-xs font-medium text-[#52525B] dark:text-zinc-400">
                   <span>Homework Streak</span>
                   <Flame className="h-4 w-4 text-[#B45309]" />
                 </div>
-                <div className="mt-2 font-mono-num text-3xl font-bold text-[#0F172A] dark:text-white">
+                <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white">
                   <Counter value={activeChild.streak_days} suffix="d" locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
                 </div>
               </SpotlightCard>
@@ -127,25 +127,25 @@ export default function ParentProgressPage() {
                 theme={theme === 'dark' ? 'dark' : 'light'}
                 proximity={80}
                 ambient={true}
-                spotlightColor="rgba(79, 70, 229, 0.12)"
-                className="!p-5 !rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08]"
+                spotlightColor="rgba(29, 78, 216, 0.12)"
+                className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
               >
-                <div className="flex items-center justify-between text-xs font-medium text-[#475569] dark:text-slate-400">
+                <div className="flex items-center justify-between text-xs font-medium text-[#52525B] dark:text-zinc-400">
                   <span>Stars Earned</span>
-                  <Star className="h-4 w-4 text-[#4F46E5]" />
+                  <Star className="h-4 w-4 text-[#1D4ED8]" />
                 </div>
-                <div className="mt-2 font-mono-num text-3xl font-bold text-[#0F172A] dark:text-white">
+                <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white">
                   <Counter value={activeChild.stars_count} locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
                 </div>
               </SpotlightCard>
             </div>
 
-            <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-5 shadow-editorial">
+            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial">
               <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
-                <Award className="h-5 w-5 text-[#4F46E5]" /> Assessment Score Trend (%)
+                <Award className="h-5 w-5 text-[#1D4ED8]" /> Assessment Score Trend (%)
               </h2>
               {stats.chartData.length === 0 ? (
-                <p className="text-xs text-[#475569] py-6">No graded assessments yet.</p>
+                <p className="text-xs text-[#52525B] py-6">No graded assessments yet.</p>
               ) : (
                 <div className="h-60">
                   <ResponsiveContainer width="100%" height="100%">
@@ -154,7 +154,7 @@ export default function ParentProgressPage() {
                       <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                       <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} />
                       <Tooltip />
-                      <Line type="monotone" dataKey="percent" stroke="#4F46E5" strokeWidth={3} />
+                      <Line type="monotone" dataKey="percent" stroke="#1D4ED8" strokeWidth={3} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -167,7 +167,7 @@ export default function ParentProgressPage() {
                 {stats.chartData.map((row, idx) => (
                   <div
                     key={idx}
-                    className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-4 flex items-center justify-between shadow-editorial"
+                    className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 flex items-center justify-between shadow-editorial"
                   >
                     <div>
                       <p className="font-semibold text-sm">{row.title}</p>
@@ -175,7 +175,7 @@ export default function ParentProgressPage() {
                         {row.name} · <span className="font-mono-num">{row.date}</span>
                       </p>
                       {row.remarks && (
-                        <p className="text-xs text-[#4F46E5] dark:text-[#6366F1] mt-1">{row.remarks}</p>
+                        <p className="text-xs text-[#1D4ED8] dark:text-[#3B82F6] mt-1">{row.remarks}</p>
                       )}
                     </div>
                     <div className="text-right">

@@ -18,7 +18,7 @@ export function PaymentModeBadge({
     return (
       <span
         className={cn(
-          'inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] dark:border-white/10 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-0.5 text-[11px] font-medium text-[#475569] dark:text-slate-300',
+          'inline-flex items-center gap-1 rounded-full border border-[#E4E4E7] dark:border-white/10 bg-zinc-100 dark:bg-zinc-800/80 px-2.5 py-0.5 text-[11px] font-medium text-[#52525B] dark:text-zinc-300',
           className
         )}
       >
