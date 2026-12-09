@@ -7,7 +7,6 @@ import {
   Calendar,
   CheckCheck,
   Clock,
-  MessageCircle,
   Search,
   UserPlus,
   X,
@@ -16,6 +15,7 @@ import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { AnimatedList, ClickSpark } from '@/components/reactbits';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
 import { detectActiveSession, getTodayISO } from '@/lib/upi';
 import { sendWhatsAppNotification } from '@/lib/whatsapp';
@@ -423,7 +423,7 @@ export default function TutorAttendancePage() {
                         }
                         className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#16A34A] px-3 py-2 text-xs font-semibold text-white shadow-sm cursor-pointer"
                       >
-                        <MessageCircle className="h-3.5 w-3.5" />
+                        <WhatsAppIcon className="h-3.5 w-3.5" />
                         Alert on WhatsApp
                       </motion.button>
                     )}

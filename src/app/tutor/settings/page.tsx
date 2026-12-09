@@ -6,7 +6,6 @@ import {
   Banknote,
   CheckCircle2,
   ExternalLink,
-  MessageCircle,
   Plus,
   Save,
   Smartphone,
@@ -18,6 +17,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { Modal } from '@/components/ui/Modal';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
 import { buildUpiPayLink } from '@/lib/upi';
 import { Inquiry, InquiryStatus } from '@/types/database';
@@ -478,7 +478,7 @@ export default function TutorSettingsPage() {
 
               <div className="pt-3 border-t border-zinc-100 dark:border-white/[0.06] space-y-2.5">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-[#52525B] flex items-center gap-1.5">
-                  <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" /> WhatsApp Notification Mode
+                  <WhatsAppIcon className="h-3.5 w-3.5 text-[#25D366]" /> WhatsApp Notification Mode
                 </h3>
                 <div className="space-y-2 text-xs">
                   <label className="flex items-center justify-between rounded-xl border border-[#A7F3D0] dark:border-emerald-800 bg-[#ECFDF5] dark:bg-emerald-950/30 p-3 cursor-pointer">

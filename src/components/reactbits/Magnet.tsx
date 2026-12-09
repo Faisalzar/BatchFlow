@@ -10,7 +10,7 @@ interface MagnetProps {
   strength?: number;
 }
 
-export function Magnet({ children, className, strength = 0.28 }: MagnetProps) {
+export function Magnet({ children, className, strength = 0.22 }: MagnetProps) {
   const ref = useRef<HTMLDivElement>(null);
   const rawX = useMotionValue(0);
   const rawY = useMotionValue(0);
@@ -23,8 +23,9 @@ export function Magnet({ children, className, strength = 0.28 }: MagnetProps) {
     const rect = ref.current.getBoundingClientRect();
     const dx = e.clientX - (rect.left + rect.width / 2);
     const dy = e.clientY - (rect.top + rect.height / 2);
-    rawX.set(dx * strength);
-    rawY.set(dy * strength);
+    const clampOffset = (val: number) => Math.max(-8, Math.min(8, val));
+    rawX.set(clampOffset(dx * strength));
+    rawY.set(clampOffset(dy * strength));
   };
 
   const handleMouseLeave = () => {

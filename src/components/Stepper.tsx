@@ -41,6 +41,7 @@ interface StepperProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children' |
   orientation?: 'horizontal' | 'vertical';
   transition?: 'slide' | 'fade' | 'none';
   linear?: boolean;
+  completedSteps?: number[];
   disableStepIndicators?: boolean;
   renderStepIndicator?: (props: StepIndicatorProps) => ReactNode;
   showFooter?: boolean;
@@ -217,6 +218,7 @@ export default function Stepper({
   orientation = 'horizontal',
   transition = 'slide',
   linear = false,
+  completedSteps,
   disableStepIndicators = false,
   renderStepIndicator,
   showFooter = true,
@@ -281,6 +283,9 @@ export default function Stepper({
     if (next > total) onFinalStepCompleted();
     else onStepChange(next);
   };
+
+  const isStepDone = (number: number) =>
+    completed || (completedSteps ? completedSteps.includes(number) : number < current);
 
   const reachable = (number: number) =>
     !disableStepIndicators && number !== current && (!linear || number <= Math.min(reached, total));
@@ -426,7 +431,7 @@ export default function Stepper({
         <div className="flex justify-center gap-[2px]">
           {steps.map((entry, index) => {
             const number = index + 1;
-            const status = completed || number < current ? 'complete' : number === current ? 'active' : 'upcoming';
+            const status = isStepDone(number) ? 'complete' : number === current ? 'active' : 'upcoming';
             return (
               <button
                 key={number}
@@ -450,13 +455,14 @@ export default function Stepper({
         <div className="flex gap-1.5">
           {steps.map((entry, index) => {
             const number = index + 1;
-            const filled = completed || number <= current;
+            const status = isStepDone(number) ? 'complete' : number === current ? 'active' : 'upcoming';
+            const filled = status === 'complete' || number === current;
             return (
               <button
                 key={number}
                 type="button"
                 className={BAR_CLASS}
-                data-status={completed || number < current ? 'complete' : number === current ? 'active' : 'upcoming'}
+                data-status={status}
                 aria-label={entry.props.title ? `Step ${number}: ${entry.props.title}` : `Step ${number}`}
                 aria-current={number === current ? 'step' : undefined}
                 disabled={!reachable(number)}
@@ -480,7 +486,7 @@ export default function Stepper({
         <span ref={gliderRef} className={GLIDER_CLASS} aria-hidden="true" />
         {steps.map((entry, index) => {
           const number = index + 1;
-          const status = completed || number < current ? 'complete' : number === current ? 'active' : 'upcoming';
+          const status = isStepDone(number) ? 'complete' : number === current ? 'active' : 'upcoming';
           const title = entry.props.title;
           const text = title && !(tight && !rail) && (
             <span className={`flex min-w-0 flex-col gap-[2px] text-left ${rail ? 'pt-[3px]' : ''}`}>
@@ -488,7 +494,7 @@ export default function Stepper({
                 ref={element => {
                   titleRefs.current[index] = element;
                 }}
-                className={`${TITLE_CLASS} ${status === 'upcoming' ? MUTED : INK}`}
+                className={`${TITLE_CLASS} ${status === 'upcoming' && number !== current ? MUTED : INK}`}
                 data-status={status}
               >
                 {title}

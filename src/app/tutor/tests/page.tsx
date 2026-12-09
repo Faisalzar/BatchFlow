@@ -2,10 +2,11 @@
 
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Award, FileDown, MessageCircle, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Award, FileDown, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { Modal } from '@/components/ui/Modal';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
 import { downloadProgressReportPDF } from '@/lib/pdf-generator';
 import { getTodayISO } from '@/lib/upi';
@@ -310,7 +311,7 @@ export default function TutorTestsPage() {
                                       }
                                       className="inline-flex items-center gap-1 rounded-lg bg-[#25D366] hover:bg-[#16A34A] px-2.5 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
                                     >
-                                      <MessageCircle className="h-3 w-3" /> Share Score
+                                      <WhatsAppIcon className="h-3 w-3" /> Share Score
                                     </button>
                                   )}
                                 </div>

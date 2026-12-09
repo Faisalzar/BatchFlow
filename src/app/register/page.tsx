@@ -5,11 +5,18 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import confetti from 'canvas-confetti';
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Banknote,
+  Check,
   CheckCircle2,
+  Copy,
+  Eye,
+  EyeOff,
   Plus,
+  RefreshCw,
+  ShieldCheck,
   Smartphone,
   Sparkles,
   Upload,
@@ -21,6 +28,11 @@ import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { ClickSpark, DotGrid, Magnet, Step, Stepper } from '@/components/reactbits';
 import { useClassora } from '@/lib/data-provider';
+import {
+  evaluatePasswordStrength,
+  generateUniqueStrongPassword,
+  getFirstPasswordError,
+} from '@/lib/password';
 import { buildUpiPayLink } from '@/lib/upi';
 import { generateInviteCode, slugify } from '@/lib/utils';
 import { TuitionCategory } from '@/types/database';
@@ -75,12 +87,17 @@ export default function RegisterPage() {
   const { registerTutorWorkspace, checkSlugAvailable, supabaseEnabled } = useClassora();
 
   const [step, setStep] = useState(1);
+  const [completedSteps, setCompletedSteps] = useState<number[]>([]);
+  const [step1Error, setStep1Error] = useState<string | null>(null);
+  const [step2Error, setStep2Error] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const [ownerName, setOwnerName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [copiedPassword, setCopiedPassword] = useState(false);
   const [className, setClassName] = useState('');
   const [slug, setSlug] = useState('');
   const [slugEdited, setSlugEdited] = useState(false);
@@ -175,27 +192,94 @@ export default function RegisterPage() {
     reader.readAsDataURL(file);
   };
 
-  const validateStep1 = () => {
-    if (!ownerName.trim() || !email.trim() || password.length < 6 || !className.trim()) {
-      toast.error('Please fill Owner Name, Email, Password (min 6 chars), and Class Name.');
-      return false;
-    }
+  const passwordStrength = evaluatePasswordStrength(password);
+
+  const getStep1Error = (): string | null => {
+    if (!ownerName.trim()) return 'Full Name is required.';
+    if (!email.trim()) return 'Email address is required.';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      toast.error('Please enter a valid email address.');
-      return false;
+      return 'Please enter a valid email address.';
     }
+    const pwdErr = getFirstPasswordError(password);
+    if (pwdErr) return pwdErr;
+    if (!className.trim()) return 'Tuition / Coaching Class Name is required.';
     if (slugAvailable === false) {
-      toast.error('That class URL slug is already taken. Please choose another.');
+      return 'That class URL slug is already taken. Please choose another.';
+    }
+    return null;
+  };
+
+  const getStep2Error = (): string | null => {
+    if (!levelsOffered.length) {
+      return 'Add at least one standard, batch, or course you teach.';
+    }
+    return null;
+  };
+
+  const liveStep1Error = getStep1Error();
+  const liveStep2Error = getStep2Error();
+
+  useEffect(() => {
+    if (completedSteps.includes(1) && liveStep1Error) {
+      setCompletedSteps((prev) => prev.filter((s) => s !== 1));
+      setStep1Error(liveStep1Error);
+    } else if (!liveStep1Error && step1Error) {
+      setStep1Error(null);
+    }
+  }, [completedSteps, liveStep1Error, step1Error]);
+
+  useEffect(() => {
+    if (completedSteps.includes(2) && liveStep2Error) {
+      setCompletedSteps((prev) => prev.filter((s) => s !== 2));
+      setStep2Error(liveStep2Error);
+    } else if (!liveStep2Error && step2Error) {
+      setStep2Error(null);
+    }
+  }, [completedSteps, liveStep2Error, step2Error]);
+
+  const handleGenerateStrongPassword = () => {
+    const generated = generateUniqueStrongPassword(12);
+    setPassword(generated);
+    setShowPassword(true);
+    setCopiedPassword(false);
+    toast.success('Unique strong password generated! Save or copy it safely.');
+  };
+
+  const handleCopyPassword = async () => {
+    if (!password) return;
+    try {
+      await navigator.clipboard.writeText(password);
+      setCopiedPassword(true);
+      toast.success('Password copied to clipboard.');
+      setTimeout(() => setCopiedPassword(false), 2000);
+    } catch {
+      toast.info('Select the password field to copy.');
+    }
+  };
+
+  const validateStep1 = () => {
+    const err = getStep1Error();
+    if (err) {
+      setStep1Error(err);
+      setCompletedSteps((prev) => prev.filter((s) => s !== 1));
+      toast.error(err);
       return false;
     }
+    setStep1Error(null);
+    setCompletedSteps((prev) => (prev.includes(1) ? prev : [...prev, 1]));
     return true;
   };
 
   const validateStep2 = () => {
-    if (!levelsOffered.length) {
-      toast.error('Add at least one standard, batch, or course you teach.');
+    const err = getStep2Error();
+    if (err) {
+      setStep2Error(err);
+      setCompletedSteps((prev) => prev.filter((s) => s !== 2));
+      toast.error(err);
       return false;
     }
+    setStep2Error(null);
+    setCompletedSteps((prev) => (prev.includes(2) ? prev : [...prev, 2]));
     return true;
   };
 
@@ -313,8 +397,9 @@ export default function RegisterPage() {
         <form onSubmit={handleFinish}>
           <Stepper
             step={step}
+            completedSteps={completedSteps}
             onStepChange={goToStep}
-            linear={true}
+            linear={false}
             orientation="horizontal"
             transition="slide"
             theme={theme === 'dark' ? 'dark' : 'light'}
@@ -334,6 +419,16 @@ export default function RegisterPage() {
                     Set up your isolated BatchFlow workspace in under 60 seconds.
                   </p>
                 </div>
+
+                {step1Error && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-[#FECDD3] dark:border-rose-800/70 bg-[#FFF1F2] dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-medium text-[#BE123C] dark:text-rose-200 flex items-center gap-2"
+                  >
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <span>{step1Error}</span>
+                  </div>
+                )}
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
@@ -379,32 +474,135 @@ export default function RegisterPage() {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
-                      Password (min 6 chars) *
+                      Tuition / Coaching Class Name *
                     </label>
                     <input
-                      type="password"
+                      type="text"
                       required
-                      minLength={6}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Create a secure password"
+                      value={className}
+                      onChange={(e) => setClassName(e.target.value)}
+                      placeholder="e.g., Apex Tutorial Classes"
                       className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
                     />
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
-                    Tuition / Coaching Class Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={className}
-                    onChange={(e) => setClassName(e.target.value)}
-                    placeholder="e.g., Apex Tutorial Classes or QA Test Classes 101"
-                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
-                  />
+                <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/70 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="text-xs font-semibold text-[#09090B] dark:text-zinc-200 flex items-center gap-1.5">
+                      <ShieldCheck className="h-3.5 w-3.5 text-[#1D4ED8] dark:text-[#3B82F6]" />
+                      Create Strong Password *
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleGenerateStrongPassword}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-2.5 py-1 text-[11px] font-semibold text-[#1D4ED8] dark:text-sky-300 hover:bg-[#E0F2FE] dark:hover:bg-sky-900/60 transition-colors cursor-pointer"
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      Generate Strong Password
+                    </button>
+                  </div>
+
+                  <div className="relative flex items-center">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Use uppercase, lowercase, number & symbol (8+ chars)"
+                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] pl-3.5 pr-20 py-2.5 text-sm font-mono-num outline-none focus:border-[#1D4ED8]"
+                    />
+                    <div className="absolute right-2 flex items-center gap-1">
+                      {password && (
+                        <button
+                          type="button"
+                          onClick={handleCopyPassword}
+                          title="Copy password"
+                          aria-label="Copy password"
+                          className="rounded-lg p-1.5 text-[#52525B] dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-[#09090B] cursor-pointer"
+                        >
+                          {copiedPassword ? (
+                            <Check className="h-3.5 w-3.5 text-[#059669]" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        title={showPassword ? 'Hide password' : 'Show password'}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        className="rounded-lg p-1.5 text-[#52525B] dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-[#09090B] cursor-pointer"
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Password Strength Meter & Rules */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-[#52525B] dark:text-zinc-400">
+                        Password strength
+                      </span>
+                      <span
+                        className={`font-semibold ${
+                          passwordStrength.label === 'Strong'
+                            ? 'text-[#059669]'
+                            : passwordStrength.label === 'Good'
+                              ? 'text-[#1D4ED8] dark:text-sky-400'
+                              : passwordStrength.label === 'Fair'
+                                ? 'text-[#B45309]'
+                                : passwordStrength.label === 'Weak'
+                                  ? 'text-[#BE123C]'
+                                  : 'text-[#52525B]'
+                        }`}
+                      >
+                        {password ? `${passwordStrength.label} (${passwordStrength.metCount}/${passwordStrength.requiredCount})` : 'Not set'}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                      <div
+                        className={`h-full transition-all duration-300 ${
+                          passwordStrength.label === 'Strong'
+                            ? 'bg-[#059669]'
+                            : passwordStrength.label === 'Good'
+                              ? 'bg-[#1D4ED8] dark:bg-[#3B82F6]'
+                              : passwordStrength.label === 'Fair'
+                                ? 'bg-[#B45309]'
+                                : 'bg-[#BE123C]'
+                        }`}
+                        style={{ width: `${passwordStrength.scorePercent}%` }}
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+                      {passwordStrength.checks.map((rule) => (
+                        <div
+                          key={rule.id}
+                          className={`flex items-center gap-1.5 text-[11px] font-medium ${
+                            rule.met
+                              ? 'text-[#059669] dark:text-emerald-400'
+                              : rule.id === 'noSpaces'
+                                ? 'text-[#BE123C] dark:text-rose-400'
+                                : 'text-[#52525B] dark:text-zinc-400'
+                          }`}
+                        >
+                          <span
+                            className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                              rule.met
+                                ? 'border-[#059669] bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#059669]'
+                                : 'border-[#E4E4E7] dark:border-white/15 bg-white dark:bg-[#121215]'
+                            }`}
+                          >
+                            {rule.met ? <Check className="h-2.5 w-2.5" /> : <span className="h-1 w-1 rounded-full bg-zinc-400" />}
+                          </span>
+                          <span>{rule.label}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -498,6 +696,16 @@ export default function RegisterPage() {
                     Click any preset to load standards/courses, or add your own custom levels anytime.
                   </p>
                 </div>
+
+                {step2Error && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-[#FECDD3] dark:border-rose-800/70 bg-[#FFF1F2] dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-medium text-[#BE123C] dark:text-rose-200 flex items-center gap-2"
+                  >
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <span>{step2Error}</span>
+                  </div>
+                )}
 
                 <div>
                   <p className="text-xs font-semibold text-[#52525B] dark:text-zinc-400 mb-2">

@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { BookOpen, CheckCircle2, MessageCircle, Paperclip, Plus, Star, Upload } from 'lucide-react';
+import { BookOpen, CheckCircle2, Paperclip, Plus, Star, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { AnimatedList } from '@/components/reactbits';
 import { Modal } from '@/components/ui/Modal';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
 import { getTodayISO } from '@/lib/upi';
 import { sendWhatsAppNotification } from '@/lib/whatsapp';
@@ -212,7 +213,7 @@ export default function TutorHomeworkPage() {
                         onClick={() => shareHomeworkWhatsApp(hw)}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#16A34A] px-3.5 py-2 text-xs font-semibold text-white shadow-sm cursor-pointer"
                       >
-                        <MessageCircle className="h-3.5 w-3.5" />
+                        <WhatsAppIcon className="h-3.5 w-3.5" />
                         Share on WhatsApp
                       </button>
                     </div>

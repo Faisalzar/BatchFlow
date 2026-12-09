@@ -17,7 +17,6 @@ import {
   GraduationCap,
   IndianRupee,
   LayoutDashboard,
-  MessageCircle,
   Play,
   ShieldCheck,
   Sparkles,
@@ -25,6 +24,7 @@ import {
   Users,
 } from 'lucide-react';
 import { ClassoraLogo } from '@/components/brand/Logo';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import {
   AnimatedContent,
@@ -212,7 +212,7 @@ export default function LandingPage() {
           <div className="flex h-full flex-col justify-between gap-3">
             <div className="flex items-start justify-between gap-2">
               <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800/60 text-[#16A34A]">
-                <MessageCircle className="h-5 w-5" />
+                <WhatsAppIcon className="h-5 w-5" />
               </div>
               <span className="rounded-full bg-[#1D4ED8] dark:bg-[#3B82F6] px-2.5 py-0.5 text-[10px] font-semibold text-white shadow-sm">
                 Popular
@@ -416,7 +416,7 @@ export default function LandingPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Magnet magnetStrength={0.28}>
+                <Magnet>
                   <ClickSpark sparkColor={['#1D4ED8', '#1D4ED8', '#93C5FD']} sparkCount={10}>
                     <Link
                       href="/register"
@@ -600,7 +600,7 @@ export default function LandingPage() {
                           <div key={item.label} className="flex items-center justify-between text-[10px]">
                             <span className="flex items-center gap-1.5 min-w-0">
                               <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#ECFDF5] text-[#16A34A]">
-                                <MessageCircle className="h-2.5 w-2.5" />
+                                <WhatsAppIcon className="h-2.5 w-2.5" />
                               </span>
                               <span className="truncate font-medium text-[#09090B] dark:text-zinc-200">
                                 {item.label}
@@ -764,7 +764,7 @@ export default function LandingPage() {
                   {[
                     { key: 'attendance' as const, label: 'Attendance', icon: <CalendarCheck2 className="h-3.5 w-3.5" /> },
                     { key: 'fees' as const, label: 'Fees', icon: <IndianRupee className="h-3.5 w-3.5" /> },
-                    { key: 'updates' as const, label: 'WhatsApp', icon: <MessageCircle className="h-3.5 w-3.5" /> },
+                    { key: 'updates' as const, label: 'WhatsApp', icon: <WhatsAppIcon className="h-3.5 w-3.5" /> },
                     { key: 'reports' as const, label: 'Reports', icon: <BarChart3 className="h-3.5 w-3.5" /> },
                   ].map((tabItem) => (
                     <button
@@ -922,7 +922,7 @@ export default function LandingPage() {
                         onClick={() => handleDemoLaunch('tutor_brightspark', '/tutor/fees')}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
                       >
-                        <MessageCircle className="h-3.5 w-3.5" /> Open Full Fee Queue in Sandbox
+                        <WhatsAppIcon className="h-3.5 w-3.5" /> Open Full Fee Queue in Sandbox
                       </button>
                     </div>
                   )}

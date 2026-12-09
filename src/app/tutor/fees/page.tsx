@@ -11,7 +11,6 @@ import {
   CheckCircle2,
   FileDown,
   IndianRupee,
-  MessageCircle,
   Plus,
   Smartphone,
 } from 'lucide-react';
@@ -21,6 +20,7 @@ import { useTheme } from '@/components/providers/ThemeProvider';
 import { ClickSpark, Counter, Magnet, SpotlightCard } from '@/components/reactbits';
 import { FeeStatusBadge, PaymentModeBadge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
 import { downloadFeeReceiptPDF } from '@/lib/pdf-generator';
 import {
@@ -225,7 +225,7 @@ function TutorFeesContent() {
               onClick={() => setReminderQueueOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
             >
-              <MessageCircle className="h-4 w-4" />
+              <WhatsAppIcon className="h-4 w-4" />
               Send Reminders
               {reminderQueueItems.length > 0 && (
                 <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold font-mono-num">
@@ -538,7 +538,7 @@ function TutorFeesContent() {
                         }
                         className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#16A34A] px-3 py-2 text-xs font-semibold text-white shadow-sm cursor-pointer"
                       >
-                        <MessageCircle className="h-3.5 w-3.5" />
+                        <WhatsAppIcon className="h-3.5 w-3.5" />
                         WhatsApp Receipt
                       </button>
                     ) : (
@@ -562,7 +562,7 @@ function TutorFeesContent() {
                         }}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#16A34A] px-3 py-2 text-xs font-semibold text-white shadow-sm cursor-pointer"
                       >
-                        <MessageCircle className="h-3.5 w-3.5" />
+                        <WhatsAppIcon className="h-3.5 w-3.5" />
                         {remindedToday ? 'Remind Again' : 'Fee Reminder'}
                       </button>
                     )}
@@ -782,7 +782,7 @@ function TutorFeesContent() {
                         : 'bg-[#25D366] hover:bg-[#16A34A] text-white'
                     }`}
                   >
-                    <MessageCircle className="h-3.5 w-3.5" />
+                    <WhatsAppIcon className="h-3.5 w-3.5" />
                     {reminded ? 'Sent · Resend' : 'Send on WhatsApp'}
                   </button>
                 </div>

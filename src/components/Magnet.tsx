@@ -124,10 +124,10 @@ const attach = () => {
 
 const Magnet = ({
   children,
-  padding = 100,
+  padding = 44,
   disabled = false,
-  magnetStrength = 2,
-  maxOffset,
+  magnetStrength = 4.2,
+  maxOffset = 8,
   exclusive = true,
   axis = 'both',
   tilt = 0,

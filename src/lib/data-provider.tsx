@@ -63,6 +63,66 @@ interface SessionState {
 const SESSION_STORAGE_KEY = 'classora_session_state_v1';
 const DEMO_DB_KEY = 'classora_demo_db_v1';
 const LOCAL_DB_KEY = 'classora_local_db_v1';
+const PENDING_TUTOR_SETUP_KEY = 'batchflow_pending_tutor_setup_v1';
+
+type PendingTutorSetup = Omit<RegisterTutorInput, 'password'>;
+
+async function provisionSupabaseTutorWorkspace(
+  supabase: NonNullable<ReturnType<typeof getSupabaseBrowserClient>>,
+  user: { id: string; email?: string | null },
+  setup: PendingTutorSetup
+): Promise<{ ok: boolean; error?: string }> {
+  const cleanSlug = slugify(setup.slug || setup.className) || `class-${Date.now()}`;
+  const cleanInvite = (setup.inviteCode || generateInviteCode(setup.className)).toUpperCase();
+  const nowIso = new Date().toISOString();
+  const tuitionId = createUuid();
+
+  const newTuition: Tuition = {
+    id: tuitionId,
+    name: setup.className.trim(),
+    slug: cleanSlug,
+    owner_id: user.id,
+    category: setup.category,
+    tagline: setup.tagline?.trim() || `Quality mentorship at ${setup.className.trim()}`,
+    address: setup.address?.trim() || '',
+    phone: setup.phone.trim(),
+    logo_url: '',
+    upi_id: setup.upiId?.trim() || '',
+    upi_qr_url: setup.upiQrUrl || '',
+    upi_payee_name: setup.upiPayeeName?.trim() || setup.className.trim(),
+    accepts_cash: setup.acceptsCash,
+    accepts_upi: setup.acceptsUpi,
+    levels_offered: setup.levelsOffered.length ? setup.levelsOffered : ['General Batch'],
+    sessions_offered: setup.sessionsOffered.length ? setup.sessionsOffered : ['Morning', 'Evening'],
+    subjects: setup.subjects.length ? setup.subjects : ['Mathematics', 'Science', 'English'],
+    timings_text: setup.sessionsOffered.join(' & ') + ' Batches',
+    invite_code: cleanInvite,
+    plan_tier: 'free',
+    max_students: 20,
+    whatsapp_mode: 'free_wame',
+    is_active: true,
+    created_at: nowIso,
+  };
+
+  const { error: tErr } = await supabase.from('tuitions').insert(newTuition);
+  if (tErr) return { ok: false, error: tErr.message };
+
+  const newProfile: Profile = {
+    id: user.id,
+    tuition_id: tuitionId,
+    role: 'tutor',
+    full_name: setup.ownerName.trim(),
+    phone: setup.phone.trim(),
+    email: (setup.email || user.email || '').trim(),
+    avatar_url: '',
+    created_at: nowIso,
+  };
+
+  const { error: pErr } = await supabase.from('profiles').insert(newProfile);
+  if (pErr) return { ok: false, error: pErr.message };
+
+  return { ok: true };
+}
 
 function emptyDataset(): ClassoraDataset {
   return {
@@ -343,11 +403,33 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const user = userRes.user;
     if (!user) return false;
 
-    const { data: profileRow } = await supabase
+    let { data: profileRow } = await supabase
       .from('profiles')
       .select('*')
       .eq('id', user.id)
       .maybeSingle();
+
+    if (!profileRow) {
+      const localPending = readLocalStorage<PendingTutorSetup | null>(PENDING_TUTOR_SETUP_KEY, null);
+      const metaPending = user.user_metadata?.pending_tuition as PendingTutorSetup | undefined;
+      const pendingSetup =
+        localPending && localPending.email.trim().toLowerCase() === (user.email ?? '').trim().toLowerCase()
+          ? localPending
+          : metaPending;
+
+      if (pendingSetup?.className) {
+        const prov = await provisionSupabaseTutorWorkspace(supabase, user, pendingSetup);
+        if (prov.ok) {
+          if (typeof window !== 'undefined') window.localStorage.removeItem(PENDING_TUTOR_SETUP_KEY);
+          const { data: createdProf } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', user.id)
+            .maybeSingle();
+          profileRow = createdProf;
+        }
+      }
+    }
 
     if (!profileRow) return false;
     const profile = profileRow as Profile;
@@ -750,14 +832,23 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         const supabase = getSupabaseBrowserClient();
         if (!supabase) return { ok: false, error: 'Supabase client unavailable.' };
 
+        const { password: rawPassword, ...pendingSetupWithoutPassword } = input;
+        const compactMetaSetup: PendingTutorSetup = {
+          ...pendingSetupWithoutPassword,
+          slug: cleanSlug,
+          inviteCode: cleanInvite,
+          upiQrUrl: undefined,
+        };
+
         const { data: authData, error: authErr } = await supabase.auth.signUp({
           email: input.email.trim(),
-          password: input.password,
+          password: rawPassword,
           options: {
             data: {
               full_name: input.ownerName.trim(),
               phone: input.phone.trim(),
               role: 'tutor',
+              pending_tuition: compactMetaSetup,
             },
           },
         });
@@ -766,7 +857,21 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           return { ok: false, error: authErr?.message || 'Unable to register account.' };
         }
 
+        if (Array.isArray(authData.user.identities) && authData.user.identities.length === 0) {
+          return {
+            ok: false,
+            error: 'An account with this email already exists. Please login instead.',
+          };
+        }
+
+        const fullSetup: PendingTutorSetup = {
+          ...pendingSetupWithoutPassword,
+          slug: cleanSlug,
+          inviteCode: cleanInvite,
+        };
+
         if (!authData.session) {
+          writeLocalStorage(PENDING_TUTOR_SETUP_KEY, fullSetup);
           return {
             ok: true,
             needsEmailConfirm: true,
@@ -775,51 +880,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           };
         }
 
-        const tuitionId = createUuid();
-        const newTuition: Tuition = {
-          id: tuitionId,
-          name: input.className.trim(),
-          slug: cleanSlug,
-          owner_id: authData.user.id,
-          category: input.category,
-          tagline: input.tagline?.trim() || `Quality mentorship at ${input.className.trim()}`,
-          address: input.address?.trim() || '',
-          phone: input.phone.trim(),
-          logo_url: '',
-          upi_id: input.upiId?.trim() || '',
-          upi_qr_url: input.upiQrUrl || '',
-          upi_payee_name: input.upiPayeeName?.trim() || input.className.trim(),
-          accepts_cash: input.acceptsCash,
-          accepts_upi: input.acceptsUpi,
-          levels_offered: input.levelsOffered.length ? input.levelsOffered : ['General Batch'],
-          sessions_offered: input.sessionsOffered.length ? input.sessionsOffered : ['Morning', 'Evening'],
-          subjects: input.subjects.length ? input.subjects : ['Mathematics', 'Science', 'English'],
-          timings_text: input.sessionsOffered.join(' & ') + ' Batches',
-          invite_code: cleanInvite,
-          plan_tier: 'free',
-          max_students: 20,
-          whatsapp_mode: 'free_wame',
-          is_active: true,
-          created_at: nowIso,
-        };
+        const prov = await provisionSupabaseTutorWorkspace(supabase, authData.user, fullSetup);
+        if (!prov.ok) return { ok: false, error: prov.error || 'Failed to provision workspace.' };
 
-        const { error: tErr } = await supabase.from('tuitions').insert(newTuition);
-        if (tErr) return { ok: false, error: tErr.message };
-
-        const newProfile: Profile = {
-          id: authData.user.id,
-          tuition_id: tuitionId,
-          role: 'tutor',
-          full_name: input.ownerName.trim(),
-          phone: input.phone.trim(),
-          email: input.email.trim(),
-          avatar_url: '',
-          created_at: nowIso,
-        };
-
-        const { error: pErr } = await supabase.from('profiles').insert(newProfile);
-        if (pErr) return { ok: false, error: pErr.message };
-
+        if (typeof window !== 'undefined') window.localStorage.removeItem(PENDING_TUTOR_SETUP_KEY);
         await loadSupabaseSession();
         return { ok: true };
       }
