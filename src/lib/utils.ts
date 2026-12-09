@@ -1,0 +1,70 @@
+import { clsx, type ClassValue } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+export function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+export function generateInviteCode(className: string): string {
+  const prefix = className
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase()
+    .slice(0, 6) || 'CLASS';
+  const rand = Math.floor(100 + Math.random() * 900);
+  return `${prefix}${rand}`;
+}
+
+export function generateStudentCode(tuitionName: string, countHint = 100): string {
+  const words = tuitionName.trim().split(/\s+/).filter(Boolean);
+  const initials =
+    words.length >= 2
+      ? words
+          .slice(0, 3)
+          .map((w) => w[0]?.toUpperCase() ?? '')
+          .join('')
+      : tuitionName.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 3) || 'CLS';
+  const seq = countHint + 101;
+  return `${initials}-${seq}`;
+}
+
+export async function hashPinSHA256(pin: string): Promise<string> {
+  const normalized = pin.trim();
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const data = new TextEncoder().encode(normalized);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  // Fallback deterministic hash only if SubtleCrypto is unavailable in non-secure context
+  let h = 2166136261;
+  for (let i = 0; i < normalized.length; i++) {
+    h ^= normalized.charCodeAt(i);
+    h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+export function generateRandomPin(): string {
+  return String(Math.floor(1000 + Math.random() * 9000));
+}
+
+export function createUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}

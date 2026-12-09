@@ -1,0 +1,288 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  BookOpen,
+  CalendarCheck2,
+  CheckCircle2,
+  Flame,
+  IndianRupee,
+  Star,
+  Upload,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { DashboardShell } from '@/components/layout/DashboardShell';
+import { SiblingSwitcher } from '@/components/parent/SiblingSwitcher';
+import { AnimatedList, BlurText, Magnet, SpotlightCard } from '@/components/reactbits';
+import { useClassora } from '@/lib/data-provider';
+import { formatINR, getTodayISO } from '@/lib/upi';
+
+export default function ParentDailyFeedPage() {
+  const {
+    activeTuition,
+    activeChild,
+    attendance,
+    homework,
+    homeworkStatus,
+    fees,
+    updateHomeworkStatus,
+    uploadMediaFile,
+  } = useClassora();
+
+  const [uploadingHwId, setUploadingHwId] = useState<string | null>(null);
+  const today = getTodayISO();
+
+  const sessions = useMemo(
+    () => activeTuition?.sessions_offered ?? ['Morning', 'Evening'],
+    [activeTuition?.sessions_offered]
+  );
+
+  const todaySessionStatus = useMemo(() => {
+    if (!activeChild) return [];
+    return sessions.map((slot) => {
+      const rec = attendance.find(
+        (a) =>
+          a.student_id === activeChild.id &&
+          a.attendance_date === today &&
+          a.session === slot
+      );
+      return { slot, status: rec?.status ?? null };
+    });
+  }, [activeChild, sessions, attendance, today]);
+
+  const childHomework = useMemo(() => {
+    if (!activeChild) return [];
+    return homework.filter(
+      (h) =>
+        (h.target_type === 'level' && h.target_level === activeChild.level) ||
+        (h.target_type === 'specific_students' &&
+          h.target_student_ids?.includes(activeChild.id))
+    );
+  }, [activeChild, homework]);
+
+  const childPendingFeeAmount = useMemo(() => {
+    if (!activeChild) return 0;
+    return fees
+      .filter((f) => f.student_id === activeChild.id && f.status !== 'paid')
+      .reduce((s, f) => s + Math.max(0, Number(f.amount_due) - Number(f.amount_paid)), 0);
+  }, [activeChild, fees]);
+
+  const handleMarkHwDone = async (homeworkId: string, photoUrl?: string | null) => {
+    if (!activeChild) return;
+    await updateHomeworkStatus({
+      homeworkId,
+      studentId: activeChild.id,
+      status: 'submitted',
+      submissionPhotoUrl: photoUrl ?? undefined,
+    });
+    toast.success(`Marked homework done for ${activeChild.full_name}!`);
+  };
+
+  const handleNotebookUpload = async (
+    homeworkId: string,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingHwId(homeworkId);
+    const url = await uploadMediaFile(file, 'homework-media');
+    setUploadingHwId(null);
+    if (url) {
+      await handleMarkHwDone(homeworkId, url);
+    }
+  };
+
+  return (
+    <DashboardShell role="parent">
+      <div className="space-y-6">
+        <SiblingSwitcher />
+
+        {!activeChild ? (
+          <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-2">
+            <p className="text-lg font-bold">No Linked Child Found</p>
+            <p className="text-sm text-[#52525B] dark:text-zinc-400">
+              Ask your tutor to ensure your phone number matches the student&apos;s parent phone.
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <BlurText
+                  as="h1"
+                  text={`${activeChild.full_name}'s Daily Feed`}
+                  className="text-2xl sm:text-3xl font-bold text-[#09090B] dark:text-white"
+                />
+                <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400 mt-1">
+                  {activeChild.level}
+                  {activeChild.stream_or_board ? ` (${activeChild.stream_or_board})` : ''} · Usual:{' '}
+                  {activeChild.usual_slot} · ID:{' '}
+                  <span className="font-mono-num">{activeChild.student_code}</span>
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-xl bg-[#FFFBEB] dark:bg-amber-950/60 border border-[#FDE68A] dark:border-amber-800 px-3 py-1.5 text-xs font-semibold text-[#B45309] dark:text-amber-300 font-mono-num">
+                  <Flame className="h-3.5 w-3.5" /> {activeChild.streak_days}d Streak
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-xl bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300 font-mono-num">
+                  <Star className="h-3.5 w-3.5" /> {activeChild.stars_count} Stars
+                </span>
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <SpotlightCard className="p-5 space-y-3" spotlightColor="rgba(5, 150, 105, 0.08)">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-semibold flex items-center gap-2">
+                    <CalendarCheck2 className="h-4 w-4 text-[#059669]" />
+                    Today&apos;s Attendance (<span className="font-mono-num">{today}</span>)
+                  </h2>
+                </div>
+                <div className="flex flex-wrap gap-2.5">
+                  {todaySessionStatus.map((s) => (
+                    <div
+                      key={s.slot}
+                      className={`rounded-xl border px-3.5 py-2 text-xs font-semibold ${
+                        s.status === 'present'
+                          ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#059669] dark:bg-emerald-950/50 dark:text-emerald-300'
+                          : s.status === 'late'
+                            ? 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309] dark:bg-amber-950/50 dark:text-amber-300'
+                            : s.status === 'absent'
+                              ? 'border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C] dark:bg-rose-950/50 dark:text-rose-300'
+                              : 'border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 text-[#52525B] dark:text-zinc-400'
+                      }`}
+                    >
+                      {s.slot}: {s.status ? s.status.toUpperCase() : 'Not Marked Yet'}
+                    </div>
+                  ))}
+                </div>
+              </SpotlightCard>
+
+              <SpotlightCard className="p-5 flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-xs font-medium text-[#52525B] dark:text-zinc-400">
+                    Pending Fee Balance
+                  </p>
+                  <p className="font-mono-num text-2xl font-bold text-[#09090B] dark:text-white mt-1">
+                    {formatINR(childPendingFeeAmount)}
+                  </p>
+                  <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5">
+                    Pay via Direct UPI QR or report Cash payment
+                  </p>
+                </div>
+                <Magnet>
+                  <Link
+                    href="/parent/fees"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm shrink-0"
+                  >
+                    <IndianRupee className="h-4 w-4" />
+                    {childPendingFeeAmount > 0 ? 'Pay / Report Fee' : 'View Receipts'}
+                  </Link>
+                </Magnet>
+              </SpotlightCard>
+            </div>
+
+            <div className="space-y-3">
+              <h2 className="text-lg font-bold flex items-center gap-2">
+                <BookOpen className="h-5 w-5 text-[#1D4ED8] dark:text-[#3B82F6]" />
+                Homework &amp; Notebook Tasks ({childHomework.length})
+              </h2>
+
+              {childHomework.length === 0 ? (
+                <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-8 text-center text-sm text-[#52525B]">
+                  No homework posted for {activeChild.level} yet!
+                </div>
+              ) : (
+                <AnimatedList
+                  items={childHomework}
+                  keyExtractor={(h) => h.id}
+                  renderItem={(hw) => {
+                    const st = homeworkStatus.find(
+                      (hs) => hs.homework_id === hw.id && hs.student_id === activeChild.id
+                    );
+                    const done = st && (st.status === 'submitted' || st.status === 'checked');
+
+                    return (
+                      <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-3 shadow-editorial">
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800/60 px-2.5 py-0.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
+                                {hw.subject}
+                              </span>
+                              <span className="text-xs text-[#52525B] dark:text-zinc-400">
+                                Due: {hw.due_date}
+                              </span>
+                              {st?.status === 'checked' && (
+                                <span className="rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669] px-2.5 py-0.5 text-xs font-semibold">
+                                  Checked by Tutor ⭐
+                                </span>
+                              )}
+                            </div>
+                            <h3 className="text-base font-semibold text-[#09090B] dark:text-white">
+                              {hw.title}
+                            </h3>
+                            {hw.description && (
+                              <p className="text-sm text-[#52525B] dark:text-zinc-300">
+                                {hw.description}
+                              </p>
+                            )}
+                            {hw.attachment_url && (
+                              <img
+                                src={hw.attachment_url}
+                                alt="Tutor attachment"
+                                className="mt-2 h-32 rounded-xl border border-[#E4E4E7] object-cover"
+                              />
+                            )}
+                            {st?.tutor_feedback && (
+                              <p className="text-xs text-[#059669] dark:text-emerald-300 font-medium pt-1">
+                                Tutor Feedback: &ldquo;{st.tutor_feedback}&rdquo;
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            {!done ? (
+                              <button
+                                type="button"
+                                onClick={() => handleMarkHwDone(hw.id)}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-[#059669] hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white shadow cursor-pointer"
+                              >
+                                <CheckCircle2 className="h-4 w-4" />
+                                Mark Homework Done
+                              </button>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-3 py-2 text-xs font-semibold text-[#059669] dark:text-emerald-300">
+                                <CheckCircle2 className="h-4 w-4" />
+                                {st?.status === 'checked' ? 'Checked' : 'Submitted'}
+                              </span>
+                            )}
+
+                            <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                              <Upload className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                              <span>
+                                {uploadingHwId === hw.id ? 'Uploading...' : 'Upload Notebook Photo'}
+                              </span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => handleNotebookUpload(hw.id, e)}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }}
+                />
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </DashboardShell>
+  );
+}

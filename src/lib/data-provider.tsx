@@ -1,0 +1,1990 @@
+'use client';
+
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import {
+  Attendance,
+  AttendanceStatus,
+  Fee,
+  Homework,
+  HomeworkStatus,
+  HomeworkStatusType,
+  HomeworkTargetType,
+  Inquiry,
+  InquiryStatus,
+  PaymentMode,
+  PaymentPref,
+  Profile,
+  Quiz,
+  QuizAttempt,
+  QuizQuestion,
+  Student,
+  Test,
+  TestScore,
+  Tuition,
+  TuitionCategory,
+} from '@/types/database';
+import {
+  ClassoraDataset,
+  createDemoDataset,
+  DEMO_BRIGHTSPARK_ID,
+  DEMO_PARENT_DESHMUKH_ID,
+  DEMO_SUPER_ADMIN_ID,
+  DEMO_TUTOR_A_ID,
+  DEMO_TUTOR_B_ID,
+  DEMO_VERTEX_ID,
+} from './demo-data';
+import { getSupabaseBrowserClient } from './supabase/client';
+import { isSupabaseConfigured } from './supabase/config';
+import {
+  computeNetMonthlyFee,
+  generateReceiptNumber,
+  getTodayISO,
+} from './upi';
+import {
+  createUuid,
+  generateInviteCode,
+  generateRandomPin,
+  generateStudentCode,
+  hashPinSHA256,
+  slugify,
+} from './utils';
+
+export type WorkspaceMode = 'demo' | 'local' | 'supabase';
+export type DemoPreset = 'tutor_brightspark' | 'tutor_vertex' | 'parent_deshmukh' | 'admin';
+
+interface SessionState {
+  mode: WorkspaceMode | null;
+  currentUserId: string | null;
+  activeTuitionId: string | null;
+  activeChildId: string | null;
+}
+
+const SESSION_STORAGE_KEY = 'classora_session_state_v1';
+const DEMO_DB_KEY = 'classora_demo_db_v1';
+const LOCAL_DB_KEY = 'classora_local_db_v1';
+
+function emptyDataset(): ClassoraDataset {
+  return {
+    tuitions: [],
+    profiles: [],
+    students: [],
+    attendance: [],
+    homework: [],
+    homework_status: [],
+    fees: [],
+    tests: [],
+    test_scores: [],
+    quizzes: [],
+    quiz_attempts: [],
+    inquiries: [],
+  };
+}
+
+function normalizePhone10(phone?: string | null): string {
+  const digits = (phone ?? '').replace(/\D/g, '');
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
+function readLocalStorage<T>(key: string, fallback: T): T {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeLocalStorage<T>(key: string, value: T) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+export interface RegisterTutorInput {
+  ownerName: string;
+  email: string;
+  password: string;
+  phone: string;
+  className: string;
+  slug: string;
+  inviteCode: string;
+  category: TuitionCategory;
+  levelsOffered: string[];
+  sessionsOffered: string[];
+  subjects: string[];
+  acceptsCash: boolean;
+  acceptsUpi: boolean;
+  upiId?: string;
+  upiPayeeName?: string;
+  upiQrUrl?: string;
+  tagline?: string;
+  address?: string;
+}
+
+export interface AddStudentInput {
+  full_name: string;
+  level: string;
+  stream_or_board?: string;
+  usual_slot: string;
+  monthly_fee: number;
+  sibling_discount?: number;
+  preferred_payment_mode: PaymentPref;
+  parent_name?: string;
+  parent_phone?: string;
+  student_phone?: string;
+  student_portal_enabled: boolean;
+  pin?: string;
+}
+
+interface DataContextValue {
+  ready: boolean;
+  mode: WorkspaceMode | null;
+  supabaseEnabled: boolean;
+  currentUser: Profile | null;
+  activeTuition: Tuition | null;
+  allTuitions: Tuition[];
+  allStudentsCountByTuition: Record<string, number>;
+  // Strictly tenant-scoped data for activeTuition
+  students: Student[];
+  attendance: Attendance[];
+  homework: Homework[];
+  homeworkStatus: HomeworkStatus[];
+  fees: Fee[];
+  tests: Test[];
+  testScores: TestScore[];
+  quizzes: Quiz[];
+  quizAttempts: QuizAttempt[];
+  inquiries: Inquiry[];
+  // Parent multi-child
+  parentChildren: Student[];
+  activeChild: Student | null;
+  setActiveChildId: (id: string) => void;
+  // Demo / Auth / Navigation actions
+  enterDemoMode: (preset: DemoPreset) => void;
+  resetDemoSandbox: () => void;
+  logout: () => Promise<void>;
+  checkSlugAvailable: (slug: string) => Promise<boolean>;
+  registerTutorWorkspace: (
+    input: RegisterTutorInput
+  ) => Promise<{ ok: boolean; error?: string; needsEmailConfirm?: boolean }>;
+  loginAccount: (input: {
+    email: string;
+    password: string;
+  }) => Promise<{ ok: boolean; role?: string; error?: string }>;
+  registerParentAccount: (input: {
+    fullName: string;
+    phone: string;
+    email: string;
+    password: string;
+    inviteCode: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  // Tenant operations
+  updateTuitionSettings: (patch: Partial<Tuition>) => Promise<void>;
+  addStudent: (input: AddStudentInput) => Promise<Student | null>;
+  updateStudent: (id: string, patch: Partial<Student> & { newPin?: string }) => Promise<void>;
+  markAttendance: (params: {
+    studentId: string;
+    date: string;
+    session: string;
+    status: AttendanceStatus;
+    notes?: string;
+  }) => Promise<void>;
+  markAllRegularsPresent: (params: { date: string; session: string }) => Promise<number>;
+  createHomework: (input: {
+    title: string;
+    description: string;
+    subject: string;
+    target_type: HomeworkTargetType;
+    target_level?: string | null;
+    target_student_ids?: string[] | null;
+    attachment_url?: string | null;
+    due_date: string;
+  }) => Promise<void>;
+  updateHomeworkStatus: (params: {
+    homeworkId: string;
+    studentId: string;
+    status: HomeworkStatusType;
+    submissionPhotoUrl?: string | null;
+    tutorFeedback?: string | null;
+    tuitionIdOverride?: string;
+  }) => Promise<void>;
+  generateMonthlyFees: (billingMonth: string) => Promise<number>;
+  recordFeePayment: (params: {
+    feeId: string;
+    amountPaid: number;
+    paymentMode: PaymentMode;
+    utrLast4?: string;
+    paymentNote?: string;
+    paidAt?: string;
+  }) => Promise<Fee | null>;
+  switchFeePaymentMode: (feeId: string, mode: PaymentMode) => Promise<void>;
+  submitParentFeeReport: (params: {
+    feeId: string;
+    paymentMode: PaymentMode;
+    utrLast4?: string;
+    paymentNote?: string;
+    paymentProofUrl?: string | null;
+  }) => Promise<void>;
+  createTest: (input: {
+    title: string;
+    subject: string;
+    level: string;
+    max_marks: number;
+    test_date: string;
+  }) => Promise<Test | null>;
+  upsertTestScore: (params: {
+    testId: string;
+    studentId: string;
+    marksObtained: number;
+    remarks?: string;
+  }) => Promise<void>;
+  createQuiz: (input: {
+    title: string;
+    subject: string;
+    level: string;
+    questions_json: QuizQuestion[];
+  }) => Promise<void>;
+  toggleQuizActive: (quizId: string) => Promise<void>;
+  recordQuizAttempt: (params: {
+    quizId: string;
+    studentId: string;
+    score: number;
+    totalQuestions: number;
+    tuitionIdOverride?: string;
+  }) => Promise<void>;
+  submitPublicInquiry: (input: {
+    tuitionId: string;
+    contactName: string;
+    phone: string;
+    studentName: string;
+    level: string;
+    preferredSlot: string;
+    message: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  updateInquiryStatus: (inquiryId: string, status: InquiryStatus) => Promise<void>;
+  convertInquiryToStudent: (
+    inquiry: Inquiry,
+    monthlyFee: number
+  ) => Promise<Student | null>;
+  adminUpdateTuition: (tuitionId: string, patch: Partial<Tuition>) => Promise<void>;
+  getPublicTuitionBySlug: (slug: string) => Promise<Tuition | null>;
+  getPublicTuitionByInviteCode: (code: string) => Promise<Tuition | null>;
+  uploadMediaFile: (file: File, bucket: 'tuition-assets' | 'homework-media') => Promise<string | null>;
+  getDatasetForStudentPortal: (tuitionId: string) => ClassoraDataset;
+}
+
+const DataContext = createContext<DataContextValue | null>(null);
+
+export function DataProvider({ children }: { children: React.ReactNode }) {
+  const supabaseEnabled = isSupabaseConfigured();
+  const [ready, setReady] = useState(false);
+  const [session, setSession] = useState<SessionState>({
+    mode: null,
+    currentUserId: null,
+    activeTuitionId: null,
+    activeChildId: null,
+  });
+
+  const [demoDb, setDemoDb] = useState<ClassoraDataset>(() => createDemoDataset());
+  const [localDb, setLocalDb] = useState<ClassoraDataset>(() => emptyDataset());
+  const [supabaseDb, setSupabaseDb] = useState<ClassoraDataset>(() => emptyDataset());
+  const [supabaseProfile, setSupabaseProfile] = useState<Profile | null>(null);
+
+  const persistSession = useCallback((next: SessionState) => {
+    setSession(next);
+    writeLocalStorage(SESSION_STORAGE_KEY, next);
+  }, []);
+
+  const persistDemoDb = useCallback((updater: (prev: ClassoraDataset) => ClassoraDataset) => {
+    setDemoDb((prev) => {
+      const next = updater(prev);
+      writeLocalStorage(DEMO_DB_KEY, next);
+      return next;
+    });
+  }, []);
+
+  const persistLocalDb = useCallback((updater: (prev: ClassoraDataset) => ClassoraDataset) => {
+    setLocalDb((prev) => {
+      const next = updater(prev);
+      writeLocalStorage(LOCAL_DB_KEY, next);
+      return next;
+    });
+  }, []);
+
+  // Load Supabase tenant data if signed in
+  const loadSupabaseSession = useCallback(async () => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return false;
+    const { data: userRes } = await supabase.auth.getUser();
+    const user = userRes.user;
+    if (!user) return false;
+
+    const { data: profileRow } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (!profileRow) return false;
+    const profile = profileRow as Profile;
+    setSupabaseProfile(profile);
+
+    if (profile.role === 'super_admin') {
+      const [{ data: tuitionsData }, { data: studentsData }] = await Promise.all([
+        supabase.from('tuitions').select('*').order('created_at', { ascending: false }),
+        supabase.from('students').select('id, tuition_id'),
+      ]);
+      setSupabaseDb({
+        ...emptyDataset(),
+        tuitions: (tuitionsData as Tuition[]) ?? [],
+        profiles: [profile],
+        students: (studentsData as Student[]) ?? [],
+      });
+      setSession({
+        mode: 'supabase',
+        currentUserId: profile.id,
+        activeTuitionId: null,
+        activeChildId: null,
+      });
+      return true;
+    }
+
+    if (!profile.tuition_id) return false;
+    const tid = profile.tuition_id;
+
+    const [
+      tuitionRes,
+      studentsRes,
+      attRes,
+      hwRes,
+      hwsRes,
+      feesRes,
+      testsRes,
+      scoresRes,
+      quizzesRes,
+      attemptsRes,
+      inqRes,
+    ] = await Promise.all([
+      supabase.from('tuitions').select('*').eq('id', tid).single(),
+      supabase.from('students').select('*').eq('tuition_id', tid).order('created_at', { ascending: true }),
+      supabase.from('attendance').select('*').eq('tuition_id', tid).order('attendance_date', { ascending: false }),
+      supabase.from('homework').select('*').eq('tuition_id', tid).order('created_at', { ascending: false }),
+      supabase.from('homework_status').select('*').eq('tuition_id', tid),
+      supabase.from('fees').select('*').eq('tuition_id', tid).order('billing_month', { ascending: false }),
+      supabase.from('tests').select('*').eq('tuition_id', tid).order('test_date', { ascending: false }),
+      supabase.from('test_scores').select('*').eq('tuition_id', tid),
+      supabase.from('quizzes').select('*').eq('tuition_id', tid).order('created_at', { ascending: false }),
+      supabase.from('quiz_attempts').select('*').eq('tuition_id', tid),
+      profile.role === 'tutor'
+        ? supabase.from('inquiries').select('*').eq('tuition_id', tid).order('created_at', { ascending: false })
+        : Promise.resolve({ data: [] }),
+    ]);
+
+    const studentsList = (studentsRes.data as Student[]) ?? [];
+    setSupabaseDb({
+      tuitions: tuitionRes.data ? [tuitionRes.data as Tuition] : [],
+      profiles: [profile],
+      students: studentsList,
+      attendance: (attRes.data as Attendance[]) ?? [],
+      homework: (hwRes.data as Homework[]) ?? [],
+      homework_status: (hwsRes.data as HomeworkStatus[]) ?? [],
+      fees: (feesRes.data as Fee[]) ?? [],
+      tests: (testsRes.data as Test[]) ?? [],
+      test_scores: (scoresRes.data as TestScore[]) ?? [],
+      quizzes: (quizzesRes.data as Quiz[]) ?? [],
+      quiz_attempts: (attemptsRes.data as QuizAttempt[]) ?? [],
+      inquiries: (inqRes.data as Inquiry[]) ?? [],
+    });
+
+    setSession({
+      mode: 'supabase',
+      currentUserId: profile.id,
+      activeTuitionId: tid,
+      activeChildId: studentsList[0]?.id ?? null,
+    });
+    return true;
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    async function hydrate() {
+      const storedDemo = readLocalStorage<ClassoraDataset | null>(DEMO_DB_KEY, null);
+      if (storedDemo && storedDemo.tuitions.length > 0) {
+        setDemoDb(storedDemo);
+      } else {
+        const freshDemo = createDemoDataset();
+        setDemoDb(freshDemo);
+        writeLocalStorage(DEMO_DB_KEY, freshDemo);
+      }
+
+      const storedLocal = readLocalStorage<ClassoraDataset>(LOCAL_DB_KEY, emptyDataset());
+      setLocalDb(storedLocal);
+
+      const savedSession = readLocalStorage<SessionState>(SESSION_STORAGE_KEY, {
+        mode: null,
+        currentUserId: null,
+        activeTuitionId: null,
+        activeChildId: null,
+      });
+
+      if (savedSession.mode === 'demo' || savedSession.mode === 'local') {
+        if (mounted) {
+          setSession(savedSession);
+          setReady(true);
+        }
+        return;
+      }
+
+      if (supabaseEnabled) {
+        const loaded = await loadSupabaseSession();
+        if (loaded && mounted) {
+          setReady(true);
+          return;
+        }
+      }
+
+      if (mounted) {
+        setSession(savedSession);
+        setReady(true);
+      }
+    }
+
+    hydrate();
+    return () => {
+      mounted = false;
+    };
+  }, [supabaseEnabled, loadSupabaseSession]);
+
+  const activeDb = useMemo(() => {
+    if (session.mode === 'supabase') return supabaseDb;
+    if (session.mode === 'local') return localDb;
+    return demoDb;
+  }, [session.mode, supabaseDb, localDb, demoDb]);
+
+  const updateActiveDb = useCallback(
+    (updater: (prev: ClassoraDataset) => ClassoraDataset) => {
+      if (session.mode === 'supabase') {
+        setSupabaseDb(updater);
+      } else if (session.mode === 'local') {
+        persistLocalDb(updater);
+      } else {
+        persistDemoDb(updater);
+      }
+    },
+    [session.mode, persistLocalDb, persistDemoDb]
+  );
+
+  const currentUser = useMemo(() => {
+    if (session.mode === 'supabase' && supabaseProfile) return supabaseProfile;
+    if (!session.currentUserId) return null;
+    return activeDb.profiles.find((p) => p.id === session.currentUserId) ?? null;
+  }, [session.mode, session.currentUserId, supabaseProfile, activeDb.profiles]);
+
+  const activeTuition = useMemo(() => {
+    if (!session.activeTuitionId) return null;
+    return activeDb.tuitions.find((t) => t.id === session.activeTuitionId) ?? null;
+  }, [session.activeTuitionId, activeDb.tuitions]);
+
+  // Strict tenant isolation: EVERY operational slice filters by activeTuition.id
+  const tid = activeTuition?.id ?? '';
+
+  const students = useMemo(
+    () => (tid ? activeDb.students.filter((s) => s.tuition_id === tid) : []),
+    [activeDb.students, tid]
+  );
+  const attendance = useMemo(
+    () => (tid ? activeDb.attendance.filter((a) => a.tuition_id === tid) : []),
+    [activeDb.attendance, tid]
+  );
+  const homework = useMemo(
+    () => (tid ? activeDb.homework.filter((h) => h.tuition_id === tid) : []),
+    [activeDb.homework, tid]
+  );
+  const homeworkStatus = useMemo(
+    () => (tid ? activeDb.homework_status.filter((hs) => hs.tuition_id === tid) : []),
+    [activeDb.homework_status, tid]
+  );
+  const fees = useMemo(
+    () => (tid ? activeDb.fees.filter((f) => f.tuition_id === tid) : []),
+    [activeDb.fees, tid]
+  );
+  const tests = useMemo(
+    () => (tid ? activeDb.tests.filter((t) => t.tuition_id === tid) : []),
+    [activeDb.tests, tid]
+  );
+  const testScores = useMemo(
+    () => (tid ? activeDb.test_scores.filter((ts) => ts.tuition_id === tid) : []),
+    [activeDb.test_scores, tid]
+  );
+  const quizzes = useMemo(
+    () => (tid ? activeDb.quizzes.filter((q) => q.tuition_id === tid) : []),
+    [activeDb.quizzes, tid]
+  );
+  const quizAttempts = useMemo(
+    () => (tid ? activeDb.quiz_attempts.filter((qa) => qa.tuition_id === tid) : []),
+    [activeDb.quiz_attempts, tid]
+  );
+  const inquiries = useMemo(
+    () => (tid ? activeDb.inquiries.filter((i) => i.tuition_id === tid) : []),
+    [activeDb.inquiries, tid]
+  );
+
+  // Parent multi-child matching
+  const parentChildren = useMemo(() => {
+    if (!currentUser || currentUser.role !== 'parent') return [];
+    const userPhone = normalizePhone10(currentUser.phone);
+    return students.filter(
+      (s) =>
+        s.is_active &&
+        (s.parent_id === currentUser.id ||
+          (userPhone !== '' && normalizePhone10(s.parent_phone) === userPhone))
+    );
+  }, [currentUser, students]);
+
+  const activeChild = useMemo(() => {
+    if (!parentChildren.length) return null;
+    return parentChildren.find((c) => c.id === session.activeChildId) ?? parentChildren[0];
+  }, [parentChildren, session.activeChildId]);
+
+  const setActiveChildId = useCallback(
+    (id: string) => {
+      persistSession({ ...session, activeChildId: id });
+    },
+    [session, persistSession]
+  );
+
+  const allTuitions = useMemo(() => {
+    if (session.mode === 'supabase') return supabaseDb.tuitions;
+    // Combine local + demo for Super Admin overview in sandbox/local mode
+    const map = new Map<string, Tuition>();
+    for (const t of demoDb.tuitions) map.set(t.id, t);
+    for (const t of localDb.tuitions) map.set(t.id, t);
+    return Array.from(map.values());
+  }, [session.mode, supabaseDb.tuitions, demoDb.tuitions, localDb.tuitions]);
+
+  const allStudentsCountByTuition = useMemo(() => {
+    const counts: Record<string, number> = {};
+    const list =
+      session.mode === 'supabase'
+        ? supabaseDb.students
+        : [...demoDb.students, ...localDb.students];
+    for (const s of list) {
+      counts[s.tuition_id] = (counts[s.tuition_id] ?? 0) + 1;
+    }
+    return counts;
+  }, [session.mode, supabaseDb.students, demoDb.students, localDb.students]);
+
+  const enterDemoMode = useCallback(
+    (preset: DemoPreset) => {
+      const currentDemo = readLocalStorage<ClassoraDataset | null>(DEMO_DB_KEY, null);
+      const ensuredDemo =
+        currentDemo && currentDemo.tuitions.length > 0 ? currentDemo : createDemoDataset();
+      setDemoDb(ensuredDemo);
+      writeLocalStorage(DEMO_DB_KEY, ensuredDemo);
+
+      if (preset === 'tutor_brightspark') {
+        persistSession({
+          mode: 'demo',
+          currentUserId: DEMO_TUTOR_A_ID,
+          activeTuitionId: DEMO_BRIGHTSPARK_ID,
+          activeChildId: null,
+        });
+      } else if (preset === 'tutor_vertex') {
+        persistSession({
+          mode: 'demo',
+          currentUserId: DEMO_TUTOR_B_ID,
+          activeTuitionId: DEMO_VERTEX_ID,
+          activeChildId: null,
+        });
+      } else if (preset === 'parent_deshmukh') {
+        persistSession({
+          mode: 'demo',
+          currentUserId: DEMO_PARENT_DESHMUKH_ID,
+          activeTuitionId: DEMO_BRIGHTSPARK_ID,
+          activeChildId: 'st-bst-1',
+        });
+      } else {
+        persistSession({
+          mode: 'demo',
+          currentUserId: DEMO_SUPER_ADMIN_ID,
+          activeTuitionId: null,
+          activeChildId: null,
+        });
+      }
+    },
+    [persistSession]
+  );
+
+  const resetDemoSandbox = useCallback(() => {
+    const fresh = createDemoDataset();
+    setDemoDb(fresh);
+    writeLocalStorage(DEMO_DB_KEY, fresh);
+    toast.success('Demo Sandbox reset to initial fictional sample data.');
+  }, []);
+
+  const logout = useCallback(async () => {
+    if (supabaseEnabled) {
+      const supabase = getSupabaseBrowserClient();
+      await supabase?.auth.signOut();
+    }
+    setSupabaseProfile(null);
+    persistSession({
+      mode: null,
+      currentUserId: null,
+      activeTuitionId: null,
+      activeChildId: null,
+    });
+  }, [supabaseEnabled, persistSession]);
+
+  const checkSlugAvailable = useCallback(
+    async (rawSlug: string): Promise<boolean> => {
+      const s = slugify(rawSlug);
+      if (!s) return false;
+      const takenLocal =
+        demoDb.tuitions.some((t) => t.slug === s) ||
+        localDb.tuitions.some((t) => t.slug === s);
+      if (takenLocal) return false;
+
+      if (supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          const { data } = await supabase
+            .from('public_tuitions')
+            .select('id')
+            .eq('slug', s)
+            .maybeSingle();
+          if (data) return false;
+        }
+      }
+      return true;
+    },
+    [demoDb.tuitions, localDb.tuitions, supabaseEnabled]
+  );
+
+  const registerTutorWorkspace = useCallback(
+    async (
+      input: RegisterTutorInput
+    ): Promise<{ ok: boolean; error?: string; needsEmailConfirm?: boolean }> => {
+      const cleanSlug = slugify(input.slug || input.className) || `class-${Date.now()}`;
+      const cleanInvite = (input.inviteCode || generateInviteCode(input.className)).toUpperCase();
+      const nowIso = new Date().toISOString();
+
+      if (supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase client unavailable.' };
+
+        const { data: authData, error: authErr } = await supabase.auth.signUp({
+          email: input.email.trim(),
+          password: input.password,
+          options: {
+            data: {
+              full_name: input.ownerName.trim(),
+              phone: input.phone.trim(),
+              role: 'tutor',
+            },
+          },
+        });
+
+        if (authErr || !authData.user) {
+          return { ok: false, error: authErr?.message || 'Unable to register account.' };
+        }
+
+        if (!authData.session) {
+          return {
+            ok: true,
+            needsEmailConfirm: true,
+            error:
+              'Account created! Please confirm your email from your inbox and then sign in.',
+          };
+        }
+
+        const tuitionId = createUuid();
+        const newTuition: Tuition = {
+          id: tuitionId,
+          name: input.className.trim(),
+          slug: cleanSlug,
+          owner_id: authData.user.id,
+          category: input.category,
+          tagline: input.tagline?.trim() || `Quality mentorship at ${input.className.trim()}`,
+          address: input.address?.trim() || '',
+          phone: input.phone.trim(),
+          logo_url: '',
+          upi_id: input.upiId?.trim() || '',
+          upi_qr_url: input.upiQrUrl || '',
+          upi_payee_name: input.upiPayeeName?.trim() || input.className.trim(),
+          accepts_cash: input.acceptsCash,
+          accepts_upi: input.acceptsUpi,
+          levels_offered: input.levelsOffered.length ? input.levelsOffered : ['General Batch'],
+          sessions_offered: input.sessionsOffered.length ? input.sessionsOffered : ['Morning', 'Evening'],
+          subjects: input.subjects.length ? input.subjects : ['Mathematics', 'Science', 'English'],
+          timings_text: input.sessionsOffered.join(' & ') + ' Batches',
+          invite_code: cleanInvite,
+          plan_tier: 'free',
+          max_students: 20,
+          whatsapp_mode: 'free_wame',
+          is_active: true,
+          created_at: nowIso,
+        };
+
+        const { error: tErr } = await supabase.from('tuitions').insert(newTuition);
+        if (tErr) return { ok: false, error: tErr.message };
+
+        const newProfile: Profile = {
+          id: authData.user.id,
+          tuition_id: tuitionId,
+          role: 'tutor',
+          full_name: input.ownerName.trim(),
+          phone: input.phone.trim(),
+          email: input.email.trim(),
+          avatar_url: '',
+          created_at: nowIso,
+        };
+
+        const { error: pErr } = await supabase.from('profiles').insert(newProfile);
+        if (pErr) return { ok: false, error: pErr.message };
+
+        await loadSupabaseSession();
+        return { ok: true };
+      }
+
+      // Local Workspace Fallback (when Supabase env vars are not configured yet):
+      // Strictly isolated in LOCAL_DB_KEY with ZERO demo students!
+      const alreadyExists =
+        localDb.profiles.some((p) => p.email.toLowerCase() === input.email.trim().toLowerCase()) ||
+        localDb.tuitions.some((t) => t.slug === cleanSlug);
+      if (alreadyExists) {
+        return {
+          ok: false,
+          error: 'A class with that URL slug or email already exists locally. Try another name.',
+        };
+      }
+
+      const ownerId = createUuid();
+      const tuitionId = createUuid();
+
+      const newTuition: Tuition = {
+        id: tuitionId,
+        name: input.className.trim(),
+        slug: cleanSlug,
+        owner_id: ownerId,
+        category: input.category,
+        tagline: input.tagline?.trim() || `Personalised Coaching at ${input.className.trim()}`,
+        address: input.address?.trim() || '',
+        phone: input.phone.trim(),
+        logo_url: '',
+        upi_id: input.upiId?.trim() || '',
+        upi_qr_url: input.upiQrUrl || '',
+        upi_payee_name: input.upiPayeeName?.trim() || input.className.trim(),
+        accepts_cash: input.acceptsCash,
+        accepts_upi: input.acceptsUpi,
+        levels_offered: input.levelsOffered.length ? input.levelsOffered : ['General Batch'],
+        sessions_offered: input.sessionsOffered.length ? input.sessionsOffered : ['Morning', 'Evening'],
+        subjects: input.subjects.length ? input.subjects : ['Mathematics', 'Science'],
+        timings_text: `${input.sessionsOffered.join(' & ')} Sessions`,
+        invite_code: cleanInvite,
+        plan_tier: 'free',
+        max_students: 20,
+        whatsapp_mode: 'free_wame',
+        is_active: true,
+        created_at: nowIso,
+      };
+
+      const newProfile: Profile = {
+        id: ownerId,
+        tuition_id: tuitionId,
+        role: 'tutor',
+        full_name: input.ownerName.trim(),
+        phone: input.phone.trim(),
+        email: input.email.trim(),
+        avatar_url: '',
+        created_at: nowIso,
+      };
+
+      persistLocalDb((prev) => ({
+        ...prev,
+        tuitions: [...prev.tuitions, newTuition],
+        profiles: [...prev.profiles, newProfile],
+      }));
+
+      persistSession({
+        mode: 'local',
+        currentUserId: ownerId,
+        activeTuitionId: tuitionId,
+        activeChildId: null,
+      });
+
+      return { ok: true };
+    },
+    [supabaseEnabled, localDb, persistLocalDb, persistSession, loadSupabaseSession]
+  );
+
+  const loginAccount = useCallback(
+    async ({
+      email,
+      password,
+    }: {
+      email: string;
+      password: string;
+    }): Promise<{ ok: boolean; role?: string; error?: string }> => {
+      const cleanEmail = email.trim().toLowerCase();
+      if (supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
+        if (error || !data.user) {
+          return { ok: false, error: error?.message || 'Invalid email or password.' };
+        }
+        await loadSupabaseSession();
+        const { data: prof } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', data.user.id)
+          .maybeSingle();
+        return { ok: true, role: (prof?.role as string) ?? 'tutor' };
+      }
+
+      const localProfile = localDb.profiles.find((p) => p.email.toLowerCase() === cleanEmail);
+      if (localProfile) {
+        const firstChild =
+          localProfile.role === 'parent'
+            ? localDb.students.find(
+                (s) =>
+                  s.tuition_id === localProfile.tuition_id &&
+                  (s.parent_id === localProfile.id ||
+                    normalizePhone10(s.parent_phone) === normalizePhone10(localProfile.phone))
+              )
+            : null;
+        persistSession({
+          mode: 'local',
+          currentUserId: localProfile.id,
+          activeTuitionId: localProfile.tuition_id,
+          activeChildId: firstChild?.id ?? null,
+        });
+        return { ok: true, role: localProfile.role };
+      }
+
+      return {
+        ok: false,
+        error:
+          'Account not found. Connect Supabase in .env.local for cloud accounts, register a new workspace, or preview the Demo Sandbox.',
+      };
+    },
+    [supabaseEnabled, localDb, loadSupabaseSession, persistSession]
+  );
+
+  const getPublicTuitionByInviteCode = useCallback(
+    async (code: string): Promise<Tuition | null> => {
+      const clean = code.trim().toUpperCase();
+      if (!clean) return null;
+      const fromLocal = localDb.tuitions.find((t) => t.invite_code.toUpperCase() === clean);
+      if (fromLocal) return fromLocal;
+      const fromDemo = demoDb.tuitions.find((t) => t.invite_code.toUpperCase() === clean);
+      if (fromDemo) return fromDemo;
+
+      if (supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          const { data } = await supabase
+            .from('public_tuitions')
+            .select('*')
+            .eq('invite_code', clean)
+            .maybeSingle();
+          if (data) return data as Tuition;
+        }
+      }
+      return null;
+    },
+    [localDb.tuitions, demoDb.tuitions, supabaseEnabled]
+  );
+
+  const getPublicTuitionBySlug = useCallback(
+    async (slug: string): Promise<Tuition | null> => {
+      const clean = slug.trim().toLowerCase();
+      if (!clean) return null;
+      const fromLocal = localDb.tuitions.find((t) => t.slug.toLowerCase() === clean);
+      if (fromLocal) return fromLocal;
+      const fromDemo = demoDb.tuitions.find((t) => t.slug.toLowerCase() === clean);
+      if (fromDemo) return fromDemo;
+
+      if (supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          const { data } = await supabase
+            .from('public_tuitions')
+            .select('*')
+            .eq('slug', clean)
+            .maybeSingle();
+          if (data) return data as Tuition;
+        }
+      }
+      return null;
+    },
+    [localDb.tuitions, demoDb.tuitions, supabaseEnabled]
+  );
+
+  const registerParentAccount = useCallback(
+    async (input: {
+      fullName: string;
+      phone: string;
+      email: string;
+      password: string;
+      inviteCode: string;
+    }): Promise<{ ok: boolean; error?: string }> => {
+      const tuition = await getPublicTuitionByInviteCode(input.inviteCode);
+      if (!tuition) {
+        return { ok: false, error: 'Invalid Class Invite Code. Ask your tutor for the invite link.' };
+      }
+
+      const nowIso = new Date().toISOString();
+
+      if (supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        const { data: authData, error: authErr } = await supabase.auth.signUp({
+          email: input.email.trim(),
+          password: input.password,
+          options: {
+            data: { full_name: input.fullName.trim(), phone: input.phone.trim(), role: 'parent' },
+          },
+        });
+        if (authErr || !authData.user) {
+          return { ok: false, error: authErr?.message || 'Unable to sign up.' };
+        }
+        const profile: Profile = {
+          id: authData.user.id,
+          tuition_id: tuition.id,
+          role: 'parent',
+          full_name: input.fullName.trim(),
+          phone: input.phone.trim(),
+          email: input.email.trim(),
+          avatar_url: '',
+          created_at: nowIso,
+        };
+        const { error: pErr } = await supabase.from('profiles').insert(profile);
+        if (pErr) return { ok: false, error: pErr.message };
+        await loadSupabaseSession();
+        return { ok: true };
+      }
+
+      // Local / Demo fallback
+      const isDemoTarget = demoDb.tuitions.some((t) => t.id === tuition.id);
+      const targetUpdater = isDemoTarget ? persistDemoDb : persistLocalDb;
+      const targetMode: WorkspaceMode = isDemoTarget ? 'demo' : 'local';
+
+      const parentId = createUuid();
+      const newProfile: Profile = {
+        id: parentId,
+        tuition_id: tuition.id,
+        role: 'parent',
+        full_name: input.fullName.trim(),
+        phone: input.phone.trim(),
+        email: input.email.trim(),
+        avatar_url: '',
+        created_at: nowIso,
+      };
+
+      const cleanPhone = normalizePhone10(input.phone);
+      let firstMatchedChildId: string | null = null;
+
+      targetUpdater((prev) => {
+        const updatedStudents = prev.students.map((s) => {
+          if (
+            s.tuition_id === tuition.id &&
+            cleanPhone !== '' &&
+            normalizePhone10(s.parent_phone) === cleanPhone
+          ) {
+            if (!firstMatchedChildId) firstMatchedChildId = s.id;
+            return { ...s, parent_id: parentId };
+          }
+          return s;
+        });
+        return {
+          ...prev,
+          profiles: [...prev.profiles, newProfile],
+          students: updatedStudents,
+        };
+      });
+
+      persistSession({
+        mode: targetMode,
+        currentUserId: parentId,
+        activeTuitionId: tuition.id,
+        activeChildId: firstMatchedChildId,
+      });
+      return { ok: true };
+    },
+    [
+      getPublicTuitionByInviteCode,
+      supabaseEnabled,
+      loadSupabaseSession,
+      demoDb.tuitions,
+      persistDemoDb,
+      persistLocalDb,
+      persistSession,
+    ]
+  );
+
+  // ---------------- TUTOR / TENANT MUTATIONS ----------------
+
+  const updateTuitionSettings = useCallback(
+    async (patch: Partial<Tuition>) => {
+      if (!activeTuition) return;
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        await supabase?.from('tuitions').update(patch).eq('id', activeTuition.id);
+      }
+      updateActiveDb((prev) => ({
+        ...prev,
+        tuitions: prev.tuitions.map((t) =>
+          t.id === activeTuition.id ? { ...t, ...patch } : t
+        ),
+      }));
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const addStudent = useCallback(
+    async (input: AddStudentInput): Promise<Student | null> => {
+      if (!activeTuition) return null;
+      const nowIso = new Date().toISOString();
+      const rawPin = input.pin?.trim() || generateRandomPin();
+      const pinHash = await hashPinSHA256(rawPin);
+      const studentCode = generateStudentCode(activeTuition.name, students.length);
+      const cleanParentPhone = normalizePhone10(input.parent_phone);
+
+      // Auto-link parent if profile exists in activeDb
+      const matchedParent = activeDb.profiles.find(
+        (p) =>
+          p.tuition_id === activeTuition.id &&
+          p.role === 'parent' &&
+          cleanParentPhone !== '' &&
+          normalizePhone10(p.phone) === cleanParentPhone
+      );
+
+      const newStudent: Student = {
+        id: createUuid(),
+        tuition_id: activeTuition.id,
+        parent_id: matchedParent?.id ?? null,
+        parent_name: input.parent_name?.trim() || null,
+        parent_phone: input.parent_phone?.trim() || null,
+        student_phone: input.student_phone?.trim() || null,
+        full_name: input.full_name.trim(),
+        level: input.level.trim(),
+        stream_or_board: input.stream_or_board?.trim() || null,
+        usual_slot: input.usual_slot,
+        monthly_fee: Number(input.monthly_fee) || 0,
+        sibling_discount: Number(input.sibling_discount) || 0,
+        preferred_payment_mode: input.preferred_payment_mode,
+        student_code: studentCode,
+        student_pin_hash: pinHash,
+        demo_pin: rawPin,
+        student_portal_enabled: input.student_portal_enabled,
+        streak_days: 0,
+        stars_count: 0,
+        is_active: true,
+        joined_at: getTodayISO(),
+        created_at: nowIso,
+      };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          const { demo_pin: _ignored, ...dbPayload } = newStudent;
+          void _ignored;
+          const { data, error } = await supabase
+            .from('students')
+            .insert(dbPayload)
+            .select('*')
+            .single();
+          if (error) {
+            toast.error(error.message);
+            return null;
+          }
+          const created = { ...(data as Student), demo_pin: rawPin };
+          updateActiveDb((prev) => ({ ...prev, students: [...prev.students, created] }));
+          return created;
+        }
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        students: [...prev.students, newStudent],
+      }));
+      return newStudent;
+    },
+    [activeTuition, students.length, activeDb.profiles, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const updateStudent = useCallback(
+    async (id: string, patch: Partial<Student> & { newPin?: string }) => {
+      if (!activeTuition) return;
+      const { newPin, ...rest } = patch;
+      const finalPatch: Partial<Student> = { ...rest };
+      if (newPin && /^\d{4}$/.test(newPin.trim())) {
+        finalPatch.student_pin_hash = await hashPinSHA256(newPin.trim());
+        finalPatch.demo_pin = newPin.trim();
+      }
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        const { demo_pin: _ignored, ...dbPatch } = finalPatch;
+        void _ignored;
+        await supabase
+          ?.from('students')
+          .update(dbPatch)
+          .eq('id', id)
+          .eq('tuition_id', activeTuition.id);
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        students: prev.students.map((s) =>
+          s.id === id && s.tuition_id === activeTuition.id ? { ...s, ...finalPatch } : s
+        ),
+      }));
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const markAttendance = useCallback(
+    async (params: {
+      studentId: string;
+      date: string;
+      session: string;
+      status: AttendanceStatus;
+      notes?: string;
+    }) => {
+      if (!activeTuition) return;
+      const nowIso = new Date().toISOString();
+      const existing = attendance.find(
+        (a) =>
+          a.student_id === params.studentId &&
+          a.attendance_date === params.date &&
+          a.session === params.session
+      );
+
+      const record: Attendance = existing
+        ? { ...existing, status: params.status, marked_at: nowIso, notes: params.notes ?? existing.notes }
+        : {
+            id: createUuid(),
+            tuition_id: activeTuition.id,
+            student_id: params.studentId,
+            attendance_date: params.date,
+            session: params.session,
+            status: params.status,
+            marked_at: nowIso,
+            notes: params.notes ?? '',
+          };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        await supabase?.from('attendance').upsert(
+          {
+            tuition_id: activeTuition.id,
+            student_id: params.studentId,
+            attendance_date: params.date,
+            session: params.session,
+            status: params.status,
+            marked_at: nowIso,
+            notes: params.notes ?? '',
+          },
+          { onConflict: 'student_id,attendance_date,session' }
+        );
+      }
+
+      updateActiveDb((prev) => {
+        const filtered = prev.attendance.filter(
+          (a) =>
+            !(
+              a.tuition_id === activeTuition.id &&
+              a.student_id === params.studentId &&
+              a.attendance_date === params.date &&
+              a.session === params.session
+            )
+        );
+        return { ...prev, attendance: [record, ...filtered] };
+      });
+    },
+    [activeTuition, attendance, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const markAllRegularsPresent = useCallback(
+    async ({ date, session: slot }: { date: string; session: string }): Promise<number> => {
+      if (!activeTuition) return 0;
+      const regulars = students.filter(
+        (s) =>
+          s.is_active &&
+          (s.usual_slot.toLowerCase() === slot.toLowerCase() || s.usual_slot.toLowerCase() === 'both')
+      );
+      const nowIso = new Date().toISOString();
+      const upserts: Attendance[] = regulars.map((s) => ({
+        id: createUuid(),
+        tuition_id: activeTuition.id,
+        student_id: s.id,
+        attendance_date: date,
+        session: slot,
+        status: 'present',
+        marked_at: nowIso,
+        notes: '',
+      }));
+
+      if (session.mode === 'supabase' && supabaseEnabled && upserts.length) {
+        const supabase = getSupabaseBrowserClient();
+        await supabase?.from('attendance').upsert(
+          upserts.map(({ id: _id, ...rest }) => {
+            void _id;
+            return rest;
+          }),
+          { onConflict: 'student_id,attendance_date,session' }
+        );
+      }
+
+      updateActiveDb((prev) => {
+        const regularIds = new Set(regulars.map((r) => r.id));
+        const kept = prev.attendance.filter(
+          (a) =>
+            !(
+              a.tuition_id === activeTuition.id &&
+              a.attendance_date === date &&
+              a.session === slot &&
+              regularIds.has(a.student_id)
+            )
+        );
+        return { ...prev, attendance: [...upserts, ...kept] };
+      });
+      return regulars.length;
+    },
+    [activeTuition, students, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const createHomework = useCallback(
+    async (input: {
+      title: string;
+      description: string;
+      subject: string;
+      target_type: HomeworkTargetType;
+      target_level?: string | null;
+      target_student_ids?: string[] | null;
+      attachment_url?: string | null;
+      due_date: string;
+    }) => {
+      if (!activeTuition) return;
+      const newHw: Homework = {
+        id: createUuid(),
+        tuition_id: activeTuition.id,
+        title: input.title.trim(),
+        description: input.description.trim(),
+        subject: input.subject.trim(),
+        target_type: input.target_type,
+        target_level: input.target_type === 'level' ? input.target_level ?? null : null,
+        target_student_ids:
+          input.target_type === 'specific_students' ? input.target_student_ids ?? [] : null,
+        attachment_url: input.attachment_url ?? null,
+        due_date: input.due_date,
+        created_at: new Date().toISOString(),
+      };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        const { data } = await supabase
+          ?.from('homework')
+          .insert(newHw)
+          .select('*')
+          .single() ?? { data: null };
+        if (data) {
+          updateActiveDb((prev) => ({ ...prev, homework: [data as Homework, ...prev.homework] }));
+          return;
+        }
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        homework: [newHw, ...prev.homework],
+      }));
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const updateHomeworkStatus = useCallback(
+    async (params: {
+      homeworkId: string;
+      studentId: string;
+      status: HomeworkStatusType;
+      submissionPhotoUrl?: string | null;
+      tutorFeedback?: string | null;
+      tuitionIdOverride?: string;
+    }) => {
+      const targetTuitionId = params.tuitionIdOverride ?? activeTuition?.id;
+      if (!targetTuitionId) return;
+      const nowIso = new Date().toISOString();
+
+      if (session.mode === 'supabase' && supabaseEnabled && activeTuition) {
+        const supabase = getSupabaseBrowserClient();
+        await supabase?.from('homework_status').upsert(
+          {
+            tuition_id: targetTuitionId,
+            homework_id: params.homeworkId,
+            student_id: params.studentId,
+            status: params.status,
+            submission_photo_url: params.submissionPhotoUrl ?? null,
+            tutor_feedback: params.tutorFeedback ?? null,
+            updated_at: nowIso,
+          },
+          { onConflict: 'homework_id,student_id' }
+        );
+      }
+
+      const updater = (prev: ClassoraDataset): ClassoraDataset => {
+        const existing = prev.homework_status.find(
+          (hs) =>
+            hs.tuition_id === targetTuitionId &&
+            hs.homework_id === params.homeworkId &&
+            hs.student_id === params.studentId
+        );
+        const nextRow: HomeworkStatus = {
+          id: existing?.id ?? createUuid(),
+          tuition_id: targetTuitionId,
+          homework_id: params.homeworkId,
+          student_id: params.studentId,
+          status: params.status,
+          submission_photo_url:
+            params.submissionPhotoUrl !== undefined
+              ? params.submissionPhotoUrl
+              : existing?.submission_photo_url ?? null,
+          tutor_feedback:
+            params.tutorFeedback !== undefined
+              ? params.tutorFeedback
+              : existing?.tutor_feedback ?? null,
+          updated_at: nowIso,
+        };
+
+        const wasAlreadySubmitted = existing && existing.status !== 'pending';
+        const rewardBump = params.status !== 'pending' && !wasAlreadySubmitted ? 1 : 0;
+
+        return {
+          ...prev,
+          homework_status: [
+            nextRow,
+            ...prev.homework_status.filter(
+              (hs) =>
+                !(
+                  hs.tuition_id === targetTuitionId &&
+                  hs.homework_id === params.homeworkId &&
+                  hs.student_id === params.studentId
+                )
+            ),
+          ],
+          students: rewardBump
+            ? prev.students.map((s) =>
+                s.id === params.studentId
+                  ? {
+                      ...s,
+                      streak_days: s.streak_days + 1,
+                      stars_count: s.stars_count + 1,
+                    }
+                  : s
+              )
+            : prev.students,
+        };
+      };
+
+      if (params.tuitionIdOverride) {
+        // Check if student belongs to demo or local db
+        const inDemo = demoDb.tuitions.some((t) => t.id === targetTuitionId);
+        if (inDemo) persistDemoDb(updater);
+        else persistLocalDb(updater);
+      } else {
+        updateActiveDb(updater);
+      }
+    },
+    [
+      activeTuition,
+      session.mode,
+      supabaseEnabled,
+      updateActiveDb,
+      demoDb.tuitions,
+      persistDemoDb,
+      persistLocalDb,
+    ]
+  );
+
+  const generateMonthlyFees = useCallback(
+    async (billingMonth: string): Promise<number> => {
+      if (!activeTuition) return 0;
+      const existingStudentIds = new Set(
+        fees.filter((f) => f.billing_month === billingMonth).map((f) => f.student_id)
+      );
+      const activeList = students.filter((s) => s.is_active && !existingStudentIds.has(s.id));
+      if (!activeList.length) return 0;
+
+      const nowIso = new Date().toISOString();
+      const newRows: Fee[] = activeList.map((s) => {
+        const net = computeNetMonthlyFee(s.monthly_fee, s.sibling_discount);
+        return {
+          id: createUuid(),
+          tuition_id: activeTuition.id,
+          student_id: s.id,
+          billing_month: billingMonth,
+          amount_due: net,
+          amount_paid: 0,
+          status: 'unpaid',
+          payment_mode: null,
+          utr_last4: null,
+          payment_note: null,
+          payment_proof_url: null,
+          receipt_number: null,
+          paid_at: null,
+          created_at: nowIso,
+        };
+      });
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        await supabase?.from('fees').upsert(newRows, { onConflict: 'student_id,billing_month' });
+      }
+
+      updateActiveDb((prev) => ({ ...prev, fees: [...newRows, ...prev.fees] }));
+      return newRows.length;
+    },
+    [activeTuition, fees, students, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const recordFeePayment = useCallback(
+    async (params: {
+      feeId: string;
+      amountPaid: number;
+      paymentMode: PaymentMode;
+      utrLast4?: string;
+      paymentNote?: string;
+      paidAt?: string;
+    }): Promise<Fee | null> => {
+      if (!activeTuition) return null;
+      const existing = fees.find((f) => f.id === params.feeId);
+      if (!existing) return null;
+
+      const totalPaid = Math.max(0, Number(params.amountPaid));
+      const newStatus = totalPaid >= existing.amount_due ? 'paid' : 'partial';
+      const receiptNumber =
+        existing.receipt_number || generateReceiptNumber(activeTuition.name);
+      const paidIso = params.paidAt
+        ? new Date(params.paidAt).toISOString()
+        : new Date().toISOString();
+
+      const updated: Fee = {
+        ...existing,
+        amount_paid: totalPaid,
+        status: newStatus,
+        payment_mode: params.paymentMode,
+        utr_last4: params.paymentMode === 'upi' ? params.utrLast4?.trim() || null : null,
+        payment_note: params.paymentNote?.trim() || null,
+        receipt_number: receiptNumber,
+        paid_at: paidIso,
+      };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        await supabase
+          ?.from('fees')
+          .update({
+            amount_paid: updated.amount_paid,
+            status: updated.status,
+            payment_mode: updated.payment_mode,
+            utr_last4: updated.utr_last4,
+            payment_note: updated.payment_note,
+            receipt_number: updated.receipt_number,
+            paid_at: updated.paid_at,
+          })
+          .eq('id', existing.id)
+          .eq('tuition_id', activeTuition.id);
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        fees: prev.fees.map((f) => (f.id === existing.id ? updated : f)),
+      }));
+      return updated;
+    },
+    [activeTuition, fees, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const switchFeePaymentMode = useCallback(
+    async (feeId: string, newMode: PaymentMode) => {
+      if (!activeTuition) return;
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        await supabase
+          ?.from('fees')
+          .update({
+            payment_mode: newMode,
+            utr_last4: newMode === 'cash' ? null : undefined,
+          })
+          .eq('id', feeId)
+          .eq('tuition_id', activeTuition.id);
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        fees: prev.fees.map((f) =>
+          f.id === feeId && f.tuition_id === activeTuition.id
+            ? {
+                ...f,
+                payment_mode: newMode,
+                utr_last4: newMode === 'cash' ? null : f.utr_last4,
+              }
+            : f
+        ),
+      }));
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const submitParentFeeReport = useCallback(
+    async (params: {
+      feeId: string;
+      paymentMode: PaymentMode;
+      utrLast4?: string;
+      paymentNote?: string;
+      paymentProofUrl?: string | null;
+    }) => {
+      if (!activeTuition) return;
+      const patch = {
+        status: 'verification_pending' as const,
+        payment_mode: params.paymentMode,
+        utr_last4: params.paymentMode === 'upi' ? params.utrLast4?.trim() || null : null,
+        payment_note: params.paymentNote?.trim() || null,
+        payment_proof_url: params.paymentProofUrl ?? null,
+      };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        await supabase
+          ?.from('fees')
+          .update(patch)
+          .eq('id', params.feeId)
+          .eq('tuition_id', activeTuition.id);
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        fees: prev.fees.map((f) =>
+          f.id === params.feeId && f.tuition_id === activeTuition.id ? { ...f, ...patch } : f
+        ),
+      }));
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const createTest = useCallback(
+    async (input: {
+      title: string;
+      subject: string;
+      level: string;
+      max_marks: number;
+      test_date: string;
+    }): Promise<Test | null> => {
+      if (!activeTuition) return null;
+      const newTest: Test = {
+        id: createUuid(),
+        tuition_id: activeTuition.id,
+        title: input.title.trim(),
+        subject: input.subject.trim(),
+        level: input.level,
+        max_marks: Number(input.max_marks) || 100,
+        test_date: input.test_date,
+        created_at: new Date().toISOString(),
+      };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        const { data } = await supabase
+          ?.from('tests')
+          .insert(newTest)
+          .select('*')
+          .single() ?? { data: null };
+        if (data) {
+          updateActiveDb((prev) => ({ ...prev, tests: [data as Test, ...prev.tests] }));
+          return data as Test;
+        }
+      }
+
+      updateActiveDb((prev) => ({ ...prev, tests: [newTest, ...prev.tests] }));
+      return newTest;
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const upsertTestScore = useCallback(
+    async (params: {
+      testId: string;
+      studentId: string;
+      marksObtained: number;
+      remarks?: string;
+    }) => {
+      if (!activeTuition) return;
+      const existing = testScores.find(
+        (ts) => ts.test_id === params.testId && ts.student_id === params.studentId
+      );
+      const row: TestScore = {
+        id: existing?.id ?? createUuid(),
+        tuition_id: activeTuition.id,
+        test_id: params.testId,
+        student_id: params.studentId,
+        marks_obtained: Number(params.marksObtained) || 0,
+        remarks: params.remarks?.trim() ?? existing?.remarks ?? '',
+        created_at: existing?.created_at ?? new Date().toISOString(),
+      };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        await supabase?.from('test_scores').upsert(
+          {
+            tuition_id: activeTuition.id,
+            test_id: params.testId,
+            student_id: params.studentId,
+            marks_obtained: row.marks_obtained,
+            remarks: row.remarks,
+          },
+          { onConflict: 'test_id,student_id' }
+        );
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        test_scores: [
+          row,
+          ...prev.test_scores.filter(
+            (ts) => !(ts.test_id === params.testId && ts.student_id === params.studentId)
+          ),
+        ],
+      }));
+    },
+    [activeTuition, testScores, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const createQuiz = useCallback(
+    async (input: {
+      title: string;
+      subject: string;
+      level: string;
+      questions_json: QuizQuestion[];
+    }) => {
+      if (!activeTuition) return;
+      const newQuiz: Quiz = {
+        id: createUuid(),
+        tuition_id: activeTuition.id,
+        title: input.title.trim(),
+        subject: input.subject.trim(),
+        level: input.level,
+        questions_json: input.questions_json,
+        is_active: true,
+        created_at: new Date().toISOString(),
+      };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        await supabase?.from('quizzes').insert(newQuiz);
+      }
+
+      updateActiveDb((prev) => ({ ...prev, quizzes: [newQuiz, ...prev.quizzes] }));
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const toggleQuizActive = useCallback(
+    async (quizId: string) => {
+      if (!activeTuition) return;
+      const target = quizzes.find((q) => q.id === quizId);
+      if (!target) return;
+      const nextActive = !target.is_active;
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        await supabase
+          ?.from('quizzes')
+          .update({ is_active: nextActive })
+          .eq('id', quizId)
+          .eq('tuition_id', activeTuition.id);
+      }
+      updateActiveDb((prev) => ({
+        ...prev,
+        quizzes: prev.quizzes.map((q) =>
+          q.id === quizId ? { ...q, is_active: nextActive } : q
+        ),
+      }));
+    },
+    [activeTuition, quizzes, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const recordQuizAttempt = useCallback(
+    async (params: {
+      quizId: string;
+      studentId: string;
+      score: number;
+      totalQuestions: number;
+      tuitionIdOverride?: string;
+    }) => {
+      const targetTuitionId = params.tuitionIdOverride ?? activeTuition?.id;
+      if (!targetTuitionId) return;
+      const attempt: QuizAttempt = {
+        id: createUuid(),
+        tuition_id: targetTuitionId,
+        quiz_id: params.quizId,
+        student_id: params.studentId,
+        score: params.score,
+        total_questions: params.totalQuestions,
+        completed_at: new Date().toISOString(),
+      };
+      const starsBonus = Math.max(1, params.score);
+
+      const updater = (prev: ClassoraDataset): ClassoraDataset => ({
+        ...prev,
+        quiz_attempts: [attempt, ...prev.quiz_attempts],
+        students: prev.students.map((s) =>
+          s.id === params.studentId
+            ? { ...s, stars_count: s.stars_count + starsBonus }
+            : s
+        ),
+      });
+
+      if (params.tuitionIdOverride) {
+        const inDemo = demoDb.tuitions.some((t) => t.id === targetTuitionId);
+        if (inDemo) persistDemoDb(updater);
+        else persistLocalDb(updater);
+      } else {
+        updateActiveDb(updater);
+      }
+    },
+    [activeTuition, demoDb.tuitions, persistDemoDb, persistLocalDb, updateActiveDb]
+  );
+
+  const submitPublicInquiry = useCallback(
+    async (input: {
+      tuitionId: string;
+      contactName: string;
+      phone: string;
+      studentName: string;
+      level: string;
+      preferredSlot: string;
+      message: string;
+    }): Promise<{ ok: boolean; error?: string }> => {
+      const newInquiry: Inquiry = {
+        id: createUuid(),
+        tuition_id: input.tuitionId,
+        contact_name: input.contactName.trim(),
+        phone: input.phone.trim(),
+        student_name: input.studentName.trim(),
+        level: input.level,
+        preferred_slot: input.preferredSlot,
+        message: input.message.trim(),
+        status: 'new',
+        created_at: new Date().toISOString(),
+      };
+
+      const inDemo = demoDb.tuitions.some((t) => t.id === input.tuitionId);
+      const inLocal = localDb.tuitions.some((t) => t.id === input.tuitionId);
+
+      if (inDemo) {
+        persistDemoDb((prev) => ({
+          ...prev,
+          inquiries: [newInquiry, ...prev.inquiries],
+        }));
+        return { ok: true };
+      }
+
+      if (inLocal) {
+        persistLocalDb((prev) => ({
+          ...prev,
+          inquiries: [newInquiry, ...prev.inquiries],
+        }));
+        return { ok: true };
+      }
+
+      if (supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          const { error } = await supabase.from('inquiries').insert(newInquiry);
+          if (error) return { ok: false, error: error.message };
+          return { ok: true };
+        }
+      }
+
+      return { ok: false, error: 'Class not found.' };
+    },
+    [demoDb.tuitions, localDb.tuitions, persistDemoDb, persistLocalDb, supabaseEnabled]
+  );
+
+  const updateInquiryStatus = useCallback(
+    async (inquiryId: string, status: InquiryStatus) => {
+      if (!activeTuition) return;
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        await supabase
+          ?.from('inquiries')
+          .update({ status })
+          .eq('id', inquiryId)
+          .eq('tuition_id', activeTuition.id);
+      }
+      updateActiveDb((prev) => ({
+        ...prev,
+        inquiries: prev.inquiries.map((i) =>
+          i.id === inquiryId && i.tuition_id === activeTuition.id ? { ...i, status } : i
+        ),
+      }));
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const convertInquiryToStudent = useCallback(
+    async (inquiry: Inquiry, monthlyFee: number): Promise<Student | null> => {
+      const created = await addStudent({
+        full_name: inquiry.student_name,
+        level: inquiry.level,
+        usual_slot: inquiry.preferred_slot || 'Morning',
+        monthly_fee: monthlyFee,
+        preferred_payment_mode: 'any',
+        parent_name: inquiry.contact_name,
+        parent_phone: inquiry.phone,
+        student_portal_enabled: false,
+      });
+      if (created) {
+        await updateInquiryStatus(inquiry.id, 'enrolled');
+      }
+      return created;
+    },
+    [addStudent, updateInquiryStatus]
+  );
+
+  const adminUpdateTuition = useCallback(
+    async (tuitionId: string, patch: Partial<Tuition>) => {
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        await supabase?.from('tuitions').update(patch).eq('id', tuitionId);
+        setSupabaseDb((prev) => ({
+          ...prev,
+          tuitions: prev.tuitions.map((t) => (t.id === tuitionId ? { ...t, ...patch } : t)),
+        }));
+        return;
+      }
+
+      if (demoDb.tuitions.some((t) => t.id === tuitionId)) {
+        persistDemoDb((prev) => ({
+          ...prev,
+          tuitions: prev.tuitions.map((t) => (t.id === tuitionId ? { ...t, ...patch } : t)),
+        }));
+      }
+      if (localDb.tuitions.some((t) => t.id === tuitionId)) {
+        persistLocalDb((prev) => ({
+          ...prev,
+          tuitions: prev.tuitions.map((t) => (t.id === tuitionId ? { ...t, ...patch } : t)),
+        }));
+      }
+    },
+    [session.mode, supabaseEnabled, demoDb.tuitions, localDb.tuitions, persistDemoDb, persistLocalDb]
+  );
+
+  const uploadMediaFile = useCallback(
+    async (file: File, bucket: 'tuition-assets' | 'homework-media'): Promise<string | null> => {
+      if (session.mode === 'supabase' && supabaseEnabled && activeTuition) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          const ext = file.name.split('.').pop() || 'png';
+          const path = `${activeTuition.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+          const { error } = await supabase.storage.from(bucket).upload(path, file, { upsert: true });
+          if (!error) {
+            const { data } = supabase.storage.from(bucket).getPublicUrl(path);
+            return data.publicUrl;
+          }
+        }
+      }
+
+      // Demo / Local safe data-URL conversion
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+      });
+    },
+    [session.mode, supabaseEnabled, activeTuition]
+  );
+
+  const getDatasetForStudentPortal = useCallback(
+    (tuitionId: string): ClassoraDataset => {
+      if (localDb.tuitions.some((t) => t.id === tuitionId)) return localDb;
+      return demoDb;
+    },
+    [localDb, demoDb]
+  );
+
+  const value: DataContextValue = {
+    ready,
+    mode: session.mode,
+    supabaseEnabled,
+    currentUser,
+    activeTuition,
+    allTuitions,
+    allStudentsCountByTuition,
+    students,
+    attendance,
+    homework,
+    homeworkStatus,
+    fees,
+    tests,
+    testScores,
+    quizzes,
+    quizAttempts,
+    inquiries,
+    parentChildren,
+    activeChild,
+    setActiveChildId,
+    enterDemoMode,
+    resetDemoSandbox,
+    logout,
+    checkSlugAvailable,
+    registerTutorWorkspace,
+    loginAccount,
+    registerParentAccount,
+    updateTuitionSettings,
+    addStudent,
+    updateStudent,
+    markAttendance,
+    markAllRegularsPresent,
+    createHomework,
+    updateHomeworkStatus,
+    generateMonthlyFees,
+    recordFeePayment,
+    switchFeePaymentMode,
+    submitParentFeeReport,
+    createTest,
+    upsertTestScore,
+    createQuiz,
+    toggleQuizActive,
+    recordQuizAttempt,
+    submitPublicInquiry,
+    updateInquiryStatus,
+    convertInquiryToStudent,
+    adminUpdateTuition,
+    getPublicTuitionBySlug,
+    getPublicTuitionByInviteCode,
+    uploadMediaFile,
+    getDatasetForStudentPortal,
+  };
+
+  return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
+}
+
+export function useClassora() {
+  const ctx = useContext(DataContext);
+  if (!ctx) {
+    throw new Error('useClassora must be used inside DataProvider');
+  }
+  return ctx;
+}

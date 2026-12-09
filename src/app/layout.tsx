@@ -1,0 +1,68 @@
+import type { Metadata, Viewport } from 'next';
+import { JetBrains_Mono, Poppins } from 'next/font/google';
+import { Toaster } from 'sonner';
+import { ThemeProvider } from '@/components/providers/ThemeProvider';
+import { DataProvider } from '@/lib/data-provider';
+import './globals.css';
+
+const poppins = Poppins({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-poppins',
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['500', '600'],
+  variable: '--font-mono',
+  display: 'swap',
+});
+
+export const metadata: Metadata = {
+  title: 'Classora — Multi-Tenant Tuition & Coaching Management SaaS',
+  description:
+    'Built for modern Indian tutors & coaching institutes — KG to 10th, 11th–12th Jr. College, JEE/NEET, College & Skill Academies. Zero-fee UPI & Cash ledger, attendance, homework, PDFs & WhatsApp alerts.',
+  manifest: '/manifest.json',
+  icons: {
+    icon: '/icon.svg',
+    apple: '/icon.svg',
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Classora',
+  },
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 5,
+  themeColor: '#1D4ED8',
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${poppins.variable} ${jetbrainsMono.variable}`}
+    >
+      <body
+        className={`${poppins.variable} ${jetbrainsMono.variable} font-sans antialiased min-h-screen bg-[#F9F9FB] text-[#09090B] dark:bg-[#09090B] dark:text-zinc-50`}
+      >
+        <ThemeProvider>
+          <DataProvider>
+            {children}
+            <Toaster richColors position="top-center" closeButton />
+          </DataProvider>
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}

@@ -1,0 +1,182 @@
+import { PaymentMode, Tuition } from '@/types/database';
+import { formatBillingMonthLabel, formatINR } from './upi';
+
+export type WhatsAppNotificationType =
+  | 'absent_alert'
+  | 'daily_homework'
+  | 'fee_reminder'
+  | 'fee_paid_confirmation'
+  | 'test_result';
+
+export interface WhatsAppPayload {
+  tuition: Pick<Tuition, 'name' | 'upi_id' | 'accepts_cash' | 'accepts_upi' | 'whatsapp_mode'>;
+  recipientPhone?: string | null;
+  fallbackStudentPhone?: string | null;
+  type: WhatsAppNotificationType;
+  data: {
+    studentName: string;
+    level?: string;
+    date?: string;
+    session?: string;
+    subject?: string;
+    homeworkTitle?: string;
+    homeworkDescription?: string;
+    dueDate?: string;
+    billingMonth?: string;
+    amountDue?: number;
+    amountPaid?: number;
+    paymentMode?: PaymentMode | null;
+    utrLast4?: string | null;
+    receiptNumber?: string | null;
+    testTitle?: string;
+    marksObtained?: number;
+    maxMarks?: number;
+    remarks?: string;
+  };
+}
+
+export interface WhatsAppDispatchResult {
+  url: string;
+  message: string;
+  phoneUsed: string;
+  mode: 'free_wame' | 'paid_api';
+}
+
+export function normalizeIndianPhone(phone?: string | null): string {
+  const digits = (phone ?? '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length === 10) return `91${digits}`;
+  if (digits.length === 11 && digits.startsWith('0')) return `91${digits.slice(1)}`;
+  if (digits.startsWith('91') && digits.length >= 12) return digits.slice(0, 12);
+  return digits;
+}
+
+export function formatWhatsAppMessage(payload: WhatsAppPayload): string {
+  const { tuition, type, data } = payload;
+  const className = tuition.name;
+
+  switch (type) {
+    case 'absent_alert':
+      return [
+        `Namaste from *${className}*`,
+        ``,
+        `This is to inform you that *${data.studentName}*${data.level ? ` (${data.level})` : ''} was marked *Absent* for the *${data.session || 'Class'}* session on *${data.date || 'today'}*.`,
+        ``,
+        `Please let us know if everything is alright. — Powered by Classora`,
+      ].join('\n');
+
+    case 'daily_homework':
+      return [
+        `*Homework Update — ${className}*`,
+        ``,
+        `*Batch/Level:* ${data.level || 'Class'}`,
+        `*Subject:* ${data.subject || 'General'}`,
+        `*Task:* ${data.homeworkTitle || ''}`,
+        data.homeworkDescription ? `*Details:* ${data.homeworkDescription}` : '',
+        `*Due Date:* ${data.dueDate || 'Next class'}`,
+        ``,
+        `Please ensure completion in the notebook/portal. — ${className}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+    case 'fee_reminder': {
+      const monthLabel = data.billingMonth ? formatBillingMonthLabel(data.billingMonth) : 'this month';
+      const dueStr = formatINR(data.amountDue ?? 0);
+      const paymentLines: string[] = [];
+      if (tuition.accepts_upi && tuition.upi_id) {
+        paymentLines.push(`• *Direct UPI ID:* \`${tuition.upi_id}\` (GPay / PhonePe / Paytm)`);
+      }
+      if (tuition.accepts_cash) {
+        paymentLines.push(`• *Cash:* Handover directly at the centre`);
+      }
+      return [
+        `*Fee Reminder — ${className}*`,
+        ``,
+        `Dear Parent / Student, tuition fee for *${data.studentName}* (${data.level || ''}) for *${monthLabel}* is pending: *${dueStr}*.`,
+        ``,
+        paymentLines.length ? `*Accepted Payment Modes:*\n${paymentLines.join('\n')}` : '',
+        ``,
+        `Thank you! — ${className}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
+
+    case 'fee_paid_confirmation': {
+      const monthLabel = data.billingMonth ? formatBillingMonthLabel(data.billingMonth) : 'this month';
+      const paidStr = formatINR(data.amountPaid ?? 0);
+      const modeText =
+        data.paymentMode === 'cash'
+          ? 'in Cash'
+          : data.paymentMode === 'upi'
+            ? `via UPI${data.utrLast4 ? ` (UTR ending ${data.utrLast4})` : ''}`
+            : '';
+      return [
+        `*Fee Payment Confirmed — ${className}*`,
+        ``,
+        `Received *${paidStr}* ${modeText} for *${data.studentName}* (${monthLabel}).`,
+        data.receiptNumber ? `*Receipt No:* ${data.receiptNumber}` : '',
+        ``,
+        `Thank you for your prompt payment! — ${className}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
+
+    case 'test_result':
+      return [
+        `*Test Result — ${className}*`,
+        ``,
+        `*Student:* ${data.studentName}${data.level ? ` (${data.level})` : ''}`,
+        `*Test:* ${data.testTitle || 'Assessment'}${data.subject ? ` — ${data.subject}` : ''}`,
+        `*Score:* *${data.marksObtained ?? 0} / ${data.maxMarks ?? 100}*`,
+        data.remarks ? `*Tutor Remarks:* ${data.remarks}` : '',
+        ``,
+        `Keep learning & growing! — ${className}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+  }
+}
+
+/**
+ * All WhatsApp messages route through sendWhatsAppNotification()
+ * MVP mode ('free_wame'): formats clean, polite English/Hinglish messages and opens https://wa.me/91{phone}?text={encoded}
+ * Future mode ('paid_api'): clean hook ready to plug in AiSensy / Meta WABA webhook without refactoring any UI component
+ */
+export function buildWhatsAppNotification(payload: WhatsAppPayload): WhatsAppDispatchResult {
+  const rawPhone = payload.recipientPhone?.trim()
+    ? payload.recipientPhone
+    : payload.fallbackStudentPhone?.trim()
+      ? payload.fallbackStudentPhone
+      : '';
+  const phoneUsed = normalizeIndianPhone(rawPhone);
+  const message = formatWhatsAppMessage(payload);
+  const encoded = encodeURIComponent(message);
+  const url = phoneUsed
+    ? `https://wa.me/${phoneUsed}?text=${encoded}`
+    : `https://wa.me/?text=${encoded}`;
+
+  return {
+    url,
+    message,
+    phoneUsed,
+    mode: payload.tuition.whatsapp_mode ?? 'free_wame',
+  };
+}
+
+export function sendWhatsAppNotification(
+  payload: WhatsAppPayload,
+  options?: { openWindow?: boolean }
+): WhatsAppDispatchResult {
+  const result = buildWhatsAppNotification(payload);
+  if (result.mode === 'paid_api') {
+    // Future Automated WhatsApp Business API webhook hook
+    // Falls back to opening click-to-chat until API credentials are connected
+  }
+  if (options?.openWindow !== false && typeof window !== 'undefined') {
+    window.open(result.url, '_blank', 'noopener,noreferrer');
+  }
+  return result;
+}

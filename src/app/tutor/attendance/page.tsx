@@ -1,0 +1,387 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { motion } from 'framer-motion';
+import {
+  Calendar,
+  CheckCheck,
+  Clock,
+  MessageCircle,
+  Search,
+  UserPlus,
+  X,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { DashboardShell } from '@/components/layout/DashboardShell';
+import { AnimatedList } from '@/components/reactbits';
+import { useClassora } from '@/lib/data-provider';
+import { detectActiveSession, getTodayISO } from '@/lib/upi';
+import { sendWhatsAppNotification } from '@/lib/whatsapp';
+import { AttendanceStatus } from '@/types/database';
+
+function AnimatedCheckIcon({ active }: { active: boolean }) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className="h-3.5 w-3.5" aria-hidden="true">
+      <motion.path
+        d="M3.5 8.5L6.5 11.5L12.5 4.5"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        initial={false}
+        animate={{ pathLength: active ? 1 : 0.99, opacity: 1 }}
+        transition={{ duration: 0.25, ease: 'easeOut' }}
+      />
+    </svg>
+  );
+}
+
+export default function TutorAttendancePage() {
+  const { activeTuition, students, attendance, markAttendance, markAllRegularsPresent } =
+    useClassora();
+
+  const sessions = activeTuition?.sessions_offered ?? ['Morning', 'Evening'];
+  const levels = activeTuition?.levels_offered ?? [];
+
+  const [selectedDate, setSelectedDate] = useState(getTodayISO());
+  const [activeSession, setActiveSession] = useState(() => detectActiveSession(sessions));
+  const [levelFilter, setLevelFilter] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const effectiveSession = sessions.includes(activeSession)
+    ? activeSession
+    : sessions[0] ?? 'Morning';
+
+  const activeStudents = useMemo(() => students.filter((s) => s.is_active), [students]);
+
+  const sortedAndFiltered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return activeStudents
+      .filter((s) => {
+        if (levelFilter !== 'All' && s.level !== levelFilter) return false;
+        if (q) {
+          return (
+            s.full_name.toLowerCase().includes(q) ||
+            s.level.toLowerCase().includes(q) ||
+            s.student_code.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const aRegular =
+          a.usual_slot.toLowerCase() === effectiveSession.toLowerCase() ||
+          a.usual_slot.toLowerCase() === 'both';
+        const bRegular =
+          b.usual_slot.toLowerCase() === effectiveSession.toLowerCase() ||
+          b.usual_slot.toLowerCase() === 'both';
+        if (aRegular && !bRegular) return -1;
+        if (!aRegular && bRegular) return 1;
+        return a.full_name.localeCompare(b.full_name);
+      });
+  }, [activeStudents, levelFilter, searchQuery, effectiveSession]);
+
+  const getStatusFor = (studentId: string, sessionName: string): AttendanceStatus | null => {
+    const found = attendance.find(
+      (a) =>
+        a.student_id === studentId &&
+        a.attendance_date === selectedDate &&
+        a.session === sessionName
+    );
+    return found?.status ?? null;
+  };
+
+  const handleMark = async (studentId: string, status: AttendanceStatus) => {
+    await markAttendance({
+      studentId,
+      date: selectedDate,
+      session: effectiveSession,
+      status,
+    });
+    const stu = students.find((s) => s.id === studentId);
+    toast.success(`${stu?.full_name ?? 'Student'} marked ${status.toUpperCase()} (${effectiveSession})`);
+  };
+
+  const handleMarkAllRegulars = async () => {
+    const count = await markAllRegularsPresent({
+      date: selectedDate,
+      session: effectiveSession,
+    });
+    toast.success(`Marked ${count} ${effectiveSession} regular students Present!`);
+  };
+
+  const sessionCounts = useMemo(() => {
+    const dayRows = attendance.filter(
+      (a) => a.attendance_date === selectedDate && a.session === effectiveSession
+    );
+    return {
+      present: dayRows.filter((r) => r.status === 'present').length,
+      late: dayRows.filter((r) => r.status === 'late').length,
+      absent: dayRows.filter((r) => r.status === 'absent').length,
+    };
+  }, [attendance, selectedDate, effectiveSession]);
+
+  return (
+    <DashboardShell
+      role="tutor"
+      searchQuery={searchQuery}
+      onSearchChange={setSearchQuery}
+      activeSession={effectiveSession}
+      onSessionChange={setActiveSession}
+    >
+      <div className="space-y-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
+              Flexible Session Attendance
+            </h1>
+            <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
+              Handles mixed-level drop-ins and double sessions (Morning + Evening) on the same day cleanly.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2">
+              <Calendar className="h-4 w-4 text-[#1D4ED8] dark:text-[#3B82F6]" />
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className="bg-transparent text-xs sm:text-sm font-medium outline-none"
+              />
+            </div>
+
+            <motion.button
+              whileTap={{ scale: 0.96 }}
+              type="button"
+              onClick={handleMarkAllRegulars}
+              disabled={activeStudents.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#059669] hover:bg-emerald-700 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm disabled:opacity-50 cursor-pointer"
+            >
+              <CheckCheck className="h-4 w-4" />
+              Mark All Regulars Present
+            </motion.button>
+          </div>
+        </div>
+
+        {/* Shared-Element Spring Session Toggle + Summary */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-3.5 shadow-editorial">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-semibold text-[#52525B] dark:text-zinc-400 mr-1.5">
+              Active Session:
+            </span>
+            {sessions.map((slot) => {
+              const isSelected = effectiveSession === slot;
+              return (
+                <button
+                  key={slot}
+                  type="button"
+                  onClick={() => setActiveSession(slot)}
+                  className={`relative rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'text-white'
+                      : 'text-[#52525B] dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                  }`}
+                >
+                  {isSelected && (
+                    <motion.span
+                      layoutId="attendanceSessionPill"
+                      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                      className="absolute inset-0 rounded-xl bg-[#1D4ED8] dark:bg-[#3B82F6]"
+                    />
+                  )}
+                  <span className="relative z-10">{slot}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-3 text-xs font-semibold font-mono-num">
+            <span className="text-[#059669]">Present: {sessionCounts.present}</span>
+            <span className="text-[#B45309]">Late: {sessionCounts.late}</span>
+            <span className="text-[#BE123C]">Absent: {sessionCounts.absent}</span>
+          </div>
+        </div>
+
+        {/* Search & Dynamic Level Filter Pills */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3.5 py-2.5 md:max-w-sm">
+            <Search className="h-4 w-4 text-zinc-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search any student or drop-in by name / ID..."
+              className="w-full bg-transparent text-sm outline-none"
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {['All', ...levels].map((lvl) => (
+              <button
+                key={lvl}
+                type="button"
+                onClick={() => setLevelFilter(lvl)}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors cursor-pointer ${
+                  levelFilter === lvl
+                    ? 'border-[#1D4ED8] bg-[#1D4ED8] dark:bg-[#3B82F6] text-white'
+                    : 'border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] text-[#52525B] dark:text-zinc-300 hover:bg-zinc-50'
+                }`}
+              >
+                {lvl}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Students List */}
+        {activeStudents.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 p-10 text-center space-y-3 bg-white dark:bg-[#121215]">
+            <p className="text-sm font-semibold text-[#09090B] dark:text-zinc-200">
+              No students enrolled yet.
+            </p>
+            <Link
+              href="/tutor/students"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white"
+            >
+              <UserPlus className="h-4 w-4" /> Add Your First Student
+            </Link>
+          </div>
+        ) : sortedAndFiltered.length === 0 ? (
+          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-8 text-center text-sm text-[#52525B]">
+            No students match this filter.
+          </div>
+        ) : (
+          <AnimatedList
+            items={sortedAndFiltered}
+            keyExtractor={(s) => s.id}
+            renderItem={(stu) => {
+              const currentStatus = getStatusFor(stu.id, effectiveSession);
+              const isRegular =
+                stu.usual_slot.toLowerCase() === effectiveSession.toLowerCase() ||
+                stu.usual_slot.toLowerCase() === 'both';
+
+              return (
+                <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-editorial">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-base font-semibold text-[#09090B] dark:text-white">
+                        {stu.full_name}
+                      </span>
+                      <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800/60 px-2 py-0.5 text-[11px] font-semibold text-[#0369A1] dark:text-sky-300">
+                        {stu.level}
+                      </span>
+                      {!isRegular && (
+                        <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-[#52525B] dark:text-zinc-300">
+                          Drop-In ({stu.usual_slot})
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      {sessions.map((slot) => {
+                        const slotStatus = getStatusFor(stu.id, slot);
+                        const badgeEmoji =
+                          slotStatus === 'present'
+                            ? '✅'
+                            : slotStatus === 'late'
+                              ? '🕒'
+                              : slotStatus === 'absent'
+                                ? '❌'
+                                : '⏳';
+                        return (
+                          <span
+                            key={slot}
+                            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium border ${
+                              slot === effectiveSession
+                                ? 'border-[#BAE6FD] dark:border-sky-700 bg-[#F0F9FF] dark:bg-sky-950/40 text-[#0369A1] dark:text-sky-200'
+                                : 'border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 text-[#52525B] dark:text-zinc-400'
+                            }`}
+                          >
+                            {slot} {badgeEmoji}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <motion.button
+                      whileTap={{ scale: 0.94 }}
+                      type="button"
+                      onClick={() => handleMark(stu.id, 'present')}
+                      className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                        currentStatus === 'present'
+                          ? 'bg-[#059669] text-white shadow-sm'
+                          : 'border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 text-[#09090B] dark:text-zinc-200 hover:bg-[#ECFDF5] hover:text-[#059669]'
+                      }`}
+                    >
+                      <AnimatedCheckIcon active={currentStatus === 'present'} />
+                      Present
+                    </motion.button>
+
+                    <motion.button
+                      whileTap={{ scale: 0.94 }}
+                      type="button"
+                      onClick={() => handleMark(stu.id, 'late')}
+                      className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                        currentStatus === 'late'
+                          ? 'bg-[#D97706] text-white shadow-sm'
+                          : 'border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 text-[#09090B] dark:text-zinc-200 hover:bg-[#FFFBEB] hover:text-[#B45309]'
+                      }`}
+                    >
+                      <Clock className="h-3.5 w-3.5" />
+                      Late
+                    </motion.button>
+
+                    <motion.button
+                      whileTap={{ scale: 0.94 }}
+                      type="button"
+                      onClick={() => handleMark(stu.id, 'absent')}
+                      className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                        currentStatus === 'absent'
+                          ? 'bg-[#BE123C] text-white shadow-sm'
+                          : 'border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 text-[#09090B] dark:text-zinc-200 hover:bg-[#FFF1F2] hover:text-[#BE123C]'
+                      }`}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      Absent
+                    </motion.button>
+
+                    {currentStatus === 'absent' && activeTuition && (
+                      <motion.button
+                        initial={{ opacity: 0, scale: 0.9 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        whileTap={{ scale: 0.95 }}
+                        type="button"
+                        onClick={() =>
+                          sendWhatsAppNotification({
+                            tuition: activeTuition,
+                            recipientPhone: stu.parent_phone,
+                            fallbackStudentPhone: stu.student_phone,
+                            type: 'absent_alert',
+                            data: {
+                              studentName: stu.full_name,
+                              level: stu.level,
+                              date: selectedDate,
+                              session: effectiveSession,
+                            },
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#16A34A] px-3 py-2 text-xs font-semibold text-white shadow-sm cursor-pointer"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        Alert on WhatsApp
+                      </motion.button>
+                    )}
+                  </div>
+                </div>
+              );
+            }}
+          />
+        )}
+      </div>
+    </DashboardShell>
+  );
+}

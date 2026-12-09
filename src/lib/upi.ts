@@ -1,0 +1,75 @@
+export function formatINR(amount: number | string | null | undefined): string {
+  const num = Number(amount ?? 0);
+  if (Number.isNaN(num)) return '₹0';
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0,
+  }).format(num);
+}
+
+export function buildUpiPayLink(params: {
+  upiId: string;
+  payeeName: string;
+  amount: number;
+  note: string;
+}): string {
+  const { upiId, payeeName, amount, note } = params;
+  if (!upiId.trim()) return '';
+  const query = new URLSearchParams({
+    pa: upiId.trim(),
+    pn: payeeName.trim() || 'Classora Tuition',
+    am: Math.max(1, Math.round(amount)).toString(),
+    cu: 'INR',
+    tn: note.trim() || 'Tuition Fee Payment',
+  });
+  return `upi://pay?${query.toString()}`;
+}
+
+export function generateReceiptNumber(prefix = 'CLS'): string {
+  const cleanPrefix = prefix.replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 4) || 'CLS';
+  const now = new Date();
+  const ym = `${now.getFullYear().toString().slice(-2)}${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const rand = Math.floor(1000 + Math.random() * 9000);
+  return `${cleanPrefix}-${ym}-${rand}`;
+}
+
+export function getCurrentBillingMonth(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function getTodayISO(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function formatBillingMonthLabel(ym: string): string {
+  if (!/^\d{4}-\d{2}$/.test(ym)) return ym;
+  const [y, m] = ym.split('-').map(Number);
+  const date = new Date(y, m - 1, 1);
+  return date.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+}
+
+export function detectActiveSession(sessionsOffered: string[]): string {
+  if (!sessionsOffered.length) return 'Morning';
+  const hour = new Date().getHours();
+  if (hour < 12) {
+    return sessionsOffered.find((s) => s.toLowerCase().includes('morn')) ?? sessionsOffered[0];
+  }
+  if (hour < 16) {
+    return (
+      sessionsOffered.find((s) => s.toLowerCase().includes('after')) ??
+      sessionsOffered.find((s) => s.toLowerCase().includes('even')) ??
+      sessionsOffered[0]
+    );
+  }
+  return sessionsOffered.find((s) => s.toLowerCase().includes('even')) ?? sessionsOffered[sessionsOffered.length - 1];
+}
+
+export function computeNetMonthlyFee(monthlyFee: number, siblingDiscount: number): number {
+  return Math.max(0, Number(monthlyFee || 0) - Number(siblingDiscount || 0));
+}

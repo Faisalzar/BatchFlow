@@ -1,0 +1,227 @@
+export type PlanTier = 'free' | 'pro' | 'center';
+export type UserRole = 'super_admin' | 'tutor' | 'parent';
+export type PaymentPref = 'upi' | 'cash' | 'any';
+export type PaymentMode = 'upi' | 'cash';
+export type AttendanceStatus = 'present' | 'absent' | 'late';
+export type HomeworkTargetType = 'level' | 'specific_students';
+export type HomeworkStatusType = 'pending' | 'submitted' | 'checked';
+export type FeeStatus = 'unpaid' | 'verification_pending' | 'partial' | 'paid';
+export type InquiryStatus = 'new' | 'contacted' | 'enrolled';
+export type TuitionCategory =
+  | 'school_tuition'
+  | 'junior_college'
+  | 'competitive_exams'
+  | 'college_and_skills'
+  | 'all_levels';
+
+export interface Tuition {
+  id: string;
+  name: string;
+  slug: string;
+  owner_id: string | null;
+  category: TuitionCategory | string;
+  tagline: string;
+  address: string;
+  phone: string;
+  logo_url: string;
+  upi_id: string;
+  upi_qr_url: string;
+  upi_payee_name: string;
+  accepts_cash: boolean;
+  accepts_upi: boolean;
+  levels_offered: string[];
+  sessions_offered: string[];
+  subjects: string[];
+  timings_text: string;
+  invite_code: string;
+  plan_tier: PlanTier;
+  max_students: number;
+  whatsapp_mode: 'free_wame' | 'paid_api';
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface Profile {
+  id: string;
+  tuition_id: string | null;
+  role: UserRole;
+  full_name: string;
+  phone: string;
+  email: string;
+  avatar_url: string;
+  created_at: string;
+}
+
+export interface Student {
+  id: string;
+  tuition_id: string;
+  parent_id: string | null;
+  parent_name: string | null;
+  parent_phone: string | null;
+  student_phone: string | null;
+  full_name: string;
+  level: string;
+  stream_or_board: string | null;
+  usual_slot: string;
+  monthly_fee: number;
+  sibling_discount: number;
+  preferred_payment_mode: PaymentPref;
+  student_code: string;
+  student_pin_hash: string | null;
+  student_portal_enabled: boolean;
+  streak_days: number;
+  stars_count: number;
+  is_active: boolean;
+  joined_at: string;
+  created_at: string;
+  // Optional client-only demo display PIN (never stored in real DB)
+  demo_pin?: string;
+}
+
+export interface Attendance {
+  id: string;
+  tuition_id: string;
+  student_id: string;
+  attendance_date: string;
+  session: string;
+  status: AttendanceStatus;
+  marked_at: string;
+  notes: string;
+}
+
+export interface Homework {
+  id: string;
+  tuition_id: string;
+  title: string;
+  description: string;
+  subject: string;
+  target_type: HomeworkTargetType;
+  target_level: string | null;
+  target_student_ids: string[] | null;
+  attachment_url: string | null;
+  due_date: string;
+  created_at: string;
+}
+
+export interface HomeworkStatus {
+  id: string;
+  tuition_id: string;
+  homework_id: string;
+  student_id: string;
+  status: HomeworkStatusType;
+  submission_photo_url: string | null;
+  tutor_feedback: string | null;
+  updated_at: string;
+}
+
+export interface Fee {
+  id: string;
+  tuition_id: string;
+  student_id: string;
+  billing_month: string; // 'YYYY-MM'
+  amount_due: number;
+  amount_paid: number;
+  status: FeeStatus;
+  payment_mode: PaymentMode | null;
+  utr_last4: string | null;
+  payment_note: string | null;
+  payment_proof_url: string | null;
+  receipt_number: string | null;
+  paid_at: string | null;
+  created_at: string;
+}
+
+export interface Test {
+  id: string;
+  tuition_id: string;
+  title: string;
+  subject: string;
+  level: string;
+  max_marks: number;
+  test_date: string;
+  created_at: string;
+}
+
+export interface TestScore {
+  id: string;
+  tuition_id: string;
+  test_id: string;
+  student_id: string;
+  marks_obtained: number;
+  remarks: string;
+  created_at: string;
+}
+
+export interface QuizQuestion {
+  question: string;
+  options: [string, string, string, string];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface Quiz {
+  id: string;
+  tuition_id: string;
+  title: string;
+  subject: string;
+  level: string;
+  questions_json: QuizQuestion[];
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface QuizAttempt {
+  id: string;
+  tuition_id: string;
+  quiz_id: string;
+  student_id: string;
+  score: number;
+  total_questions: number;
+  completed_at: string;
+}
+
+export interface Inquiry {
+  id: string;
+  tuition_id: string;
+  contact_name: string;
+  phone: string;
+  student_name: string;
+  level: string;
+  preferred_slot: string;
+  message: string;
+  status: InquiryStatus;
+  created_at: string;
+}
+
+export interface StudentPortalIdentity {
+  id: string;
+  tuition_id: string;
+  full_name: string;
+  level: string;
+  stream_or_board: string | null;
+  usual_slot: string;
+  student_code: string;
+  streak_days: number;
+  stars_count: number;
+  tuition_name: string;
+  tuition_slug: string;
+}
+
+export interface StudentPortalBundle {
+  student: StudentPortalIdentity;
+  tuition: {
+    id: string;
+    name: string;
+    slug: string;
+    logo_url: string;
+    sessions_offered: string[];
+    subjects: string[];
+  };
+  attendance: Attendance[];
+  homework: Homework[];
+  homework_status: HomeworkStatus[];
+  tests: Test[];
+  test_scores: TestScore[];
+  quizzes: Quiz[];
+  quiz_attempts: QuizAttempt[];
+}
