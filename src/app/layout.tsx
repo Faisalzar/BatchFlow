@@ -20,6 +20,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://batchflow-app.vercel.app'),
   title: 'BatchFlow — Multi-Tenant Tuition & Coaching Management SaaS',
   description:
     'Built for modern Indian tutors & coaching institutes — KG to 10th, 11th–12th Jr. College, JEE/NEET, College & Skill Academies. Zero-fee UPI & Cash ledger, attendance, homework, PDFs & WhatsApp alerts.',
@@ -27,6 +28,14 @@ export const metadata: Metadata = {
   icons: {
     icon: '/icon.svg',
     apple: '/icon.svg',
+  },
+  openGraph: {
+    title: 'BatchFlow — Less paperwork. More teaching.',
+    description:
+      'Complete multi-tenant management platform for Indian coaching classes — smart attendance, zero-fee UPI & Cash fees, sibling switcher & 1-tap WhatsApp updates.',
+    type: 'website',
+    siteName: 'BatchFlow',
+    images: ['/icon.svg'],
   },
   appleWebApp: {
     capable: true,
@@ -39,7 +48,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
-  themeColor: '#1D4ED8',
+  themeColor: '#4F46E5',
 };
 
 export default function RootLayout({
@@ -54,7 +63,7 @@ export default function RootLayout({
       className={`${poppins.variable} ${jetbrainsMono.variable}`}
     >
       <body
-        className={`${poppins.variable} ${jetbrainsMono.variable} font-sans antialiased min-h-screen bg-[#F9F9FB] text-[#09090B] dark:bg-[#09090B] dark:text-zinc-50`}
+        className={`${poppins.variable} ${jetbrainsMono.variable} font-sans antialiased min-h-screen bg-[#F8F9FC] text-[#0F172A] dark:bg-[#09090B] dark:text-slate-50`}
       >
         <ThemeProvider>
           <DataProvider>

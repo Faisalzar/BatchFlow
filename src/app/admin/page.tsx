@@ -1,15 +1,17 @@
-'use client';
+﻿'use client';
 
 import React, { useMemo } from 'react';
 import Link from 'next/link';
 import { Building2, ExternalLink, Layers, Shield, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
-import { CountUp, SpotlightCard } from '@/components/reactbits';
+import { useTheme } from '@/components/providers/ThemeProvider';
+import { Counter, SpotlightCard } from '@/components/reactbits';
 import { useClassora } from '@/lib/data-provider';
 import { PlanTier } from '@/types/database';
 
 export default function SuperAdminPage() {
+  const { theme } = useTheme();
   const { allTuitions, allStudentsCountByTuition, adminUpdateTuition } = useClassora();
 
   const totalStudents = useMemo(
@@ -29,48 +31,66 @@ export default function SuperAdminPage() {
     <DashboardShell role="admin">
       <div className="space-y-6">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF2FF] dark:bg-indigo-950/60 border border-[#C7D2FE] dark:border-indigo-800 px-3 py-1 text-xs font-semibold text-[#4F46E5] dark:text-indigo-300">
             <Shield className="h-3.5 w-3.5" /> BatchFlow Founder Console
           </span>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#09090B] dark:text-white mt-2">
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-white mt-2">
             Multi-Tenant Platform Overview
           </h1>
-          <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
+          <p className="text-xs sm:text-sm text-[#475569] dark:text-slate-400">
             Monitor active tuition classes, category distribution, plan tiers, and workspace access.
           </p>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3">
-          <SpotlightCard className="p-5">
-            <div className="flex items-center justify-between text-xs font-medium text-[#52525B] dark:text-zinc-400">
+          <SpotlightCard
+            theme={theme === 'dark' ? 'dark' : 'light'}
+            proximity={80}
+            ambient={true}
+            spotlightColor="rgba(79, 70, 229, 0.1)"
+            className="!p-5 !rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08]"
+          >
+            <div className="flex items-center justify-between text-xs font-medium text-[#475569] dark:text-slate-400">
               <span>Registered Tuition Classes</span>
-              <Building2 className="h-4 w-4 text-[#1D4ED8]" />
+              <Building2 className="h-4 w-4 text-[#4F46E5]" />
             </div>
-            <p className="mt-2 text-3xl font-bold">
-              <CountUp to={allTuitions.length} />
-            </p>
+            <div className="mt-2 font-mono-num text-3xl font-bold text-[#0F172A] dark:text-white">
+              <Counter value={allTuitions.length} locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
+            </div>
           </SpotlightCard>
 
-          <SpotlightCard className="p-5" spotlightColor="rgba(5, 150, 105, 0.08)">
-            <div className="flex items-center justify-between text-xs font-medium text-[#52525B] dark:text-zinc-400">
+          <SpotlightCard
+            theme={theme === 'dark' ? 'dark' : 'light'}
+            proximity={80}
+            ambient={true}
+            spotlightColor="rgba(5, 150, 105, 0.1)"
+            className="!p-5 !rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08]"
+          >
+            <div className="flex items-center justify-between text-xs font-medium text-[#475569] dark:text-slate-400">
               <span>Total Students on Platform</span>
               <Users className="h-4 w-4 text-[#059669]" />
             </div>
-            <p className="mt-2 text-3xl font-bold">
-              <CountUp to={totalStudents} />
-            </p>
+            <div className="mt-2 font-mono-num text-3xl font-bold text-[#0F172A] dark:text-white">
+              <Counter value={totalStudents} locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
+            </div>
           </SpotlightCard>
 
-          <SpotlightCard className="p-5">
-            <div className="flex items-center justify-between text-xs font-medium text-[#52525B] dark:text-zinc-400">
+          <SpotlightCard
+            theme={theme === 'dark' ? 'dark' : 'light'}
+            proximity={80}
+            ambient={true}
+            spotlightColor="rgba(124, 58, 237, 0.1)"
+            className="!p-5 !rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08]"
+          >
+            <div className="flex items-center justify-between text-xs font-medium text-[#475569] dark:text-slate-400">
               <span>Categories Active</span>
-              <Layers className="h-4 w-4 text-[#09090B] dark:text-white" />
+              <Layers className="h-4 w-4 text-[#0F172A] dark:text-white" />
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {categoryBreakdown.map(([cat, count]) => (
                 <span
                   key={cat}
-                  className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-1 text-[11px] font-semibold capitalize"
+                  className="rounded-lg bg-slate-100 dark:bg-slate-800 px-2 py-1 text-[11px] font-semibold capitalize"
                 >
                   {cat.replace('_', ' ')}: <span className="font-mono-num">{count}</span>
                 </span>
@@ -79,7 +99,7 @@ export default function SuperAdminPage() {
           </SpotlightCard>
         </div>
 
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-4">
+        <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-5 shadow-editorial space-y-4">
           <h2 className="text-lg font-semibold">All Registered Tenants</h2>
 
           {allTuitions.length === 0 ? (
@@ -91,7 +111,7 @@ export default function SuperAdminPage() {
                 return (
                   <div
                     key={t.id}
-                    className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                    className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                   >
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -130,7 +150,7 @@ export default function SuperAdminPage() {
                           });
                           toast.success(`${t.name} updated to ${tier.toUpperCase()} tier`);
                         }}
-                        className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold uppercase outline-none"
+                        className="rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold uppercase outline-none"
                       >
                         <option value="free">Free (20)</option>
                         <option value="pro">Pro (150)</option>
@@ -155,7 +175,7 @@ export default function SuperAdminPage() {
                       <Link
                         href={`/t/${t.slug}`}
                         target="_blank"
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#E2E8F0] dark:border-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800"
                       >
                         <ExternalLink className="h-3.5 w-3.5" /> Mini-Site
                       </Link>

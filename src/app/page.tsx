@@ -1,39 +1,47 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import {
   ArrowRight,
   Award,
-  Banknote,
+  BarChart3,
   BookOpen,
   CalendarCheck2,
+  Check,
   CheckCircle2,
-  Command,
+  Clock,
   FileText,
   GraduationCap,
-  Layers,
+  IndianRupee,
+  LayoutDashboard,
   MessageCircle,
+  Play,
   ShieldCheck,
-  Smartphone,
   Sparkles,
+  Star,
   Users,
 } from 'lucide-react';
 import { ClassoraLogo } from '@/components/brand/Logo';
-import { ThemeToggle } from '@/components/providers/ThemeProvider';
+import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import {
-  DotGrid,
+  AnimatedContent,
+  ClickSpark,
+  MagicBento,
   Magnet,
-  ShinyText,
+  PillNav,
+  RotatingText,
+  SafeHeroPattern,
   SplitText,
-  SpotlightCard,
+  type MagicBentoItem,
 } from '@/components/reactbits';
 import { useClassora } from '@/lib/data-provider';
 
 export default function LandingPage() {
   const router = useRouter();
+  const { theme } = useTheme();
   const { enterDemoMode } = useClassora();
   const heroRef = useRef<HTMLDivElement>(null);
 
@@ -41,12 +49,28 @@ export default function LandingPage() {
     target: heroRef,
     offset: ['start start', 'end start'],
   });
-  const cardTopY = useTransform(scrollYProgress, [0, 1], [0, -28]);
-  const cardMidY = useTransform(scrollYProgress, [0, 1], [0, -48]);
-  const cardBotY = useTransform(scrollYProgress, [0, 1], [0, -18]);
+  const previewY = useTransform(scrollYProgress, [0, 1], [0, -28]);
 
-  const [bentoSession, setBentoSession] = useState<'Morning' | 'Evening'>('Morning');
-  const [bentoSibling, setBentoSibling] = useState<'Aarav' | 'Ananya'>('Aarav');
+  // Interactive Bento card attendance state
+  const [bentoStudents, setBentoStudents] = useState([
+    { id: '1', initials: 'A', name: 'Aarav K.', present: true },
+    { id: '2', initials: 'R', name: 'Rohan P.', present: true },
+    { id: '3', initials: 'P', name: 'Priya M.', present: false },
+  ]);
+
+  // Interactive Demo showcase state
+  const [demoTab, setDemoTab] = useState<'attendance' | 'fees' | 'updates' | 'reports'>('attendance');
+  const [showcaseRows, setShowcaseRows] = useState([
+    { id: 's1', initials: 'AS', name: 'Ananya Sharma', slot: 'Morning · 10th Std', present: true },
+    { id: 's2', initials: 'RK', name: 'Rohan Kapoor', slot: 'Morning · 10th Std', present: true },
+    { id: 's3', initials: 'PM', name: 'Priya Mehta', slot: 'Morning · 10th Std', present: true },
+    { id: 's4', initials: 'VD', name: 'Vivaan Deshmukh', slot: 'Evening · 10th Std', present: false },
+  ]);
+
+  const showcasePresentCount = showcaseRows.filter((r) => r.present).length;
+  const showcasePercent = Math.round((showcasePresentCount / showcaseRows.length) * 100);
+  const ringCircumference = 2 * Math.PI * 34;
+  const ringDashOffset = ringCircumference * (1 - showcasePercent / 100);
 
   const handleDemoLaunch = (
     preset: 'tutor_brightspark' | 'tutor_vertex' | 'parent_deshmukh' | 'admin',
@@ -56,602 +80,933 @@ export default function LandingPage() {
     router.push(targetPath);
   };
 
+  const bentoItems: MagicBentoItem[] = useMemo(
+    () => [
+      {
+        id: 'smart-attendance',
+        rowSpan: 2,
+        content: (
+          <div className="flex h-full flex-col justify-between gap-4">
+            <div className="space-y-2">
+              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF2FF] dark:bg-indigo-950/60 border border-[#C7D2FE] dark:border-indigo-800/60 text-[#4F46E5] dark:text-[#818CF8]">
+                <CalendarCheck2 className="h-5 w-5" />
+              </div>
+              <h3 className="text-lg font-semibold text-[#0F172A] dark:text-white">
+                Smart Attendance
+              </h3>
+              <p className="text-xs leading-relaxed text-[#475569] dark:text-slate-400">
+                Mark Morning, Evening, or drop-in students in seconds with instant Undo &amp; automatic parent updates.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900/80 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-[#475569] dark:text-slate-400">
+                <span>Class 10 · Morning Batch</span>
+                <span className="text-[#4F46E5] dark:text-[#818CF8] font-mono-num">
+                  {bentoStudents.filter((s) => s.present).length}/{bentoStudents.length}
+                </span>
+              </div>
+              <div className="space-y-1.5">
+                {bentoStudents.map((stu) => (
+                  <button
+                    key={stu.id}
+                    type="button"
+                    onClick={() =>
+                      setBentoStudents((prev) =>
+                        prev.map((item) =>
+                          item.id === stu.id ? { ...item, present: !item.present } : item
+                        )
+                      )
+                    }
+                    className="w-full flex items-center justify-between rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] px-2.5 py-2 text-xs hover:border-[#C7D2FE] transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 font-medium text-[#0F172A] dark:text-white">
+                      <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#EEF2FF] dark:bg-indigo-950 text-[10px] font-bold text-[#4F46E5] dark:text-indigo-300">
+                        {stu.initials}
+                      </span>
+                      {stu.name}
+                    </span>
+                    <span
+                      className={`inline-flex h-5 w-5 items-center justify-center rounded-full transition-colors ${
+                        stu.present
+                          ? 'bg-[#059669] text-white'
+                          : 'border border-slate-300 dark:border-slate-600 text-transparent'
+                      }`}
+                    >
+                      <Check className="h-3 w-3" />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'fee-management',
+        content: (
+          <div className="flex h-full flex-col justify-between gap-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF2FF] dark:bg-indigo-950/60 border border-[#C7D2FE] dark:border-indigo-800/60 text-[#4F46E5] dark:text-[#818CF8]">
+                <IndianRupee className="h-5 w-5" />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-2 py-0.5 text-[10px] font-semibold text-[#0369A1] dark:text-sky-300">
+                  UPI QR
+                </span>
+                <span className="rounded-full bg-[#FFFBEB] dark:bg-amber-950/60 border border-[#FDE68A] dark:border-amber-800 px-2 py-0.5 text-[10px] font-semibold text-[#B45309] dark:text-amber-300">
+                  Cash
+                </span>
+              </div>
+            </div>
+            <div>
+              <h3 className="text-base font-semibold text-[#0F172A] dark:text-white">
+                Fee Management &amp; Arrears
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-[#475569] dark:text-slate-400">
+                Create fee plans, track Cash &amp; direct UPI at 0% commission, roll forward unpaid arrears, and generate branded PDF receipts.
+              </p>
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'parent-portal',
+        content: (
+          <div className="flex h-full flex-col justify-between gap-3">
+            <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F5F3FF] dark:bg-violet-950/60 border border-[#DDD6FE] dark:border-violet-800/60 text-[#7C3AED] dark:text-violet-300">
+              <Users className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-semibold text-[#0F172A] dark:text-white">
+                Parent Sibling Switcher
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-[#475569] dark:text-slate-400">
+                Keep parents informed with attendance, dynamic UPI QR codes, cash confirmations, test scores, and instant sibling switching.
+              </p>
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'student-portal',
+        content: (
+          <div className="flex h-full flex-col justify-between gap-3">
+            <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF2FF] dark:bg-indigo-950/60 border border-[#C7D2FE] dark:border-indigo-800/60 text-[#4F46E5] dark:text-[#818CF8]">
+              <GraduationCap className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-semibold text-[#0F172A] dark:text-white">
+                Student Portal &amp; Exit Quizzes
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-[#475569] dark:text-slate-400">
+                Optional PIN-protected space for students to check homework, attempt chapter MCQ quizzes, and build streaks — zero fee data exposed.
+              </p>
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'whatsapp-updates',
+        content: (
+          <div className="flex h-full flex-col justify-between gap-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800/60 text-[#16A34A]">
+                <MessageCircle className="h-5 w-5" />
+              </div>
+              <span className="rounded-full bg-brand-gradient px-2.5 py-0.5 text-[10px] font-semibold text-white shadow-sm">
+                Popular
+              </span>
+            </div>
+            <div>
+              <h3 className="text-base font-semibold text-[#0F172A] dark:text-white">
+                1-Tap WhatsApp Updates
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-[#475569] dark:text-slate-400">
+                Send absent alerts, fee reminders with queue tracking, UPI/Cash confirmations, and test marks on WhatsApp instantly at ₹0 API cost.
+              </p>
+            </div>
+          </div>
+        ),
+      },
+    ],
+    [bentoStudents]
+  );
+
+  const navItems = [
+    { label: 'Features', href: '#features' },
+    { label: 'Solutions', href: '#solutions' },
+    { label: 'Pricing', href: '#pricing' },
+    { label: 'Demo', href: '#sandbox' },
+    { label: 'Student Login', href: '/student-login' },
+  ];
+
+  const pricingPlans = [
+    {
+      name: 'Free',
+      price: '₹0',
+      period: '/ month',
+      desc: 'Perfect for small home tuitions & solo classes getting started.',
+      cta: 'Start Free',
+      highlight: false,
+      features: [
+        'Up to 20 active students',
+        'Morning, Evening & custom sessions',
+        'Zero-fee UPI QR & Cash tracking',
+        '1-tap WhatsApp reminders & receipts',
+        'Free public mini-website + lead form',
+      ],
+    },
+    {
+      name: 'Pro',
+      price: '₹399',
+      period: '/ month',
+      desc: 'The best choice for growing coaching classes & academies.',
+      cta: 'Start Pro',
+      highlight: true,
+      features: [
+        'Up to 200 students & multiple batches',
+        'Branded PDF receipts & report cards',
+        'Parent sibling switcher + Student Portal',
+        'Carry-forward arrears & MCQ quizzes',
+        'Priority support & data backups',
+      ],
+    },
+    {
+      name: 'Institute',
+      price: '₹999',
+      period: '/ month',
+      desc: 'For larger institutes, Jr. Colleges & JEE/NEET test centers.',
+      cta: 'Start Institute',
+      highlight: false,
+      features: [
+        'Unlimited students across streams',
+        'Multiple batches, boards & centers',
+        'Role-based multi-tenant isolation',
+        'Automated WABA API upgrade ready',
+        'Dedicated onboarding assistance',
+      ],
+    },
+  ];
+
+  const testimonials = [
+    {
+      quote:
+        'BatchFlow has completely organized our class operations. Attendance, Cash/UPI fees, and parent WhatsApp updates take under 5 minutes now.',
+      name: 'Neha Verma',
+      role: 'Owner, Verma Tuition Classes',
+    },
+    {
+      quote:
+        'The 1-tap WhatsApp reminders and dynamic UPI QR are a game-changer. Parents pay on time and stop calling for pending fee totals.',
+      name: 'Amit Desai',
+      role: 'Director, Apex Coaching (11th–12th)',
+    },
+    {
+      quote:
+        'Clean, simple, and built for real Indian batches. Handling Morning, Evening, and NEET test batches in one place saves us hours weekly.',
+      name: 'Rohit Malhotra',
+      role: 'Founder, Bright Minds Academy',
+    },
+  ];
+
   return (
-    <div className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] text-[#09090B] dark:text-zinc-50">
-      {/* Crisp Editorial Sticky Header */}
-      <header className="sticky top-0 z-40 border-b border-[#E4E4E7] dark:border-white/[0.08] bg-white/85 dark:bg-[#09090B]/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 py-3">
+    <div className="min-h-screen bg-[#F8F9FC] dark:bg-[#09090B] text-[#0F172A] dark:text-slate-50">
+      {/* Top Header with React Bits PillNav */}
+      <header className="sticky top-0 z-40 border-b border-[#E2E8F0] dark:border-white/[0.08] bg-white/85 dark:bg-[#09090B]/85 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 py-3">
           <Link href="/" className="shrink-0">
             <ClassoraLogo subtitle="Tuition & Coaching OS" />
           </Link>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#52525B] dark:text-zinc-400">
-            <a href="#features" className="hover:text-[#09090B] dark:hover:text-white transition-colors">
-              Features
-            </a>
-            <a href="#sandbox" className="hover:text-[#09090B] dark:hover:text-white transition-colors">
-              Live Sandbox
-            </a>
-            <a href="#pricing" className="hover:text-[#09090B] dark:hover:text-white transition-colors">
-              Pricing
-            </a>
-            <Link href="/student-login" className="hover:text-[#09090B] dark:hover:text-white transition-colors">
-              Student Login
-            </Link>
-          </nav>
+          <div className="hidden lg:flex items-center justify-center">
+            <PillNav
+              linkComponent={Link}
+              items={navItems}
+              theme={theme === 'dark' ? 'dark' : 'light'}
+              hoverEffect="glide"
+              surface="glass"
+              layout="joined"
+              size="sm"
+              highlightColor="#4F46E5"
+              highlightTextColor="#FFFFFF"
+              collapse="never"
+            />
+          </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-2.5">
             <ThemeToggle />
             <Link
               href="/login"
-              className="hidden sm:inline-flex items-center rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3.5 py-2 text-sm font-medium text-[#09090B] dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+              className="hidden sm:inline-flex items-center rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] px-3.5 py-2 text-xs sm:text-sm font-medium text-[#0F172A] dark:text-slate-100 hover:bg-[#EEF2FF]/60 dark:hover:bg-slate-800 transition-colors"
             >
-              Login
+              Log in
             </Link>
             <Link
               href="/register"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#09090B] hover:bg-zinc-800 dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2 text-sm font-semibold text-white transition-colors shadow-sm"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-gradient hover:opacity-95 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm shadow-indigo-500/25 transition-all"
             >
-              <span className="hidden sm:inline">Create Free Workspace</span>
-              <span className="sm:hidden">Start Free</span>
-              <ArrowRight className="h-4 w-4" />
+              <span>Start Free</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
       </header>
 
-      {/* Hero Section with Interactive DotGrid Canvas & Floating Motion Showcase */}
-      <div ref={heroRef}>
-        <DotGrid className="pt-12 pb-16 sm:pt-20 sm:pb-24 px-4 sm:px-6 border-b border-[#E4E4E7] dark:border-white/[0.08]">
-          <div className="mx-auto max-w-7xl">
-            <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
-              <div className="lg:col-span-6 space-y-6">
-                <div className="inline-flex items-center gap-2 rounded-full border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3.5 py-1.5 shadow-editorial">
-                  <span className="h-2 w-2 rounded-full bg-[#1D4ED8] dark:bg-[#3B82F6]" />
-                  <ShinyText
-                    text="Built for Modern Tutors & Coaching Classes — KG to College & Competitive Exams"
-                    className="text-xs sm:text-sm"
-                  />
-                </div>
+      {/* Split Hero Section matching Reference Layout */}
+      <section ref={heroRef} className="relative overflow-hidden border-b border-[#E2E8F0] dark:border-white/[0.08]">
+        <SafeHeroPattern />
+        {/* Soft architectural lavender/indigo radial aura */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -left-24 h-96 w-96 rounded-full bg-[#4F46E5]/[0.07] dark:bg-[#6366F1]/[0.12] blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-10 -right-24 h-[26rem] w-[26rem] rounded-full bg-[#7C3AED]/[0.07] dark:bg-[#8B5CF6]/[0.12] blur-3xl"
+        />
 
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 pt-12 pb-16 sm:pt-16 sm:pb-22">
+          <div className="grid gap-10 lg:grid-cols-12 items-center">
+            {/* Hero Copy Column */}
+            <div className="lg:col-span-6 space-y-5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#C7D2FE] dark:border-indigo-800/60 bg-[#EEF2FF] dark:bg-indigo-950/60 px-3.5 py-1.5 text-xs font-semibold text-[#4F46E5] dark:text-indigo-300 shadow-xs">
+                <GraduationCap className="h-3.5 w-3.5" />
+                <span>For Tuition &amp; Coaching Classes</span>
+              </div>
+
+              <div>
                 <SplitText
-                  as="h1"
-                  text="Run Your Entire Tuition Class Without Paper Registers or Fee Chaos."
-                  className="text-3xl sm:text-5xl lg:text-[3.25rem] font-bold tracking-[-0.03em] leading-[1.09] text-[#09090B] dark:text-white"
+                  text="Less paperwork."
+                  effect="rise"
+                  mask={true}
+                  trigger="load"
+                  tag="h1"
+                  textAlign="left"
+                  duration={0.85}
+                  className="text-4xl sm:text-5xl lg:text-[3.35rem] font-bold tracking-[-0.03em] leading-[1.08] text-[#0F172A] dark:text-white"
                 />
+                <span className="block text-4xl sm:text-5xl lg:text-[3.35rem] font-bold tracking-[-0.03em] leading-[1.1] text-brand-gradient">
+                  More teaching.
+                </span>
+              </div>
 
-                <p className="max-w-xl text-base sm:text-[17px] text-[#52525B] dark:text-zinc-400 leading-relaxed">
-                  From home tutors teaching{' '}
-                  <strong className="font-semibold text-[#09090B] dark:text-zinc-100">KG–10th Std</strong> to{' '}
-                  <strong className="font-semibold text-[#09090B] dark:text-zinc-100">11th–12th Science &amp; Commerce</strong>,{' '}
-                  <strong className="font-semibold text-[#09090B] dark:text-zinc-100">JEE/NEET</strong> &amp; degree batches.
-                  Track flexible Morning/Evening sessions,{' '}
-                  <span className="font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">Zero-Fee UPI &amp; Cash</span>{' '}
-                  payments, 1-tap WhatsApp updates, and PDF receipts — at ₹0 operational cost.
-                </p>
+              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-[#475569] dark:text-slate-300">
+                <span className="font-medium">Built for</span>
+                <RotatingText
+                  texts={[
+                    'KG to 10th Std',
+                    '11th & 12th Jr. College',
+                    'JEE / NEET Batches',
+                    'Home Tutors',
+                  ]}
+                  effect="flip"
+                  highlight={true}
+                  highlightColor={theme === 'dark' ? 'rgba(99, 102, 241, 0.25)' : '#EEF2FF'}
+                  rotationInterval={2400}
+                  mainClassName="rounded-full border border-[#C7D2FE] dark:border-indigo-700/60 px-3 py-1 font-semibold text-[#4F46E5] dark:text-indigo-200"
+                />
+              </div>
 
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <Magnet>
+              <p className="max-w-xl text-sm sm:text-base text-[#475569] dark:text-slate-300 leading-relaxed">
+                Manage your students, flexible morning/evening attendance, zero-fee UPI &amp; Cash fees, homework, and parent WhatsApp communication — all in one simple, isolated multi-tenant platform.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-[#0F172A] dark:text-slate-200">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-[#4F46E5] dark:text-[#818CF8]" /> Save time
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-[#4F46E5] dark:text-[#818CF8]" /> Zero commission
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-[#4F46E5] dark:text-[#818CF8]" /> Keep parents informed
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <Magnet magnetStrength={0.28}>
+                  <ClickSpark sparkColor={['#4F46E5', '#7C3AED', '#A5B4FC']} sparkCount={10}>
                     <Link
                       href="/register"
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#09090B] hover:bg-zinc-800 dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-6 py-3.5 text-sm sm:text-base font-semibold text-white shadow-editorial transition-colors"
+                      className="inline-flex items-center gap-2 rounded-xl bg-brand-gradient hover:opacity-95 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition-all"
                     >
-                      Create Your Free Tuition Workspace
-                      <ArrowRight className="h-4 w-4" />
+                      Start Free <ArrowRight className="h-4 w-4" />
                     </Link>
-                  </Magnet>
-                  <a
-                    href="#sandbox"
-                    className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-5 py-3.5 text-sm sm:text-base font-semibold text-[#09090B] dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
-                  >
-                    Explore Live Sandbox
-                  </a>
-                  <Link
-                    href="/student-login"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-[#1D4ED8] dark:text-[#3B82F6] hover:underline"
-                  >
-                    <GraduationCap className="h-4 w-4" />
-                    Student Portal Login
-                  </Link>
-                </div>
+                  </ClickSpark>
+                </Magnet>
 
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
-                  <span className="inline-flex items-center gap-1.5">
-                    <CheckCircle2 className="h-4 w-4 text-[#059669]" />
-                    100% Isolated Multi-Tenant SaaS
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <CheckCircle2 className="h-4 w-4 text-[#059669]" />
-                    Direct UPI QR + Cash Ledger
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <CheckCircle2 className="h-4 w-4 text-[#059669]" />
-                    Free Forever up to 20 Students
-                  </span>
-                </div>
-              </div>
-
-              {/* Live Interactive Motion Showcase (3 Layered Floating Cards with Scroll Parallax) */}
-              <div className="lg:col-span-6 relative">
-                <div className="relative space-y-4 sm:py-4">
-                  {/* Card 1: Live Morning/Evening Attendance Check-In */}
-                  <motion.div
-                    style={{ y: cardTopY }}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.55, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
-                  >
-                    <motion.div
-                      animate={{ y: [-4, 4, -4] }}
-                      transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-                      className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 shadow-editorial"
-                    >
-                      <div className="flex items-center justify-between border-b border-zinc-100 dark:border-white/[0.06] pb-3">
-                        <div className="flex items-center gap-2.5">
-                          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#059669]">
-                            <CalendarCheck2 className="h-4 w-4" />
-                          </span>
-                          <div>
-                            <p className="text-xs font-semibold text-[#09090B] dark:text-white">
-                              Flexible Session Check-In
-                            </p>
-                            <p className="text-[11px] text-[#52525B] dark:text-zinc-400">
-                              Same-day Morning + Evening drop-ins
-                            </p>
-                          </div>
-                        </div>
-                        <span className="rounded-full bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-semibold text-[#059669] dark:text-emerald-300 font-mono-num">
-                          24 / 26 Present
-                        </span>
-                      </div>
-
-                      <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                        <div className="flex items-center justify-between rounded-xl border border-zinc-100 dark:border-white/[0.06] bg-[#F9F9FB] dark:bg-zinc-900/70 px-3 py-2">
-                          <div>
-                            <p className="text-xs font-semibold">Aarav Deshmukh</p>
-                            <p className="text-[11px] text-[#52525B] dark:text-zinc-400">8th Std · CBSE</p>
-                          </div>
-                          <span className="rounded-md bg-[#ECFDF5] dark:bg-emerald-950/60 px-2 py-0.5 text-[10px] font-semibold text-[#059669]">
-                            Morning ✓
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between rounded-xl border border-zinc-100 dark:border-white/[0.06] bg-[#F9F9FB] dark:bg-zinc-900/70 px-3 py-2">
-                          <div>
-                            <p className="text-xs font-semibold">Rohan Kulkarni</p>
-                            <p className="text-[11px] text-[#52525B] dark:text-zinc-400">10th Std · Dual</p>
-                          </div>
-                          <span className="rounded-md bg-[#F0F9FF] dark:bg-sky-950/60 px-2 py-0.5 text-[10px] font-semibold text-[#0369A1] dark:text-sky-300">
-                            AM ✓ · PM ✓
-                          </span>
-                        </div>
-                      </div>
-                    </motion.div>
-                  </motion.div>
-
-                  {/* Card 2: Instant UPI / Cash Fee Receipt */}
-                  <motion.div
-                    style={{ y: cardMidY }}
-                    initial={{ opacity: 0, y: 24 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.55, delay: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                    className="sm:ml-6"
-                  >
-                    <motion.div
-                      animate={{ y: [5, -5, 5] }}
-                      transition={{ duration: 6.8, repeat: Infinity, ease: 'easeInOut' }}
-                      className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 shadow-editorial"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-[11px] font-medium text-[#52525B] dark:text-zinc-400">
-                            Zero-Commission Ledger
-                          </p>
-                          <p className="font-mono-num text-xl font-bold text-[#09090B] dark:text-white mt-0.5">
-                            ₹18,400{' '}
-                            <span className="text-xs font-normal text-[#52525B] dark:text-zinc-400">
-                              collected
-                            </span>
-                          </p>
-                        </div>
-                        <span className="inline-flex items-center gap-1 rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">
-                          <FileText className="h-3.5 w-3.5" /> PDF Receipt
-                        </span>
-                      </div>
-
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-3 py-1 text-[11px] font-semibold text-[#0369A1] dark:text-sky-300 font-mono-num">
-                          <Smartphone className="h-3 w-3" /> UPI · ₹11,800 (UTR 8842)
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FDE68A] dark:border-amber-800 bg-[#FFFBEB] dark:bg-amber-950/60 px-3 py-1 text-[11px] font-semibold text-[#B45309] dark:text-amber-300 font-mono-num">
-                          <Banknote className="h-3 w-3" /> Cash · ₹6,600
-                        </span>
-                      </div>
-                    </motion.div>
-                  </motion.div>
-
-                  {/* Card 3: Parent Sibling Switcher & WhatsApp */}
-                  <motion.div
-                    style={{ y: cardBotY }}
-                    initial={{ opacity: 0, y: 28 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.55, delay: 0.36, ease: [0.22, 1, 0.36, 1] }}
-                    className="sm:mr-8"
-                  >
-                    <motion.div
-                      animate={{ y: [-3, 4, -3] }}
-                      transition={{ duration: 7.4, repeat: Infinity, ease: 'easeInOut' }}
-                      className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 shadow-editorial flex flex-wrap items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#F0F9FF] dark:bg-blue-950/60 text-[#1D4ED8] dark:text-[#3B82F6]">
-                          <Users className="h-4 w-4" />
-                        </span>
-                        <div>
-                          <p className="text-xs font-semibold text-[#09090B] dark:text-white">
-                            Parent Sibling Switcher
-                          </p>
-                          <p className="text-[11px] text-[#52525B] dark:text-zinc-400">
-                            Aarav (8th) · Ananya (5th) — 1 Login
-                          </p>
-                        </div>
-                      </div>
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#25D366] px-3 py-1 text-[11px] font-semibold text-white">
-                        <MessageCircle className="h-3 w-3" /> 1-Tap WhatsApp
-                      </span>
-                    </motion.div>
-                  </motion.div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </DotGrid>
-      </div>
-
-      {/* Sleek Floating Command Pill — 1-Click Interactive Demo Sandbox Bar */}
-      <section id="sandbox" className="px-4 sm:px-6 -mt-8 relative z-20">
-        <div className="mx-auto max-w-6xl rounded-3xl border border-[#E4E4E7] dark:border-white/10 bg-white/95 dark:bg-[#121215]/95 backdrop-blur-xl p-5 sm:p-6 shadow-editorial">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#09090B] dark:bg-[#3B82F6] text-white shrink-0">
-                <Command className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1D4ED8] dark:text-[#3B82F6]">
-                  Interactive Demo Sandbox · Fictional Sample Data Only
-                </p>
-                <h2 className="text-base sm:text-lg font-semibold text-[#09090B] dark:text-white">
-                  Preview Every Role &amp; Multi-Tenant Isolation Instantly
-                </h2>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2 text-xs">
-              <Link
-                href="/t/brightspark-demo"
-                className="rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 font-medium hover:border-[#1D4ED8] transition-colors"
-              >
-                Mini-Site: BrightSpark →
-              </Link>
-              <Link
-                href="/t/vertex-demo"
-                className="rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 font-medium hover:border-[#1D4ED8] transition-colors"
-              >
-                Mini-Site: Vertex Scholars →
-              </Link>
-              <button
-                type="button"
-                onClick={() => handleDemoLaunch('admin', '/admin')}
-                className="rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 font-medium hover:border-[#1D4ED8] transition-colors cursor-pointer"
-              >
-                Super Admin →
-              </button>
-            </div>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <button
-              type="button"
-              onClick={() => handleDemoLaunch('tutor_brightspark', '/tutor')}
-              className="group flex flex-col items-start rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-[#F9F9FB] dark:bg-zinc-900/70 p-4 text-left hover:border-[#1D4ED8] dark:hover:border-[#3B82F6] hover:bg-white dark:hover:bg-zinc-900 transition-all cursor-pointer"
-            >
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#1D4ED8] text-white mb-2.5">
-                <BookOpen className="h-4 w-4" />
-              </span>
-              <span className="text-sm font-semibold text-[#09090B] dark:text-white group-hover:text-[#1D4ED8] dark:group-hover:text-[#3B82F6]">
-                Preview Demo: BrightSpark Tuition (KG–10th Tutor)
-              </span>
-              <span className="text-xs text-[#52525B] dark:text-zinc-400 mt-1">
-                8 students, sibling discounts, Morning + Evening dual check-ins, Cash &amp; UPI fees
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleDemoLaunch('tutor_vertex', '/tutor')}
-              className="group flex flex-col items-start rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-[#F9F9FB] dark:bg-zinc-900/70 p-4 text-left hover:border-[#1D4ED8] dark:hover:border-[#3B82F6] hover:bg-white dark:hover:bg-zinc-900 transition-all cursor-pointer"
-            >
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#09090B] dark:bg-zinc-700 text-white mb-2.5">
-                <Layers className="h-4 w-4" />
-              </span>
-              <span className="text-sm font-semibold text-[#09090B] dark:text-white group-hover:text-[#1D4ED8] dark:group-hover:text-[#3B82F6]">
-                Preview Demo: Vertex Scholars Academy (11th–12th &amp; NEET Tutor)
-              </span>
-              <span className="text-xs text-[#52525B] dark:text-zinc-400 mt-1">
-                5 isolated senior/college learners across Science, Commerce, NEET &amp; FY BCom
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleDemoLaunch('parent_deshmukh', '/parent')}
-              className="group flex flex-col items-start rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-[#F9F9FB] dark:bg-zinc-900/70 p-4 text-left hover:border-[#059669] hover:bg-white dark:hover:bg-zinc-900 transition-all cursor-pointer"
-            >
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#059669] text-white mb-2.5">
-                <Users className="h-4 w-4" />
-              </span>
-              <span className="text-sm font-semibold text-[#09090B] dark:text-white group-hover:text-[#059669]">
-                Preview Demo: Parent Portal (2 Siblings)
-              </span>
-              <span className="text-xs text-[#52525B] dark:text-zinc-400 mt-1">
-                Switch between Aarav (8th) &amp; Ananya (5th), dynamic UPI QR, Cash report &amp; PDFs
-              </span>
-            </button>
-
-            <Link
-              href="/student-login"
-              className="group flex flex-col items-start rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-[#F9F9FB] dark:bg-zinc-900/70 p-4 text-left hover:border-[#0369A1] hover:bg-white dark:hover:bg-zinc-900 transition-all"
-            >
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#0369A1] text-white mb-2.5">
-                <GraduationCap className="h-4 w-4" />
-              </span>
-              <span className="text-sm font-semibold text-[#09090B] dark:text-white group-hover:text-[#0369A1] dark:group-hover:text-sky-400">
-                Preview Demo: Student Portal (12th Science / 8th Std)
-              </span>
-              <span className="text-xs text-[#52525B] dark:text-zinc-400 mt-1">
-                Homework streaks, interactive exit MCQ quizzes &amp; zero financial exposure
-              </span>
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Architectural Bento Grid with Interactive Mini-Previews */}
-      <section id="features" className="mx-auto max-w-7xl px-4 sm:px-6 py-20">
-        <div className="max-w-2xl mb-12">
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#1D4ED8] dark:text-[#3B82F6]">
-            Designed for Indian Coaching Workflows
-          </p>
-          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#09090B] dark:text-white mt-2">
-            Built with Precision. Zero ERP Clutter.
-          </h2>
-        </div>
-
-        <div className="grid gap-5 md:grid-cols-6">
-          {/* Card 1: Any Grade, Any Course */}
-          <SpotlightCard className="md:col-span-3 p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F0F9FF] dark:bg-blue-950/60 text-[#1D4ED8] dark:text-[#3B82F6]">
-                <Layers className="h-5 w-5" />
-              </div>
-              <span className="text-[11px] font-mono-num text-[#52525B] dark:text-zinc-400">
-                Custom Levels[]
-              </span>
-            </div>
-            <h3 className="text-lg font-semibold text-[#09090B] dark:text-white">
-              Any Grade, Any Course
-            </h3>
-            <p className="text-sm text-[#52525B] dark:text-zinc-400 mt-1.5 leading-relaxed">
-              Add or rename standards, streams, and exam batches anytime without code changes.
-            </p>
-            <div className="mt-4 rounded-xl border border-[#E4E4E7] dark:border-white/[0.06] bg-[#F9F9FB] dark:bg-zinc-900/70 p-3 flex flex-wrap gap-1.5">
-              {['KG–10th Std', '12th Science', '12th Commerce', 'NEET / JEE', 'FY BCom', 'Spoken English'].map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-2.5 py-1 text-xs font-medium text-[#09090B] dark:text-zinc-200"
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-          </SpotlightCard>
-
-          {/* Card 2: Interactive Session Preview */}
-          <SpotlightCard className="md:col-span-3 p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#059669]">
-                <CalendarCheck2 className="h-5 w-5" />
-              </div>
-              <div className="inline-flex rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-0.5 text-[11px]">
-                {(['Morning', 'Evening'] as const).map((slot) => (
-                  <button
-                    key={slot}
-                    type="button"
-                    onClick={() => setBentoSession(slot)}
-                    className={`rounded-md px-2.5 py-1 font-semibold transition-colors cursor-pointer ${
-                      bentoSession === slot
-                        ? 'bg-[#1D4ED8] text-white'
-                        : 'text-[#52525B] dark:text-zinc-400'
-                    }`}
-                  >
-                    {slot}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <h3 className="text-lg font-semibold text-[#09090B] dark:text-white">
-              Flexible Morning / Evening Check-In
-            </h3>
-            <p className="text-sm text-[#52525B] dark:text-zinc-400 mt-1.5">
-              One student can attend Morning, Evening, or both sessions on the same day.
-            </p>
-            <div className="mt-4 rounded-xl border border-[#E4E4E7] dark:border-white/[0.06] bg-[#F9F9FB] dark:bg-zinc-900/70 p-3 flex items-center justify-between text-xs">
-              <span className="font-medium">
-                {bentoSession === 'Morning' ? 'Morning Batch · 8 Regulars + 1 Drop-In' : 'Evening Batch · 7 Regulars + 2 Drop-Ins'}
-              </span>
-              <span className="rounded-md bg-[#ECFDF5] dark:bg-emerald-950/60 px-2 py-0.5 font-semibold text-[#059669]">
-                Morning ✓ | Evening {bentoSession === 'Evening' ? '✓' : '⏳'}
-              </span>
-            </div>
-          </SpotlightCard>
-
-          {/* Card 3: Zero-Fee UPI & Cash Ledger */}
-          <SpotlightCard className="md:col-span-2 p-6">
-            <div className="inline-flex items-center gap-2 mb-4">
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#F0F9FF] dark:bg-sky-950/60 text-[#0369A1] dark:text-sky-300">
-                <Smartphone className="h-4 w-4" />
-              </span>
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFFBEB] dark:bg-amber-950/60 text-[#B45309] dark:text-amber-300">
-                <Banknote className="h-4 w-4" />
-              </span>
-            </div>
-            <h3 className="text-base font-semibold text-[#09090B] dark:text-white">
-              Zero-Fee UPI &amp; Cash Ledger
-            </h3>
-            <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-1.5 leading-relaxed">
-              Dynamic UPI QR codes, explicit Cash vs UPI reconciliation, and free client-side PDF receipts.
-            </p>
-            <div className="mt-4 flex items-center gap-2 text-[11px] font-mono-num">
-              <span className="rounded-full bg-[#F0F9FF] border border-[#BAE6FD] px-2.5 py-0.5 font-semibold text-[#0369A1]">
-                UPI ₹5,500
-              </span>
-              <span className="rounded-full bg-[#FFFBEB] border border-[#FDE68A] px-2.5 py-0.5 font-semibold text-[#B45309]">
-                Cash ₹5,200
-              </span>
-            </div>
-          </SpotlightCard>
-
-          {/* Card 4: 1-Tap Free WhatsApp Alerts */}
-          <SpotlightCard className="md:col-span-2 p-6">
-            <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#25D366] mb-4">
-              <MessageCircle className="h-5 w-5" />
-            </div>
-            <h3 className="text-base font-semibold text-[#09090B] dark:text-white">
-              1-Tap Free WhatsApp Alerts
-            </h3>
-            <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-1.5 leading-relaxed">
-              Zero API fees. Send Absent alerts, Homework, Fee Reminders &amp; UPI/Cash confirmations.
-            </p>
-            <div className="mt-4 rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/40 border border-[#A7F3D0] dark:border-emerald-800/60 px-3 py-2 text-[11px] font-medium text-[#059669] dark:text-emerald-300">
-              &ldquo;Received ₹1,200 in Cash · Receipt #BST-26&rdquo;
-            </div>
-          </SpotlightCard>
-
-          {/* Card 5: Interactive Parent Sibling Switcher */}
-          <SpotlightCard className="md:col-span-2 p-6">
-            <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800 text-[#09090B] dark:text-white mb-4">
-              <Award className="h-5 w-5" />
-            </div>
-            <h3 className="text-base font-semibold text-[#09090B] dark:text-white">
-              Parent Sibling Switcher &amp; Student Portal
-            </h3>
-            <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-1.5">
-              One parent login for all children, plus optional PIN portal for exit quizzes.
-            </p>
-            <div className="mt-4 flex gap-1.5">
-              {(['Aarav', 'Ananya'] as const).map((kid) => (
                 <button
-                  key={kid}
                   type="button"
-                  onClick={() => setBentoSibling(kid)}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                    bentoSibling === kid
-                      ? 'bg-[#09090B] text-white dark:bg-[#3B82F6]'
-                      : 'bg-zinc-100 dark:bg-zinc-800 text-[#52525B] dark:text-zinc-300'
-                  }`}
+                  onClick={() =>
+                    document.getElementById('sandbox')?.scrollIntoView({ behavior: 'smooth' })
+                  }
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#E2E8F0] dark:border-white/15 bg-white dark:bg-[#121216] px-5 py-3.5 text-sm font-semibold text-[#0F172A] dark:text-white hover:bg-[#EEF2FF]/60 dark:hover:bg-slate-800 transition-colors shadow-xs cursor-pointer"
                 >
-                  {kid} ({kid === 'Aarav' ? '8th' : '5th'})
+                  <Play className="h-3.5 w-3.5 text-[#4F46E5] fill-current" />
+                  Try Interactive Demo
                 </button>
-              ))}
+              </div>
+
+              <p className="text-[11px] font-medium text-[#475569] dark:text-slate-400">
+                Free plan (20 students) · No credit card required · Set up in 60 seconds
+              </p>
             </div>
-          </SpotlightCard>
+
+            {/* Right Column — Floating Multi-Layered App Dashboard Mockup */}
+            <motion.div
+              style={{ y: previewY }}
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+              className="lg:col-span-6"
+            >
+              <motion.div
+                animate={{ y: [-4, 4, -4] }}
+                transition={{ repeat: Infinity, duration: 6, ease: 'easeInOut' }}
+                className="rounded-3xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] shadow-[0_20px_50px_-15px_rgba(79,70,229,0.18)] overflow-hidden"
+              >
+                <div className="grid grid-cols-12">
+                  {/* Deep Indigo Left Sidebar Preview matching Reference */}
+                  <div className="col-span-4 sm:col-span-3 bg-[#1E1B4B] text-indigo-100 p-3.5 flex flex-col justify-between min-h-[340px]">
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-2 px-1">
+                        <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-brand-gradient text-[11px] font-bold text-white">
+                          B
+                        </span>
+                        <span className="text-xs font-semibold text-white truncate">BatchFlow</span>
+                      </div>
+
+                      <div className="space-y-1 text-[11px]">
+                        {[
+                          { label: 'Dashboard', active: true, icon: <LayoutDashboard className="h-3 w-3" /> },
+                          { label: 'Students', active: false, icon: <Users className="h-3 w-3" /> },
+                          { label: 'Attendance', active: false, icon: <CalendarCheck2 className="h-3 w-3" /> },
+                          { label: 'Fees (UPI/Cash)', active: false, icon: <IndianRupee className="h-3 w-3" /> },
+                          { label: 'Homework', active: false, icon: <BookOpen className="h-3 w-3" /> },
+                          { label: 'Tests & Quiz', active: false, icon: <Award className="h-3 w-3" /> },
+                        ].map((row) => (
+                          <div
+                            key={row.label}
+                            className={`flex items-center gap-2 rounded-lg px-2 py-1.5 ${
+                              row.active ? 'bg-[#4F46E5] text-white font-semibold shadow-sm' : 'text-indigo-200/75'
+                            }`}
+                          >
+                            {row.icon}
+                            <span className="truncate">{row.label}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg bg-white/10 px-2 py-1.5 text-[10px] text-indigo-200">
+                      ₹0 Operational Cost
+                    </div>
+                  </div>
+
+                  {/* Clean White Workspace Preview */}
+                  <div className="col-span-8 sm:col-span-9 p-4 space-y-3.5 bg-[#F8F9FC]/60 dark:bg-[#121216]">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold text-[#0F172A] dark:text-white">
+                        Dashboard
+                      </span>
+                      <div className="flex items-center gap-2 text-[10px]">
+                        <span className="rounded-lg border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1 font-medium text-[#475569] dark:text-slate-300">
+                          Today · Live
+                        </span>
+                        <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#EEF2FF] text-[#4F46E5] font-bold">
+                          BF
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* 4 Mini KPI Cards */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <div className="rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-slate-900/70 p-2.5">
+                        <p className="text-[10px] text-[#475569] dark:text-slate-400">Students</p>
+                        <p className="mt-1 text-base font-bold font-mono-num text-[#0F172A] dark:text-white">
+                          248
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-slate-900/70 p-2.5">
+                        <p className="text-[10px] text-[#475569] dark:text-slate-400">Attendance</p>
+                        <p className="mt-1 text-base font-bold font-mono-num text-[#059669]">
+                          92%
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-slate-900/70 p-2.5">
+                        <p className="text-[10px] text-[#475569] dark:text-slate-400">Collected</p>
+                        <p className="mt-1 text-sm font-bold font-mono-num text-[#4F46E5] dark:text-[#818CF8]">
+                          ₹3,42,000
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-slate-900/70 p-2.5">
+                        <p className="text-[10px] text-[#475569] dark:text-slate-400">WA Alerts</p>
+                        <p className="mt-1 text-base font-bold font-mono-num text-[#0F172A] dark:text-white">
+                          128
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Bottom Chart + Parent Feed */}
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <div className="rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-slate-900/70 p-3">
+                        <div className="flex items-center justify-between text-[10px] mb-2">
+                          <span className="font-semibold text-[#0F172A] dark:text-white">
+                            Attendance Trend
+                          </span>
+                          <span className="text-[#4F46E5] font-medium">Last 14 days</span>
+                        </div>
+                        <svg viewBox="0 0 180 65" className="w-full h-16 overflow-visible">
+                          <defs>
+                            <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="#4F46E5" stopOpacity="0.22" />
+                              <stop offset="100%" stopColor="#4F46E5" stopOpacity="0.0" />
+                            </linearGradient>
+                          </defs>
+                          <path
+                            d="M4 50 L36 38 L68 42 L100 28 L132 30 L172 14 L172 62 L4 62 Z"
+                            fill="url(#trendFill)"
+                          />
+                          <path
+                            d="M4 50 L36 38 L68 42 L100 28 L132 30 L172 14"
+                            fill="none"
+                            stroke="#4F46E5"
+                            strokeWidth="2.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                          {[
+                            [4, 50],
+                            [36, 38],
+                            [68, 42],
+                            [100, 28],
+                            [132, 30],
+                            [172, 14],
+                          ].map(([cx, cy], idx) => (
+                            <circle
+                              key={idx}
+                              cx={cx}
+                              cy={cy}
+                              r="3.2"
+                              fill="#FFFFFF"
+                              stroke="#4F46E5"
+                              strokeWidth="2"
+                            />
+                          ))}
+                        </svg>
+                      </div>
+
+                      <div className="rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-slate-900/70 p-3 space-y-2">
+                        <p className="text-[10px] font-semibold text-[#0F172A] dark:text-white">
+                          Recent Parent Updates
+                        </p>
+                        {[
+                          { label: 'Attendance alert sent', sub: '10th · Morning' },
+                          { label: 'UPI receipt shared', sub: '₹1,500 · Checked' },
+                          { label: 'Test marks posted', sub: 'Physics MCQ · 28/30' },
+                        ].map((item) => (
+                          <div key={item.label} className="flex items-center justify-between text-[10px]">
+                            <span className="flex items-center gap-1.5 min-w-0">
+                              <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#ECFDF5] text-[#16A34A]">
+                                <MessageCircle className="h-2.5 w-2.5" />
+                              </span>
+                              <span className="truncate font-medium text-[#0F172A] dark:text-slate-200">
+                                {item.label}
+                              </span>
+                            </span>
+                            <span className="text-[#059669] font-semibold shrink-0">✓✓</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          </div>
         </div>
       </section>
 
-      {/* Crisp Pricing Section */}
-      <section
-        id="pricing"
-        className="bg-white dark:bg-[#121215]/50 border-y border-[#E4E4E7] dark:border-white/[0.08] py-20 px-4 sm:px-6"
-      >
-        <div className="mx-auto max-w-7xl">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <p className="text-xs font-semibold uppercase tracking-widest text-[#1D4ED8] dark:text-[#3B82F6]">
-              Simple, Transparent Pricing
-            </p>
-            <h2 className="text-3xl sm:text-4xl font-bold text-[#09090B] dark:text-white mt-2">
-              Start at ₹0. Upgrade Only When Your Class Grows.
+      {/* Bento Feature Grid using React Bits MagicBento */}
+      <section id="features" className="py-16 sm:py-20 px-4 sm:px-6 border-b border-[#E2E8F0] dark:border-white/[0.08]">
+        <div className="mx-auto max-w-7xl space-y-10">
+          <div className="text-center max-w-2xl mx-auto space-y-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF2FF] dark:bg-indigo-950/60 border border-[#C7D2FE] dark:border-indigo-800 px-3 py-1 text-xs font-semibold text-[#4F46E5] dark:text-indigo-300">
+              Everything you need, in one place
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-white">
+              A complete management platform for coaching classes
             </h2>
+            <p className="text-sm text-[#475569] dark:text-slate-400">
+              Built for KG–10th home tutors, 11th–12th Jr. Colleges, JEE/NEET coaching institutes, and college courses.
+            </p>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-3">
+          <MagicBento
+            items={bentoItems}
+            columns={3}
+            rowHeight={220}
+            gap={18}
+            radius={20}
+            theme={theme === 'dark' ? 'dark' : 'light'}
+            glowColor="79, 70, 229"
+            enableSpotlight={true}
+            enableBorderGlow={true}
+            clickEffect={true}
+            enableTilt={false}
+          />
+        </div>
+      </section>
+
+      {/* Any Level Multi-Tenant Showcase Strip */}
+      <section id="solutions" className="py-12 px-4 sm:px-6 bg-white dark:bg-[#121216]/60 border-b border-[#E2E8F0] dark:border-white/[0.08]">
+        <div className="mx-auto max-w-7xl flex flex-col lg:flex-row items-center justify-between gap-6">
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#4F46E5] dark:text-[#818CF8]">
+              Customizable Per Tenant · Dynamic Levels
+            </p>
+            <h3 className="text-xl font-bold text-[#0F172A] dark:text-white">
+              Zero hardcoded grades — adapt BatchFlow to your exact batches
+            </h3>
+          </div>
+          <div className="flex flex-wrap gap-2">
             {[
-              {
-                name: 'Starter Free',
-                price: '₹0',
-                period: 'Forever',
-                desc: 'Ideal for home tutors & growing batches.',
-                highlight: false,
-                features: [
-                  'Up to 20 Active Students',
-                  'Custom Levels, Sessions & Public Mini-Site',
-                  'UPI QR + Cash Ledger & PDF Receipts',
-                  '1-Tap Free WhatsApp Alerts',
-                  'Parent Sibling Switcher & Student Portal',
-                ],
-              },
-              {
-                name: 'BatchFlow Pro',
-                price: '₹399',
-                period: '/ month',
-                desc: 'For established tuitions & coaching classes.',
-                highlight: true,
-                features: [
-                  'Up to 150 Active Students',
-                  'Everything in Starter Free',
-                  'Custom Branding & Priority PDF Exports',
-                  'Unlimited Exit Quizzes & Report Cards',
-                  'Automated WhatsApp API Ready',
-                ],
-              },
-              {
-                name: 'Institute Center',
-                price: '₹999',
-                period: '/ month',
-                desc: 'Multi-stream Junior Colleges & JEE/NEET centers.',
-                highlight: false,
-                features: [
-                  'Unlimited Active Students',
-                  'Multi-Session Batch Analytics',
-                  'Admission Lead CRM Pipeline',
-                  'Dedicated Onboarding Support',
-                  'Priority Cloud Backup',
-                ],
-              },
-            ].map((plan) => (
+              'KG – 10th Std (SSC / CBSE / ICSE)',
+              '11th & 12th Science / Commerce / Arts',
+              'JEE / NEET / MHT-CET',
+              'FY / SY / TY BCom & BSc IT',
+              'Spoken English & Skills',
+            ].map((badge) => (
+              <span
+                key={badge}
+                className="rounded-xl border border-[#C7D2FE] dark:border-indigo-800/60 bg-[#EEF2FF]/70 dark:bg-indigo-950/40 px-3 py-1.5 text-xs font-semibold text-[#4F46E5] dark:text-indigo-200"
+              >
+                {badge}
+              </span>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Interactive Demo & Live Sandbox Showcase matching Reference Layout */}
+      <section id="sandbox" className="py-16 sm:py-20 px-4 sm:px-6 border-b border-[#E2E8F0] dark:border-white/[0.08]">
+        <div className="mx-auto max-w-7xl">
+          <div className="rounded-3xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] p-6 sm:p-10 shadow-editorial grid gap-10 lg:grid-cols-12 items-center">
+            {/* Left Copy & Real Role Switchers */}
+            <div className="lg:col-span-5 space-y-5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF2FF] dark:bg-indigo-950/60 border border-[#C7D2FE] dark:border-indigo-800 px-3 py-1 text-xs font-semibold text-[#4F46E5] dark:text-indigo-300">
+                <Sparkles className="h-3.5 w-3.5" /> Try BatchFlow
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-white leading-tight">
+                Explore the platform in an interactive demo
+              </h2>
+              <p className="text-sm text-[#475569] dark:text-slate-400 leading-relaxed">
+                Test isolated multi-tenant workspaces using completely fictional demo data — mark attendance, record Cash vs. UPI fees, generate PDF receipts, and test the sibling switcher without creating an account.
+              </p>
+
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <ClickSpark sparkColor={['#4F46E5', '#7C3AED']} sparkCount={8}>
+                  <button
+                    type="button"
+                    onClick={() => handleDemoLaunch('tutor_brightspark', '/tutor')}
+                    className="w-full flex items-center justify-between rounded-xl bg-brand-gradient px-4 py-3 text-left text-xs font-semibold text-white shadow-sm shadow-indigo-500/20 hover:opacity-95 transition cursor-pointer"
+                  >
+                    <span>
+                      BrightSpark Tuition
+                      <span className="block text-[10px] font-normal text-indigo-100">
+                        School Tutor (KG–10th)
+                      </span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 shrink-0" />
+                  </button>
+                </ClickSpark>
+
+                <button
+                  type="button"
+                  onClick={() => handleDemoLaunch('tutor_vertex', '/tutor')}
+                  className="w-full flex items-center justify-between rounded-xl border border-[#C7D2FE] dark:border-indigo-800 bg-[#EEF2FF]/70 dark:bg-indigo-950/40 px-4 py-3 text-left text-xs font-semibold text-[#4F46E5] dark:text-indigo-200 hover:bg-[#EEF2FF] transition cursor-pointer"
+                >
+                  <span>
+                    Vertex Scholars
+                    <span className="block text-[10px] font-normal text-[#475569] dark:text-slate-400">
+                      11th–12th &amp; NEET Tutor
+                    </span>
+                  </span>
+                  <ArrowRight className="h-4 w-4 shrink-0" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleDemoLaunch('parent_deshmukh', '/parent')}
+                  className="w-full flex items-center justify-between rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 px-4 py-3 text-left text-xs font-semibold text-[#0F172A] dark:text-white hover:border-[#4F46E5] transition cursor-pointer"
+                >
+                  <span>
+                    Parent Portal
+                    <span className="block text-[10px] font-normal text-[#475569] dark:text-slate-400">
+                      2 Siblings + UPI / Cash
+                    </span>
+                  </span>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[#4F46E5]" />
+                </button>
+
+                <Link
+                  href="/student-login"
+                  className="w-full flex items-center justify-between rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 px-4 py-3 text-left text-xs font-semibold text-[#0F172A] dark:text-white hover:border-[#4F46E5] transition"
+                >
+                  <span>
+                    Student Portal
+                    <span className="block text-[10px] font-normal text-[#475569] dark:text-slate-400">
+                      12th Sci / 8th Std Quizzes
+                    </span>
+                  </span>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[#4F46E5]" />
+                </Link>
+              </div>
+            </div>
+
+            {/* Right Interactive Preview Widget matching Reference */}
+            <div className="lg:col-span-7">
+              <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-950/70 p-4 sm:p-5 grid gap-4 sm:grid-cols-12">
+                {/* Mini Left Tab Rail */}
+                <div className="sm:col-span-3 flex sm:flex-col gap-1.5 overflow-x-auto">
+                  {[
+                    { key: 'attendance' as const, label: 'Attendance', icon: <CalendarCheck2 className="h-3.5 w-3.5" /> },
+                    { key: 'fees' as const, label: 'Fees', icon: <IndianRupee className="h-3.5 w-3.5" /> },
+                    { key: 'updates' as const, label: 'WhatsApp', icon: <MessageCircle className="h-3.5 w-3.5" /> },
+                    { key: 'reports' as const, label: 'Reports', icon: <BarChart3 className="h-3.5 w-3.5" /> },
+                  ].map((tabItem) => (
+                    <button
+                      key={tabItem.key}
+                      type="button"
+                      onClick={() => setDemoTab(tabItem.key)}
+                      className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                        demoTab === tabItem.key
+                          ? 'bg-[#EEF2FF] dark:bg-indigo-950/80 text-[#4F46E5] dark:text-indigo-200 border border-[#C7D2FE] dark:border-indigo-700'
+                          : 'text-[#475569] dark:text-slate-400 hover:bg-white dark:hover:bg-slate-900'
+                      }`}
+                    >
+                      {tabItem.icon}
+                      <span>{tabItem.label}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Middle Content + Right Radial Gauge */}
+                <div className="sm:col-span-9 rounded-2xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] p-4 space-y-4">
+                  {demoTab === 'attendance' && (
+                    <div className="grid gap-4 sm:grid-cols-12 items-center">
+                      <div className="sm:col-span-8 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs font-semibold text-[#0F172A] dark:text-white">
+                            Click any row to toggle attendance
+                          </p>
+                          <span className="rounded-md bg-[#EEF2FF] dark:bg-indigo-950 px-2 py-0.5 text-[10px] font-semibold text-[#4F46E5] dark:text-indigo-300">
+                            Morning Batch
+                          </span>
+                        </div>
+                        <div className="space-y-1.5">
+                          {showcaseRows.map((row) => (
+                            <button
+                              key={row.id}
+                              type="button"
+                              onClick={() =>
+                                setShowcaseRows((prev) =>
+                                  prev.map((r) =>
+                                    r.id === row.id ? { ...r, present: !r.present } : r
+                                  )
+                                )
+                              }
+                              className="w-full flex items-center justify-between rounded-xl border border-[#E2E8F0] dark:border-white/10 px-3 py-2 text-left text-xs hover:border-[#C7D2FE] transition cursor-pointer"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EEF2FF] dark:bg-indigo-950 text-[10px] font-bold text-[#4F46E5]">
+                                  {row.initials}
+                                </span>
+                                <span className="font-medium text-[#0F172A] dark:text-white truncate">
+                                  {row.name}
+                                </span>
+                              </div>
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                                  row.present
+                                    ? 'bg-[#ECFDF5] text-[#059669]'
+                                    : 'bg-[#FFF1F2] text-[#BE123C]'
+                                }`}
+                              >
+                                {row.present ? 'Present' : 'Absent'}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="sm:col-span-4 flex flex-col items-center justify-center rounded-2xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900/70 p-4">
+                        <div className="relative h-24 w-24 flex items-center justify-center">
+                          <svg viewBox="0 0 80 80" className="h-24 w-24 -rotate-90">
+                            <circle
+                              cx="40"
+                              cy="40"
+                              r="34"
+                              fill="none"
+                              stroke="#E2E8F0"
+                              strokeWidth="7"
+                              className="dark:stroke-slate-800"
+                            />
+                            <motion.circle
+                              cx="40"
+                              cy="40"
+                              r="34"
+                              fill="none"
+                              stroke="#4F46E5"
+                              strokeWidth="7"
+                              strokeLinecap="round"
+                              strokeDasharray={ringCircumference}
+                              animate={{ strokeDashoffset: ringDashOffset }}
+                              transition={{ type: 'spring', stiffness: 120, damping: 18 }}
+                            />
+                          </svg>
+                          <span className="absolute font-mono-num text-lg font-bold text-[#0F172A] dark:text-white">
+                            {showcasePercent}%
+                          </span>
+                        </div>
+                        <p className="mt-2 text-xs font-semibold text-[#0F172A] dark:text-white">
+                          Attendance
+                        </p>
+                        <p className="text-[10px] text-[#475569] dark:text-slate-400">
+                          {showcasePresentCount} of {showcaseRows.length} present
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {demoTab === 'fees' && (
+                    <div className="space-y-3">
+                      <p className="text-xs font-semibold text-[#0F172A] dark:text-white">
+                        Zero-Fee UPI QR + Cash Ledger Preview
+                      </p>
+                      {[
+                        { name: 'Aarav Deshmukh', mode: 'UPI · 4821', status: 'Paid', amount: '₹1,500' },
+                        { name: 'Riya Sharma', mode: 'Cash · Pickup Note', status: 'Paid', amount: '₹1,800' },
+                        { name: 'Kabir Verma', mode: 'Previous Arrears + Dec', status: 'Unpaid', amount: '₹3,000' },
+                      ].map((row) => (
+                        <div
+                          key={row.name}
+                          className="flex items-center justify-between rounded-xl border border-[#E2E8F0] dark:border-white/10 px-3 py-2.5 text-xs"
+                        >
+                          <div>
+                            <p className="font-semibold text-[#0F172A] dark:text-white">{row.name}</p>
+                            <p className="text-[11px] text-[#475569] dark:text-slate-400">{row.mode}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-mono-num font-bold text-[#0F172A] dark:text-white">{row.amount}</p>
+                            <span
+                              className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                row.status === 'Paid'
+                                  ? 'bg-[#ECFDF5] text-[#059669]'
+                                  : 'bg-[#FFF1F2] text-[#BE123C]'
+                              }`}
+                            >
+                              {row.status}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {demoTab === 'updates' && (
+                    <div className="space-y-2.5 text-xs">
+                      <p className="font-semibold text-[#0F172A] dark:text-white">
+                        Pre-formatted WhatsApp Queue (₹0 API cost)
+                      </p>
+                      <div className="rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/40 border border-[#A7F3D0] dark:border-emerald-800 p-3 text-[#065F46] dark:text-emerald-200 space-y-1">
+                        <p className="font-semibold">*Fee Reminder — BrightSpark Tuition*</p>
+                        <p>
+                          Dear Parent, tuition fee for *Kabir Verma* (10th Std) is pending: *₹3,000* (includes ₹1,500 previous arrears). Pay via UPI ID: brightspark.demo@okaxis or Cash.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDemoLaunch('tutor_brightspark', '/tutor/fees')}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" /> Open Full Fee Queue in Sandbox
+                      </button>
+                    </div>
+                  )}
+
+                  {demoTab === 'reports' && (
+                    <div className="space-y-3 text-xs">
+                      <p className="font-semibold text-[#0F172A] dark:text-white">
+                        Client-Side Branded PDF Report Cards &amp; Receipts
+                      </p>
+                      <p className="text-[#475569] dark:text-slate-400">
+                        Instant downloads with zero server costs — displays attendance %, subject marks table, Cash vs. UPI mode, and UTR last 4 digits.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => handleDemoLaunch('tutor_vertex', '/tutor/tests')}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#4F46E5] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                      >
+                        <FileText className="h-3.5 w-3.5" /> Try PDF Report Card in Sandbox
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Pricing Section wrapped in React Bits AnimatedContent */}
+      <section id="pricing" className="py-16 sm:py-20 px-4 sm:px-6 border-b border-[#E2E8F0] dark:border-white/[0.08]">
+        <div className="mx-auto max-w-6xl space-y-10">
+          <div className="text-center space-y-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF2FF] dark:bg-indigo-950/60 border border-[#C7D2FE] dark:border-indigo-800 px-3 py-1 text-xs font-semibold text-[#4F46E5] dark:text-indigo-300">
+              Simple, transparent pricing
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-white">
+              Choose a plan that fits your class
+            </h2>
+            <p className="text-sm text-[#475569] dark:text-slate-400">
+              Start free with zero payment gateway deductions — upgrade only as your batches grow.
+            </p>
+          </div>
+
+          <AnimatedContent
+            className="grid gap-6 lg:grid-cols-3"
+            stagger={0.06}
+            distance={24}
+            threshold={0.05}
+          >
+            {pricingPlans.map((plan) => (
               <div
                 key={plan.name}
-                className={`relative rounded-2xl p-6 flex flex-col justify-between transition-all ${
+                className={`relative rounded-2xl p-6 sm:p-7 flex flex-col justify-between transition-all ${
                   plan.highlight
-                    ? 'border-2 border-[#1D4ED8] dark:border-[#3B82F6] bg-white dark:bg-[#121215] shadow-editorial'
-                    : 'border border-[#E4E4E7] dark:border-white/[0.08] bg-[#F9F9FB] dark:bg-[#121215]/70'
+                    ? 'border-2 border-[#4F46E5] dark:border-[#6366F1] bg-white dark:bg-[#121216] shadow-[0_20px_40px_-18px_rgba(79,70,229,0.22)]'
+                    : 'border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216]/80 shadow-editorial'
                 }`}
               >
                 {plan.highlight && (
-                  <span className="absolute -top-3 right-6 rounded-full bg-[#1D4ED8] dark:bg-[#3B82F6] px-3 py-1 text-[11px] font-semibold text-white shadow-sm inline-flex items-center gap-1">
+                  <span className="absolute -top-3 right-6 rounded-full bg-brand-gradient px-3 py-1 text-[11px] font-semibold text-white shadow-sm inline-flex items-center gap-1">
                     <Sparkles className="h-3 w-3" /> Most Popular
                   </span>
                 )}
                 <div>
-                  <h3 className="text-lg font-semibold text-[#09090B] dark:text-white">
+                  <h3 className="text-lg font-semibold text-[#0F172A] dark:text-white">
                     {plan.name}
                   </h3>
-                  <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-1">{plan.desc}</p>
-                  <div className="mt-4 flex items-baseline gap-1">
-                    <span className="font-mono-num text-4xl font-bold text-[#09090B] dark:text-white">
+                  <p className="text-xs text-[#475569] dark:text-slate-400 mt-1">{plan.desc}</p>
+                  <div className="mt-5 flex items-baseline gap-1">
+                    <span className="font-mono-num text-4xl font-bold text-[#0F172A] dark:text-white">
                       {plan.price}
                     </span>
-                    <span className="text-sm text-[#52525B] dark:text-zinc-400">{plan.period}</span>
+                    <span className="text-sm text-[#475569] dark:text-slate-400">{plan.period}</span>
                   </div>
-                  <ul className="mt-6 space-y-2.5 text-sm text-[#52525B] dark:text-zinc-300">
+                  <ul className="mt-6 space-y-2.5 text-sm text-[#475569] dark:text-slate-300">
                     {plan.features.map((f) => (
                       <li key={f} className="flex items-start gap-2">
                         <CheckCircle2 className="h-4 w-4 text-[#059669] shrink-0 mt-0.5" />
@@ -663,23 +1018,100 @@ export default function LandingPage() {
 
                 <Link
                   href="/register"
-                  className={`mt-8 inline-flex items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold transition-colors ${
+                  className={`mt-8 inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-3 text-sm font-semibold transition-all ${
                     plan.highlight
-                      ? 'bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] text-white'
-                      : 'border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 text-[#09090B] dark:text-white hover:bg-zinc-50 dark:hover:bg-zinc-800'
+                      ? 'bg-brand-gradient text-white shadow-sm shadow-indigo-500/20 hover:opacity-95'
+                      : 'border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 text-[#0F172A] dark:text-white hover:bg-[#EEF2FF]/60 dark:hover:bg-slate-800'
                   }`}
                 >
-                  Get Started Free
+                  <span>{plan.cta}</span>
+                  {plan.highlight && <ArrowRight className="h-4 w-4" />}
                 </Link>
               </div>
             ))}
+          </AnimatedContent>
+        </div>
+      </section>
+
+      {/* Testimonials Section wrapped in React Bits AnimatedContent */}
+      <section id="testimonials" className="py-16 sm:py-20 px-4 sm:px-6 border-b border-[#E2E8F0] dark:border-white/[0.08]">
+        <div className="mx-auto max-w-7xl grid gap-8 lg:grid-cols-12 items-start">
+          <div className="lg:col-span-4 space-y-3">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF2FF] dark:bg-indigo-950/60 border border-[#C7D2FE] dark:border-indigo-800 px-3 py-1 text-xs font-semibold text-[#4F46E5] dark:text-indigo-300">
+              Trusted by coaching classes
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-white leading-tight">
+              Loved by teachers and institute owners
+            </h2>
+            <p className="text-sm text-[#475569] dark:text-slate-400">
+              Tutors across school tuitions, Jr. Colleges, and test academies run daily batches effortlessly on BatchFlow.
+            </p>
+          </div>
+
+          <AnimatedContent
+            className="lg:col-span-8 grid gap-4 sm:grid-cols-3"
+            stagger={0.06}
+            distance={24}
+            threshold={0.05}
+          >
+            {testimonials.map((t) => (
+              <div
+                key={t.name}
+                className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-5 shadow-editorial flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-2.5">
+                  <span className="text-2xl font-serif leading-none text-[#4F46E5]/40">“</span>
+                  <p className="text-xs leading-relaxed text-[#475569] dark:text-slate-300">
+                    {t.quote}
+                  </p>
+                </div>
+                <div className="pt-3 border-t border-slate-100 dark:border-white/[0.06]">
+                  <p className="text-xs font-semibold text-[#0F172A] dark:text-white">{t.name}</p>
+                  <p className="text-[11px] text-[#475569] dark:text-slate-400">{t.role}</p>
+                  <div className="mt-1 flex items-center gap-0.5 text-amber-400">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star key={star} className="h-3 w-3 fill-current" />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </AnimatedContent>
+        </div>
+      </section>
+
+      {/* Bottom Deep Indigo-Violet CTA Banner */}
+      <section className="bg-brand-gradient py-16 px-4 sm:px-6 text-white">
+        <div className="mx-auto max-w-4xl text-center space-y-5">
+          <h2 className="text-2xl sm:text-4xl font-bold tracking-tight">
+            Ready to simplify your class management?
+          </h2>
+          <p className="text-sm sm:text-base text-indigo-100 max-w-2xl mx-auto">
+            Start using BatchFlow today — clean, multi-tenant, zero commission fees, and built for modern Indian tuition &amp; coaching institutes.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <Magnet>
+              <Link
+                href="/register"
+                className="inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-semibold text-[#4F46E5] shadow-md hover:bg-indigo-50 transition-colors"
+              >
+                Start Free <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Magnet>
+            <button
+              type="button"
+              onClick={() => handleDemoLaunch('tutor_brightspark', '/tutor')}
+              className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-6 py-3 text-sm font-semibold text-white hover:bg-white/20 transition-colors cursor-pointer"
+            >
+              <Clock className="h-4 w-4" /> Explore Live Demo
+            </button>
           </div>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="px-4 sm:px-6 py-10">
-        <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-[#52525B] dark:text-zinc-400">
+      {/* Clean Footer */}
+      <footer className="bg-white dark:bg-[#09090B] border-t border-[#E2E8F0] dark:border-white/[0.08] px-4 sm:px-6 py-8">
+        <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-[#475569] dark:text-slate-400">
           <div className="flex items-center gap-3">
             <ClassoraLogo size="sm" />
             <span className="hidden sm:inline">·</span>
@@ -689,18 +1121,25 @@ export default function LandingPage() {
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-4 text-xs">
-            <Link href="/register" className="hover:text-[#09090B] dark:hover:text-white">
+            <Link href="/register" className="hover:text-[#4F46E5] dark:hover:text-white">
               Create Workspace
             </Link>
-            <Link href="/login" className="hover:text-[#09090B] dark:hover:text-white">
+            <Link href="/login" className="hover:text-[#4F46E5] dark:hover:text-white">
               Tutor / Parent Login
             </Link>
-            <Link href="/student-login" className="hover:text-[#09090B] dark:hover:text-white">
+            <Link href="/student-login" className="hover:text-[#4F46E5] dark:hover:text-white">
               Student Portal
             </Link>
-            <Link href="/t/brightspark-demo" className="hover:text-[#09090B] dark:hover:text-white">
-              Sample Mini-Site
+            <Link href="/t/brightspark-demo" className="hover:text-[#4F46E5] dark:hover:text-white">
+              BrightSpark Mini-Site
             </Link>
+            <button
+              type="button"
+              onClick={() => handleDemoLaunch('admin', '/admin')}
+              className="hover:text-[#4F46E5] dark:hover:text-white cursor-pointer"
+            >
+              Admin Demo
+            </button>
           </div>
         </div>
       </footer>

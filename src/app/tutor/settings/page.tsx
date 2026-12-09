@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -180,19 +180,19 @@ export default function TutorSettingsPage() {
 
         <form onSubmit={handleSaveAll} className="grid gap-6 lg:grid-cols-12">
           <div className="lg:col-span-7 space-y-6">
-            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-4 shadow-editorial">
+            <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-5 space-y-4 shadow-editorial">
               <h2 className="text-base font-semibold">Class Branding &amp; Mini-Website Info</h2>
 
               <div className="flex items-center gap-4">
                 {logoUrl ? (
                   <img src={logoUrl} alt="Logo" className="h-14 w-14 rounded-2xl object-cover border" />
                 ) : (
-                  <div className="h-14 w-14 rounded-2xl bg-[#09090B] dark:bg-[#1D4ED8] flex items-center justify-center text-white font-bold text-lg">
+                  <div className="h-14 w-14 rounded-2xl bg-[#09090B] dark:bg-[#4F46E5] flex items-center justify-center text-white font-bold text-lg">
                     {name.slice(0, 2).toUpperCase() || 'CL'}
                   </div>
                 )}
-                <label className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3.5 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800">
-                  <Upload className="h-4 w-4 text-[#1D4ED8]" />
+                <label className="inline-flex items-center gap-2 rounded-xl border border-[#E2E8F0] dark:border-white/10 px-3.5 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                  <Upload className="h-4 w-4 text-[#4F46E5]" />
                   <span>Upload Class Logo</span>
                   <input
                     type="file"
@@ -211,7 +211,7 @@ export default function TutorSettingsPage() {
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                    className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
                   />
                 </div>
                 <div>
@@ -220,7 +220,7 @@ export default function TutorSettingsPage() {
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
+                    className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
                   />
                 </div>
               </div>
@@ -231,7 +231,7 @@ export default function TutorSettingsPage() {
                   type="text"
                   value={tagline}
                   onChange={(e) => setTagline(e.target.value)}
-                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                  className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
                 />
               </div>
 
@@ -242,7 +242,7 @@ export default function TutorSettingsPage() {
                     type="text"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                    className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
                   />
                 </div>
                 <div>
@@ -251,13 +251,13 @@ export default function TutorSettingsPage() {
                     type="text"
                     value={timingsText}
                     onChange={(e) => setTimingsText(e.target.value)}
-                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                    className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-4 shadow-editorial">
+            <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-5 space-y-4 shadow-editorial">
               <div>
                 <h2 className="text-base font-semibold">
                   Levels, Standards &amp; Courses Offered ({levelsOffered.length})
@@ -297,12 +297,12 @@ export default function TutorSettingsPage() {
                     }
                   }}
                   placeholder="Add new level e.g. 11th Arts, Spoken English, TY BSc..."
-                  className="flex-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-sm outline-none"
+                  className="flex-1 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3.5 py-2 text-sm outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleAddLevel}
-                  className="inline-flex items-center gap-1 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
                 >
                   <Plus className="h-4 w-4" /> Add Level
                 </button>
@@ -337,12 +337,12 @@ export default function TutorSettingsPage() {
                     value={newSession}
                     onChange={(e) => setNewSession(e.target.value)}
                     placeholder="Add session e.g. Afternoon or Weekend Batch"
-                    className="flex-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs outline-none"
+                    className="flex-1 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-xs outline-none"
                   />
                   <button
                     type="button"
                     onClick={handleAddSession}
-                    className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                    className="rounded-xl border border-[#E2E8F0] dark:border-white/10 px-3.5 py-2 text-xs font-semibold cursor-pointer"
                   >
                     + Add Session
                   </button>
@@ -376,7 +376,7 @@ export default function TutorSettingsPage() {
                     value={newSubject}
                     onChange={(e) => setNewSubject(e.target.value)}
                     placeholder="Add subject..."
-                    className="flex-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs outline-none"
+                    className="flex-1 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-xs outline-none"
                   />
                   <button
                     type="button"
@@ -387,7 +387,7 @@ export default function TutorSettingsPage() {
                         setNewSubject('');
                       }
                     }}
-                    className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                    className="rounded-xl border border-[#E2E8F0] dark:border-white/10 px-3.5 py-2 text-xs font-semibold cursor-pointer"
                   >
                     + Add Subject
                   </button>
@@ -397,7 +397,7 @@ export default function TutorSettingsPage() {
           </div>
 
           <div className="lg:col-span-5 space-y-6">
-            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-4 shadow-editorial">
+            <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-5 space-y-4 shadow-editorial">
               <h2 className="text-base font-semibold">Payment Setup (Direct UPI &amp; Cash)</h2>
 
               <div className="grid grid-cols-2 gap-3">
@@ -407,7 +407,7 @@ export default function TutorSettingsPage() {
                   className={`flex items-center gap-2 rounded-xl border p-3 text-xs font-semibold cursor-pointer ${
                     acceptsCash
                       ? 'border-[#FDE68A] bg-[#FFFBEB] dark:bg-amber-950/40 text-[#B45309] dark:text-amber-300'
-                      : 'border-[#E4E4E7] dark:border-white/10 opacity-60'
+                      : 'border-[#E2E8F0] dark:border-white/10 opacity-60'
                   }`}
                 >
                   <Banknote className="h-4 w-4" />
@@ -419,7 +419,7 @@ export default function TutorSettingsPage() {
                   className={`flex items-center gap-2 rounded-xl border p-3 text-xs font-semibold cursor-pointer ${
                     acceptsUpi
                       ? 'border-[#BAE6FD] bg-[#F0F9FF] dark:bg-sky-950/40 text-[#0369A1] dark:text-sky-300'
-                      : 'border-[#E4E4E7] dark:border-white/10 opacity-60'
+                      : 'border-[#E2E8F0] dark:border-white/10 opacity-60'
                   }`}
                 >
                   <Smartphone className="h-4 w-4" />
@@ -436,7 +436,7 @@ export default function TutorSettingsPage() {
                       value={upiId}
                       onChange={(e) => setUpiId(e.target.value)}
                       placeholder="yourname@okaxis"
-                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
+                      className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
                     />
                   </div>
                   <div>
@@ -445,14 +445,14 @@ export default function TutorSettingsPage() {
                       type="text"
                       value={upiPayeeName}
                       onChange={(e) => setUpiPayeeName(e.target.value)}
-                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                      className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
                     />
                   </div>
 
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/60 p-3">
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900/60 p-3">
                     <div>
-                      <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-1.5 text-xs font-semibold cursor-pointer">
-                        <Upload className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                      <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] px-3 py-1.5 text-xs font-semibold cursor-pointer">
+                        <Upload className="h-3.5 w-3.5 text-[#4F46E5]" />
                         Upload Static QR
                         <input
                           type="file"
@@ -494,12 +494,12 @@ export default function TutorSettingsPage() {
                       onChange={() => setWhatsappMode('free_wame')}
                     />
                   </label>
-                  <label className="flex items-center justify-between rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3 opacity-80 cursor-pointer">
+                  <label className="flex items-center justify-between rounded-xl border border-[#E2E8F0] dark:border-white/10 p-3 opacity-80 cursor-pointer">
                     <div>
                       <p className="font-semibold text-[#09090B] dark:text-white">
                         Automated WhatsApp Business API
                       </p>
-                      <p className="text-[11px] text-[#1D4ED8] font-semibold">Pro Upgrade — Coming Soon</p>
+                      <p className="text-[11px] text-[#4F46E5] font-semibold">Pro Upgrade — Coming Soon</p>
                     </div>
                     <input
                       type="radio"
@@ -515,7 +515,7 @@ export default function TutorSettingsPage() {
 
               <button
                 type="submit"
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] py-3 text-sm font-semibold text-white shadow cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] dark:bg-[#6366F1] py-3 text-sm font-semibold text-white shadow cursor-pointer"
               >
                 <Save className="h-4 w-4" />
                 Save All Class Settings
@@ -525,7 +525,7 @@ export default function TutorSettingsPage() {
         </form>
 
         {/* Leads */}
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-4">
+        <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-5 shadow-editorial space-y-4">
           <div>
             <h2 className="text-lg font-semibold">Admission Inquiries ({inquiries.length})</h2>
             <p className="text-xs text-[#52525B] dark:text-zinc-400">
@@ -540,7 +540,7 @@ export default function TutorSettingsPage() {
               {inquiries.map((inq) => (
                 <div
                   key={inq.id}
-                  className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -563,7 +563,7 @@ export default function TutorSettingsPage() {
                     <select
                       value={inq.status}
                       onChange={(e) => updateInquiryStatus(inq.id, e.target.value as InquiryStatus)}
-                      className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold outline-none"
+                      className="rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold outline-none"
                     >
                       <option value="new">New</option>
                       <option value="contacted">Contacted</option>
@@ -623,7 +623,7 @@ export default function TutorSettingsPage() {
                 min={0}
                 value={leadFee}
                 onChange={(e) => setLeadFee(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
+                className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
               />
             </div>
             <button

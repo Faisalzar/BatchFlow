@@ -24,6 +24,7 @@ export interface WhatsAppPayload {
     dueDate?: string;
     billingMonth?: string;
     amountDue?: number;
+    previousArrears?: number;
     amountPaid?: number;
     paymentMode?: PaymentMode | null;
     utrLast4?: string | null;
@@ -90,10 +91,14 @@ export function formatWhatsAppMessage(payload: WhatsAppPayload): string {
       if (tuition.accepts_cash) {
         paymentLines.push(`• *Cash:* Handover directly at the centre`);
       }
+      const arrearsNote =
+        data.previousArrears && data.previousArrears > 0
+          ? ` (includes ${formatINR(data.previousArrears)} previous arrears)`
+          : '';
       return [
         `*Fee Reminder — ${className}*`,
         ``,
-        `Dear Parent / Student, tuition fee for *${data.studentName}* (${data.level || ''}) for *${monthLabel}* is pending: *${dueStr}*.`,
+        `Dear Parent / Student, tuition fee for *${data.studentName}* (${data.level || ''}) for *${monthLabel}* is pending: *${dueStr}*${arrearsNote}.`,
         ``,
         paymentLines.length ? `*Accepted Payment Modes:*\n${paymentLines.join('\n')}` : '',
         ``,

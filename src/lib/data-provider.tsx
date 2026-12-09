@@ -195,7 +195,25 @@ interface DataContextValue {
     status: AttendanceStatus;
     notes?: string;
   }) => Promise<void>;
+  clearAttendance: (params: {
+    studentId: string;
+    date: string;
+    session: string;
+  }) => Promise<void>;
   markAllRegularsPresent: (params: { date: string; session: string }) => Promise<number>;
+  remindedFeeIdsToday: string[];
+  markFeeReminded: (feeId: string) => void;
+  getStudentArrearsBreakdown: (
+    studentId: string,
+    billingMonth: string
+  ) => {
+    previousArrears: number;
+    unpaidMonthsCount: number;
+    currentMonthDue: number;
+    currentMonthPaid: number;
+    currentMonthBalance: number;
+    totalDueWithArrears: number;
+  };
   createHomework: (input: {
     title: string;
     description: string;
@@ -533,6 +551,59 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const inquiries = useMemo(
     () => (tid ? activeDb.inquiries.filter((i) => i.tuition_id === tid) : []),
     [activeDb.inquiries, tid]
+  );
+
+  // WhatsApp "Reminded Today ✓" persistence scoped per tenant + calendar day
+  const [remindedFeeIdsToday, setRemindedFeeIdsToday] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!tid) {
+      setRemindedFeeIdsToday([]);
+      return;
+    }
+    const key = `batchflow_reminded_${tid}_${getTodayISO()}`;
+    setRemindedFeeIdsToday(readLocalStorage<string[]>(key, []));
+  }, [tid]);
+
+  const markFeeReminded = useCallback(
+    (feeId: string) => {
+      if (!tid) return;
+      setRemindedFeeIdsToday((prev) => {
+        if (prev.includes(feeId)) return prev;
+        const next = [...prev, feeId];
+        writeLocalStorage(`batchflow_reminded_${tid}_${getTodayISO()}`, next);
+        return next;
+      });
+    },
+    [tid]
+  );
+
+  const getStudentArrearsBreakdown = useCallback(
+    (studentId: string, billingMonth: string) => {
+      const stuFees = fees.filter((f) => f.student_id === studentId);
+      const prevPendingRows = stuFees.filter(
+        (f) => f.billing_month < billingMonth && f.status !== 'paid'
+      );
+      const previousArrears = prevPendingRows.reduce(
+        (sum, f) => sum + Math.max(0, Number(f.amount_due || 0) - Number(f.amount_paid || 0)),
+        0
+      );
+      const currRow = stuFees.find((f) => f.billing_month === billingMonth);
+      const currentMonthDue = currRow ? Number(currRow.amount_due || 0) : 0;
+      const currentMonthPaid = currRow ? Number(currRow.amount_paid || 0) : 0;
+      const currentMonthBalance = Math.max(0, currentMonthDue - currentMonthPaid);
+      return {
+        previousArrears,
+        unpaidMonthsCount: prevPendingRows.filter(
+          (f) => Math.max(0, Number(f.amount_due || 0) - Number(f.amount_paid || 0)) > 0
+        ).length,
+        currentMonthDue,
+        currentMonthPaid,
+        currentMonthBalance,
+        totalDueWithArrears: previousArrears + currentMonthBalance,
+      };
+    },
+    [fees]
   );
 
   // Parent multi-child matching
@@ -1185,6 +1256,20 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             notes: params.notes ?? '',
           };
 
+      // Optimistic local state update first for instant tactile feedback
+      updateActiveDb((prev) => {
+        const filtered = prev.attendance.filter(
+          (a) =>
+            !(
+              a.tuition_id === activeTuition.id &&
+              a.student_id === params.studentId &&
+              a.attendance_date === params.date &&
+              a.session === params.session
+            )
+        );
+        return { ...prev, attendance: [record, ...filtered] };
+      });
+
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
         await supabase?.from('attendance').upsert(
@@ -1200,9 +1285,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           { onConflict: 'student_id,attendance_date,session' }
         );
       }
+    },
+    [activeTuition, attendance, session.mode, supabaseEnabled, updateActiveDb]
+  );
 
-      updateActiveDb((prev) => {
-        const filtered = prev.attendance.filter(
+  const clearAttendance = useCallback(
+    async (params: { studentId: string; date: string; session: string }) => {
+      if (!activeTuition) return;
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        attendance: prev.attendance.filter(
           (a) =>
             !(
               a.tuition_id === activeTuition.id &&
@@ -1210,11 +1303,21 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
               a.attendance_date === params.date &&
               a.session === params.session
             )
-        );
-        return { ...prev, attendance: [record, ...filtered] };
-      });
+        ),
+      }));
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        await supabase
+          ?.from('attendance')
+          .delete()
+          .eq('tuition_id', activeTuition.id)
+          .eq('student_id', params.studentId)
+          .eq('attendance_date', params.date)
+          .eq('session', params.session);
+      }
     },
-    [activeTuition, attendance, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
   );
 
   const markAllRegularsPresent = useCallback(
@@ -1956,7 +2059,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     addStudent,
     updateStudent,
     markAttendance,
+    clearAttendance,
     markAllRegularsPresent,
+    remindedFeeIdsToday,
+    markFeeReminded,
+    getStudentArrearsBreakdown,
     createHomework,
     updateHomeworkStatus,
     generateMonthlyFees,

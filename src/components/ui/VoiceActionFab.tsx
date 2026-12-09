@@ -143,16 +143,16 @@ export function VoiceActionFab() {
             setCommandText('');
             setManualOpen(false);
           }}
-          className="w-72 rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-3 shadow-editorial space-y-2"
+          className="w-72 rounded-2xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] p-3 shadow-editorial space-y-2"
         >
-          <div className="flex items-center justify-between text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8]">
             <span className="inline-flex items-center gap-1">
               <Sparkles className="h-3.5 w-3.5" /> Voice / Quick Command
             </span>
             <button
               type="button"
               onClick={() => setManualOpen(false)}
-              className="text-zinc-400 hover:text-zinc-600 cursor-pointer"
+              className="text-slate-400 hover:text-slate-600 cursor-pointer"
             >
               ✕
             </button>
@@ -162,7 +162,7 @@ export function VoiceActionFab() {
             value={commandText}
             onChange={(e) => setCommandText(e.target.value)}
             placeholder='e.g. "Show unpaid fees"'
-            className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs outline-none"
+            className="w-full rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 px-3 py-2 text-xs outline-none"
           />
           <div className="flex flex-wrap gap-1">
             {['Show unpaid fees', 'Open homework', 'Mark Aarav absent'].map((sample) => (
@@ -173,7 +173,7 @@ export function VoiceActionFab() {
                   executeVoiceCommand(sample);
                   setManualOpen(false);
                 }}
-                className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-1 text-[10px] font-medium hover:bg-blue-50 dark:hover:bg-blue-950/60 cursor-pointer"
+                className="rounded-lg bg-slate-100 dark:bg-slate-800 px-2 py-1 text-[10px] font-medium hover:bg-[#EEF2FF] dark:hover:bg-indigo-950/60 cursor-pointer"
               >
                 {sample}
               </button>
@@ -187,9 +187,9 @@ export function VoiceActionFab() {
           type="button"
           onClick={() => setManualOpen((v) => !v)}
           title="Type quick voice command"
-          className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold shadow-editorial hover:bg-zinc-50 cursor-pointer"
+          className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] px-3 py-2 text-xs font-semibold shadow-editorial hover:bg-[#EEF2FF]/60 cursor-pointer"
         >
-          <Sparkles className="h-3.5 w-3.5 text-[#1D4ED8] dark:text-[#3B82F6]" />
+          <Sparkles className="h-3.5 w-3.5 text-[#4F46E5] dark:text-[#818CF8]" />
           Voice Command
         </button>
         <button
@@ -200,7 +200,7 @@ export function VoiceActionFab() {
           className={`inline-flex h-12 w-12 items-center justify-center rounded-full text-white shadow-lg transition-transform hover:scale-105 cursor-pointer ${
             listening
               ? 'bg-[#BE123C] animate-pulse'
-              : 'bg-[#09090B] hover:bg-zinc-800 dark:bg-[#3B82F6] dark:hover:bg-[#2563EB]'
+              : 'bg-brand-gradient hover:opacity-95 shadow-indigo-500/25'
           }`}
         >
           {listening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}

@@ -4,8 +4,8 @@
   "description": "Multi-Tenant Tuition & Coaching Management SaaS for Indian Tutors, Parents & Students.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#09090B",
-  "theme_color": "#1D4ED8",
+  "background_color": "#F8F9FC",
+  "theme_color": "#4F46E5",
   "orientation": "portrait-primary",
   "icons": [
     {

@@ -18,8 +18,8 @@ export function downloadFeeReceiptPDF(params: {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
 
-  // Top Classora obsidian header bar
-  doc.setFillColor(9, 9, 11); // Obsidian #09090B
+  // Top Indigo header bar
+  doc.setFillColor(79, 70, 229); // Primary Indigo #4F46E5
   doc.rect(0, 0, pageWidth, 88, 'F');
 
   doc.setTextColor(255, 255, 255);
@@ -45,7 +45,7 @@ export function downloadFeeReceiptPDF(params: {
   // Receipt badge right side
   doc.setFillColor(255, 255, 255);
   doc.roundedRect(pageWidth - 185, 20, 145, 48, 6, 6, 'F');
-  doc.setTextColor(29, 78, 216);
+  doc.setTextColor(79, 70, 229);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.text('FEE RECEIPT', pageWidth - 112.5, 38, { align: 'center' });
@@ -145,7 +145,7 @@ export function downloadFeeReceiptPDF(params: {
       ['Balance Remaining', balance === 0 ? 'Settled in full' : 'Due', pdfINR(balance)],
     ],
     theme: 'grid',
-    headStyles: { fillColor: [29, 78, 216], textColor: 255, fontStyle: 'bold' },
+    headStyles: { fillColor: [79, 70, 229], textColor: 255, fontStyle: 'bold' },
     styles: { fontSize: 10, cellPadding: 8 },
     columnStyles: {
       2: { halign: 'right', fontStyle: 'bold' },
@@ -171,7 +171,7 @@ export function downloadFeeReceiptPDF(params: {
   doc.setTextColor(100, 116, 139);
   doc.text('This is a computer-generated receipt and requires no physical signature.', 40, pageHeight - 36);
   doc.setFont('helvetica', 'bold');
-  doc.setTextColor(29, 78, 216);
+  doc.setTextColor(79, 70, 229);
   doc.text('Powered by BatchFlow', pageWidth - 40, pageHeight - 36, { align: 'right' });
 
   const fileName = `BatchFlow_Receipt_${student.student_code}_${fee.billing_month}.pdf`;
@@ -191,7 +191,7 @@ export function downloadProgressReportPDF(params: {
   const pageWidth = doc.internal.pageSize.getWidth();
 
   // Header
-  doc.setFillColor(29, 78, 216); // Electric Cobalt #1D4ED8
+  doc.setFillColor(79, 70, 229); // Primary Indigo #4F46E5
   doc.rect(0, 0, pageWidth, 84, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
@@ -257,7 +257,7 @@ export function downloadProgressReportPDF(params: {
     head: [['Date', 'Assessment', 'Subject', 'Score', '%', 'Remarks']],
     body: rows.length ? rows : [['-', 'No tests recorded yet for this level', '-', '-', '-', '-']],
     theme: 'striped',
-    headStyles: { fillColor: [9, 9, 11], textColor: 255, fontStyle: 'bold' },
+    headStyles: { fillColor: [15, 23, 42], textColor: 255, fontStyle: 'bold' },
     styles: { fontSize: 9.5, cellPadding: 7 },
   });
 
@@ -272,7 +272,7 @@ export function downloadProgressReportPDF(params: {
     pageHeight - 36
   );
   doc.setFont('helvetica', 'bold');
-  doc.setTextColor(29, 78, 216);
+  doc.setTextColor(79, 70, 229);
   doc.text('Powered by BatchFlow', pageWidth - 40, pageHeight - 36, { align: 'right' });
 
   const fileName = `BatchFlow_ReportCard_${student.student_code}.pdf`;

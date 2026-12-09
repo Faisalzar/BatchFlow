@@ -28,12 +28,20 @@ import {
 } from 'recharts';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
-import { AnimatedList, BlurText, CountUp, Magnet, SpotlightCard } from '@/components/reactbits';
+import { useTheme } from '@/components/providers/ThemeProvider';
+import {
+  AnimatedList,
+  BlurText,
+  Counter,
+  Magnet,
+  SpotlightCard,
+} from '@/components/reactbits';
 import { VoiceActionFab } from '@/components/ui/VoiceActionFab';
 import { useClassora } from '@/lib/data-provider';
 import { formatBillingMonthLabel, formatINR, getCurrentBillingMonth, getTodayISO } from '@/lib/upi';
 
 export default function TutorOverviewPage() {
+  const { theme } = useTheme();
   const { activeTuition, students, attendance, homework, fees, inquiries } = useClassora();
 
   const today = getTodayISO();
@@ -138,11 +146,11 @@ export default function TutorOverviewPage() {
             <BlurText
               as="h1"
               text={`Welcome, ${activeTuition?.name ?? 'BatchFlow Tutor'}`}
-              className="text-2xl sm:text-3xl font-bold text-[#09090B] dark:text-white"
+              className="text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-white"
             />
-            <p className="text-sm text-[#52525B] dark:text-zinc-400 mt-1">
+            <p className="text-sm text-[#475569] dark:text-slate-400 mt-1">
               {activeTuition?.levels_offered.length ?? 0} levels configured · Invite Code:{' '}
-              <span className="font-mono-num font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">
+              <span className="font-mono-num font-semibold text-[#4F46E5] dark:text-[#818CF8]">
                 {activeTuition?.invite_code}
               </span>
             </p>
@@ -153,9 +161,9 @@ export default function TutorOverviewPage() {
               <button
                 type="button"
                 onClick={() => copyShareUrl(`/t/${activeTuition.slug}`, 'Class Website URL')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3.5 py-2 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] px-3.5 py-2 text-xs font-semibold hover:bg-[#EEF2FF]/60 dark:hover:bg-slate-800 cursor-pointer"
               >
-                <ExternalLink className="h-3.5 w-3.5 text-[#1D4ED8] dark:text-[#3B82F6]" />
+                <ExternalLink className="h-3.5 w-3.5 text-[#4F46E5] dark:text-[#818CF8]" />
                 Share My Class Website
               </button>
               <button
@@ -163,7 +171,7 @@ export default function TutorOverviewPage() {
                 onClick={() =>
                   copyShareUrl(`/join/${activeTuition.invite_code}`, 'Parent Invite Link')
                 }
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] px-3.5 py-2 text-xs font-semibold text-white shadow-sm cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-gradient hover:opacity-95 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-500/20 cursor-pointer"
               >
                 <Copy className="h-3.5 w-3.5" />
                 Copy Parent Invite Link
@@ -173,26 +181,26 @@ export default function TutorOverviewPage() {
         </div>
 
         {activeStudents.length === 0 && (
-          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-6 shadow-editorial">
-            <div className="flex items-center gap-2 text-[#1D4ED8] dark:text-[#3B82F6] font-semibold text-xs uppercase tracking-wider mb-2">
+          <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] p-6 shadow-editorial">
+            <div className="flex items-center gap-2 text-[#4F46E5] dark:text-[#818CF8] font-semibold text-xs uppercase tracking-wider mb-2">
               <Sparkles className="h-4 w-4" /> Quick Start Checklist — Fresh Workspace
             </div>
-            <h2 className="text-xl font-bold text-[#09090B] dark:text-white">
+            <h2 className="text-xl font-bold text-[#0F172A] dark:text-white">
               Your class is ready! Let&apos;s enroll your first batch in 3 steps:
             </h2>
             <div className="grid gap-3 sm:grid-cols-3 mt-4">
               <Link
                 href="/tutor/students"
-                className="flex items-start gap-3 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-4 hover:border-[#1D4ED8] transition-colors"
+                className="flex items-start gap-3 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 p-4 hover:border-[#4F46E5] transition-colors"
               >
-                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1D4ED8] text-xs font-bold text-white font-mono-num">
+                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#4F46E5] text-xs font-bold text-white font-mono-num">
                   1
                 </span>
                 <div>
-                  <p className="text-sm font-semibold text-[#09090B] dark:text-white">
+                  <p className="text-sm font-semibold text-[#0F172A] dark:text-white">
                     Add your first student
                   </p>
-                  <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5">
+                  <p className="text-xs text-[#475569] dark:text-slate-400 mt-0.5">
                     Pick from your {activeTuition?.levels_offered.length} levels &amp; set monthly fee
                   </p>
                 </div>
@@ -204,16 +212,16 @@ export default function TutorOverviewPage() {
                   activeTuition &&
                   copyShareUrl(`/join/${activeTuition.invite_code}`, 'Parent Invite Link')
                 }
-                className="flex items-start gap-3 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-4 text-left hover:border-[#1D4ED8] transition-colors cursor-pointer"
+                className="flex items-start gap-3 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 p-4 text-left hover:border-[#4F46E5] transition-colors cursor-pointer"
               >
-                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#09090B] dark:bg-zinc-700 text-xs font-bold text-white font-mono-num">
+                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#7C3AED] text-xs font-bold text-white font-mono-num">
                   2
                 </span>
                 <div>
-                  <p className="text-sm font-semibold text-[#09090B] dark:text-white">
+                  <p className="text-sm font-semibold text-[#0F172A] dark:text-white">
                     Share Parent Invite Link
                   </p>
-                  <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5">
+                  <p className="text-xs text-[#475569] dark:text-slate-400 mt-0.5">
                     Parents auto-link their kids via phone
                   </p>
                 </div>
@@ -221,16 +229,16 @@ export default function TutorOverviewPage() {
 
               <Link
                 href="/tutor/attendance"
-                className="flex items-start gap-3 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-4 hover:border-[#059669] transition-colors"
+                className="flex items-start gap-3 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-slate-900 p-4 hover:border-[#059669] transition-colors"
               >
                 <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#059669] text-xs font-bold text-white font-mono-num">
                   3
                 </span>
                 <div>
-                  <p className="text-sm font-semibold text-[#09090B] dark:text-white">
+                  <p className="text-sm font-semibold text-[#0F172A] dark:text-white">
                     Mark today&apos;s attendance
                   </p>
-                  <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5">
+                  <p className="text-xs text-[#475569] dark:text-slate-400 mt-0.5">
                     1-tap Morning / Evening check-ins
                   </p>
                 </div>
@@ -239,78 +247,102 @@ export default function TutorOverviewPage() {
           </div>
         )}
 
-        {/* KPI Cards */}
+        {/* KPI Cards using React Bits SpotlightCard + Counter */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <SpotlightCard className="p-5">
+          <SpotlightCard
+            theme={theme === 'dark' ? 'dark' : 'light'}
+            proximity={80}
+            ambient={true}
+            spotlightColor={theme === 'dark' ? 'rgba(99, 102, 241, 0.22)' : 'rgba(79, 70, 229, 0.12)'}
+            className="!p-5 !rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08]"
+          >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#52525B] dark:text-zinc-400">
+              <span className="text-xs font-medium text-[#475569] dark:text-slate-400">
                 Active Students
               </span>
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#F0F9FF] dark:bg-sky-950/60 text-[#1D4ED8] dark:text-[#3B82F6]">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#EEF2FF] dark:bg-indigo-950/60 text-[#4F46E5] dark:text-[#818CF8]">
                 <Users className="h-4 w-4" />
               </span>
             </div>
-            <p className="mt-2 text-3xl font-bold text-[#09090B] dark:text-white">
-              <CountUp to={activeStudents.length} />
-            </p>
-            <p className="mt-1 text-xs text-[#52525B] dark:text-zinc-400">
+            <div className="mt-2 font-mono-num text-3xl font-bold text-[#0F172A] dark:text-white">
+              <Counter value={activeStudents.length} locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
+            </div>
+            <p className="mt-1 text-xs text-[#475569] dark:text-slate-400">
               Across {activeTuition?.levels_offered.length ?? 0} levels · Max {activeTuition?.max_students ?? 20}
             </p>
           </SpotlightCard>
 
-          <SpotlightCard className="p-5" spotlightColor="rgba(5, 150, 105, 0.08)">
+          <SpotlightCard
+            theme={theme === 'dark' ? 'dark' : 'light'}
+            proximity={80}
+            ambient={true}
+            spotlightColor="rgba(5, 150, 105, 0.12)"
+            className="!p-5 !rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08]"
+          >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#52525B] dark:text-zinc-400">
+              <span className="text-xs font-medium text-[#475569] dark:text-slate-400">
                 Today&apos;s Check-Ins
               </span>
               <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#059669]">
                 <CalendarCheck2 className="h-4 w-4" />
               </span>
             </div>
-            <p className="mt-2 text-3xl font-bold text-[#09090B] dark:text-white">
-              <CountUp to={totalTodayCheckins} />
-            </p>
-            <p className="mt-1 text-xs text-[#52525B] dark:text-zinc-400 truncate">
+            <div className="mt-2 font-mono-num text-3xl font-bold text-[#0F172A] dark:text-white">
+              <Counter value={totalTodayCheckins} locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
+            </div>
+            <p className="mt-1 text-xs text-[#475569] dark:text-slate-400 truncate">
               {todayCheckinsBySession.map((s) => `${s.slot}: ${s.count}`).join(' · ')}
             </p>
           </SpotlightCard>
 
-          <SpotlightCard className="p-5" spotlightColor="rgba(29, 78, 216, 0.09)">
+          <SpotlightCard
+            theme={theme === 'dark' ? 'dark' : 'light'}
+            proximity={80}
+            ambient={true}
+            spotlightColor={theme === 'dark' ? 'rgba(139, 92, 246, 0.22)' : 'rgba(124, 58, 237, 0.12)'}
+            className="!p-5 !rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08]"
+          >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#52525B] dark:text-zinc-400">
+              <span className="text-xs font-medium text-[#475569] dark:text-slate-400">
                 Collected This Month
               </span>
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#F0F9FF] dark:bg-sky-950/60 text-[#0369A1] dark:text-sky-300">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#EEF2FF] dark:bg-indigo-950/60 text-[#4F46E5] dark:text-[#818CF8]">
                 <IndianRupee className="h-4 w-4" />
               </span>
             </div>
-            <p className="mt-2 text-3xl font-bold text-[#09090B] dark:text-white">
-              <CountUp to={monthFeeStats.totalCollected} prefix="₹" />
-            </p>
+            <div className="mt-2 font-mono-num text-3xl font-bold text-[#0F172A] dark:text-white">
+              <Counter value={monthFeeStats.totalCollected} prefix="₹" locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
+            </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] font-semibold font-mono-num">
               <span className="inline-flex items-center gap-1 text-[#0369A1] dark:text-sky-300">
                 <Smartphone className="h-3 w-3" /> UPI {formatINR(monthFeeStats.upiCollected)}
               </span>
-              <span className="text-zinc-300 dark:text-zinc-700">·</span>
+              <span className="text-slate-300 dark:text-slate-700">·</span>
               <span className="inline-flex items-center gap-1 text-[#B45309] dark:text-amber-300">
                 <Banknote className="h-3 w-3" /> Cash {formatINR(monthFeeStats.cashCollected)}
               </span>
             </div>
           </SpotlightCard>
 
-          <SpotlightCard className="p-5" spotlightColor="rgba(180, 83, 9, 0.08)">
+          <SpotlightCard
+            theme={theme === 'dark' ? 'dark' : 'light'}
+            proximity={80}
+            ambient={true}
+            spotlightColor="rgba(180, 83, 9, 0.12)"
+            className="!p-5 !rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08]"
+          >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#52525B] dark:text-zinc-400">
+              <span className="text-xs font-medium text-[#475569] dark:text-slate-400">
                 Pending Dues &amp; Leads
               </span>
               <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFFBEB] dark:bg-amber-950/60 text-[#B45309]">
                 <BookOpen className="h-4 w-4" />
               </span>
             </div>
-            <p className="mt-2 text-3xl font-bold text-[#09090B] dark:text-white">
-              <CountUp to={monthFeeStats.totalPending} prefix="₹" />
-            </p>
-            <p className="mt-1 text-xs text-[#52525B] dark:text-zinc-400">
+            <div className="mt-2 font-mono-num text-3xl font-bold text-[#0F172A] dark:text-white">
+              <Counter value={monthFeeStats.totalPending} prefix="₹" locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
+            </div>
+            <p className="mt-1 text-xs text-[#475569] dark:text-slate-400">
               {homework.length} HW active · {newInquiries.length} new leads
             </p>
           </SpotlightCard>
@@ -321,26 +353,26 @@ export default function TutorOverviewPage() {
           <Magnet>
             <Link
               href="/tutor/attendance"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm"
+              className="inline-flex items-center gap-2 rounded-xl bg-brand-gradient hover:opacity-95 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm shadow-indigo-500/20"
             >
               <CalendarCheck2 className="h-4 w-4" /> Mark Attendance
             </Link>
           </Magnet>
           <Link
             href="/tutor/students"
-            className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-4 py-2.5 text-xs sm:text-sm font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] px-4 py-2.5 text-xs sm:text-sm font-semibold hover:bg-[#EEF2FF]/60 dark:hover:bg-slate-800"
           >
-            <UserPlus className="h-4 w-4 text-[#1D4ED8] dark:text-[#3B82F6]" /> Add Student
+            <UserPlus className="h-4 w-4 text-[#4F46E5] dark:text-[#818CF8]" /> Add Student
           </Link>
           <Link
             href="/tutor/homework"
-            className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-4 py-2.5 text-xs sm:text-sm font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] px-4 py-2.5 text-xs sm:text-sm font-semibold hover:bg-[#EEF2FF]/60 dark:hover:bg-slate-800"
           >
-            <Plus className="h-4 w-4 text-[#09090B] dark:text-zinc-200" /> Assign Homework
+            <Plus className="h-4 w-4 text-[#0F172A] dark:text-slate-200" /> Assign Homework
           </Link>
           <Link
             href="/tutor/fees"
-            className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-4 py-2.5 text-xs sm:text-sm font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] px-4 py-2.5 text-xs sm:text-sm font-semibold hover:bg-[#EEF2FF]/60 dark:hover:bg-slate-800"
           >
             <IndianRupee className="h-4 w-4 text-[#059669]" /> Record Fee
             {monthFeeStats.verPendingCount > 0 && (
@@ -353,19 +385,19 @@ export default function TutorOverviewPage() {
 
         {/* Recharts Charts */}
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial">
+          <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-5 shadow-editorial">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h2 className="text-base font-semibold text-[#09090B] dark:text-white">
+                <h2 className="text-base font-semibold text-[#0F172A] dark:text-white">
                   Monthly Fee Collection (UPI vs. Cash)
                 </h2>
-                <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                <p className="text-xs text-[#475569] dark:text-slate-400">
                   Stacked breakdown by payment method
                 </p>
               </div>
               <Link
                 href="/tutor/fees"
-                className="text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6] hover:underline inline-flex items-center gap-1"
+                className="text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8] hover:underline inline-flex items-center gap-1"
               >
                 Open Ledger <ArrowRight className="h-3 w-3" />
               </Link>
@@ -373,30 +405,30 @@ export default function TutorOverviewPage() {
             <div className="h-60 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={monthlyCollectionData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(161,161,170,0.2)" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.22)" />
                   <XAxis dataKey="month" tick={{ fontSize: 12 }} />
                   <YAxis tick={{ fontSize: 12 }} />
                   <Tooltip />
-                  <Bar dataKey="UPI" stackId="a" fill="#1D4ED8" radius={[0, 0, 4, 4]} />
+                  <Bar dataKey="UPI" stackId="a" fill="#4F46E5" radius={[0, 0, 4, 4]} />
                   <Bar dataKey="Cash" stackId="a" fill="#D97706" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial">
+          <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-5 shadow-editorial">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h2 className="text-base font-semibold text-[#09090B] dark:text-white">
+                <h2 className="text-base font-semibold text-[#0F172A] dark:text-white">
                   Weekly Attendance Trend (Last 5 Days)
                 </h2>
-                <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                <p className="text-xs text-[#475569] dark:text-slate-400">
                   Present vs Absent across sessions
                 </p>
               </div>
               <Link
                 href="/tutor/attendance"
-                className="text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6] hover:underline inline-flex items-center gap-1"
+                className="text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8] hover:underline inline-flex items-center gap-1"
               >
                 Mark Today <ArrowRight className="h-3 w-3" />
               </Link>
@@ -404,7 +436,7 @@ export default function TutorOverviewPage() {
             <div className="h-60 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={weeklyAttendanceData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(161,161,170,0.2)" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.22)" />
                   <XAxis dataKey="label" tick={{ fontSize: 12 }} />
                   <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
                   <Tooltip />
@@ -416,41 +448,54 @@ export default function TutorOverviewPage() {
           </div>
         </div>
 
-        {/* Actionable Feed */}
+        {/* Actionable Feed using React Bits AnimatedList */}
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial">
+          <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-5 shadow-editorial">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-base font-semibold text-[#09090B] dark:text-white">
+              <h3 className="text-base font-semibold text-[#0F172A] dark:text-white">
                 Fee Verifications Pending
               </h3>
               <Link
                 href="/tutor/fees?filter=verification_pending"
-                className="text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6]"
+                className="text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8]"
               >
                 Review All →
               </Link>
             </div>
             {fees.filter((f) => f.status === 'verification_pending').length === 0 ? (
-              <p className="text-xs text-[#52525B] dark:text-zinc-400 py-4 flex items-center gap-1.5">
+              <p className="text-xs text-[#475569] dark:text-slate-400 py-4 flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-[#059669]" />
                 No parent payment reports waiting for verification.
               </p>
             ) : (
               <AnimatedList
-                items={fees.filter((f) => f.status === 'verification_pending')}
-                keyExtractor={(f) => f.id}
-                renderItem={(f) => {
+                theme={theme === 'dark' ? 'dark' : 'light'}
+                frame={false}
+                width="100%"
+                maxHeight="none"
+                showGradients={false}
+                selectOnHover={false}
+                accentColor="#4F46E5"
+                gap={10}
+                itemClassName="!p-0 !bg-transparent !shadow-none"
+                items={fees
+                  .filter((f) => f.status === 'verification_pending')
+                  .map((f) => ({ id: f.id, title: f.id }))}
+                renderItem={(_, idx) => {
+                  const pendingFees = fees.filter((f) => f.status === 'verification_pending');
+                  const f = pendingFees[idx];
+                  if (!f) return null;
                   const stu = students.find((s) => s.id === f.student_id);
                   return (
                     <Link
                       href="/tutor/fees?filter=verification_pending"
-                      className="flex items-center justify-between rounded-xl border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 p-3 hover:border-amber-400"
+                      className="w-full flex items-center justify-between rounded-xl border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 p-3 hover:border-amber-400"
                     >
                       <div>
-                        <p className="text-sm font-semibold text-[#09090B] dark:text-white">
+                        <p className="text-sm font-semibold text-[#0F172A] dark:text-white">
                           {stu?.full_name ?? 'Student'}
                         </p>
-                        <p className="text-xs text-[#52525B] dark:text-zinc-300">
+                        <p className="text-xs text-[#475569] dark:text-slate-300">
                           Reported via <strong className="uppercase">{f.payment_mode || 'UPI'}</strong>
                           {f.utr_last4 ? ` · UTR ${f.utr_last4}` : ''}
                           {f.payment_note ? ` — "${f.payment_note}"` : ''}
@@ -466,54 +511,66 @@ export default function TutorOverviewPage() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial">
+          <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] p-5 shadow-editorial">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-base font-semibold text-[#09090B] dark:text-white">
+              <h3 className="text-base font-semibold text-[#0F172A] dark:text-white">
                 Recent Admission Inquiries
               </h3>
               <Link
                 href="/tutor/settings"
-                className="text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6]"
+                className="text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8]"
               >
                 Manage Leads →
               </Link>
             </div>
             {inquiries.length === 0 ? (
-              <p className="text-xs text-[#52525B] dark:text-zinc-400 py-4">
+              <p className="text-xs text-[#475569] dark:text-slate-400 py-4">
                 Share your public mini-site <code className="font-mono-num">/t/{activeTuition?.slug}</code> to collect admission leads!
               </p>
             ) : (
               <AnimatedList
-                items={inquiries.slice(0, 4)}
-                keyExtractor={(i) => i.id}
-                renderItem={(inq) => (
-                  <Link
-                    href="/tutor/settings"
-                    className="flex items-center justify-between rounded-xl border border-[#E4E4E7] dark:border-white/[0.06] bg-[#F9F9FB] dark:bg-zinc-900/50 p-3 hover:border-[#1D4ED8]"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold text-[#09090B] dark:text-white">
-                        {inq.student_name}{' '}
-                        <span className="text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">
-                          ({inq.level})
-                        </span>
-                      </p>
-                      <p className="text-xs text-[#52525B] dark:text-zinc-400">
-                        {inq.contact_name} · <span className="font-mono-num">{inq.phone}</span> ·{' '}
-                        {inq.preferred_slot}
-                      </p>
-                    </div>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
-                        inq.status === 'new'
-                          ? 'bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669] dark:bg-emerald-950/50 dark:text-emerald-300'
-                          : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
-                      }`}
+                theme={theme === 'dark' ? 'dark' : 'light'}
+                frame={false}
+                width="100%"
+                maxHeight="none"
+                showGradients={false}
+                selectOnHover={false}
+                accentColor="#4F46E5"
+                gap={10}
+                itemClassName="!p-0 !bg-transparent !shadow-none"
+                items={inquiries.slice(0, 4).map((i) => ({ id: i.id, title: i.student_name }))}
+                renderItem={(_, idx) => {
+                  const inq = inquiries.slice(0, 4)[idx];
+                  if (!inq) return null;
+                  return (
+                    <Link
+                      href="/tutor/settings"
+                      className="w-full flex items-center justify-between rounded-xl border border-[#E2E8F0] dark:border-white/[0.06] bg-[#F8F9FC] dark:bg-slate-900/50 p-3 hover:border-[#4F46E5]"
                     >
-                      {inq.status}
-                    </span>
-                  </Link>
-                )}
+                      <div>
+                        <p className="text-sm font-semibold text-[#0F172A] dark:text-white">
+                          {inq.student_name}{' '}
+                          <span className="text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8]">
+                            ({inq.level})
+                          </span>
+                        </p>
+                        <p className="text-xs text-[#475569] dark:text-slate-400">
+                          {inq.contact_name} · <span className="font-mono-num">{inq.phone}</span> ·{' '}
+                          {inq.preferred_slot}
+                        </p>
+                      </div>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
+                          inq.status === 'new'
+                            ? 'bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669] dark:bg-emerald-950/50 dark:text-emerald-300'
+                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                        }`}
+                      >
+                        {inq.status}
+                      </span>
+                    </Link>
+                  );
+                }}
               />
             )}
           </div>

@@ -23,8 +23,8 @@ import {
   Users,
 } from 'lucide-react';
 import { ClassoraLogo } from '@/components/brand/Logo';
-import { ThemeToggle } from '@/components/providers/ThemeProvider';
-import { Dock, DockItem } from '@/components/reactbits';
+import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
+import { Dock, type DockItemData } from '@/components/reactbits';
 import { useClassora } from '@/lib/data-provider';
 import { detectActiveSession } from '@/lib/upi';
 import { cn } from '@/lib/utils';
@@ -69,6 +69,7 @@ export function DashboardShell({
   } = useClassora();
 
   const [collapsed, setCollapsed] = useState(false);
+  const { theme } = useTheme();
 
   const pendingVerifications = useMemo(
     () => fees.filter((f) => f.status === 'verification_pending').length,
@@ -117,12 +118,12 @@ export function DashboardShell({
     ];
   }, [role, pendingVerifications, newInquiriesCount]);
 
-  const dockItems: DockItem[] = navItems.slice(0, 5).map((item) => ({
+  const dockItems: DockItemData[] = navItems.map((item) => ({
     label: item.shortLabel,
-    href: item.href,
     icon: item.icon,
     active: pathname === item.href,
-    badge: item.badge,
+    badge: item.badge && item.badge > 0 ? item.badge : undefined,
+    onClick: () => router.push(item.href),
   }));
 
   const currentSlot =
@@ -131,7 +132,7 @@ export function DashboardShell({
 
   if (!ready) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F9F9FB] dark:bg-[#09090B] text-sm text-[#52525B] dark:text-zinc-400">
+      <div className="min-h-screen flex items-center justify-center bg-[#F8F9FC] dark:bg-[#09090B] text-sm text-[#475569] dark:text-slate-400">
         Loading BatchFlow workspace...
       </div>
     );
@@ -139,24 +140,24 @@ export function DashboardShell({
 
   if (!currentUser || (role !== 'admin' && !activeTuition)) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F9F9FB] dark:bg-[#09090B] p-6 text-center space-y-5">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8F9FC] dark:bg-[#09090B] p-6 text-center space-y-5">
         <ClassoraLogo size="lg" />
-        <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
+        <h1 className="text-2xl font-bold text-[#0F172A] dark:text-white">
           Sign In or Try a Demo Sandbox
         </h1>
-        <p className="max-w-md text-sm text-[#52525B] dark:text-zinc-400">
+        <p className="max-w-md text-sm text-[#475569] dark:text-slate-400">
           Connect to your tuition workspace or launch an isolated fictional demo workspace to explore all features.
         </p>
         <div className="flex flex-wrap justify-center gap-3">
           <Link
             href="/login"
-            className="rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-5 py-2.5 text-sm font-semibold text-white shadow-sm"
+            className="rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] px-5 py-2.5 text-sm font-semibold text-white shadow-sm"
           >
             Login
           </Link>
           <Link
             href="/register"
-            className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-5 py-2.5 text-sm font-semibold"
+            className="rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#121216] px-5 py-2.5 text-sm font-semibold text-[#0F172A] dark:text-white"
           >
             Create Free Class
           </Link>
@@ -181,12 +182,12 @@ export function DashboardShell({
   }
 
   return (
-    <div className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] text-[#09090B] dark:text-zinc-50 flex flex-col">
+    <div className="min-h-screen bg-[#F8F9FC] dark:bg-[#09090B] text-[#0F172A] dark:text-slate-50 flex flex-col">
       {/* Editorial Demo Sandbox Banner */}
       {mode === 'demo' && (
-        <div className="bg-[#09090B] dark:bg-[#121215] border-b border-zinc-800 text-zinc-100 px-4 py-2 text-xs font-medium flex flex-wrap items-center justify-between gap-2 z-50">
+        <div className="bg-[#0F172A] dark:bg-[#121216] border-b border-slate-800 text-slate-100 px-4 py-2 text-xs font-medium flex flex-wrap items-center justify-between gap-2 z-50">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-3.5 w-3.5 text-[#3B82F6] shrink-0" />
+            <Sparkles className="h-3.5 w-3.5 text-[#818CF8] shrink-0" />
             <span>
               <strong className="text-white">Demo Sandbox Mode</strong> — Create a real account to save your own tuition data.
             </span>
@@ -200,8 +201,8 @@ export function DashboardShell({
               }}
               className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
                 activeTuition?.slug === 'brightspark-demo' && role === 'tutor'
-                  ? 'bg-[#1D4ED8] text-white'
-                  : 'bg-white/10 hover:bg-white/20 text-zinc-200'
+                  ? 'bg-[#4F46E5] text-white'
+                  : 'bg-white/10 hover:bg-white/20 text-slate-200'
               }`}
             >
               BrightSpark (KG–10th)
@@ -214,8 +215,8 @@ export function DashboardShell({
               }}
               className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
                 activeTuition?.slug === 'vertex-demo' && role === 'tutor'
-                  ? 'bg-[#1D4ED8] text-white'
-                  : 'bg-white/10 hover:bg-white/20 text-zinc-200'
+                  ? 'bg-[#4F46E5] text-white'
+                  : 'bg-white/10 hover:bg-white/20 text-slate-200'
               }`}
             >
               Vertex (11th–12th &amp; NEET)
@@ -253,13 +254,13 @@ export function DashboardShell({
       )}
 
       {mode === 'local' && (
-        <div className="bg-[#09090B] dark:bg-[#121215] text-zinc-100 px-4 py-1.5 text-xs flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800">
+        <div className="bg-[#0F172A] dark:bg-[#121216] text-slate-100 px-4 py-1.5 text-xs flex flex-wrap items-center justify-between gap-2 border-b border-slate-800">
           <span>
             <strong>Local Workspace Mode</strong> — Isolated preview for{' '}
             <strong>{activeTuition?.name}</strong> (connect Supabase in{' '}
             <code className="font-mono-num">.env.local</code> for cloud sync).
           </span>
-          <Link href="/" className="underline text-[#60A5FA] text-[11px]">
+          <Link href="/" className="underline text-[#A5B4FC] text-[11px]">
             Landing Page
           </Link>
         </div>
@@ -269,11 +270,11 @@ export function DashboardShell({
         {/* Desktop Collapsible Editorial Sidebar with Shared-Element Spring Pill */}
         <aside
           className={cn(
-            'hidden lg:flex flex-col shrink-0 border-r border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] transition-all duration-200 sticky top-0 h-screen',
+            'hidden md:flex flex-col shrink-0 border-r border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#121216] transition-all duration-200 sticky top-0 h-screen',
             collapsed ? 'w-[76px]' : 'w-64'
           )}
         >
-          <div className="flex items-center justify-between px-4 py-4 border-b border-zinc-100 dark:border-white/[0.06]">
+          <div className="flex items-center justify-between px-4 py-4 border-b border-slate-100 dark:border-white/[0.06]">
             <Link href="/" className="overflow-hidden">
               <ClassoraLogo
                 size="sm"
@@ -285,7 +286,7 @@ export function DashboardShell({
               type="button"
               onClick={() => setCollapsed(!collapsed)}
               aria-label="Toggle sidebar"
-              className="rounded-lg p-1.5 text-[#52525B] dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+              className="rounded-lg p-1.5 text-[#475569] dark:text-slate-400 hover:bg-[#EEF2FF] dark:hover:bg-slate-800 cursor-pointer"
             >
               {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
             </button>
@@ -302,14 +303,14 @@ export function DashboardShell({
                     'relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
                     isActive
                       ? 'text-white'
-                      : 'text-[#52525B] dark:text-zinc-400 hover:text-[#09090B] dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-800/60'
+                      : 'text-[#475569] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#EEF2FF]/70 dark:hover:bg-slate-800/60'
                   )}
                 >
                   {isActive && (
                     <motion.span
                       layoutId="activeNavPill"
                       transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                      className="absolute inset-0 rounded-xl bg-[#1D4ED8] dark:bg-[#3B82F6] shadow-sm"
+                      className="absolute inset-0 rounded-xl bg-brand-gradient shadow-sm shadow-indigo-500/20"
                     />
                   )}
                   <span className="relative z-10 shrink-0">{item.icon}</span>
@@ -321,7 +322,7 @@ export function DashboardShell({
                       className={cn(
                         'relative z-10 rounded-full px-2 py-0.5 text-[11px] font-semibold font-mono-num',
                         isActive
-                          ? 'bg-white text-[#1D4ED8]'
+                          ? 'bg-white text-[#4F46E5]'
                           : 'bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] dark:bg-amber-950/60 dark:border-amber-800 dark:text-amber-300'
                       )}
                     >
@@ -333,17 +334,17 @@ export function DashboardShell({
             })}
           </nav>
 
-          <div className="p-3 border-t border-zinc-100 dark:border-white/[0.06] space-y-2">
+          <div className="p-3 border-t border-slate-100 dark:border-white/[0.06] space-y-2">
             {activeTuition && (
               <Link
                 href={`/t/${activeTuition.slug}`}
                 target="_blank"
                 className={cn(
-                  'flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-2 text-xs font-medium text-[#09090B] dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800',
+                  'flex items-center gap-2 rounded-xl border border-[#E2E8F0] dark:border-white/10 px-3 py-2 text-xs font-medium text-[#0F172A] dark:text-slate-200 hover:bg-[#EEF2FF]/60 dark:hover:bg-slate-800',
                   collapsed && 'justify-center px-2'
                 )}
               >
-                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8] dark:text-[#3B82F6]" />
+                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#4F46E5] dark:text-[#818CF8]" />
                 {!collapsed && <span className="truncate">Public Mini-Site</span>}
               </Link>
             )}
@@ -366,19 +367,19 @@ export function DashboardShell({
 
         {/* Main Content Area */}
         <div className="flex-1 flex flex-col min-w-0">
-          <header className="sticky top-0 z-30 border-b border-[#E4E4E7] dark:border-white/[0.08] bg-white/85 dark:bg-[#09090B]/85 backdrop-blur-xl px-4 sm:px-6 py-3">
+          <header className="sticky top-0 z-30 border-b border-[#E2E8F0] dark:border-white/[0.08] bg-white/85 dark:bg-[#09090B]/85 backdrop-blur-xl px-4 sm:px-6 py-3">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="lg:hidden">
+                <div className="md:hidden">
                   <Link href="/">
                     <ClassoraLogo size="sm" showWordmark={false} />
                   </Link>
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#1D4ED8] dark:text-[#3B82F6] truncate">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#4F46E5] dark:text-[#818CF8] truncate">
                     {activeTuition ? activeTuition.name : 'BatchFlow Founder Admin'}
                   </p>
-                  <p className="text-xs text-[#52525B] dark:text-zinc-400 truncate">
+                  <p className="text-xs text-[#475569] dark:text-slate-400 truncate">
                     {currentUser.full_name} ·{' '}
                     <span className="capitalize">{currentUser.role.replace('_', ' ')}</span>
                   </p>
@@ -387,8 +388,8 @@ export function DashboardShell({
 
               <div className="flex items-center gap-2 sm:gap-3">
                 {onSearchChange !== undefined && (
-                  <div className="hidden md:flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-[#121215] px-3 py-1.5 w-56">
-                    <Search className="h-3.5 w-3.5 text-zinc-400" />
+                  <div className="hidden md:flex items-center gap-2 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-[#121216] px-3 py-1.5 w-56">
+                    <Search className="h-3.5 w-3.5 text-slate-400" />
                     <input
                       type="text"
                       value={searchQuery ?? ''}
@@ -400,7 +401,7 @@ export function DashboardShell({
                 )}
 
                 {activeTuition && role === 'tutor' && (
-                  <div className="hidden sm:flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-[#121215] p-1">
+                  <div className="hidden sm:flex items-center gap-1 rounded-xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8F9FC] dark:bg-[#121216] p-1">
                     {activeTuition.sessions_offered.map((slot) => (
                       <button
                         key={slot}
@@ -409,8 +410,8 @@ export function DashboardShell({
                         className={cn(
                           'rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer',
                           currentSlot === slot
-                            ? 'bg-[#1D4ED8] dark:bg-[#3B82F6] text-white shadow-sm'
-                            : 'text-[#52525B] dark:text-zinc-400 hover:bg-zinc-200/60 dark:hover:bg-zinc-800'
+                            ? 'bg-[#4F46E5] dark:bg-[#6366F1] text-white shadow-sm'
+                            : 'text-[#475569] dark:text-slate-400 hover:bg-[#EEF2FF] dark:hover:bg-slate-800'
                         )}
                       >
                         {slot}
@@ -428,7 +429,7 @@ export function DashboardShell({
                     router.push('/');
                   }}
                   title="Sign Out"
-                  className="lg:hidden rounded-xl border border-[#E4E4E7] dark:border-white/10 p-2 text-[#BE123C] dark:text-rose-400 hover:bg-[#FFF1F2] dark:hover:bg-rose-950/40 cursor-pointer"
+                  className="md:hidden rounded-xl border border-[#E2E8F0] dark:border-white/10 p-2 text-[#BE123C] dark:text-rose-400 hover:bg-[#FFF1F2] dark:hover:bg-rose-950/40 cursor-pointer"
                 >
                   <LogOut className="h-4 w-4" />
                 </button>
@@ -436,15 +437,27 @@ export function DashboardShell({
             </div>
           </header>
 
-          <main className="flex-1 px-4 sm:px-6 py-6 pb-24 lg:pb-10 max-w-7xl w-full mx-auto">
+          <main className="flex-1 px-4 sm:px-6 py-6 pb-24 md:pb-10 max-w-7xl w-full mx-auto">
             {children}
           </main>
         </div>
       </div>
 
-      {/* Mobile Bottom Floating Dock (strictly mobile/tablet < 1024px) */}
-      <div className="lg:hidden">
-        <Dock items={dockItems} />
+      {/* Mobile Bottom Floating React Bits Dock (< 768px) */}
+      <div className="fixed inset-x-0 bottom-0 h-20 z-40 pointer-events-none md:hidden [&>div]:pointer-events-auto">
+        <Dock
+          items={dockItems}
+          theme={theme === 'dark' ? 'dark' : 'light'}
+          baseItemSize={40}
+          magnification={52}
+          panelHeight={54}
+          gap={6}
+          showLabels={true}
+          showIndicators={true}
+          showBadges={true}
+          accentColor="#4F46E5"
+          badgeColor="#7C3AED"
+        />
       </div>
     </div>
   );
