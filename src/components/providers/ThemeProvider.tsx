@@ -1,6 +1,7 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useId, useState } from 'react';
+import { motion } from 'framer-motion';
 import { Moon, Sun } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -57,24 +58,74 @@ export function useTheme() {
   return useContext(ThemeContext);
 }
 
+/**
+ * Tactile spring-animated segmented Sun/Moon theme switch.
+ */
 export function ThemeToggle({ className }: { className?: string }) {
   const { theme, toggleTheme } = useTheme();
+  const switchId = useId();
+  const isDark = theme === 'dark';
+
   return (
     <button
       type="button"
+      role="switch"
+      aria-checked={isDark}
       onClick={toggleTheme}
-      aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-      title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+      aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       className={cn(
-        'inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] text-[#09090B] dark:text-zinc-200 hover:bg-[#F0F9FF] dark:hover:bg-zinc-800 transition-colors cursor-pointer',
+        'relative inline-flex h-9 w-[68px] shrink-0 items-center justify-between rounded-full border p-1 transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]',
+        isDark
+          ? 'border-white/12 bg-[#14161D] shadow-inner'
+          : 'border-[#E4E4E7] bg-[#F4F4F5] shadow-inner',
         className
       )}
     >
-      {theme === 'dark' ? (
-        <Sun className="h-4 w-4 text-amber-400" />
-      ) : (
-        <Moon className="h-4 w-4 text-[#1D4ED8]" />
-      )}
+      {/* Active Pill Knob */}
+      <motion.span
+        layout
+        layoutId={`theme-switch-knob-${switchId}`}
+        transition={{ type: 'spring', stiffness: 460, damping: 30 }}
+        className={cn(
+          'absolute top-1 h-[26px] w-[28px] rounded-full shadow-sm',
+          isDark
+            ? 'left-[34px] bg-[#1D4ED8] ring-1 ring-[#60A5FA]/50'
+            : 'left-1 bg-white ring-1 ring-black/5'
+        )}
+      />
+
+      {/* Sun Side */}
+      <span
+        className={cn(
+          'relative z-10 flex h-[26px] w-[28px] items-center justify-center transition-colors duration-200',
+          !isDark ? 'text-amber-500' : 'text-zinc-500 hover:text-zinc-300'
+        )}
+      >
+        <motion.span
+          animate={{ rotate: isDark ? -25 : 0, scale: isDark ? 0.85 : 1 }}
+          transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+          className="flex items-center justify-center"
+        >
+          <Sun className="h-3.5 w-3.5" strokeWidth={2.2} />
+        </motion.span>
+      </span>
+
+      {/* Moon Side */}
+      <span
+        className={cn(
+          'relative z-10 flex h-[26px] w-[28px] items-center justify-center transition-colors duration-200',
+          isDark ? 'text-white' : 'text-zinc-400 hover:text-[#1D4ED8]'
+        )}
+      >
+        <motion.span
+          animate={{ rotate: isDark ? 0 : 25, scale: isDark ? 1 : 0.85 }}
+          transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+          className="flex items-center justify-center"
+        >
+          <Moon className="h-3.5 w-3.5" strokeWidth={2.2} />
+        </motion.span>
+      </span>
     </button>
   );
 }
