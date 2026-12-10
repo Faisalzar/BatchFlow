@@ -390,6 +390,12 @@ export default function LandingPage() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <Link
+              href="/contact"
+              className="hidden lg:inline-flex items-center rounded-xl px-3 py-2 text-xs font-semibold text-[#52525B] dark:text-zinc-300 hover:text-[#1D4ED8] dark:hover:text-white transition-colors whitespace-nowrap"
+            >
+              Contact
+            </Link>
             <ThemeToggle />
             {isAuthenticatedUser ? (
               <>
@@ -484,24 +490,33 @@ export default function LandingPage() {
 
                 <div className="pt-2 border-t border-[#E4E4E7] dark:border-white/[0.08] space-y-2">
                   {isAuthenticatedUser ? (
-                    <div className="flex items-center gap-2">
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href={dashboardHref}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1D4ED8] px-3.5 py-2.5 text-xs font-semibold text-white"
+                        >
+                          Open Dashboard ({currentUser?.role?.replace('_', ' ')})
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setMobileMenuOpen(false);
+                            await logout();
+                          }}
+                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#FECDD3] bg-[#FFF1F2] dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-semibold text-[#BE123C] cursor-pointer"
+                        >
+                          <LogOut className="h-3.5 w-3.5" /> Sign Out
+                        </button>
+                      </div>
                       <Link
-                        href={dashboardHref}
+                        href="/contact"
                         onClick={() => setMobileMenuOpen(false)}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1D4ED8] px-3.5 py-2.5 text-xs font-semibold text-white"
+                        className="w-full inline-flex items-center justify-center rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-[#52525B] dark:text-zinc-300"
                       >
-                        Open Dashboard ({currentUser?.role?.replace('_', ' ')})
+                        Contact Us
                       </Link>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          setMobileMenuOpen(false);
-                          await logout();
-                        }}
-                        className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#FECDD3] bg-[#FFF1F2] dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-semibold text-[#BE123C] cursor-pointer"
-                      >
-                        <LogOut className="h-3.5 w-3.5" /> Sign Out
-                      </button>
                     </div>
                   ) : (
                     <>
@@ -528,13 +543,22 @@ export default function LandingPage() {
                           Student Login
                         </Link>
                       </div>
-                      <Link
-                        href="/login"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-4 py-2.5 text-xs font-semibold text-[#09090B] dark:text-white"
-                      >
-                        Log in (Tutor / Parent / Student)
-                      </Link>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Link
+                          href="/login"
+                          onClick={() => setMobileMenuOpen(false)}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-2.5 text-xs font-semibold text-[#09090B] dark:text-white"
+                        >
+                          Log in
+                        </Link>
+                        <Link
+                          href="/contact"
+                          onClick={() => setMobileMenuOpen(false)}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2.5 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300"
+                        >
+                          Contact Us
+                        </Link>
+                      </div>
                     </>
                   )}
                 </div>
@@ -1510,6 +1534,9 @@ export default function LandingPage() {
             </Link>
             <Link href="/student-login" className="hover:text-[#1D4ED8] dark:hover:text-white">
               Student Login (ID &amp; PIN)
+            </Link>
+            <Link href="/contact" className="hover:text-[#1D4ED8] dark:hover:text-white font-semibold">
+              Contact Us
             </Link>
             <Link href="/t/brightspark-demo" className="hover:text-[#1D4ED8] dark:hover:text-white">
               BrightSpark Mini-Site
