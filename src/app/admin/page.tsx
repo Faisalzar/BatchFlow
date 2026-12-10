@@ -33,6 +33,7 @@ import {
 } from 'recharts';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
+import { ChangePasswordCard } from '@/components/settings/ChangePasswordCard';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { Counter, SpotlightCard } from '@/components/reactbits';
 import { Modal } from '@/components/ui/Modal';
@@ -960,6 +961,9 @@ export default function SuperAdminPage() {
             </div>
           )}
         </div>
+
+        {/* Super Admin Account Security & Change Password */}
+        <ChangePasswordCard />
       </div>
 
       {/* Feature 4: Tenant Inspector & Custom Quota Drawer */}

@@ -16,6 +16,7 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
+import { ChangePasswordCard } from '@/components/settings/ChangePasswordCard';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
@@ -536,6 +537,9 @@ export default function TutorSettingsPage() {
             </div>
           </div>
         </form>
+
+        {/* Account Security & Change Password */}
+        <ChangePasswordCard />
 
         {/* Leads */}
         <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-4">

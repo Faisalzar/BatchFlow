@@ -36,6 +36,7 @@ import {
 } from './demo-data';
 import { getSupabaseBrowserClient } from './supabase/client';
 import { isSupabaseConfigured } from './supabase/config';
+import { getFirstPasswordError } from './password';
 import { getMobilePhoneError, sanitizePhoneInput } from './phone';
 import {
   computeNetMonthlyFee,
@@ -248,6 +249,10 @@ interface DataContextValue {
     password: string;
     inviteCode: string;
   }) => Promise<{ ok: boolean; error?: string; needsEmailConfirm?: boolean }>;
+  updateAccountPassword: (input: {
+    currentPassword: string;
+    newPassword: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
   // Tenant operations
   updateTuitionSettings: (patch: Partial<Tuition>) => Promise<void>;
   addStudent: (input: AddStudentInput) => Promise<Student | null>;
@@ -1121,6 +1126,63 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       };
     },
     [supabaseEnabled, localDb, loadSupabaseSession, persistSession]
+  );
+
+  const updateAccountPassword = useCallback(
+    async ({
+      currentPassword,
+      newPassword,
+    }: {
+      currentPassword: string;
+      newPassword: string;
+    }): Promise<{ ok: boolean; error?: string }> => {
+      if (session.mode === 'demo') {
+        return {
+          ok: false,
+          error:
+            'Demo Sandbox accounts are read-only previews. Sign in with a real account to update your password.',
+        };
+      }
+      if (!currentPassword.trim()) {
+        return { ok: false, error: 'Please enter your current password.' };
+      }
+      const pwdErr = getFirstPasswordError(newPassword);
+      if (pwdErr) {
+        return { ok: false, error: pwdErr };
+      }
+      if (currentPassword === newPassword) {
+        return {
+          ok: false,
+          error: 'New password must be different from your current password.',
+        };
+      }
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase || !currentUser?.email) {
+          return { ok: false, error: 'Unable to verify active account session.' };
+        }
+
+        const { error: verifyErr } = await supabase.auth.signInWithPassword({
+          email: currentUser.email,
+          password: currentPassword,
+        });
+        if (verifyErr) {
+          return { ok: false, error: 'Current password is incorrect.' };
+        }
+
+        const { error: updateErr } = await supabase.auth.updateUser({
+          password: newPassword,
+        });
+        if (updateErr) {
+          return { ok: false, error: updateErr.message || 'Could not update password.' };
+        }
+        return { ok: true };
+      }
+
+      return { ok: true };
+    },
+    [session.mode, supabaseEnabled, currentUser]
   );
 
   const getPublicTuitionByInviteCode = useCallback(
@@ -2335,6 +2397,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     registerTutorWorkspace,
     loginAccount,
     registerParentAccount,
+    updateAccountPassword,
     updateTuitionSettings,
     addStudent,
     updateStudent,
