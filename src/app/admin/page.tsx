@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -10,6 +10,7 @@ import {
   Download,
   ExternalLink,
   Eye,
+  Inbox,
   IndianRupee,
   Lock,
   Mail,
@@ -38,8 +39,9 @@ import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
 import { sanitizePhoneInput } from '@/lib/phone';
+import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { formatINR, getTodayISO } from '@/lib/upi';
-import { PlanTier, Tuition } from '@/types/database';
+import { ContactMessage, PlanTier, Tuition } from '@/types/database';
 
 const PLAN_PRICES: Record<PlanTier, number> = {
   free: 0,
@@ -65,6 +67,7 @@ function escapeCsvCell(val: string | number | boolean): string {
 export default function SuperAdminPage() {
   const { theme } = useTheme();
   const {
+    mode,
     allTuitions,
     allProfiles,
     allStudentsCountByTuition,
@@ -95,6 +98,53 @@ export default function SuperAdminPage() {
   const [deleteTarget, setDeleteTarget] = useState<Tuition | null>(null);
   const [deleteSlugConfirm, setDeleteSlugConfirm] = useState('');
   const [deleting, setDeleting] = useState(false);
+
+  // Feature 7: Platform Contact Us Inbox
+  const [contactMessages, setContactMessages] = useState<ContactMessage[]>([]);
+  const [loadingInbox, setLoadingInbox] = useState(false);
+
+  useEffect(() => {
+    if (mode !== 'supabase') return;
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    let active = true;
+    setLoadingInbox(true);
+    supabase
+      .from('contact_messages')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(40)
+      .then(({ data, error }) => {
+        if (!active) return;
+        setLoadingInbox(false);
+        if (!error && Array.isArray(data)) {
+          setContactMessages(data as ContactMessage[]);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [mode]);
+
+  const handleUpdateContactStatus = async (
+    msgId: string,
+    status: ContactMessage['status']
+  ) => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    const { error } = await supabase
+      .from('contact_messages')
+      .update({ status })
+      .eq('id', msgId);
+    if (error) {
+      toast.error('Could not update message status.');
+      return;
+    }
+    setContactMessages((prev) =>
+      prev.map((m) => (m.id === msgId ? { ...m, status } : m))
+    );
+    toast.success(`Inquiry marked ${status}.`);
+  };
 
   const ownerByTuition = useMemo(() => {
     const map: Record<
@@ -775,6 +825,134 @@ export default function SuperAdminPage() {
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Contact Us Platform Inbox */}
+        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold flex items-center gap-2 text-[#09090B] dark:text-white">
+                <Inbox className="h-4 w-4 text-[#1D4ED8]" /> Contact Us Inquiries
+                {contactMessages.filter((m) => m.status === 'new').length > 0 && (
+                  <span className="rounded-full bg-[#1D4ED8] px-2 py-0.5 text-[10px] font-bold text-white">
+                    {contactMessages.filter((m) => m.status === 'new').length} new
+                  </span>
+                )}
+              </h2>
+              <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                Messages submitted from the public <code className="font-mono-num">/contact</code> page.
+              </p>
+            </div>
+          </div>
+
+          {mode !== 'supabase' ? (
+            <div className="rounded-xl border border-dashed border-[#E4E4E7] dark:border-white/10 p-5 text-center text-xs text-[#52525B]">
+              Demo Sandbox mode active. Real visitor messages submitted via <code className="font-mono-num">/contact</code> appear here in live Supabase mode.
+            </div>
+          ) : loadingInbox ? (
+            <p className="text-xs text-[#52525B]">Loading contact messages...</p>
+          ) : contactMessages.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[#E4E4E7] dark:border-white/10 p-5 text-center text-xs text-[#52525B]">
+              No platform contact messages yet (ensure <code className="font-mono-num">003_contact_messages.sql</code> is executed in Supabase SQL Editor).
+            </div>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {contactMessages.map((m) => {
+                const digits = sanitizePhoneInput(m.phone);
+                return (
+                  <div
+                    key={m.id}
+                    className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/60 p-4 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono-num text-[11px] font-bold text-[#1D4ED8]">
+                            {m.ticket_code}
+                          </span>
+                          <span className="text-xs font-semibold text-[#09090B] dark:text-white">
+                            {m.name}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              m.status === 'resolved'
+                                ? 'bg-[#ECFDF5] text-[#059669]'
+                                : m.status === 'replied'
+                                  ? 'bg-[#F0F9FF] text-[#1D4ED8]'
+                                  : 'bg-[#FFFBEB] text-[#B45309]'
+                            }`}
+                          >
+                            {m.status}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#52525B] dark:text-zinc-400">
+                          {m.topic}
+                          {m.institute_name ? ` · ${m.institute_name}` : ''}
+                        </p>
+                      </div>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          m.email_delivered
+                            ? 'bg-[#ECFDF5] text-[#059669]'
+                            : 'bg-zinc-100 dark:bg-zinc-800 text-[#52525B] dark:text-zinc-400'
+                        }`}
+                      >
+                        {m.email_delivered ? 'Emailed' : 'Inbox Only'}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-[#09090B] dark:text-zinc-200 whitespace-pre-wrap leading-relaxed">
+                      {m.message}
+                    </p>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <a
+                          href={`mailto:${m.email}?subject=${encodeURIComponent(`Re: [${m.ticket_code}] ${m.topic}`)}`}
+                          className="inline-flex items-center gap-1 font-semibold text-[#1D4ED8] hover:underline"
+                        >
+                          <Mail className="h-3 w-3" /> {m.email}
+                        </a>
+                        {digits.length === 10 && (
+                          <a
+                            href={`https://wa.me/91${digits}?text=${encodeURIComponent(
+                              `Hi ${m.name}, replying regarding your BatchFlow inquiry (${m.ticket_code}):`
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-semibold text-[#16A34A] hover:underline"
+                          >
+                            <WhatsAppIcon className="h-3 w-3" /> +91 {digits}
+                          </a>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        {m.status === 'new' && (
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateContactStatus(m.id, 'replied')}
+                            className="rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-2 py-1 font-semibold hover:bg-zinc-50 cursor-pointer"
+                          >
+                            Mark Replied
+                          </button>
+                        )}
+                        {m.status !== 'resolved' && (
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateContactStatus(m.id, 'resolved')}
+                            className="rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-1 font-semibold text-[#059669] hover:bg-emerald-100 cursor-pointer"
+                          >
+                            Resolve
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );

@@ -1,11 +1,9 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import confetti from 'canvas-confetti';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import Lenis from 'lenis';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
@@ -14,6 +12,7 @@ import {
   ChevronDown,
   Clock,
   Copy,
+  Loader2,
   Mail,
   Send,
   ShieldCheck,
@@ -22,28 +21,25 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ClassoraLogo } from '@/components/brand/Logo';
-import { Contact3DScene } from '@/components/contact/Contact3DScene';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
-import { ClickSpark, Magnet } from '@/components/reactbits';
+import { BlurText, ClickSpark, Magnet, SpotlightCard } from '@/components/reactbits';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { getDashboardPathForRole } from '@/lib/auth-routes';
 import { useClassora } from '@/lib/data-provider';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 
-gsap.registerPlugin(ScrollTrigger);
-
-interface StoredContactTicket {
-  id: string;
+interface SubmittedContactResult {
+  ticketId: string;
   name: string;
   phone: string;
   email: string;
   topic: string;
   instituteName: string;
   message: string;
-  createdAt: string;
+  emailDelivered: boolean;
+  savedToDb: boolean;
+  recipientEmail: string;
 }
-
-const CONTACT_HISTORY_KEY = 'batchflow_contact_requests_v1';
 
 const CONTACT_FAQS = [
   {
@@ -60,16 +56,31 @@ const CONTACT_FAQS = [
   },
 ];
 
+const SUPPORT_STEPS = [
+  {
+    step: '01',
+    title: 'Instant Ticket & Inbox Dispatch',
+    desc: 'Validated inquiry routes straight to zariwalafaisal@gmail.com and the BatchFlow Admin Inbox.',
+  },
+  {
+    step: '02',
+    title: 'Personal Founder & Ops Review',
+    desc: 'Real help from our team on custom classes, Pro/Center upgrades, or parent portal access.',
+  },
+  {
+    step: '03',
+    title: 'Same-Day Workspace Launch',
+    desc: 'Get Morning/Evening batches, Cash + UPI ledgers, and automated receipts live fast.',
+  },
+];
+
 export default function ContactPage() {
   const { theme } = useTheme();
+  const spotlightTheme = theme === 'dark' ? 'dark' : 'light';
+  const spotlightTint = theme === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(29, 78, 216, 0.08)';
   const { ready, currentUser, mode } = useClassora();
   const isAuthenticatedUser = ready && Boolean(currentUser) && mode !== 'demo';
   const dashboardHref = isAuthenticatedUser ? getDashboardPathForRole(currentUser?.role) : '/tutor';
-
-  const pageRef = useRef<HTMLDivElement>(null);
-  const progressRef = useRef<number>(0);
-  const lenisRef = useRef<Lenis | null>(null);
-  const [scrollStageLabel, setScrollStageLabel] = useState('01 · Connect & Architecture');
 
   // Form state
   const [name, setName] = useState('');
@@ -79,86 +90,32 @@ export default function ContactPage() {
   const [instituteName, setInstituteName] = useState('');
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [submittedTicket, setSubmittedTicket] = useState<StoredContactTicket | null>(null);
+  const [emailConfigured, setEmailConfigured] = useState<boolean | null>(null);
+  const [submittedResult, setSubmittedResult] = useState<SubmittedContactResult | null>(null);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [copiedEmail, setCopiedEmail] = useState(false);
 
-  // Initialize Lenis smooth scroll synchronized cleanly with GSAP ScrollTrigger + 3D progress
   useEffect(() => {
-    const lenis = new Lenis({
-      lerp: 0.085,
-      smoothWheel: true,
-      autoRaf: false,
-      respectReducedMotion: true,
-    });
-    lenisRef.current = lenis;
-
-    lenis.on('scroll', ScrollTrigger.update);
-
-    const tickerTick = (time: number) => {
-      lenis.raf(time * 1000);
-    };
-    gsap.ticker.add(tickerTick);
-    gsap.ticker.lagSmoothing(0);
-
-    const ctx = gsap.context(() => {
-      // Master ScrollTrigger driving Three.js 3D scene transformation smoothly from top to bottom
-      if (pageRef.current) {
-        ScrollTrigger.create({
-          trigger: pageRef.current,
-          start: 'top top',
-          end: 'bottom bottom',
-          scrub: 0.4,
-          onUpdate: (self) => {
-            progressRef.current = self.progress;
-            if (self.progress < 0.33) {
-              setScrollStageLabel('01 · Connect & Architecture');
-            } else if (self.progress < 0.68) {
-              setScrollStageLabel('02 · Channels & Institute Setup');
-            } else {
-              setScrollStageLabel('03 · Direct Message & FAQ');
-            }
-          },
-        });
-      }
-
-      // Choreographed GSAP ScrollTrigger reveals for sections & cards
-      const revealEls = gsap.utils.toArray<HTMLElement>('.gsap-contact-reveal');
-      revealEls.forEach((el) => {
-        gsap.fromTo(
-          el,
-          { y: 24, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.65,
-            ease: 'power3.out',
-            scrollTrigger: {
-              trigger: el,
-              start: 'top 92%',
-              once: true,
-            },
-          }
-        );
+    let active = true;
+    fetch('/api/contact')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { emailConfigured?: boolean } | null) => {
+        if (active && data && typeof data.emailConfigured === 'boolean') {
+          setEmailConfigured(data.emailConfigured);
+        }
+      })
+      .catch(() => {
+        if (active) setEmailConfigured(false);
       });
-    }, pageRef);
-
     return () => {
-      ctx.revert();
-      gsap.ticker.remove(tickerTick);
-      lenis.destroy();
-      lenisRef.current = null;
+      active = false;
     };
   }, []);
 
   const scrollToSection = (id: string) => {
     const target = document.getElementById(id);
     if (!target) return;
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(target, { offset: -76 });
-    } else {
-      target.scrollIntoView({ behavior: 'smooth' });
-    }
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const handleCopyEmail = async () => {
@@ -172,7 +129,7 @@ export default function ContactPage() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
       toast.error('Please enter your full name.');
@@ -196,40 +153,74 @@ export default function ContactPage() {
     }
 
     setSubmitting(true);
-    const ticket: StoredContactTicket = {
-      id: `BF-MSG-${Math.floor(1000 + Math.random() * 9000)}`,
-      name: name.trim(),
-      phone: sanitizePhoneInput(phone),
-      email: email.trim(),
-      topic,
-      instituteName: instituteName.trim(),
-      message: message.trim(),
-      createdAt: new Date().toISOString(),
-    };
-
     try {
-      const existing = JSON.parse(window.localStorage.getItem(CONTACT_HISTORY_KEY) || '[]');
-      const next = Array.isArray(existing) ? [ticket, ...existing].slice(0, 20) : [ticket];
-      window.localStorage.setItem(CONTACT_HISTORY_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage errors
-    }
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: name.trim(),
+          phone: sanitizePhoneInput(phone),
+          email: email.trim(),
+          topic,
+          instituteName: instituteName.trim(),
+          message: message.trim(),
+        }),
+      });
 
-    setSubmitting(false);
-    setSubmittedTicket(ticket);
-    try {
-      confetti({ particleCount: 60, spread: 55, origin: { y: 0.7 } });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        ticketId?: string;
+        emailDelivered?: boolean;
+        savedToDb?: boolean;
+        recipientEmail?: string;
+      } | null;
+
+      if (!res.ok || !data?.ok || !data.ticketId) {
+        toast.error(data?.error || 'Could not send message. Please try again.');
+        setSubmitting(false);
+        return;
+      }
+
+      const nextResult: SubmittedContactResult = {
+        ticketId: data.ticketId,
+        name: name.trim(),
+        phone: sanitizePhoneInput(phone),
+        email: email.trim(),
+        topic,
+        instituteName: instituteName.trim(),
+        message: message.trim(),
+        emailDelivered: Boolean(data.emailDelivered),
+        savedToDb: Boolean(data.savedToDb),
+        recipientEmail: data.recipientEmail || 'zariwalafaisal@gmail.com',
+      };
+
+      setSubmittedResult(nextResult);
+
+      if (nextResult.emailDelivered) {
+        try {
+          confetti({ particleCount: 55, spread: 55, origin: { y: 0.7 } });
+        } catch {
+          // Ignore confetti errors
+        }
+        toast.success(`Message sent to ${nextResult.recipientEmail}! (${nextResult.ticketId})`);
+      } else if (nextResult.savedToDb) {
+        toast.success(`Saved to Admin Inbox (${nextResult.ticketId}). Use direct Gmail/WhatsApp below too!`);
+      } else {
+        toast.info(`Message ready (${nextResult.ticketId}) — click Send via Gmail or WhatsApp below!`);
+      }
     } catch {
-      // Ignore
+      toast.error('Network error while sending message. Please try again or use WhatsApp.');
+    } finally {
+      setSubmitting(false);
     }
-    toast.success(`Inquiry logged (${ticket.id})! You can also send directly on WhatsApp below.`);
   };
 
-  const buildWhatsAppTicketLink = (t: StoredContactTicket) => {
+  const buildWhatsAppTicketLink = (t: SubmittedContactResult) => {
     const lines = [
-      `*BatchFlow Contact Request (${t.id})*`,
+      `*BatchFlow Contact Request (${t.ticketId})*`,
       `Name: ${t.name}`,
-      `WhatsApp: ${t.phone}`,
+      `WhatsApp: +91 ${t.phone}`,
       `Email: ${t.email}`,
       `Topic: ${t.topic}`,
       t.instituteName ? `Institute: ${t.instituteName}` : null,
@@ -240,11 +231,30 @@ export default function ContactPage() {
     return `https://wa.me/918879606491?text=${encodeURIComponent(lines)}`;
   };
 
+  const buildGmailComposeLink = (t: SubmittedContactResult) => {
+    const subject = `[${t.ticketId}] ${t.topic} — ${t.name}`;
+    const body = [
+      `Name: ${t.name}`,
+      `WhatsApp / Mobile: +91 ${t.phone}`,
+      `Reply Email: ${t.email}`,
+      t.instituteName ? `Class / Institute: ${t.instituteName}` : null,
+      ``,
+      `Message:`,
+      t.message,
+    ]
+      .filter((line) => line !== null)
+      .join('\n');
+    return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(t.recipientEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  };
+
+  const buildMailtoLink = (t: SubmittedContactResult) => {
+    const subject = `[${t.ticketId}] ${t.topic} — ${t.name}`;
+    const body = `Name: ${t.name}\nPhone: +91 ${t.phone}\nEmail: ${t.email}${t.instituteName ? `\nInstitute: ${t.instituteName}` : ''}\n\n${t.message}`;
+    return `mailto:${t.recipientEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  };
+
   return (
-    <div
-      ref={pageRef}
-      className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] text-[#09090B] dark:text-zinc-50"
-    >
+    <div className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] text-[#09090B] dark:text-zinc-50">
       {/* Header */}
       <header className="sticky top-0 z-40 border-b border-[#E4E4E7] dark:border-white/[0.08] bg-white/90 dark:bg-[#09090B]/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-4 px-3.5 sm:px-6 py-2.5">
@@ -291,184 +301,245 @@ export default function ContactPage() {
         </div>
       </header>
 
-      {/* Main Split Scrollable Workspace + Sticky 3D Three.js Stage */}
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 py-10 sm:py-14">
-        <div className="grid gap-10 lg:grid-cols-12 items-start">
-          {/* Left 7 Columns — Lenis + GSAP ScrollTrigger Story Sections */}
-          <div className="lg:col-span-7 space-y-16">
-            {/* Section 1: Hero */}
-            <section id="contact-top" className="space-y-5">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Link
-                  href="/"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#52525B] dark:text-zinc-400 hover:text-[#1D4ED8]"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" /> Back to Home
-                </Link>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-3 py-1 text-[11px] font-semibold text-[#1D4ED8] dark:text-sky-300">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  BatchFlow Support &amp; Onboarding
+      <main className="mx-auto max-w-7xl px-4 sm:px-6 py-8 sm:py-12 space-y-10">
+        {/* Clean Editorial Header */}
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+          className="space-y-4 max-w-3xl"
+        >
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#52525B] dark:text-zinc-400 hover:text-[#1D4ED8]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> Back to Home
+            </Link>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-3 py-1 text-[11px] font-semibold text-[#1D4ED8] dark:text-sky-300">
+              <Sparkles className="h-3.5 w-3.5" />
+              BatchFlow Support &amp; Onboarding
+            </span>
+          </div>
+
+          <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.03em] leading-[1.1] text-[#09090B] dark:text-white">
+            <BlurText
+              as="span"
+              text="Questions, custom plans, or coaching setup?"
+              delay={0.04}
+            />{' '}
+            <span className="text-[#1D4ED8] dark:text-[#3B82F6]">Talk to us directly.</span>
+          </h1>
+
+          <p className="text-sm sm:text-base text-[#52525B] dark:text-zinc-300 leading-relaxed">
+            Whether you teach a solo KG–10th batch or run a multi-stream JEE, NEET, or Degree coaching academy, reach our team directly for onboarding, Pro/Center plans, or parent &amp; student access support.
+          </p>
+        </motion.section>
+
+        {/* Clean Asymmetric 2-Column Workspace */}
+        <div className="grid gap-8 lg:grid-cols-12 items-start">
+          {/* Left 5 Columns — Direct Channels & Support Flow */}
+          <motion.div
+            id="contact-channels"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+            className="lg:col-span-5 space-y-4 scroll-mt-24"
+          >
+            <SpotlightCard
+              theme={spotlightTheme}
+              proximity={80}
+              ambient={true}
+              spotlightColor={spotlightTint}
+              className="!p-5 sm:!p-6 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] space-y-3"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 text-[#16A34A]">
+                  <WhatsAppIcon className="h-5 w-5" />
+                </div>
+                <span className="rounded-full bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-2.5 py-0.5 text-[10px] font-semibold text-[#059669] dark:text-emerald-300">
+                  Fastest Reply
                 </span>
               </div>
-
-              <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.03em] leading-[1.1] text-[#09090B] dark:text-white">
-                Questions, custom plans, or coaching setup?{' '}
-                <span className="text-[#1D4ED8] dark:text-[#3B82F6]">Talk to us directly.</span>
-              </h1>
-
-              <p className="text-sm sm:text-base text-[#52525B] dark:text-zinc-300 leading-relaxed max-w-2xl">
-                Whether you run a solo KG–10th home tuition or a multi-stream JEE/NEET/College coaching academy, reach our founder team directly for setup assistance, Pro/Institute upgrades, or parent portal support.
-              </p>
-
-              {/* Inline Mobile/Tablet 3D Stage preview (rendered above channels on smaller viewports) */}
-              <div className="lg:hidden">
-                <Contact3DScene
-                  theme={theme === 'dark' ? 'dark' : 'light'}
-                  progressRef={progressRef}
-                  className="h-[300px] sm:h-[360px] w-full"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Magnet>
-                  <ClickSpark sparkColor={['#1D4ED8', '#93C5FD']}>
-                    <button
-                      type="button"
-                      onClick={() => scrollToSection('contact-form')}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-5 py-3 text-sm font-semibold text-white shadow-sm cursor-pointer"
-                    >
-                      <Send className="h-4 w-4" />
-                      Write to Us
-                    </button>
-                  </ClickSpark>
-                </Magnet>
-
-                <a
-                  href={`https://wa.me/918879606491?text=${encodeURIComponent(
-                    'Hi BatchFlow team! I would like help setting up / learning more about BatchFlow for our classes.'
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] hover:bg-[#16A34A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors"
-                >
-                  <WhatsAppIcon className="h-4 w-4" />
-                  Chat on WhatsApp
-                </a>
-              </div>
-            </section>
-
-            {/* Section 2: Direct Channels & Capabilities */}
-            <section id="contact-channels" className="space-y-5 scroll-mt-24">
-              <div className="gsap-contact-reveal space-y-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#1D4ED8] dark:text-[#3B82F6]">
-                  02 · Direct Support Channels
-                </span>
-                <h2 className="text-2xl font-bold text-[#09090B] dark:text-white">
-                  Zero bots, direct founder &amp; onboarding help
+              <div>
+                <h2 className="text-base font-semibold text-[#09090B] dark:text-white">
+                  WhatsApp Priority Desk
                 </h2>
+                <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-1">
+                  Instant quotes for Pro &amp; Center limits, custom level setup, or workspace reactivation.
+                </p>
+              </div>
+              <p className="font-mono-num text-sm font-bold text-[#09090B] dark:text-white">
+                +91 88796 06491
+              </p>
+              <a
+                href={`https://wa.me/918879606491?text=${encodeURIComponent(
+                  'Hello BatchFlow Support, I have a question regarding BatchFlow.'
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] hover:bg-[#16A34A] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
+              >
+                <WhatsAppIcon className="h-3.5 w-3.5" />
+                Chat on WhatsApp →
+              </a>
+            </SpotlightCard>
+
+            <SpotlightCard
+              theme={spotlightTheme}
+              proximity={80}
+              ambient={true}
+              spotlightColor={spotlightTint}
+              className="!p-5 sm:!p-6 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] space-y-3"
+            >
+              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 text-[#1D4ED8] dark:text-sky-300">
+                <Mail className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-semibold text-[#09090B] dark:text-white">
+                  Direct Founder Email
+                </h2>
+                <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-1">
+                  For institute onboarding, bulk student setup, billing invoices, and custom domains.
+                </p>
+              </div>
+              <p className="font-mono-num text-xs sm:text-sm font-bold text-[#09090B] dark:text-white break-all">
+                zariwalafaisal@gmail.com
+              </p>
+              <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+                <a
+                  href="mailto:zariwalafaisal@gmail.com?subject=BatchFlow%20Inquiry"
+                  className="text-[#1D4ED8] dark:text-[#3B82F6] hover:underline"
+                >
+                  Send Email →
+                </a>
+                <button
+                  type="button"
+                  onClick={handleCopyEmail}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1 text-[#52525B] dark:text-zinc-300 hover:text-[#09090B] dark:hover:text-white cursor-pointer"
+                >
+                  <Copy className="h-3 w-3" /> {copiedEmail ? 'Copied!' : 'Copy'}
+                </button>
+              </div>
+            </SpotlightCard>
+
+            {/* Useful 3-Step Support SLA Card */}
+            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 sm:p-6 shadow-editorial space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-[#09090B] dark:text-white">
+                  How Support Works
+                </h2>
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#059669]">
+                  <Clock className="h-3.5 w-3.5" /> 9 AM – 9 PM IST
+                </span>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="gsap-contact-reveal rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-3">
-                  <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 text-[#16A34A]">
-                    <WhatsAppIcon className="h-5 w-5" />
+              <div className="space-y-3">
+                {SUPPORT_STEPS.map((item) => (
+                  <div key={item.step} className="flex items-start gap-3">
+                    <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 font-mono-num text-[10px] font-bold text-[#1D4ED8] dark:text-sky-300">
+                      {item.step}
+                    </span>
+                    <div>
+                      <p className="text-xs font-semibold text-[#09090B] dark:text-white">
+                        {item.title}
+                      </p>
+                      <p className="text-[11px] text-[#52525B] dark:text-zinc-400 leading-relaxed mt-0.5">
+                        {item.desc}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="text-base font-semibold">WhatsApp Priority Desk</h3>
-                    <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-1">
-                      Fastest way for Pro/Institute quotes, custom seat limits, or suspended account reactivation.
-                    </p>
-                  </div>
-                  <p className="font-mono-num text-sm font-bold text-[#09090B] dark:text-white">
-                    +91 88796 06491
-                  </p>
-                  <a
-                    href={`https://wa.me/918879606491?text=${encodeURIComponent(
-                      'Hello BatchFlow Support, I have a question regarding BatchFlow.'
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#16A34A] hover:underline"
+                ))}
+              </div>
+
+              <div className="pt-2 border-t border-[#E4E4E7] dark:border-white/[0.08] flex items-center gap-2 text-[11px] text-[#52525B] dark:text-zinc-400">
+                <Building2 className="h-3.5 w-3.5 text-[#1D4ED8] shrink-0" />
+                <span>200+ students? Ask for a custom Center tier quota.</span>
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Right 7 Columns — Front-and-Center Message Form + FAQ */}
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
+            className="lg:col-span-7 space-y-6"
+          >
+            <SpotlightCard
+              id="contact-form"
+              theme={spotlightTheme}
+              proximity={90}
+              ambient={true}
+              spotlightColor={spotlightTint}
+              className="!p-6 sm:!p-8 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] scroll-mt-24 overflow-visible"
+            >
+              <AnimatePresence mode="wait">
+                {submittedResult ? (
+                  <motion.div
+                    key="submitted-panel"
+                    initial={{ opacity: 0, scale: 0.98 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.98 }}
+                    transition={{ duration: 0.25 }}
+                    className="py-4 text-center space-y-5"
                   >
-                    Open WhatsApp Chat →
-                  </a>
-                </div>
-
-                <div className="gsap-contact-reveal rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-3">
-                  <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 text-[#1D4ED8] dark:text-sky-300">
-                    <Mail className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-semibold">Email Support</h3>
-                    <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-1">
-                      For college/institute MoUs, bulk student import guidance, and billing invoices.
-                    </p>
-                  </div>
-                  <p className="font-mono-num text-xs sm:text-sm font-bold text-[#09090B] dark:text-white break-all">
-                    zariwalafaisal@gmail.com
-                  </p>
-                  <div className="flex items-center gap-3 text-xs font-semibold">
-                    <a
-                      href="mailto:zariwalafaisal@gmail.com?subject=BatchFlow%20Inquiry"
-                      className="text-[#1D4ED8] dark:text-[#3B82F6] hover:underline"
+                    <div
+                      className={`mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl border ${
+                        submittedResult.emailDelivered
+                          ? 'bg-[#ECFDF5] dark:bg-emerald-950/60 border-[#A7F3D0] text-[#059669]'
+                          : 'bg-[#F0F9FF] dark:bg-sky-950/60 border-[#BAE6FD] text-[#1D4ED8]'
+                      }`}
                     >
-                      Send Email →
-                    </a>
-                    <button
-                      type="button"
-                      onClick={handleCopyEmail}
-                      className="inline-flex items-center gap-1 text-[#52525B] hover:text-[#09090B] dark:hover:text-white cursor-pointer"
-                    >
-                      <Copy className="h-3 w-3" /> {copiedEmail ? 'Copied!' : 'Copy'}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="gsap-contact-reveal rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-2">
-                  <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#F9F9FB] dark:bg-zinc-800 text-[#1D4ED8]">
-                    <Building2 className="h-4 w-4" />
-                  </div>
-                  <h3 className="text-sm font-semibold">Institute Custom Limits</h3>
-                  <p className="text-xs text-[#52525B] dark:text-zinc-400">
-                    Teaching 200+ students across Science, Commerce, JEE/NEET or Degree? Ask for Center tier setup.
-                  </p>
-                </div>
-
-                <div className="gsap-contact-reveal rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-2">
-                  <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#F9F9FB] dark:bg-zinc-800 text-[#059669]">
-                    <Clock className="h-4 w-4" />
-                  </div>
-                  <h3 className="text-sm font-semibold">Support Hours (IST)</h3>
-                  <p className="text-xs text-[#52525B] dark:text-zinc-400">
-                    Mon – Sat · 9:00 AM to 9:00 PM IST. Same-day turnaround for active coaching classes.
-                  </p>
-                </div>
-              </div>
-            </section>
-
-            {/* Section 3: Direct Message Form + FAQ */}
-            <section id="contact-form" className="space-y-6 scroll-mt-24">
-              <div className="gsap-contact-reveal rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-6 sm:p-8 shadow-editorial">
-                {submittedTicket ? (
-                  <div className="py-6 text-center space-y-4">
-                    <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] text-[#059669]">
                       <CheckCircle2 className="h-6 w-6" />
                     </div>
-                    <div>
-                      <p className="text-xs font-mono-num font-bold text-[#1D4ED8] uppercase tracking-wider">
-                        Ticket {submittedTicket.id}
+
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-mono-num font-bold text-[#1D4ED8] dark:text-[#60A5FA] uppercase tracking-wider">
+                        Ticket {submittedResult.ticketId}
                       </p>
-                      <h3 className="text-xl font-bold text-[#09090B] dark:text-white mt-1">
-                        Thank you, {submittedTicket.name}!
-                      </h3>
-                      <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400 mt-1 max-w-md mx-auto">
-                        Your inquiry for <strong>{submittedTicket.topic}</strong> is saved. Send it directly on WhatsApp or Email below for immediate reply:
+                      <h2 className="text-xl sm:text-2xl font-bold text-[#09090B] dark:text-white">
+                        {submittedResult.emailDelivered
+                          ? `Email delivered, ${submittedResult.name}!`
+                          : submittedResult.savedToDb
+                            ? `Saved in BatchFlow Inbox, ${submittedResult.name}!`
+                            : `Inquiry formatted & ready, ${submittedResult.name}!`}
+                      </h2>
+                      <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400 max-w-lg mx-auto leading-relaxed">
+                        {submittedResult.emailDelivered ? (
+                          <>
+                            Your message on <strong>{submittedResult.topic}</strong> has been emailed directly to{' '}
+                            <strong className="font-mono-num">{submittedResult.recipientEmail}</strong>. We&apos;ll reply to{' '}
+                            <strong className="font-mono-num">{submittedResult.email}</strong> or{' '}
+                            <strong className="font-mono-num">+91 {submittedResult.phone}</strong>.
+                          </>
+                        ) : (
+                          <>
+                            {submittedResult.savedToDb
+                              ? `Logged in BatchFlow Admin Inbox for ${submittedResult.topic}. Automatic email forwarding is currently waiting on server SMTP/Resend credentials — tap Gmail or WhatsApp below to dispatch your message immediately:`
+                              : `Automatic server email forwarding isn't enabled on this deployment yet. Click Gmail or WhatsApp below to send your pre-filled ${submittedResult.ticketId} message in one tap:`}
+                          </>
+                        )}
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap justify-center gap-3 pt-2">
+                    <div className="flex flex-wrap justify-center gap-3 pt-1">
                       <a
-                        href={buildWhatsAppTicketLink(submittedTicket)}
+                        href={buildGmailComposeLink(submittedResult)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs sm:text-sm font-semibold shadow-sm ${
+                          submittedResult.emailDelivered
+                            ? 'border border-[#E4E4E7] dark:border-white/10 hover:bg-[#F9F9FB] dark:hover:bg-zinc-900'
+                            : 'bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] text-white'
+                        }`}
+                      >
+                        <Mail className="h-4 w-4" />
+                        Send via Gmail Web →
+                      </a>
+
+                      <a
+                        href={buildWhatsAppTicketLink(submittedResult)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] hover:bg-[#16A34A] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm"
@@ -476,42 +547,67 @@ export default function ContactPage() {
                         <WhatsAppIcon className="h-4 w-4" />
                         Send Directly on WhatsApp →
                       </a>
+
                       <a
-                        href={`mailto:zariwalafaisal@gmail.com?subject=${encodeURIComponent(
-                          `[${submittedTicket.id}] ${submittedTicket.topic}`
-                        )}&body=${encodeURIComponent(
-                          `Name: ${submittedTicket.name}\nPhone: ${submittedTicket.phone}\nInstitute: ${submittedTicket.instituteName}\n\n${submittedTicket.message}`
-                        )}`}
-                        className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2.5 text-xs sm:text-sm font-semibold"
+                        href={buildMailtoLink(submittedResult)}
+                        className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2.5 text-xs sm:text-sm font-semibold hover:bg-[#F9F9FB] dark:hover:bg-zinc-900"
                       >
-                        <Mail className="h-4 w-4 text-[#1D4ED8]" />
-                        Open in Email App
+                        Open Email App
                       </a>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSubmittedTicket(null);
-                          setName('');
-                          setPhone('');
-                          setEmail('');
-                          setInstituteName('');
-                          setMessage('');
-                        }}
-                        className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2.5 text-xs font-semibold cursor-pointer"
-                      >
-                        Send Another Inquiry
-                      </button>
                     </div>
-                  </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSubmittedResult(null);
+                        setName('');
+                        setPhone('');
+                        setEmail('');
+                        setInstituteName('');
+                        setMessage('');
+                      }}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#52525B] hover:text-[#1D4ED8] cursor-pointer pt-2"
+                    >
+                      Send Another Inquiry
+                    </button>
+                  </motion.div>
                 ) : (
-                  <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className="space-y-1">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#1D4ED8] dark:text-[#3B82F6]">
-                        03 · Send a Message
-                      </span>
-                      <h2 className="text-2xl font-bold text-[#09090B] dark:text-white">
-                        Tell us about your coaching class
-                      </h2>
+                  <motion.form
+                    key="form-panel"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    onSubmit={handleSubmit}
+                    className="space-y-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#1D4ED8] dark:text-[#3B82F6]">
+                          Send a Message
+                        </span>
+                        <h2 className="text-2xl font-bold text-[#09090B] dark:text-white">
+                          Tell us about your coaching class
+                        </h2>
+                      </div>
+
+                      {emailConfigured !== null && (
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold border ${
+                            emailConfigured
+                              ? 'bg-[#ECFDF5] dark:bg-emerald-950/60 border-[#A7F3D0] dark:border-emerald-800 text-[#059669] dark:text-emerald-300'
+                              : 'bg-[#F0F9FF] dark:bg-sky-950/60 border-[#BAE6FD] dark:border-sky-800 text-[#1D4ED8] dark:text-sky-300'
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              emailConfigured ? 'bg-[#059669]' : 'bg-[#1D4ED8]'
+                            }`}
+                          />
+                          {emailConfigured
+                            ? 'Emails direct to zariwalafaisal@gmail.com'
+                            : 'Admin Inbox + Instant Gmail/WhatsApp'}
+                        </span>
+                      )}
                     </div>
 
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -612,7 +708,7 @@ export default function ContactPage() {
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                       <span className="inline-flex items-center gap-1.5 text-[11px] text-[#52525B] dark:text-zinc-400">
                         <ShieldCheck className="h-3.5 w-3.5 text-[#059669]" />
-                        Isolated &amp; spam-free direct founder support
+                        Isolated &amp; spam-free founder support
                       </span>
 
                       <Magnet>
@@ -620,72 +716,69 @@ export default function ContactPage() {
                           <button
                             type="submit"
                             disabled={submitting}
-                            className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-6 py-3 text-sm font-semibold text-white shadow-sm cursor-pointer"
+                            className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-6 py-3 text-sm font-semibold text-white shadow-sm disabled:opacity-60 cursor-pointer"
                           >
-                            <Send className="h-4 w-4" />
+                            {submitting ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Send className="h-4 w-4" />
+                            )}
                             {submitting ? 'Sending...' : 'Send Message'}
                           </button>
                         </ClickSpark>
                       </Magnet>
                     </div>
-                  </form>
+                  </motion.form>
                 )}
-              </div>
+              </AnimatePresence>
+            </SpotlightCard>
 
-              {/* Clean FAQ Accordion */}
-              <div className="gsap-contact-reveal space-y-2.5">
-                <h3 className="text-base font-semibold text-[#09090B] dark:text-white flex items-center gap-2">
-                  <UserCheck className="h-4 w-4 text-[#1D4ED8]" /> Quick Answers
-                </h3>
-                {CONTACT_FAQS.map((item, idx) => {
-                  const open = openFaqIdx === idx;
-                  return (
-                    <div
-                      key={item.q}
-                      className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] overflow-hidden"
+            {/* Clean Smooth FAQ Accordion */}
+            <div className="space-y-2.5">
+              <h2 className="text-base font-semibold text-[#09090B] dark:text-white flex items-center gap-2">
+                <UserCheck className="h-4 w-4 text-[#1D4ED8]" /> Quick Answers
+              </h2>
+              {CONTACT_FAQS.map((item, idx) => {
+                const open = openFaqIdx === idx;
+                return (
+                  <div
+                    key={item.q}
+                    className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] overflow-hidden"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaqIdx(open ? null : idx)}
+                      className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer"
                     >
-                      <button
-                        type="button"
-                        onClick={() => setOpenFaqIdx(open ? null : idx)}
-                        className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer"
-                      >
-                        <span>{item.q}</span>
-                        <ChevronDown
-                          className={`h-4 w-4 shrink-0 text-[#52525B] transition-transform ${
-                            open ? 'rotate-180 text-[#1D4ED8]' : ''
-                          }`}
-                        />
-                      </button>
+                      <span>{item.q}</span>
+                      <ChevronDown
+                        className={`h-4 w-4 shrink-0 text-[#52525B] transition-transform duration-200 ${
+                          open ? 'rotate-180 text-[#1D4ED8]' : ''
+                        }`}
+                      />
+                    </button>
+                    <AnimatePresence initial={false}>
                       {open && (
-                        <p className="px-4 pb-3.5 text-xs text-[#52525B] dark:text-zinc-400 leading-relaxed">
-                          {item.a}
-                        </p>
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.2, ease: 'easeOut' }}
+                          className="overflow-hidden"
+                        >
+                          <p className="px-4 pb-3.5 text-xs text-[#52525B] dark:text-zinc-400 leading-relaxed">
+                            {item.a}
+                          </p>
+                        </motion.div>
                       )}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          </div>
-
-          {/* Right 5 Columns — Sticky Three.js 3D Stage (Desktop) */}
-          <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-24 space-y-3">
-            <Contact3DScene
-              theme={theme === 'dark' ? 'dark' : 'light'}
-              progressRef={progressRef}
-              className="h-[520px] w-full"
-            />
-            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 flex items-center justify-between text-xs shadow-xs">
-              <span className="font-semibold text-[#09090B] dark:text-white">
-                {scrollStageLabel}
-              </span>
-              <span className="font-mono-num text-[#1D4ED8] dark:text-[#60A5FA] font-semibold">
-                Scroll-Linked 3D
-              </span>
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
             </div>
-          </div>
+          </motion.div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

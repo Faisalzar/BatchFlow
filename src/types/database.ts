@@ -227,3 +227,17 @@ export interface StudentPortalBundle {
   quizzes: Quiz[];
   quiz_attempts: QuizAttempt[];
 }
+
+export interface ContactMessage {
+  id: string;
+  ticket_code: string;
+  name: string;
+  phone: string;
+  email: string;
+  topic: string;
+  institute_name: string | null;
+  message: string;
+  email_delivered: boolean;
+  status: 'new' | 'replied' | 'resolved';
+  created_at: string;
+}
