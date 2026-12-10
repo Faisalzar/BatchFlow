@@ -33,6 +33,7 @@ function LoginHubContent() {
   const { loginAccount, enterDemoMode } = useClassora();
 
   const initialPortalParam = searchParams.get('portal');
+  const initialEmailParam = searchParams.get('email') ?? '';
   const [portal, setPortal] = useState<PortalTab>(
     initialPortalParam === 'parent'
       ? 'parent'
@@ -40,6 +41,7 @@ function LoginHubContent() {
         ? 'student'
         : 'tutor'
   );
+  const [email, setEmail] = useState(initialEmailParam);
 
   useEffect(() => {
     if (
@@ -49,9 +51,11 @@ function LoginHubContent() {
     ) {
       setPortal(initialPortalParam);
     }
-  }, [initialPortalParam]);
+    if (initialEmailParam) {
+      setEmail(initialEmailParam);
+    }
+  }, [initialPortalParam, initialEmailParam]);
 
-  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [studentCode, setStudentCode] = useState('');

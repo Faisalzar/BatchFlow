@@ -248,7 +248,12 @@ interface DataContextValue {
     email: string;
     password: string;
     inviteCode: string;
-  }) => Promise<{ ok: boolean; error?: string; needsEmailConfirm?: boolean }>;
+  }) => Promise<{
+    ok: boolean;
+    error?: string;
+    needsEmailConfirm?: boolean;
+    alreadyRegistered?: boolean;
+  }>;
   updateAccountPassword: (input: {
     currentPassword: string;
     newPassword: string;
@@ -1262,7 +1267,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       email: string;
       password: string;
       inviteCode: string;
-    }): Promise<{ ok: boolean; error?: string; needsEmailConfirm?: boolean }> => {
+    }): Promise<{
+      ok: boolean;
+      error?: string;
+      needsEmailConfirm?: boolean;
+      alreadyRegistered?: boolean;
+    }> => {
       const phoneErr = getMobilePhoneError(input.phone, {
         required: true,
         label: 'Registered parent mobile number',
@@ -1332,8 +1342,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             if (signInErr || !signInData.user) {
               return {
                 ok: false,
+                alreadyRegistered: true,
                 error:
-                  'An account with this email already exists. Please use the Login page (or enter your existing password to link your Parent Portal).',
+                  'You have already registered with this email! Please sign in on the Parent Login page.',
               };
             }
 
@@ -1344,24 +1355,21 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
               .maybeSingle();
 
             if (existingProf) {
+              await supabase.auth.signOut();
               if (existingProf.role !== 'parent') {
-                await supabase.auth.signOut();
                 return {
                   ok: false,
+                  alreadyRegistered: true,
                   error:
-                    'This email is already registered as a Tutor/Admin account. Please use a separate email for Parent login.',
+                    'This email is already registered as a Tutor/Admin account. Please sign in on Login or use a different Parent email.',
                 };
               }
-              if (existingProf.tuition_id && existingProf.tuition_id !== realTuitionId) {
-                await supabase.auth.signOut();
-                return {
-                  ok: false,
-                  error:
-                    'This Parent email is already linked to another tuition class. Please sign in on Login instead.',
-                };
-              }
-              await loadSupabaseSession();
-              return { ok: true };
+              return {
+                ok: false,
+                alreadyRegistered: true,
+                error:
+                  'You have already registered with this email! Please sign in on the Parent Login page.',
+              };
             }
 
             // Orphaned auth user (e.g. previous interrupted signup): finish creating profile cleanly!
@@ -1415,8 +1423,28 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
       // Local / Demo fallback
       const isDemoTarget = demoDb.tuitions.some((t) => t.id === tuition.id);
+      const sourceDb = isDemoTarget ? demoDb : localDb;
       const targetUpdater = isDemoTarget ? persistDemoDb : persistLocalDb;
       const targetMode: WorkspaceMode = isDemoTarget ? 'demo' : 'local';
+
+      const cleanPhone = normalizePhone10(input.phone);
+      const duplicateProfile = sourceDb.profiles.find(
+        (p) =>
+          p.email.trim().toLowerCase() === cleanEmail ||
+          (p.role === 'parent' &&
+            p.tuition_id === tuition.id &&
+            cleanPhone !== '' &&
+            normalizePhone10(p.phone) === cleanPhone)
+      );
+
+      if (duplicateProfile) {
+        return {
+          ok: false,
+          alreadyRegistered: true,
+          error:
+            'You have already registered with these details! Redirecting to the Parent Login page.',
+        };
+      }
 
       const parentId = createUuid();
       const newProfile: Profile = {
@@ -1424,13 +1452,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         tuition_id: tuition.id,
         role: 'parent',
         full_name: input.fullName.trim(),
-        phone: input.phone.trim(),
-        email: input.email.trim(),
+        phone: cleanPhoneDigits,
+        email: cleanEmail,
         avatar_url: '',
         created_at: nowIso,
       };
 
-      const cleanPhone = normalizePhone10(input.phone);
       let firstMatchedChildId: string | null = null;
 
       targetUpdater((prev) => {
@@ -1464,7 +1491,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       getPublicTuitionByInviteCode,
       supabaseEnabled,
       loadSupabaseSession,
-      demoDb.tuitions,
+      demoDb,
+      localDb,
       persistDemoDb,
       persistLocalDb,
       persistSession,

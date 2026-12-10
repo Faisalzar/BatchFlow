@@ -1,9 +1,19 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, CheckCircle2, KeyRound, Phone, Search, ShieldCheck, Sparkles, User } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  KeyRound,
+  Phone,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  User,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { AuthRedirectGuard } from '@/components/auth/AuthRedirectGuard';
 import { ClassoraLogo } from '@/components/brand/Logo';
@@ -30,6 +40,14 @@ export function JoinInviteClient({ inviteCode: initialInviteCode = '' }: { invit
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [alreadyRegisteredError, setAlreadyRegisteredError] = useState<string | null>(null);
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+    };
+  }, []);
 
   const lookupCode = async (rawCode: string) => {
     const clean = rawCode.trim().toUpperCase();
@@ -81,6 +99,7 @@ export function JoinInviteClient({ inviteCode: initialInviteCode = '' }: { invit
       toast.error(pwdErr);
       return;
     }
+    setAlreadyRegisteredError(null);
     setSubmitting(true);
     const res = await registerParentAccount({
       fullName,
@@ -91,7 +110,16 @@ export function JoinInviteClient({ inviteCode: initialInviteCode = '' }: { invit
     });
     setSubmitting(false);
     if (!res.ok) {
-      toast.error(res.error || 'Could not join class.');
+      const msg = res.error || 'Could not join class.';
+      toast.error(msg);
+      if (res.alreadyRegistered) {
+        setAlreadyRegisteredError(msg);
+        const loginUrl = `/login?portal=parent&email=${encodeURIComponent(email.trim().toLowerCase())}`;
+        if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+        redirectTimerRef.current = setTimeout(() => {
+          router.replace(loginUrl);
+        }, 1600);
+      }
       return;
     }
     if (res.needsEmailConfirm) {
@@ -231,6 +259,21 @@ export function JoinInviteClient({ inviteCode: initialInviteCode = '' }: { invit
                       </p>
                     )}
                   </div>
+
+                {alreadyRegisteredError && (
+                  <div className="mb-4 rounded-xl border border-[#FECDD3] dark:border-rose-800 bg-[#FFF1F2] dark:bg-rose-950/40 p-3.5 text-xs text-[#BE123C] dark:text-rose-200 space-y-2">
+                    <div className="flex items-start gap-2 font-medium">
+                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                      <span>{alreadyRegisteredError}</span>
+                    </div>
+                    <Link
+                      href={`/login?portal=parent&email=${encodeURIComponent(email.trim().toLowerCase())}`}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#BE123C] px-3 py-1.5 font-semibold text-white hover:bg-rose-800 transition-colors"
+                    >
+                      Go to Parent Login Now →
+                    </Link>
+                  </div>
+                )}
 
                 <form onSubmit={handleSubmit} className="space-y-3.5">
                   <div>
