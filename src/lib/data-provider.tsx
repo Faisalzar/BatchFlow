@@ -425,24 +425,34 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         | undefined;
 
       if (metaPendingParent?.tuition_id) {
-        const parentProfile: Profile = {
-          id: user.id,
-          tuition_id: metaPendingParent.tuition_id,
-          role: 'parent',
-          full_name: metaPendingParent.full_name?.trim() || 'Parent',
-          phone: metaPendingParent.phone?.trim() || '',
-          email: (metaPendingParent.email || user.email || '').trim(),
-          avatar_url: '',
-          created_at: new Date().toISOString(),
-        };
-        const { error: parentInsertErr } = await supabase.from('profiles').insert(parentProfile);
-        if (!parentInsertErr) {
-          const { data: createdProf } = await supabase
+        const { data: validTuition } = await supabase
+          .from('public_tuitions')
+          .select('id')
+          .eq('id', metaPendingParent.tuition_id)
+          .maybeSingle();
+
+        if (validTuition) {
+          const parentProfile: Profile = {
+            id: user.id,
+            tuition_id: validTuition.id,
+            role: 'parent',
+            full_name: metaPendingParent.full_name?.trim() || 'Parent',
+            phone: metaPendingParent.phone?.trim() || '',
+            email: (metaPendingParent.email || user.email || '').trim(),
+            avatar_url: '',
+            created_at: new Date().toISOString(),
+          };
+          const { error: parentInsertErr } = await supabase
             .from('profiles')
-            .select('*')
-            .eq('id', user.id)
-            .maybeSingle();
-          profileRow = createdProf;
+            .upsert(parentProfile, { onConflict: 'id' });
+          if (!parentInsertErr) {
+            const { data: createdProf } = await supabase
+              .from('profiles')
+              .select('*')
+              .eq('id', user.id)
+              .maybeSingle();
+            profileRow = createdProf;
+          }
         }
       }
     }
@@ -1189,6 +1199,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     async (code: string): Promise<Tuition | null> => {
       const clean = code.trim().toUpperCase();
       if (!clean) return null;
+
+      if (supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          const { data } = await supabase
+            .from('public_tuitions')
+            .select('*')
+            .ilike('invite_code', clean)
+            .maybeSingle();
+          if (data) return data as Tuition;
+        }
+      }
+
       const fromLocal = localDb.tuitions.find(
         (t) => t.invite_code.toUpperCase() === clean && t.is_active !== false
       );
@@ -1197,18 +1220,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         (t) => t.invite_code.toUpperCase() === clean && t.is_active !== false
       );
       if (fromDemo) return fromDemo;
-
-      if (supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (supabase) {
-          const { data } = await supabase
-            .from('public_tuitions')
-            .select('*')
-            .eq('invite_code', clean)
-            .maybeSingle();
-          if (data) return data as Tuition;
-        }
-      }
       return null;
     },
     [localDb.tuitions, demoDb.tuitions, supabaseEnabled]
@@ -1218,14 +1229,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     async (slug: string): Promise<Tuition | null> => {
       const clean = slug.trim().toLowerCase();
       if (!clean) return null;
-      const fromLocal = localDb.tuitions.find(
-        (t) => t.slug.toLowerCase() === clean && t.is_active !== false
-      );
-      if (fromLocal) return fromLocal;
-      const fromDemo = demoDb.tuitions.find(
-        (t) => t.slug.toLowerCase() === clean && t.is_active !== false
-      );
-      if (fromDemo) return fromDemo;
 
       if (supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
@@ -1238,6 +1241,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           if (data) return data as Tuition;
         }
       }
+
+      const fromLocal = localDb.tuitions.find(
+        (t) => t.slug.toLowerCase() === clean && t.is_active !== false
+      );
+      if (fromLocal) return fromLocal;
+      const fromDemo = demoDb.tuitions.find(
+        (t) => t.slug.toLowerCase() === clean && t.is_active !== false
+      );
+      if (fromDemo) return fromDemo;
       return null;
     },
     [localDb.tuitions, demoDb.tuitions, supabaseEnabled]
@@ -1257,6 +1269,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       });
       if (phoneErr) return { ok: false, error: phoneErr };
 
+      const pwdErr = getFirstPasswordError(input.password);
+      if (pwdErr) return { ok: false, error: pwdErr };
+
+      const cleanEmail = input.email.trim().toLowerCase();
       const cleanPhoneDigits = sanitizePhoneInput(input.phone);
       const tuition = await getPublicTuitionByInviteCode(input.inviteCode);
       if (!tuition) {
@@ -1271,53 +1287,130 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
         if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
-        const { data: authData, error: authErr } = await supabase.auth.signUp({
-          email: input.email.trim(),
-          password: input.password,
-          options: {
-            data: {
-              full_name: input.fullName.trim(),
-              phone: cleanPhoneDigits,
-              role: 'parent',
-              pending_parent: {
-                tuition_id: tuition.id,
+
+        // Confirm tuition exists in live Postgres before creating auth user (prevents Demo/local IDs causing FK errors)
+        const { data: realTuitionRow } = await supabase
+          .from('public_tuitions')
+          .select('id')
+          .eq('id', tuition.id)
+          .maybeSingle();
+
+        if (realTuitionRow?.id) {
+          const realTuitionId = realTuitionRow.id;
+          const pendingParentMeta = {
+            tuition_id: realTuitionId,
+            full_name: input.fullName.trim(),
+            phone: cleanPhoneDigits,
+            email: cleanEmail,
+          };
+
+          const { data: authData, error: authErr } = await supabase.auth.signUp({
+            email: cleanEmail,
+            password: input.password,
+            options: {
+              data: {
                 full_name: input.fullName.trim(),
                 phone: cleanPhoneDigits,
-                email: input.email.trim(),
+                role: 'parent',
+                pending_parent: pendingParentMeta,
               },
             },
-          },
-        });
-        if (authErr || !authData.user) {
-          return { ok: false, error: authErr?.message || 'Unable to sign up.' };
-        }
-        if (Array.isArray(authData.user.identities) && authData.user.identities.length === 0) {
-          return {
-            ok: false,
-            error: 'An account with this email already exists. Please login instead.',
+          });
+
+          const isAlreadyRegistered =
+            (authErr && /already registered|already exists/i.test(authErr.message)) ||
+            (authData?.user &&
+              Array.isArray(authData.user.identities) &&
+              authData.user.identities.length === 0);
+
+          if (isAlreadyRegistered) {
+            // Attempt seamless recovery if auth user exists without a profile row (or already belongs to this class)
+            const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
+              email: cleanEmail,
+              password: input.password,
+            });
+            if (signInErr || !signInData.user) {
+              return {
+                ok: false,
+                error:
+                  'An account with this email already exists. Please use the Login page (or enter your existing password to link your Parent Portal).',
+              };
+            }
+
+            const { data: existingProf } = await supabase
+              .from('profiles')
+              .select('id, role, tuition_id')
+              .eq('id', signInData.user.id)
+              .maybeSingle();
+
+            if (existingProf) {
+              if (existingProf.role !== 'parent') {
+                await supabase.auth.signOut();
+                return {
+                  ok: false,
+                  error:
+                    'This email is already registered as a Tutor/Admin account. Please use a separate email for Parent login.',
+                };
+              }
+              if (existingProf.tuition_id && existingProf.tuition_id !== realTuitionId) {
+                await supabase.auth.signOut();
+                return {
+                  ok: false,
+                  error:
+                    'This Parent email is already linked to another tuition class. Please sign in on Login instead.',
+                };
+              }
+              await loadSupabaseSession();
+              return { ok: true };
+            }
+
+            // Orphaned auth user (e.g. previous interrupted signup): finish creating profile cleanly!
+            const recoveredProfile: Profile = {
+              id: signInData.user.id,
+              tuition_id: realTuitionId,
+              role: 'parent',
+              full_name: input.fullName.trim(),
+              phone: cleanPhoneDigits,
+              email: cleanEmail,
+              avatar_url: '',
+              created_at: nowIso,
+            };
+            const { error: recErr } = await supabase
+              .from('profiles')
+              .upsert(recoveredProfile, { onConflict: 'id' });
+            if (recErr) return { ok: false, error: recErr.message };
+            await loadSupabaseSession();
+            return { ok: true };
+          }
+
+          if (authErr || !authData.user) {
+            return { ok: false, error: authErr?.message || 'Unable to sign up.' };
+          }
+          if (!authData.session) {
+            return {
+              ok: true,
+              needsEmailConfirm: true,
+              error: 'Parent account created! Please confirm your email from your inbox and then sign in.',
+            };
+          }
+
+          const profile: Profile = {
+            id: authData.user.id,
+            tuition_id: realTuitionId,
+            role: 'parent',
+            full_name: input.fullName.trim(),
+            phone: cleanPhoneDigits,
+            email: cleanEmail,
+            avatar_url: '',
+            created_at: nowIso,
           };
+          const { error: pErr } = await supabase
+            .from('profiles')
+            .upsert(profile, { onConflict: 'id' });
+          if (pErr) return { ok: false, error: pErr.message };
+          await loadSupabaseSession();
+          return { ok: true };
         }
-        if (!authData.session) {
-          return {
-            ok: true,
-            needsEmailConfirm: true,
-            error: 'Parent account created! Please confirm your email from your inbox and then sign in.',
-          };
-        }
-        const profile: Profile = {
-          id: authData.user.id,
-          tuition_id: tuition.id,
-          role: 'parent',
-          full_name: input.fullName.trim(),
-          phone: cleanPhoneDigits,
-          email: input.email.trim(),
-          avatar_url: '',
-          created_at: nowIso,
-        };
-        const { error: pErr } = await supabase.from('profiles').insert(profile);
-        if (pErr) return { ok: false, error: pErr.message };
-        await loadSupabaseSession();
-        return { ok: true };
       }
 
       // Local / Demo fallback

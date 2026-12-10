@@ -9,6 +9,7 @@ import { AuthRedirectGuard } from '@/components/auth/AuthRedirectGuard';
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle } from '@/components/providers/ThemeProvider';
 import { ClickSpark, DotGrid, Magnet } from '@/components/reactbits';
+import { StrongPasswordField } from '@/components/ui/StrongPasswordField';
 import { useClassora } from '@/lib/data-provider';
 import { getFirstPasswordError } from '@/lib/password';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
@@ -200,36 +201,41 @@ export function JoinInviteClient({ inviteCode: initialInviteCode = '' }: { invit
               </div>
             ) : (
               <>
-                <div className="rounded-xl bg-[#F0F9FF] dark:bg-sky-950/40 border border-[#BAE6FD] dark:border-sky-800/70 p-4 mb-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1D4ED8] dark:text-sky-300 font-mono-num">
-                      Parent Invite · {tuition.invite_code}
+                  <div className="rounded-xl bg-[#F0F9FF] dark:bg-sky-950/40 border border-[#BAE6FD] dark:border-sky-800/70 p-4 mb-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1D4ED8] dark:text-sky-300 font-mono-num">
+                        Parent Invite · {tuition.invite_code}
+                      </p>
+                      {!initialInviteCode && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTuition(null);
+                            setLookupAttempted(false);
+                          }}
+                          className="text-[11px] font-semibold text-[#52525B] hover:text-[#1D4ED8] underline cursor-pointer"
+                        >
+                          Change code
+                        </button>
+                      )}
+                    </div>
+                    <h1 className="text-xl font-bold text-[#09090B] dark:text-white mt-0.5">
+                      Join {tuition.name}
+                    </h1>
+                    <p className="text-xs text-[#52525B] dark:text-zinc-300 mt-1">
+                      Use the same mobile number shared with your tutor to automatically link all your children under one login.
                     </p>
-                    {!initialInviteCode && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTuition(null);
-                          setLookupAttempted(false);
-                        }}
-                        className="text-[11px] font-semibold text-[#52525B] hover:text-[#1D4ED8] underline cursor-pointer"
-                      >
-                        Change code
-                      </button>
+                    {(tuition.invite_code === 'BRIGHT2026' || tuition.invite_code === 'VERTEX2026') && (
+                      <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-2.5 py-0.5 text-[10px] font-semibold text-[#059669] dark:text-emerald-300">
+                        <Sparkles className="h-3 w-3" /> Demo Sandbox Invite Code
+                      </p>
                     )}
                   </div>
-                  <h1 className="text-xl font-bold text-[#09090B] dark:text-white mt-0.5">
-                    Join {tuition.name}
-                  </h1>
-                  <p className="text-xs text-[#52525B] dark:text-zinc-300 mt-1">
-                    Use the same mobile number shared with your tutor to automatically link all your children under one login.
-                  </p>
-                </div>
 
                 <form onSubmit={handleSubmit} className="space-y-3.5">
                   <div>
                     <label className="block text-xs font-semibold mb-1">Parent / Guardian Name *</label>
-                    <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2.5">
+                    <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2.5 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/15 transition-all">
                       <User className="h-4 w-4 text-zinc-400" />
                       <input
                         type="text"
@@ -249,13 +255,17 @@ export function JoinInviteClient({ inviteCode: initialInviteCode = '' }: { invit
                       </label>
                       <span
                         className={`text-[10px] font-mono-num font-semibold ${
-                          phone.length === 10 ? 'text-[#059669]' : 'text-[#52525B]'
+                          phone.length === 10
+                            ? 'text-[#059669]'
+                            : phone.length > 0
+                              ? 'text-[#B45309]'
+                              : 'text-[#52525B]'
                         }`}
                       >
                         {phone.length}/10
                       </span>
                     </div>
-                    <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2.5">
+                    <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2.5 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/15 transition-all">
                       <Phone className="h-4 w-4 text-zinc-400" />
                       <input
                         type="tel"
@@ -278,22 +288,15 @@ export function JoinInviteClient({ inviteCode: initialInviteCode = '' }: { invit
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="parent@example.com"
-                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
+                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 transition-all"
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold mb-1">Create Strong Password *</label>
-                    <input
-                      type="password"
-                      required
-                      minLength={8}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="8+ chars with uppercase, number & symbol"
-                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
-                    />
-                  </div>
+                  <StrongPasswordField
+                    value={password}
+                    onChange={setPassword}
+                    label="Create Strong Password *"
+                  />
 
                   <Magnet className="w-full">
                     <ClickSpark sparkColor={['#1D4ED8', '#1D4ED8']}>

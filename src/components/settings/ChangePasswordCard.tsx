@@ -237,19 +237,33 @@ export function ChangePasswordCard() {
                 style={{ width: `${strength.scorePercent}%` }}
               />
             </div>
-            <div className="flex flex-wrap gap-2 pt-0.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 pt-0.5">
               {strength.checks.map((c) => (
-                <span
+                <div
                   key={c.id}
-                  className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium ${
+                  className={`flex items-center gap-1.5 text-[11px] font-medium ${
                     c.met
-                      ? 'bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#059669] dark:text-emerald-300'
-                      : 'bg-zinc-100 dark:bg-zinc-800 text-[#52525B] dark:text-zinc-400'
+                      ? 'text-[#059669] dark:text-emerald-400'
+                      : c.id === 'noSpaces'
+                        ? 'text-[#BE123C] dark:text-rose-400'
+                        : 'text-[#52525B] dark:text-zinc-400'
                   }`}
                 >
-                  <Check className={`h-2.5 w-2.5 ${c.met ? 'opacity-100' : 'opacity-30'}`} />
-                  {c.label}
-                </span>
+                  <span
+                    className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                      c.met
+                        ? 'border-[#059669] bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#059669]'
+                        : 'border-[#E4E4E7] dark:border-white/15 bg-white dark:bg-[#121215]'
+                    }`}
+                  >
+                    {c.met ? (
+                      <Check className="h-2.5 w-2.5" />
+                    ) : (
+                      <span className="h-1 w-1 rounded-full bg-zinc-400" />
+                    )}
+                  </span>
+                  <span>{c.label}</span>
+                </div>
               ))}
             </div>
           </div>
