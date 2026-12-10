@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion, useScroll, useTransform } from 'framer-motion';
@@ -32,9 +32,9 @@ import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import {
   AnimatedContent,
   ClickSpark,
+  GooeyNav,
   MagicBento,
   Magnet,
-  PillNav,
   RotatingText,
   SafeHeroPattern,
   SplitText,
@@ -50,6 +50,50 @@ export default function LandingPage() {
   const isAuthenticatedUser = ready && Boolean(currentUser) && mode !== 'demo';
   const dashboardHref = isAuthenticatedUser ? getDashboardPathForRole(currentUser?.role) : '/tutor';
   const heroRef = useRef<HTMLDivElement>(null);
+  const [activeNavIndex, setActiveNavIndex] = useState<number>(-1);
+
+  useEffect(() => {
+    const sectionIds = ['portals', 'features', 'sandbox', 'pricing'];
+    let rafId = 0;
+
+    const updateActiveSection = () => {
+      rafId = 0;
+      const markerY = 180;
+      let matched = -1;
+
+      const atBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40;
+      if (atBottom) {
+        setActiveNavIndex(sectionIds.length - 1);
+        return;
+      }
+
+      for (let i = 0; i < sectionIds.length; i++) {
+        const el = document.getElementById(sectionIds[i]);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= markerY) {
+          matched = i;
+        }
+      }
+      setActiveNavIndex(matched);
+    };
+
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateActiveSection);
+      }
+    };
+
+    updateActiveSection();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
 
   const { scrollYProgress } = useScroll({
     target: heroRef,
@@ -242,8 +286,8 @@ export default function LandingPage() {
   const navItems = [
     { label: 'Portals', href: '#portals' },
     { label: 'Features', href: '#features' },
-    { label: 'Pricing', href: '#pricing' },
     { label: 'Demo', href: '#sandbox' },
+    { label: 'Pricing', href: '#pricing' },
   ];
 
   const pricingPlans = [
@@ -317,25 +361,28 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] text-[#09090B] dark:text-zinc-50">
-      {/* Top Header with React Bits PillNav */}
+      {/* Minimal Sticky Header with React Bits GooeyNav & Active Section Scroll-Spy */}
       <header className="sticky top-0 z-40 border-b border-[#E4E4E7] dark:border-white/[0.08] bg-white/85 dark:bg-[#09090B]/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 py-3">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 py-2.5">
           <Link href="/" className="shrink-0">
             <ClassoraLogo subtitle="Tuition & Coaching OS" />
           </Link>
 
-          <div className="hidden lg:flex items-center justify-center">
-            <PillNav
-              linkComponent={Link}
+          <div className="hidden lg:flex items-center justify-center rounded-full border border-[#E4E4E7]/80 dark:border-white/[0.08] bg-[#F9F9FB]/85 dark:bg-[#121215]/90 px-1.5 py-0.5 shadow-xs">
+            <GooeyNav
               items={navItems}
+              activeIndex={activeNavIndex}
+              onChange={(idx) => setActiveNavIndex(idx)}
               theme={theme === 'dark' ? 'dark' : 'light'}
-              hoverEffect="glide"
-              surface="glass"
-              layout="joined"
+              frame={false}
               size="sm"
-              highlightColor="#1D4ED8"
-              highlightTextColor="#FFFFFF"
-              collapse="never"
+              color={theme === 'dark' ? '#3B82F6' : '#1D4ED8'}
+              activeTextColor="#FFFFFF"
+              particleCount={12}
+              spread={42}
+              gooeyness={0.46}
+              wobble={0.38}
+              hoverEffect={true}
             />
           </div>
 
@@ -707,7 +754,7 @@ export default function LandingPage() {
       </section>
 
       {/* Clear Role-Based Signup & Login Directory */}
-      <section id="portals" className="py-14 sm:py-16 px-4 sm:px-6 bg-white dark:bg-[#0D0D10] border-b border-[#E4E4E7] dark:border-white/[0.08]">
+      <section id="portals" className="scroll-mt-20 py-14 sm:py-16 px-4 sm:px-6 bg-white dark:bg-[#0D0D10] border-b border-[#E4E4E7] dark:border-white/[0.08]">
         <div className="mx-auto max-w-7xl space-y-8">
           <div className="text-center max-w-2xl mx-auto space-y-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300">
@@ -849,7 +896,7 @@ export default function LandingPage() {
       </section>
 
       {/* Bento Feature Grid using React Bits MagicBento */}
-      <section id="features" className="py-16 sm:py-20 px-4 sm:px-6 border-b border-[#E4E4E7] dark:border-white/[0.08]">
+      <section id="features" className="scroll-mt-20 py-16 sm:py-20 px-4 sm:px-6 border-b border-[#E4E4E7] dark:border-white/[0.08]">
         <div className="mx-auto max-w-7xl space-y-10">
           <div className="text-center max-w-2xl mx-auto space-y-2.5">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300">
@@ -910,7 +957,7 @@ export default function LandingPage() {
       </section>
 
       {/* Interactive Demo & Live Sandbox Showcase matching Reference Layout */}
-      <section id="sandbox" className="py-16 sm:py-20 px-4 sm:px-6 border-b border-[#E4E4E7] dark:border-white/[0.08]">
+      <section id="sandbox" className="scroll-mt-20 py-16 sm:py-20 px-4 sm:px-6 border-b border-[#E4E4E7] dark:border-white/[0.08]">
         <div className="mx-auto max-w-7xl">
           <div className="rounded-3xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-6 sm:p-10 shadow-editorial grid gap-10 lg:grid-cols-12 items-center">
             {/* Left Copy & Real Role Switchers */}
@@ -1181,7 +1228,7 @@ export default function LandingPage() {
       </section>
 
       {/* Pricing Section wrapped in React Bits AnimatedContent */}
-      <section id="pricing" className="py-16 sm:py-20 px-4 sm:px-6 border-b border-[#E4E4E7] dark:border-white/[0.08]">
+      <section id="pricing" className="scroll-mt-20 py-16 sm:py-20 px-4 sm:px-6 border-b border-[#E4E4E7] dark:border-white/[0.08]">
         <div className="mx-auto max-w-6xl space-y-10">
           <div className="text-center space-y-2.5">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300">

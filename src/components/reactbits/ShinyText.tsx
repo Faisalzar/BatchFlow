@@ -12,7 +12,7 @@ export function ShinyText({ text, className }: ShinyTextProps) {
   return (
     <span
       className={cn(
-        'inline-block bg-gradient-to-r from-[#09090B] via-[#1D4ED8] to-[#09090B] dark:from-zinc-200 dark:via-[#60A5FA] dark:to-zinc-200 bg-clip-text text-transparent animate-shiny-text font-medium',
+        'inline-block bg-gradient-to-r from-[#1D4ED8] via-[#0284C7] to-[#1D4ED8] dark:from-[#3B82F6] dark:via-[#BAE6FD] dark:to-[#3B82F6] bg-clip-text text-transparent animate-shiny-text font-semibold',
         className
       )}
     >

@@ -8,6 +8,7 @@ export { SafeHeroPattern } from './SafeHeroPattern';
 
 // Official React Bits 2.0 TS-TW components installed via shadcn registry
 export { default as PillNav, type PillNavItem, type PillNavProps } from '../PillNav';
+export { default as GooeyNav, type GooeyNavItem } from '../GooeyNav';
 export { default as PatternWaves } from '../PatternWaves';
 export { default as SplitText } from '../SplitText';
 export { default as RotatingText } from '../RotatingText';
