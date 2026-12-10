@@ -37,6 +37,7 @@ export default function StudentPortalPage() {
   } = useClassora();
 
   const [authChecking, setAuthChecking] = useState(true);
+  const [pausedByAdmin, setPausedByAdmin] = useState(false);
   const [bundle, setBundle] = useState<StudentPortalBundle | null>(null);
   const [sessionMeta, setSessionMeta] = useState<{
     studentId: string;
@@ -58,17 +59,24 @@ export default function StudentPortalPage() {
     let active = true;
     fetch('/api/student/me')
       .then(async (res) => {
-        if (!res.ok) return null;
-        return (await res.json()) as {
-          authenticated: boolean;
-          mode: 'supabase' | 'demo' | 'local';
-          session: { studentId: string; tuitionId: string };
+        const json = (await res.json().catch(() => null)) as {
+          authenticated?: boolean;
+          paused?: boolean;
+          mode?: 'supabase' | 'demo' | 'local';
+          session?: { studentId: string; tuitionId: string };
           bundle?: StudentPortalBundle;
-        };
+        } | null;
+        if (!res.ok && !json?.paused) return null;
+        return json;
       })
       .then((data) => {
         if (!active) return;
-        if (!data || !data.authenticated) {
+        if (data?.paused) {
+          setPausedByAdmin(true);
+          setAuthChecking(false);
+          return;
+        }
+        if (!data || !data.authenticated || !data.session || !data.mode) {
           setAuthChecking(false);
           return;
         }
@@ -95,7 +103,7 @@ export default function StudentPortalPage() {
     const ds = getDatasetForStudentPortal(sessionMeta.tuitionId);
     const stu = ds.students.find((s) => s.id === sessionMeta.studentId);
     const t = ds.tuitions.find((x) => x.id === sessionMeta.tuitionId);
-    if (!stu || !t) return null;
+    if (!stu || !t || !t.is_active) return null;
 
     // Strictly construct ONLY academic fields — ZERO fees or payment history
     return {
@@ -243,6 +251,31 @@ export default function StudentPortalPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F9F9FB] dark:bg-[#09090B] text-sm text-[#52525B]">
         Verifying student session...
+      </div>
+    );
+  }
+
+  const isLocalPaused =
+    pausedByAdmin ||
+    (sessionMeta &&
+      sessionMeta.mode !== 'supabase' &&
+      Boolean(getDatasetForStudentPortal(sessionMeta.tuitionId).tuitions.find((x) => x.id === sessionMeta.tuitionId)?.is_active === false));
+
+  if (isLocalPaused) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F9F9FB] dark:bg-[#09090B] p-6 text-center space-y-4">
+        <ClassoraLogo />
+        <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">Student Portal Paused</h1>
+        <p className="text-sm text-[#52525B] dark:text-zinc-400 max-w-sm">
+          Your coaching institute&apos;s workspace is currently paused. Please contact your tutor for assistance.
+        </p>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="rounded-xl bg-[#09090B] dark:bg-white px-5 py-2.5 text-sm font-semibold text-white dark:text-[#09090B] cursor-pointer"
+        >
+          Sign Out
+        </button>
       </div>
     );
   }

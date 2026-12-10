@@ -76,6 +76,8 @@ CREATE TABLE IF NOT EXISTS public.tuitions (
   max_students int NOT NULL DEFAULT 20,
   whatsapp_mode text NOT NULL DEFAULT 'free_wame',
   is_active boolean NOT NULL DEFAULT true,
+  suspension_reason text DEFAULT '',
+  suspended_strict boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -449,20 +451,25 @@ DECLARE
 BEGIN
   SELECT
     jsonb_build_object(
-      'id', id,
-      'tuition_id', tuition_id,
-      'full_name', full_name,
-      'level', level,
-      'stream_or_board', stream_or_board,
-      'usual_slot', usual_slot,
-      'student_code', student_code,
-      'streak_days', streak_days,
-      'stars_count', stars_count
+      'id', s.id,
+      'tuition_id', s.tuition_id,
+      'full_name', s.full_name,
+      'level', s.level,
+      'stream_or_board', s.stream_or_board,
+      'usual_slot', s.usual_slot,
+      'student_code', s.student_code,
+      'streak_days', s.streak_days,
+      'stars_count', s.stars_count
     ),
-    level
+    s.level
   INTO v_student, v_level
-  FROM public.students
-  WHERE id = p_student_id AND tuition_id = p_tuition_id AND student_portal_enabled = true AND is_active = true;
+  FROM public.students s
+  JOIN public.tuitions t ON t.id = s.tuition_id
+  WHERE s.id = p_student_id
+    AND s.tuition_id = p_tuition_id
+    AND s.student_portal_enabled = true
+    AND s.is_active = true
+    AND t.is_active = true;
 
   IF v_student IS NULL THEN
     RETURN NULL;
@@ -550,10 +557,12 @@ DECLARE
   v_row public.homework_status;
 BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM public.students
-    WHERE id = p_student_id AND tuition_id = p_tuition_id AND student_portal_enabled = true AND is_active = true
+    SELECT 1 FROM public.students s
+    JOIN public.tuitions t ON t.id = s.tuition_id
+    WHERE s.id = p_student_id AND s.tuition_id = p_tuition_id
+      AND s.student_portal_enabled = true AND s.is_active = true AND t.is_active = true
   ) THEN
-    RAISE EXCEPTION 'Unauthorized student';
+    RAISE EXCEPTION 'Unauthorized or paused student portal';
   END IF;
 
   INSERT INTO public.homework_status (tuition_id, homework_id, student_id, status, submission_photo_url, updated_at)
@@ -594,10 +603,12 @@ DECLARE
   v_bonus int;
 BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM public.students
-    WHERE id = p_student_id AND tuition_id = p_tuition_id AND student_portal_enabled = true AND is_active = true
+    SELECT 1 FROM public.students s
+    JOIN public.tuitions t ON t.id = s.tuition_id
+    WHERE s.id = p_student_id AND s.tuition_id = p_tuition_id
+      AND s.student_portal_enabled = true AND s.is_active = true AND t.is_active = true
   ) THEN
-    RAISE EXCEPTION 'Unauthorized student';
+    RAISE EXCEPTION 'Unauthorized or paused student portal';
   END IF;
 
   INSERT INTO public.quiz_attempts (tuition_id, quiz_id, student_id, score, total_questions)

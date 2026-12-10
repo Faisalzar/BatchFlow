@@ -38,6 +38,8 @@ export interface Tuition {
   max_students: number;
   whatsapp_mode: 'free_wame' | 'paid_api';
   is_active: boolean;
+  suspension_reason?: string | null;
+  suspended_strict?: boolean;
   created_at: string;
 }
 

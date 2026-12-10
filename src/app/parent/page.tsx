@@ -34,6 +34,7 @@ export default function ParentDailyFeedPage() {
 
   const [uploadingHwId, setUploadingHwId] = useState<string | null>(null);
   const today = getTodayISO();
+  const isTuitionPaused = Boolean(activeTuition && !activeTuition.is_active);
 
   const sessions = useMemo(
     () => activeTuition?.sessions_offered ?? ['Morning', 'Evening'],
@@ -187,13 +188,17 @@ export default function ParentDailyFeedPage() {
                   </p>
                 </div>
                 <Magnet>
-                  <Link
-                    href="/parent/fees"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm shrink-0"
-                  >
-                    <IndianRupee className="h-4 w-4" />
-                    {childPendingFeeAmount > 0 ? 'Pay / Report Fee' : 'View Receipts'}
-                  </Link>
+                    <Link
+                      href="/parent/fees"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm shrink-0"
+                    >
+                      <IndianRupee className="h-4 w-4" />
+                      {isTuitionPaused
+                        ? 'View Past Receipts'
+                        : childPendingFeeAmount > 0
+                          ? 'Pay / Report Fee'
+                          : 'View Receipts'}
+                    </Link>
                 </Magnet>
               </SpotlightCard>
             </div>
@@ -269,34 +274,53 @@ export default function ParentDailyFeedPage() {
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2 shrink-0">
-                            {!done ? (
-                              <button
-                                type="button"
-                                onClick={() => handleMarkHwDone(hw.id)}
-                                className="inline-flex items-center gap-1.5 rounded-xl bg-[#059669] hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white shadow cursor-pointer"
-                              >
-                                <CheckCircle2 className="h-4 w-4" />
-                                Mark Homework Done
-                              </button>
+                            {isTuitionPaused ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFFBEB] dark:bg-amber-950/50 border border-[#FDE68A] dark:border-amber-800 px-3 py-2 text-xs font-semibold text-[#B45309] dark:text-amber-300">
+                                Submissions Paused
+                              </span>
+                            ) : !done ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleMarkHwDone(hw.id)}
+                                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#059669] hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white shadow cursor-pointer"
+                                >
+                                  <CheckCircle2 className="h-4 w-4" />
+                                  Mark Homework Done
+                                </button>
+                                <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                                  <Upload className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                                  <span>
+                                    {uploadingHwId === hw.id ? 'Uploading...' : 'Upload Notebook Photo'}
+                                  </span>
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={(e) => handleNotebookUpload(hw.id, e)}
+                                    className="hidden"
+                                  />
+                                </label>
+                              </>
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-3 py-2 text-xs font-semibold text-[#059669] dark:text-emerald-300">
-                                <CheckCircle2 className="h-4 w-4" />
-                                {st?.status === 'checked' ? 'Checked' : 'Submitted'}
-                              </span>
+                              <>
+                                <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-3 py-2 text-xs font-semibold text-[#059669] dark:text-emerald-300">
+                                  <CheckCircle2 className="h-4 w-4" />
+                                  {st?.status === 'checked' ? 'Checked' : 'Submitted'}
+                                </span>
+                                <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                                  <Upload className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                                  <span>
+                                    {uploadingHwId === hw.id ? 'Uploading...' : 'Upload Notebook Photo'}
+                                  </span>
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={(e) => handleNotebookUpload(hw.id, e)}
+                                    className="hidden"
+                                  />
+                                </label>
+                              </>
                             )}
-
-                            <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800">
-                              <Upload className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                              <span>
-                                {uploadingHwId === hw.id ? 'Uploading...' : 'Upload Notebook Photo'}
-                              </span>
-                              <input
-                                type="file"
-                                accept="image/*"
-                                onChange={(e) => handleNotebookUpload(hw.id, e)}
-                                className="hidden"
-                              />
-                            </label>
                           </div>
                         </div>
                       </div>

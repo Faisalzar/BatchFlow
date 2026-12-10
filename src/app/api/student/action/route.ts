@@ -25,6 +25,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Supabase unavailable' }, { status: 500 });
     }
 
+    const { data: activeTuition } = await supabase
+      .from('public_tuitions')
+      .select('id')
+      .eq('id', session.tuitionId)
+      .maybeSingle();
+
+    if (!activeTuition) {
+      return NextResponse.json(
+        { error: 'Student portal is temporarily paused.' },
+        { status: 403 }
+      );
+    }
+
     if (body.action === 'submit_homework' && body.homeworkId) {
       const { data, error } = await supabase.rpc('submit_student_homework', {
         p_student_id: session.studentId,

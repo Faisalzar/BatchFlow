@@ -28,6 +28,7 @@ export async function POST(req: NextRequest) {
         stars_count: number;
         tuition_name: string;
         tuition_slug: string;
+        tuition_is_active?: boolean;
       } | null;
     };
 
@@ -115,6 +116,12 @@ export async function POST(req: NextRequest) {
     // 3. Local Preview Workspace candidate (only when Supabase is NOT configured)
     if (!isSupabaseConfigured() && body.localCandidate) {
       const cand = body.localCandidate;
+      if (cand.tuition_is_active === false) {
+        return NextResponse.json(
+          { error: 'Your coaching institute’s Student Portal is currently paused. Contact your tutor.' },
+          { status: 403 }
+        );
+      }
       if (
         cand.student_code.toUpperCase() === studentCode &&
         cand.student_portal_enabled &&

@@ -1,48 +1,413 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Building2, ExternalLink, Layers, Shield, Users } from 'lucide-react';
+import {
+  AlertTriangle,
+  BarChart3,
+  Building2,
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  Eye,
+  IndianRupee,
+  Lock,
+  Mail,
+  Phone,
+  Search,
+  Shield,
+  ShieldAlert,
+  SlidersHorizontal,
+  Trash2,
+  Users,
+} from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { Counter, SpotlightCard } from '@/components/reactbits';
+import { Modal } from '@/components/ui/Modal';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
-import { PlanTier } from '@/types/database';
+import { sanitizePhoneInput } from '@/lib/phone';
+import { formatINR, getTodayISO } from '@/lib/upi';
+import { PlanTier, Tuition } from '@/types/database';
+
+const PLAN_PRICES: Record<PlanTier, number> = {
+  free: 0,
+  pro: 399,
+  center: 999,
+};
+
+const SUSPEND_REASON_PRESETS = [
+  'Plan / Trial Renewal Overdue',
+  'Identity & Class Verification Pending',
+  'Policy / Spam Review',
+  'Requested Pause by Institute Owner',
+];
+
+function escapeCsvCell(val: string | number | boolean): string {
+  const s = String(val ?? '');
+  if (/[",\n\r]/.test(s)) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
+}
 
 export default function SuperAdminPage() {
   const { theme } = useTheme();
-  const { allTuitions, allStudentsCountByTuition, adminUpdateTuition } = useClassora();
+  const {
+    allTuitions,
+    allProfiles,
+    allStudentsCountByTuition,
+    allFeesSummaryByTuition,
+    allInquiriesCountByTuition,
+    adminUpdateTuition,
+    adminDeleteTuition,
+  } = useClassora();
 
-  const totalStudents = useMemo(
-    () => Object.values(allStudentsCountByTuition).reduce((s, c) => s + c, 0),
-    [allStudentsCountByTuition]
+  // Feature 1: Search, Filters & Sort
+  const [searchQuery, setSearchQuery] = useState('');
+  const [planFilter, setPlanFilter] = useState<'all' | PlanTier>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'suspended'>('all');
+  const [focusFilter, setFocusFilter] = useState<'all' | 'near_limit' | 'missing_upi'>('all');
+  const [sortBy, setSortBy] = useState<'newest' | 'most_students' | 'name'>('newest');
+
+  // Feature 4: Tenant Inspector & Custom Quota Drawer
+  const [inspectTuitionId, setInspectTuitionId] = useState<string | null>(null);
+  const [customLimitInput, setCustomLimitInput] = useState('20');
+  const [customTierInput, setCustomTierInput] = useState<PlanTier>('free');
+
+  // Suspend Workflow Modal
+  const [suspendTarget, setSuspendTarget] = useState<Tuition | null>(null);
+  const [suspendReason, setSuspendReason] = useState(SUSPEND_REASON_PRESETS[0]);
+  const [suspendStrict, setSuspendStrict] = useState(false);
+
+  // Feature 6: Safe Delete Test Class Confirmation Modal
+  const [deleteTarget, setDeleteTarget] = useState<Tuition | null>(null);
+  const [deleteSlugConfirm, setDeleteSlugConfirm] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  const ownerByTuition = useMemo(() => {
+    const map: Record<
+      string,
+      { full_name: string; email: string; phone: string }
+    > = {};
+    for (const p of allProfiles) {
+      if (p.role === 'tutor' && p.tuition_id && !map[p.tuition_id]) {
+        map[p.tuition_id] = {
+          full_name: p.full_name,
+          email: p.email,
+          phone: p.phone,
+        };
+      }
+    }
+    return map;
+  }, [allProfiles]);
+
+  const metrics = useMemo(() => {
+    let activeCount = 0;
+    let suspendedCount = 0;
+    let totalStudents = 0;
+    let estimatedMrr = 0;
+    let upiConfiguredCount = 0;
+    let nearLimitCount = 0;
+    let totalPlatformFeeVolume = 0;
+
+    const categoryMap: Record<string, number> = {};
+    const planMap: Record<PlanTier, number> = { free: 0, pro: 0, center: 0 };
+
+    for (const t of allTuitions) {
+      if (t.is_active) {
+        activeCount += 1;
+        estimatedMrr += PLAN_PRICES[t.plan_tier] ?? 0;
+      } else {
+        suspendedCount += 1;
+      }
+
+      const stuCount = allStudentsCountByTuition[t.id] ?? 0;
+      totalStudents += stuCount;
+      if (t.max_students > 0 && stuCount / t.max_students >= 0.8) {
+        nearLimitCount += 1;
+      }
+      if (t.upi_id?.trim()) {
+        upiConfiguredCount += 1;
+      }
+      const feeSummary = allFeesSummaryByTuition[t.id];
+      if (feeSummary) {
+        totalPlatformFeeVolume += feeSummary.collectedUpi + feeSummary.collectedCash;
+      }
+
+      planMap[t.plan_tier] = (planMap[t.plan_tier] ?? 0) + 1;
+      const catLabel = t.category.replace(/_/g, ' ');
+      categoryMap[catLabel] = (categoryMap[catLabel] ?? 0) + 1;
+    }
+
+    const planChartData = [
+      { name: 'Free (₹0)', count: planMap.free },
+      { name: 'Pro (₹399)', count: planMap.pro },
+      { name: 'Center (₹999)', count: planMap.center },
+    ];
+
+    const categoryChartData = Object.entries(categoryMap).map(([name, count]) => ({
+      name: name.replace(/\b\w/g, (c) => c.toUpperCase()),
+      count,
+    }));
+
+    return {
+      activeCount,
+      suspendedCount,
+      totalStudents,
+      estimatedMrr,
+      upiConfiguredCount,
+      nearLimitCount,
+      totalPlatformFeeVolume,
+      planChartData,
+      categoryChartData,
+    };
+  }, [allTuitions, allStudentsCountByTuition, allFeesSummaryByTuition]);
+
+  const filteredTuitions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allTuitions
+      .filter((t) => {
+        if (planFilter !== 'all' && t.plan_tier !== planFilter) return false;
+        if (statusFilter === 'active' && !t.is_active) return false;
+        if (statusFilter === 'suspended' && t.is_active) return false;
+
+        const stuCount = allStudentsCountByTuition[t.id] ?? 0;
+        if (focusFilter === 'near_limit' && !(t.max_students > 0 && stuCount / t.max_students >= 0.8)) {
+          return false;
+        }
+        if (focusFilter === 'missing_upi' && Boolean(t.upi_id?.trim())) {
+          return false;
+        }
+
+        if (!q) return true;
+        const owner = ownerByTuition[t.id];
+        return (
+          t.name.toLowerCase().includes(q) ||
+          t.slug.toLowerCase().includes(q) ||
+          t.invite_code.toLowerCase().includes(q) ||
+          t.phone.toLowerCase().includes(q) ||
+          Boolean(owner?.full_name.toLowerCase().includes(q)) ||
+          Boolean(owner?.email.toLowerCase().includes(q)) ||
+          Boolean(owner?.phone.toLowerCase().includes(q))
+        );
+      })
+      .sort((a, b) => {
+        if (sortBy === 'most_students') {
+          return (allStudentsCountByTuition[b.id] ?? 0) - (allStudentsCountByTuition[a.id] ?? 0);
+        }
+        if (sortBy === 'name') {
+          return a.name.localeCompare(b.name);
+        }
+        return (b.created_at || '').localeCompare(a.created_at || '');
+      });
+  }, [
+    allTuitions,
+    searchQuery,
+    planFilter,
+    statusFilter,
+    focusFilter,
+    sortBy,
+    allStudentsCountByTuition,
+    ownerByTuition,
+  ]);
+
+  const inspectTuition = useMemo(
+    () => allTuitions.find((t) => t.id === inspectTuitionId) ?? null,
+    [allTuitions, inspectTuitionId]
   );
 
-  const categoryBreakdown = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const t of allTuitions) {
-      map[t.category] = (map[t.category] ?? 0) + 1;
+  const openInspector = (t: Tuition) => {
+    setInspectTuitionId(t.id);
+    setCustomTierInput(t.plan_tier);
+    setCustomLimitInput(String(t.max_students));
+  };
+
+  const openSuspendModal = (t: Tuition) => {
+    setSuspendTarget(t);
+    setSuspendReason(t.suspension_reason?.trim() || SUSPEND_REASON_PRESETS[0]);
+    setSuspendStrict(Boolean(t.suspended_strict));
+  };
+
+  const handleConfirmSuspend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!suspendTarget) return;
+    await adminUpdateTuition(suspendTarget.id, {
+      is_active: false,
+      suspension_reason: suspendReason.trim() || 'Paused by BatchFlow Admin',
+      suspended_strict: suspendStrict,
+    });
+    toast.success(
+      `${suspendTarget.name} suspended (${
+        suspendStrict ? 'Strict Lock' : 'Standard Pause — Parent Receipts Safe'
+      }).`
+    );
+    setSuspendTarget(null);
+  };
+
+  const handleReactivate = async (t: Tuition) => {
+    await adminUpdateTuition(t.id, {
+      is_active: true,
+      suspension_reason: '',
+      suspended_strict: false,
+    });
+    toast.success(`${t.name} reactivated cleanly!`);
+  };
+
+  const handleSaveCustomQuota = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inspectTuition) return;
+    const parsedMax = Math.max(1, Number(customLimitInput) || 20);
+    await adminUpdateTuition(inspectTuition.id, {
+      plan_tier: customTierInput,
+      max_students: parsedMax,
+    });
+    toast.success(
+      `Updated ${inspectTuition.name} to ${customTierInput.toUpperCase()} (${parsedMax} max students)`
+    );
+  };
+
+  const handleConfirmDelete = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteTarget) return;
+    if (deleteSlugConfirm.trim() !== deleteTarget.slug) {
+      toast.error(`Type "${deleteTarget.slug}" to confirm permanent deletion.`);
+      return;
     }
-    return Object.entries(map);
-  }, [allTuitions]);
+    setDeleting(true);
+    const res = await adminDeleteTuition(deleteTarget.id);
+    setDeleting(false);
+    if (!res.ok) {
+      toast.error(res.error || 'Could not delete class.');
+      return;
+    }
+    toast.success(`Deleted "${deleteTarget.name}" workspace.`);
+    if (inspectTuitionId === deleteTarget.id) setInspectTuitionId(null);
+    setDeleteTarget(null);
+    setDeleteSlugConfirm('');
+  };
+
+  // Feature 5: 1-Click Tenants CSV Export
+  const handleExportCsv = () => {
+    const headers = [
+      'Class Name',
+      'Slug',
+      'Owner Name',
+      'Owner Email',
+      'Owner Phone',
+      'Category',
+      'Plan Tier',
+      'Active Students',
+      'Max Students',
+      'Status',
+      'Suspension Policy',
+      'UPI Configured',
+      'Invite Code',
+      'Created Date',
+    ];
+    const rows = filteredTuitions.map((t) => {
+      const owner = ownerByTuition[t.id];
+      const stuCount = allStudentsCountByTuition[t.id] ?? 0;
+      const suspensionPolicy = t.is_active
+        ? 'Active'
+        : t.suspended_strict
+          ? 'Suspended (Strict)'
+          : 'Suspended (Receipt-Safe)';
+      return [
+        t.name,
+        t.slug,
+        owner?.full_name ?? '',
+        owner?.email ?? '',
+        owner?.phone || t.phone || '',
+        t.category,
+        t.plan_tier,
+        stuCount,
+        t.max_students,
+        t.is_active ? 'Active' : 'Suspended',
+        suspensionPolicy,
+        t.upi_id?.trim() ? 'Yes' : 'No',
+        t.invite_code,
+        t.created_at?.slice(0, 10) ?? '',
+      ]
+        .map(escapeCsvCell)
+        .join(',');
+    });
+
+    const csv = [headers.map(escapeCsvCell).join(','), ...rows].join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `batchflow-tenants-${getTodayISO()}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${filteredTuitions.length} classes to CSV.`);
+  };
+
+  const buildTutorOutreachUrl = (t: Tuition) => {
+    const owner = ownerByTuition[t.id];
+    const phoneDigits = sanitizePhoneInput(owner?.phone || t.phone || '');
+    if (phoneDigits.length !== 10) return null;
+
+    const stuCount = allStudentsCountByTuition[t.id] ?? 0;
+    const ownerFirst = owner?.full_name?.split(' ')[0] || 'Sir/Ma’am';
+    let text = `Hi ${ownerFirst}, this is BatchFlow Support checking in on *${t.name}*! Let us know if you need help adding students or sharing your Parent Invite Code (${t.invite_code}).`;
+
+    if (!t.is_active) {
+      text = `Hi ${ownerFirst}, your BatchFlow workspace *${t.name}* is currently paused (${
+        t.suspension_reason || 'Admin review'
+      }). Reply here anytime so we can reactivate your classes cleanly.`;
+    } else if (t.max_students > 0 && stuCount / t.max_students >= 0.8) {
+      text = `Hi ${ownerFirst}, great progress — *${t.name}* has reached ${stuCount}/${t.max_students} students on BatchFlow! Reply if you want us to unlock Pro/Center capacity for your upcoming batches.`;
+    } else if (!t.upi_id?.trim()) {
+      text = `Hi ${ownerFirst}, quick tip for *${t.name}* on BatchFlow: add your UPI ID in Settings to auto-generate ₹0-fee dynamic QR codes for parents!`;
+    }
+
+    return `https://wa.me/91${phoneDigits}?text=${encodeURIComponent(text)}`;
+  };
 
   return (
     <DashboardShell role="admin">
       <div className="space-y-6">
-        <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300">
-            <Shield className="h-3.5 w-3.5" /> BatchFlow Founder Console
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#09090B] dark:text-white mt-2">
-            Multi-Tenant Platform Overview
-          </h1>
-          <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
-            Monitor active tuition classes, category distribution, plan tiers, and workspace access.
-          </p>
+        {/* Header + Export CTA */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300">
+              <Shield className="h-3.5 w-3.5" /> BatchFlow Founder Console
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#09090B] dark:text-white mt-2">
+              Multi-Tenant Platform Overview
+            </h1>
+            <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
+              Monitor registered classes, SaaS MRR, seat quotas, UPI readiness, and enforce suspension policies safely.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#09090B] dark:text-white hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800 shadow-xs cursor-pointer shrink-0"
+          >
+            <Download className="h-4 w-4 text-[#1D4ED8]" />
+            Export Tenants CSV
+          </button>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        {/* 4 Founder KPI Cards */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <SpotlightCard
             theme={theme === 'dark' ? 'dark' : 'light'}
             proximity={80}
@@ -57,6 +422,10 @@ export default function SuperAdminPage() {
             <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white">
               <Counter value={allTuitions.length} locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
             </div>
+            <p className="mt-1 text-[11px] text-[#52525B] dark:text-zinc-400">
+              <span className="text-[#059669] font-semibold">{metrics.activeCount} Active</span> ·{' '}
+              <span className="text-[#BE123C] font-semibold">{metrics.suspendedCount} Suspended</span>
+            </p>
           </SpotlightCard>
 
           <SpotlightCard
@@ -67,12 +436,15 @@ export default function SuperAdminPage() {
             className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
           >
             <div className="flex items-center justify-between text-xs font-medium text-[#52525B] dark:text-zinc-400">
-              <span>Total Students on Platform</span>
+              <span>Total Platform Students</span>
               <Users className="h-4 w-4 text-[#059669]" />
             </div>
             <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white">
-              <Counter value={totalStudents} locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
+              <Counter value={metrics.totalStudents} locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
             </div>
+            <p className="mt-1 text-[11px] text-[#52525B] dark:text-zinc-400">
+              <span className="font-semibold text-[#B45309]">{metrics.nearLimitCount}</span> classes ≥80% full
+            </p>
           </SpotlightCard>
 
           <SpotlightCard
@@ -83,62 +455,248 @@ export default function SuperAdminPage() {
             className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
           >
             <div className="flex items-center justify-between text-xs font-medium text-[#52525B] dark:text-zinc-400">
-              <span>Categories Active</span>
-              <Layers className="h-4 w-4 text-[#09090B] dark:text-white" />
+              <span>Estimated Monthly MRR</span>
+              <IndianRupee className="h-4 w-4 text-[#1D4ED8]" />
             </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {categoryBreakdown.map(([cat, count]) => (
-                <span
-                  key={cat}
-                  className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-1 text-[11px] font-semibold capitalize"
-                >
-                  {cat.replace('_', ' ')}: <span className="font-mono-num">{count}</span>
-                </span>
-              ))}
+            <div className="mt-2 font-mono-num text-2xl sm:text-3xl font-bold text-[#09090B] dark:text-white">
+              {formatINR(metrics.estimatedMrr)}
             </div>
+            <p className="mt-1 text-[11px] text-[#52525B] dark:text-zinc-400">
+              Pro ₹399/mo · Center ₹999/mo
+            </p>
+          </SpotlightCard>
+
+          <SpotlightCard
+            theme={theme === 'dark' ? 'dark' : 'light'}
+            proximity={80}
+            ambient={true}
+            spotlightColor="rgba(5, 150, 105, 0.1)"
+            className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
+          >
+            <div className="flex items-center justify-between text-xs font-medium text-[#52525B] dark:text-zinc-400">
+              <span>UPI Ready &amp; Fee Tracked</span>
+              <BarChart3 className="h-4 w-4 text-[#0369A1]" />
+            </div>
+            <div className="mt-2 font-mono-num text-2xl sm:text-3xl font-bold text-[#09090B] dark:text-white">
+              {metrics.upiConfiguredCount}/{allTuitions.length}
+            </div>
+            <p className="mt-1 text-[11px] text-[#52525B] dark:text-zinc-400 font-mono-num">
+              Fees tracked: {formatINR(metrics.totalPlatformFeeVolume)}
+            </p>
           </SpotlightCard>
         </div>
 
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-4">
-          <h2 className="text-lg font-semibold">All Registered Tenants</h2>
+        {/* Feature 2: Analytics Charts */}
+        {allTuitions.length > 0 && (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial">
+              <h2 className="text-sm font-semibold text-[#09090B] dark:text-white mb-3">
+                Tenants by Plan Tier
+              </h2>
+              <div className="h-44 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={metrics.planChartData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#27272a' : '#e4e4e7'} />
+                    <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                    <Tooltip />
+                    <Bar dataKey="count" name="Classes" fill="#1D4ED8" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
 
-          {allTuitions.length === 0 ? (
-            <p className="text-sm text-[#52525B]">No tuition workspaces registered yet.</p>
+            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial">
+              <h2 className="text-sm font-semibold text-[#09090B] dark:text-white mb-3">
+                Active Institute Categories
+              </h2>
+              <div className="h-44 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={metrics.categoryChartData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#27272a' : '#e4e4e7'} />
+                    <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                    <Tooltip />
+                    <Bar dataKey="count" name="Classes" fill="#059669" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Feature 1: Search, Filters & Tenant Directory */}
+        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold text-[#09090B] dark:text-white">
+              All Registered Tenants ({filteredTuitions.length})
+            </h2>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 w-full sm:w-64">
+                <Search className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search class, owner, email, phone..."
+                  className="w-full bg-transparent text-xs outline-none"
+                />
+              </div>
+
+              <select
+                value={planFilter}
+                onChange={(e) => setPlanFilter(e.target.value as 'all' | PlanTier)}
+                aria-label="Filter by plan tier"
+                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none"
+              >
+                <option value="all">All Plans</option>
+                <option value="free">Free</option>
+                <option value="pro">Pro</option>
+                <option value="center">Center</option>
+              </select>
+
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'suspended')}
+                aria-label="Filter by status"
+                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none"
+              >
+                <option value="all">All Status</option>
+                <option value="active">Active Only</option>
+                <option value="suspended">Suspended Only</option>
+              </select>
+
+              <select
+                value={focusFilter}
+                onChange={(e) => setFocusFilter(e.target.value as 'all' | 'near_limit' | 'missing_upi')}
+                aria-label="Filter by onboarding or capacity"
+                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none"
+              >
+                <option value="all">All Alerts</option>
+                <option value="near_limit">≥80% Student Cap</option>
+                <option value="missing_upi">Missing UPI ID</option>
+              </select>
+
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as 'newest' | 'most_students' | 'name')}
+                aria-label="Sort classes"
+                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none"
+              >
+                <option value="newest">Newest First</option>
+                <option value="most_students">Most Students</option>
+                <option value="name">Name (A–Z)</option>
+              </select>
+            </div>
+          </div>
+
+          {filteredTuitions.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 p-8 text-center text-sm text-[#52525B]">
+              No tuition workspaces matched the active filters.
+            </div>
           ) : (
             <div className="space-y-3">
-              {allTuitions.map((t) => {
+              {filteredTuitions.map((t) => {
                 const stuCount = allStudentsCountByTuition[t.id] ?? 0;
+                const capPct = t.max_students > 0 ? Math.min(100, Math.round((stuCount / t.max_students) * 100)) : 0;
+                const owner = ownerByTuition[t.id];
+                const outreachUrl = buildTutorOutreachUrl(t);
+                const feeSummary = allFeesSummaryByTuition[t.id];
+                const inqSummary = allInquiriesCountByTuition[t.id];
+
                 return (
                   <div
                     key={t.id}
-                    className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                    className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-[#F9F9FB]/50 dark:bg-zinc-900/40"
                   >
-                    <div className="space-y-1">
+                    <div className="space-y-2 flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-base font-semibold">{t.name}</h3>
+                        <h3 className="text-base font-semibold text-[#09090B] dark:text-white">
+                          {t.name}
+                        </h3>
                         <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-medium capitalize">
-                          {t.category.replace('_', ' ')}
+                          {t.category.replace(/_/g, ' ')}
                         </span>
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                             t.is_active
                               ? 'bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669]'
                               : 'bg-[#FFF1F2] border border-[#FECDD3] text-[#BE123C]'
                           }`}
                         >
-                          {t.is_active ? 'Active' : 'Suspended'}
+                          {t.is_active
+                            ? 'Active'
+                            : t.suspended_strict
+                              ? 'Suspended (Strict)'
+                              : 'Suspended (Receipt-Safe)'}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            t.upi_id?.trim()
+                              ? 'bg-[#F0F9FF] border border-[#BAE6FD] text-[#0369A1]'
+                              : 'bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309]'
+                          }`}
+                        >
+                          {t.upi_id?.trim() ? 'UPI Ready' : 'No UPI Yet'}
                         </span>
                       </div>
-                      <p className="text-xs text-[#52525B] dark:text-zinc-400 font-mono-num">
-                        /t/{t.slug} · Invite: {t.invite_code} · Students: {stuCount}/{t.max_students}
-                      </p>
-                      <p className="text-xs text-[#52525B] dark:text-zinc-400">
-                        Levels: {t.levels_offered.slice(0, 5).join(', ')}
-                        {t.levels_offered.length > 5 ? ` +${t.levels_offered.length - 5} more` : ''}
-                      </p>
+
+                      {/* Owner Contact Strip (Feature 3) */}
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#52525B] dark:text-zinc-400">
+                        <span className="font-medium text-[#09090B] dark:text-zinc-200">
+                          Owner: {owner?.full_name || 'Registered Tutor'}
+                        </span>
+                        {owner?.email && (
+                          <span className="inline-flex items-center gap-1">
+                            <Mail className="h-3 w-3" /> {owner.email}
+                          </span>
+                        )}
+                        {(owner?.phone || t.phone) && (
+                          <span className="inline-flex items-center gap-1 font-mono-num">
+                            <Phone className="h-3 w-3" /> {owner?.phone || t.phone}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#52525B] dark:text-zinc-400 font-mono-num">
+                        <span>/t/{t.slug}</span>
+                        <span>Invite: {t.invite_code}</span>
+                        <span>
+                          Students: <strong>{stuCount}/{t.max_students}</strong> ({capPct}%)
+                        </span>
+                        {feeSummary && (
+                          <span>
+                            Fees: {formatINR(feeSummary.collectedUpi + feeSummary.collectedCash)}
+                          </span>
+                        )}
+                        {inqSummary && <span>Leads: {inqSummary.total}</span>}
+                      </div>
+
+                      {/* Capacity Progress Bar */}
+                      <div className="max-w-xs h-1.5 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                        <div
+                          className={`h-full transition-all ${
+                            capPct >= 95
+                              ? 'bg-[#BE123C]'
+                              : capPct >= 80
+                                ? 'bg-[#B45309]'
+                                : 'bg-[#1D4ED8]'
+                          }`}
+                          style={{ width: `${capPct}%` }}
+                        />
+                      </div>
+
+                      {!t.is_active && t.suspension_reason && (
+                        <p className="text-[11px] font-medium text-[#BE123C] dark:text-rose-300 flex items-center gap-1">
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                          Reason: {t.suspension_reason}
+                        </p>
+                      )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5">
+                    {/* Action Controls */}
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <select
                         value={t.plan_tier}
                         onChange={async (e) => {
@@ -148,9 +706,9 @@ export default function SuperAdminPage() {
                             plan_tier: tier,
                             max_students: maxStudents,
                           });
-                          toast.success(`${t.name} updated to ${tier.toUpperCase()} tier`);
+                          toast.success(`${t.name} updated to ${tier.toUpperCase()} tier (${maxStudents} seats)`);
                         }}
-                        className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold uppercase outline-none"
+                        className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold uppercase outline-none"
                       >
                         <option value="free">Free (20)</option>
                         <option value="pro">Pro (150)</option>
@@ -159,26 +717,64 @@ export default function SuperAdminPage() {
 
                       <button
                         type="button"
-                        onClick={async () => {
-                          await adminUpdateTuition(t.id, { is_active: !t.is_active });
-                          toast.success(`${t.name} is now ${!t.is_active ? 'Active' : 'Suspended'}`);
-                        }}
-                        className={`rounded-xl px-3 py-1.5 text-xs font-semibold border cursor-pointer ${
-                          t.is_active
-                            ? 'border-[#FECDD3] text-[#BE123C] hover:bg-[#FFF1F2]'
-                            : 'border-[#A7F3D0] text-[#059669] hover:bg-[#ECFDF5]'
-                        }`}
+                        onClick={() => openInspector(t)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold hover:bg-[#F0F9FF] dark:hover:bg-zinc-800 cursor-pointer"
                       >
-                        {t.is_active ? 'Suspend' : 'Activate'}
+                        <Eye className="h-3.5 w-3.5 text-[#1D4ED8]" /> Inspect
                       </button>
 
-                      <Link
-                        href={`/t/${t.slug}`}
-                        target="_blank"
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                      {outreachUrl && (
+                        <a
+                          href={outreachUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#16A34A] px-3 py-1.5 text-xs font-semibold text-white shadow-xs"
+                        >
+                          <WhatsAppIcon className="h-3.5 w-3.5" />
+                          WhatsApp
+                        </a>
+                      )}
+
+                      {t.is_active ? (
+                        <button
+                          type="button"
+                          onClick={() => openSuspendModal(t)}
+                          className="inline-flex items-center gap-1 rounded-xl border border-[#FECDD3] bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-[#BE123C] hover:bg-[#FFF1F2] cursor-pointer"
+                        >
+                          <Lock className="h-3.5 w-3.5" /> Suspend
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleReactivate(t)}
+                          className="inline-flex items-center gap-1 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1.5 text-xs font-semibold text-[#059669] hover:bg-emerald-100 cursor-pointer"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Activate
+                        </button>
+                      )}
+
+                      {t.is_active && (
+                        <Link
+                          href={`/t/${t.slug}`}
+                          target="_blank"
+                          className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" /> Mini-Site
+                        </Link>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeleteTarget(t);
+                          setDeleteSlugConfirm('');
+                        }}
+                        title="Delete test workspace"
+                        aria-label={`Delete ${t.name}`}
+                        className="inline-flex items-center justify-center rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 p-1.5 text-zinc-500 hover:border-[#FECDD3] hover:text-[#BE123C] hover:bg-[#FFF1F2] cursor-pointer"
                       >
-                        <ExternalLink className="h-3.5 w-3.5" /> Mini-Site
-                      </Link>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
                 );
@@ -187,6 +783,269 @@ export default function SuperAdminPage() {
           )}
         </div>
       </div>
+
+      {/* Feature 4: Tenant Inspector & Custom Quota Drawer */}
+      <Modal
+        open={Boolean(inspectTuition)}
+        onClose={() => setInspectTuitionId(null)}
+        drawer
+        title={inspectTuition ? inspectTuition.name : 'Tenant Inspector'}
+        subtitle={inspectTuition ? `/t/${inspectTuition.slug} · Invite: ${inspectTuition.invite_code}` : undefined}
+      >
+        {inspectTuition && (
+          <div className="space-y-5">
+            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/70 p-4 space-y-2 text-xs">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#52525B]">
+                Owner &amp; Contact
+              </p>
+              <p className="text-sm font-semibold text-[#09090B] dark:text-white">
+                {ownerByTuition[inspectTuition.id]?.full_name || 'Registered Tutor'}
+              </p>
+              <p className="text-[#52525B] dark:text-zinc-400">
+                Email: {ownerByTuition[inspectTuition.id]?.email || '—'}
+              </p>
+              <p className="text-[#52525B] dark:text-zinc-400 font-mono-num">
+                Phone: {ownerByTuition[inspectTuition.id]?.phone || inspectTuition.phone || '—'}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3">
+                <p className="text-[#52525B]">Students Enrolled</p>
+                <p className="font-mono-num text-lg font-bold mt-0.5">
+                  {allStudentsCountByTuition[inspectTuition.id] ?? 0} / {inspectTuition.max_students}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3">
+                <p className="text-[#52525B]">Admission Leads</p>
+                <p className="font-mono-num text-lg font-bold mt-0.5">
+                  {allInquiriesCountByTuition[inspectTuition.id]?.total ?? 0}{' '}
+                  <span className="text-xs font-normal text-[#059669]">
+                    ({allInquiriesCountByTuition[inspectTuition.id]?.enrolledCount ?? 0} enrolled)
+                  </span>
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3">
+                <p className="text-[#52525B]">UPI Collected</p>
+                <p className="font-mono-num text-base font-bold text-[#0369A1] mt-0.5">
+                  {formatINR(allFeesSummaryByTuition[inspectTuition.id]?.collectedUpi ?? 0)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3">
+                <p className="text-[#52525B]">Cash Collected</p>
+                <p className="font-mono-num text-base font-bold text-[#B45309] mt-0.5">
+                  {formatINR(allFeesSummaryByTuition[inspectTuition.id]?.collectedCash ?? 0)}
+                </p>
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleSaveCustomQuota}
+              className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 p-4 space-y-3"
+            >
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#52525B] flex items-center gap-1.5">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[#1D4ED8]" /> Plan &amp; Custom Seat Quota
+              </h3>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold mb-1">Plan Tier</label>
+                  <select
+                    value={customTierInput}
+                    onChange={(e) => setCustomTierInput(e.target.value as PlanTier)}
+                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold uppercase outline-none"
+                  >
+                    <option value="free">Free</option>
+                    <option value="pro">Pro</option>
+                    <option value="center">Center</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold mb-1">Max Students Override</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={10000}
+                    value={customLimitInput}
+                    onChange={(e) => setCustomLimitInput(e.target.value)}
+                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-mono-num font-bold outline-none"
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                className="w-full rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-2.5 text-xs font-semibold text-white cursor-pointer"
+              >
+                Save Plan &amp; Custom Seat Limit
+              </button>
+            </form>
+
+            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 p-4 space-y-2 text-xs">
+              <p className="font-semibold">Levels Offered ({inspectTuition.levels_offered.length})</p>
+              <div className="flex flex-wrap gap-1.5">
+                {inspectTuition.levels_offered.map((lvl) => (
+                  <span
+                    key={lvl}
+                    className="rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-2.5 py-0.5 text-[11px] font-medium text-[#0369A1] dark:text-sky-300"
+                  >
+                    {lvl}
+                  </span>
+                ))}
+              </div>
+              <p className="pt-2 text-[#52525B] font-mono-num">
+                UPI ID: {inspectTuition.upi_id?.trim() || 'Not configured'}
+              </p>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Gold-Standard Suspend Policy Modal */}
+      <Modal
+        open={Boolean(suspendTarget)}
+        onClose={() => setSuspendTarget(null)}
+        title={`Suspend ${suspendTarget?.name ?? 'Workspace'}`}
+        subtitle="Non-destructive pause — 1-click reactivation restores all data instantly."
+      >
+        {suspendTarget && (
+          <form onSubmit={handleConfirmSuspend} className="space-y-4">
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold">Suspension Reason</label>
+              <div className="flex flex-wrap gap-1.5">
+                {SUSPEND_REASON_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setSuspendReason(preset)}
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium cursor-pointer ${
+                      suspendReason === preset
+                        ? 'border-[#1D4ED8] bg-[#F0F9FF] text-[#1D4ED8]'
+                        : 'border-[#E4E4E7] dark:border-white/10 text-[#52525B]'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                required
+                value={suspendReason}
+                onChange={(e) => setSuspendReason(e.target.value)}
+                placeholder="Reason shown on the Tutor’s lock screen"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-xs outline-none"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold">Access Policy While Suspended</label>
+              <label
+                className={`flex items-start gap-2.5 rounded-xl border p-3 text-xs cursor-pointer ${
+                  !suspendStrict
+                    ? 'border-[#1D4ED8] bg-[#F0F9FF] dark:bg-sky-950/40'
+                    : 'border-[#E4E4E7] dark:border-white/10'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="suspendMode"
+                  checked={!suspendStrict}
+                  onChange={() => setSuspendStrict(false)}
+                  className="mt-0.5"
+                />
+                <div>
+                  <p className="font-semibold text-[#09090B] dark:text-white">
+                    Standard Pause — Parent Receipt-Safe (Recommended)
+                  </p>
+                  <p className="text-[#52525B] dark:text-zinc-400 mt-0.5">
+                    Locks Tutor dashboard, pauses Mini-Site, blocks new `/join` signups, locks Student Portal, and freezes Parent UPI/homework — while allowing existing Parents to download historical PDF Fee Receipts.
+                  </p>
+                </div>
+              </label>
+
+              <label
+                className={`flex items-start gap-2.5 rounded-xl border p-3 text-xs cursor-pointer ${
+                  suspendStrict
+                    ? 'border-[#BE123C] bg-[#FFF1F2] dark:bg-rose-950/40'
+                    : 'border-[#E4E4E7] dark:border-white/10'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="suspendMode"
+                  checked={suspendStrict}
+                  onChange={() => setSuspendStrict(true)}
+                  className="mt-0.5"
+                />
+                <div>
+                  <p className="font-semibold text-[#BE123C] dark:text-rose-300">
+                    Strict Lock (Fraud / Spam / Policy Takedown)
+                  </p>
+                  <p className="text-[#52525B] dark:text-zinc-400 mt-0.5">
+                    Locks Tutor, Parents, Students, and Public Mini-Site completely with zero dashboard access.
+                  </p>
+                </div>
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setSuspendTarget(null)}
+                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-rose-800 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+              >
+                <ShieldAlert className="h-3.5 w-3.5" /> Confirm Suspension
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Feature 6: Safe Delete Test Class Modal */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title={`Delete "${deleteTarget?.name ?? ''}"?`}
+        subtitle="Permanently deletes this workspace and its students, attendance, homework & fee records."
+      >
+        {deleteTarget && (
+          <form onSubmit={handleConfirmDelete} className="space-y-4">
+            <div className="rounded-xl border border-[#FECDD3] bg-[#FFF1F2] dark:bg-rose-950/40 p-3 text-xs text-[#BE123C] dark:text-rose-200">
+              Type <strong className="font-mono-num">{deleteTarget.slug}</strong> below to confirm permanent removal. Use <strong>Suspend</strong> instead if you only want to pause access temporarily.
+            </div>
+            <input
+              type="text"
+              required
+              value={deleteSlugConfirm}
+              onChange={(e) => setDeleteSlugConfirm(e.target.value)}
+              placeholder={deleteTarget.slug}
+              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-mono-num outline-none"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={deleting || deleteSlugConfirm.trim() !== deleteTarget.slug}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-rose-800 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {deleting ? 'Deleting...' : 'Permanently Delete'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </DashboardShell>
   );
 }

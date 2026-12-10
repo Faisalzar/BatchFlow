@@ -19,6 +19,7 @@ import { DashboardShell } from '@/components/layout/DashboardShell';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
+import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 import { buildUpiPayLink } from '@/lib/upi';
 import { Inquiry, InquiryStatus } from '@/types/database';
 
@@ -77,6 +78,14 @@ export default function TutorSettingsPage() {
 
   const handleSaveAll = async (e: React.FormEvent) => {
     e.preventDefault();
+    const phoneErr = getMobilePhoneError(phone, {
+      required: true,
+      label: 'Contact phone',
+    });
+    if (phoneErr) {
+      toast.error(phoneErr);
+      return;
+    }
     if (!levelsOffered.length || !sessionsOffered.length) {
       toast.error('Keep at least one Level/Course and one Session.');
       return;
@@ -215,11 +224,15 @@ export default function TutorSettingsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Contact Phone</label>
+                  <label className="block text-xs font-semibold mb-1">Contact Phone (10 digits) *</label>
                   <input
                     type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    required
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
+                    placeholder="10-digit WhatsApp / mobile"
                     className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
                   />
                 </div>

@@ -11,6 +11,7 @@ import { ThemeToggle } from '@/components/providers/ThemeProvider';
 import { ClickSpark, DotGrid, Magnet } from '@/components/reactbits';
 import { useClassora } from '@/lib/data-provider';
 import { getFirstPasswordError } from '@/lib/password';
+import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 import { Tuition } from '@/types/database';
 
 export function JoinInviteClient({ inviteCode: initialInviteCode = '' }: { inviteCode?: string }) {
@@ -66,6 +67,14 @@ export function JoinInviteClient({ inviteCode: initialInviteCode = '' }: { invit
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const phoneErr = getMobilePhoneError(phone, {
+      required: true,
+      label: 'Registered parent mobile number',
+    });
+    if (phoneErr) {
+      toast.error(phoneErr);
+      return;
+    }
     const pwdErr = getFirstPasswordError(password);
     if (pwdErr) {
       toast.error(pwdErr);
@@ -234,16 +243,27 @@ export function JoinInviteClient({ inviteCode: initialInviteCode = '' }: { invit
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold mb-1">
-                      Registered Phone Number * (Auto-links your kids)
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs font-semibold">
+                        Registered Phone Number * (Auto-links kids)
+                      </label>
+                      <span
+                        className={`text-[10px] font-mono-num font-semibold ${
+                          phone.length === 10 ? 'text-[#059669]' : 'text-[#52525B]'
+                        }`}
+                      >
+                        {phone.length}/10
+                      </span>
+                    </div>
                     <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2.5">
                       <Phone className="h-4 w-4 text-zinc-400" />
                       <input
                         type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
                         required
                         value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
+                        onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
                         placeholder="10-digit mobile e.g. 9876543210"
                         className="w-full bg-transparent text-sm font-mono-num outline-none"
                       />

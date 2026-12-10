@@ -13,6 +13,7 @@ import {
   ExternalLink,
   IndianRupee,
   LayoutDashboard,
+  Lock,
   LogOut,
   RotateCcw,
   Search,
@@ -25,6 +26,7 @@ import {
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { Dock, type DockItemData } from '@/components/reactbits';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { getDashboardPathForRole } from '@/lib/auth-routes';
 import { useClassora } from '@/lib/data-provider';
 import { detectActiveSession } from '@/lib/upi';
@@ -195,8 +197,73 @@ export function DashboardShell({
     );
   }
 
+  const isSuspendedLockout =
+    Boolean(activeTuition && !activeTuition.is_active) &&
+    role !== 'admin' &&
+    (role === 'tutor' || Boolean(activeTuition?.suspended_strict));
+
+  const isParentSafePause =
+    role === 'parent' && Boolean(activeTuition && !activeTuition.is_active && !activeTuition.suspended_strict);
+
+  if (isSuspendedLockout && activeTuition) {
+    const supportMsg = encodeURIComponent(
+      `Hello BatchFlow Admin, my workspace "${activeTuition.name}" (${activeTuition.slug}) is currently paused/suspended. Please help reactivate it.`
+    );
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F9F9FB] dark:bg-[#09090B] p-6 text-center space-y-5">
+        <ClassoraLogo size="lg" />
+        <div className="max-w-md w-full rounded-2xl border border-[#FECDD3] dark:border-rose-800/70 bg-white dark:bg-[#121215] p-7 shadow-editorial space-y-4">
+          <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF1F2] dark:bg-rose-950/60 border border-[#FECDD3] dark:border-rose-800 text-[#BE123C] dark:text-rose-300">
+            <Lock className="h-6 w-6" />
+          </div>
+          <span className="inline-flex rounded-full bg-[#FFF1F2] dark:bg-rose-950/50 border border-[#FECDD3] dark:border-rose-800 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#BE123C] dark:text-rose-300">
+            Workspace Suspended
+          </span>
+          <h1 className="text-xl font-bold text-[#09090B] dark:text-white">
+            {activeTuition.name} is temporarily paused
+          </h1>
+          <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400 leading-relaxed">
+            {role === 'tutor'
+              ? activeTuition.suspension_reason?.trim() ||
+                'Your BatchFlow workspace has been paused by the Platform Administrator. All student, attendance, and fee actions are locked until reactivation.'
+              : 'This class portal is currently paused by the Platform Administrator. Please reach out to your tutor or BatchFlow Support.'}
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+            {role === 'tutor' && (
+              <a
+                href={`https://wa.me/918879606491?text=${supportMsg}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#16A34A] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm"
+              >
+                <WhatsAppIcon className="h-4 w-4" />
+                Contact BatchFlow Admin
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={async () => {
+                await logout();
+                router.replace('/');
+              }}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#09090B] dark:text-white hover:bg-zinc-100 cursor-pointer"
+            >
+              <LogOut className="h-4 w-4" />
+              Sign Out
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] text-[#09090B] dark:text-zinc-50 flex flex-col">
+      {isParentSafePause && activeTuition && (
+        <div className="bg-[#FFFBEB] dark:bg-amber-950/60 border-b border-[#FDE68A] dark:border-amber-800 px-4 py-2.5 text-xs text-[#92400E] dark:text-amber-200 text-center font-medium">
+          <strong>Notice:</strong> {activeTuition.name} is temporarily paused on BatchFlow. New fee payments, UPI QR links &amp; homework uploads are disabled — your historical attendance &amp; <strong>PDF Fee Receipts</strong> remain safe to download.
+        </div>
+      )}
       {/* Editorial Demo Sandbox Banner */}
       {mode === 'demo' && (
         <div className="bg-[#09090B] dark:bg-[#121215] border-b border-zinc-800 text-zinc-100 px-4 py-2 text-xs font-medium flex flex-wrap items-center justify-between gap-2 z-50">

@@ -32,6 +32,7 @@ import { FeeStatusBadge, PaymentModeBadge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { useClassora } from '@/lib/data-provider';
 import { downloadFeeReceiptPDF, downloadProgressReportPDF } from '@/lib/pdf-generator';
+import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 import { computeNetMonthlyFee, formatBillingMonthLabel, formatINR } from '@/lib/upi';
 import { generateRandomPin } from '@/lib/utils';
 import { PaymentPref, Student } from '@/types/database';
@@ -156,6 +157,22 @@ export default function TutorStudentsPage() {
     e.preventDefault();
     if (!fullName.trim() || !level.trim()) {
       toast.error('Student Name and Level/Course are required.');
+      return;
+    }
+    const parentPhoneErr = getMobilePhoneError(parentPhone, {
+      required: false,
+      label: 'Parent mobile number',
+    });
+    if (parentPhoneErr) {
+      toast.error(parentPhoneErr);
+      return;
+    }
+    const studentPhoneErr = getMobilePhoneError(studentPhone, {
+      required: false,
+      label: 'Student WhatsApp number',
+    });
+    if (studentPhoneErr) {
+      toast.error(studentPhoneErr);
       return;
     }
 
@@ -610,22 +627,26 @@ export default function TutorStudentsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Parent Phone</label>
+              <label className="block text-xs font-semibold mb-1">Parent Phone (10 digits)</label>
               <input
                 type="tel"
+                inputMode="numeric"
+                maxLength={10}
                 value={parentPhone}
-                onChange={(e) => setParentPhone(e.target.value)}
-                placeholder="10-digit parent phone"
+                onChange={(e) => setParentPhone(sanitizePhoneInput(e.target.value))}
+                placeholder="10-digit parent mobile"
                 className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Student Phone</label>
+              <label className="block text-xs font-semibold mb-1">Student Phone (Optional · 10 digits)</label>
               <input
                 type="tel"
+                inputMode="numeric"
+                maxLength={10}
                 value={studentPhone}
-                onChange={(e) => setStudentPhone(e.target.value)}
-                placeholder="Optional WhatsApp"
+                onChange={(e) => setStudentPhone(sanitizePhoneInput(e.target.value))}
+                placeholder="10-digit WhatsApp"
                 className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
               />
             </div>

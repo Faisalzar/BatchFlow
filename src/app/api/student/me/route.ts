@@ -14,6 +14,16 @@ export async function GET(req: NextRequest) {
   if (session.mode === 'supabase' && isSupabaseConfigured()) {
     const supabase = await getSupabaseServerClient();
     if (supabase) {
+      const { data: activeTuition } = await supabase
+        .from('public_tuitions')
+        .select('id')
+        .eq('id', session.tuitionId)
+        .maybeSingle();
+
+      if (!activeTuition) {
+        return NextResponse.json({ authenticated: false, paused: true }, { status: 403 });
+      }
+
       const { data, error } = await supabase.rpc('get_student_portal_bundle', {
         p_student_id: session.studentId,
         p_tuition_id: session.tuitionId,

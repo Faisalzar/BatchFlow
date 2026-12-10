@@ -34,6 +34,7 @@ import {
   generateUniqueStrongPassword,
   getFirstPasswordError,
 } from '@/lib/password';
+import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 import { buildUpiPayLink } from '@/lib/upi';
 import { generateInviteCode, slugify } from '@/lib/utils';
 import { TuitionCategory } from '@/types/database';
@@ -197,6 +198,11 @@ export default function RegisterPage() {
 
   const getStep1Error = (): string | null => {
     if (!ownerName.trim()) return 'Full Name is required.';
+    const phoneErr = getMobilePhoneError(phone, {
+      required: true,
+      label: 'Mobile / WhatsApp number',
+    });
+    if (phoneErr) return phoneErr;
     if (!email.trim()) return 'Email address is required.';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       return 'Please enter a valid email address.';
@@ -447,14 +453,30 @@ export default function RegisterPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
-                      Mobile / WhatsApp Number
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200">
+                        Mobile / WhatsApp Number *
+                      </label>
+                      <span
+                        className={`text-[10px] font-mono-num font-semibold ${
+                          phone.length === 10
+                            ? 'text-[#059669]'
+                            : phone.length > 0
+                              ? 'text-[#B45309]'
+                              : 'text-[#52525B] dark:text-zinc-400'
+                        }`}
+                      >
+                        {phone.length}/10 digits
+                      </span>
+                    </div>
                     <input
                       type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      required
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="e.g., 9820012345"
+                      onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
+                      placeholder="10-digit mobile e.g., 9820012345"
                       className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-mono-num outline-none focus:border-[#1D4ED8]"
                     />
                   </div>

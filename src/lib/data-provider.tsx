@@ -36,6 +36,7 @@ import {
 } from './demo-data';
 import { getSupabaseBrowserClient } from './supabase/client';
 import { isSupabaseConfigured } from './supabase/config';
+import { getMobilePhoneError, sanitizePhoneInput } from './phone';
 import {
   computeNetMonthlyFee,
   generateReceiptNumber,
@@ -209,7 +210,10 @@ interface DataContextValue {
   currentUser: Profile | null;
   activeTuition: Tuition | null;
   allTuitions: Tuition[];
+  allProfiles: Profile[];
   allStudentsCountByTuition: Record<string, number>;
+  allFeesSummaryByTuition: Record<string, { collectedUpi: number; collectedCash: number; pending: number }>;
+  allInquiriesCountByTuition: Record<string, { total: number; newCount: number; enrolledCount: number }>;
   // Strictly tenant-scoped data for activeTuition
   students: Student[];
   attendance: Attendance[];
@@ -351,6 +355,7 @@ interface DataContextValue {
     monthlyFee: number
   ) => Promise<Student | null>;
   adminUpdateTuition: (tuitionId: string, patch: Partial<Tuition>) => Promise<void>;
+  adminDeleteTuition: (tuitionId: string) => Promise<{ ok: boolean; error?: string }>;
   getPublicTuitionBySlug: (slug: string) => Promise<Tuition | null>;
   getPublicTuitionByInviteCode: (code: string) => Promise<Tuition | null>;
   uploadMediaFile: (file: File, bucket: 'tuition-assets' | 'homework-media') => Promise<string | null>;
@@ -464,15 +469,28 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setSupabaseProfile(profile);
 
     if (profile.role === 'super_admin') {
-      const [{ data: tuitionsData }, { data: studentsData }] = await Promise.all([
+      const [
+        { data: tuitionsData },
+        { data: studentsData },
+        { data: profilesData },
+        { data: feesData },
+        { data: inquiriesData },
+      ] = await Promise.all([
         supabase.from('tuitions').select('*').order('created_at', { ascending: false }),
-        supabase.from('students').select('id, tuition_id'),
+        supabase.from('students').select('id, tuition_id, is_active'),
+        supabase
+          .from('profiles')
+          .select('id, tuition_id, role, full_name, phone, email, avatar_url, created_at'),
+        supabase.from('fees').select('id, tuition_id, amount_due, amount_paid, status, payment_mode'),
+        supabase.from('inquiries').select('id, tuition_id, status'),
       ]);
       setSupabaseDb({
         ...emptyDataset(),
         tuitions: (tuitionsData as Tuition[]) ?? [],
-        profiles: [profile],
+        profiles: (profilesData as Profile[])?.length ? (profilesData as Profile[]) : [profile],
         students: (studentsData as Student[]) ?? [],
+        fees: (feesData as Fee[]) ?? [],
+        inquiries: (inquiriesData as Inquiry[]) ?? [],
       });
       setSession({
         mode: 'supabase',
@@ -749,6 +767,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     return Array.from(map.values());
   }, [session.mode, supabaseDb.tuitions, demoDb.tuitions, localDb.tuitions]);
 
+  const allProfiles = useMemo(() => {
+    if (session.mode === 'supabase') return supabaseDb.profiles;
+    const map = new Map<string, Profile>();
+    for (const p of demoDb.profiles) map.set(p.id, p);
+    for (const p of localDb.profiles) map.set(p.id, p);
+    return Array.from(map.values());
+  }, [session.mode, supabaseDb.profiles, demoDb.profiles, localDb.profiles]);
+
   const allStudentsCountByTuition = useMemo(() => {
     const counts: Record<string, number> = {};
     const list =
@@ -760,6 +786,46 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     }
     return counts;
   }, [session.mode, supabaseDb.students, demoDb.students, localDb.students]);
+
+  const allFeesSummaryByTuition = useMemo(() => {
+    const map: Record<string, { collectedUpi: number; collectedCash: number; pending: number }> = {};
+    const list =
+      session.mode === 'supabase'
+        ? supabaseDb.fees
+        : [...demoDb.fees, ...localDb.fees];
+    for (const f of list) {
+      if (!map[f.tuition_id]) {
+        map[f.tuition_id] = { collectedUpi: 0, collectedCash: 0, pending: 0 };
+      }
+      const paid = Number(f.amount_paid) || 0;
+      const due = Number(f.amount_due) || 0;
+      if (paid > 0) {
+        if (f.payment_mode === 'cash') map[f.tuition_id].collectedCash += paid;
+        else map[f.tuition_id].collectedUpi += paid;
+      }
+      if (f.status !== 'paid') {
+        map[f.tuition_id].pending += Math.max(0, due - paid);
+      }
+    }
+    return map;
+  }, [session.mode, supabaseDb.fees, demoDb.fees, localDb.fees]);
+
+  const allInquiriesCountByTuition = useMemo(() => {
+    const map: Record<string, { total: number; newCount: number; enrolledCount: number }> = {};
+    const list =
+      session.mode === 'supabase'
+        ? supabaseDb.inquiries
+        : [...demoDb.inquiries, ...localDb.inquiries];
+    for (const inq of list) {
+      if (!map[inq.tuition_id]) {
+        map[inq.tuition_id] = { total: 0, newCount: 0, enrolledCount: 0 };
+      }
+      map[inq.tuition_id].total += 1;
+      if (inq.status === 'new') map[inq.tuition_id].newCount += 1;
+      if (inq.status === 'enrolled') map[inq.tuition_id].enrolledCount += 1;
+    }
+    return map;
+  }, [session.mode, supabaseDb.inquiries, demoDb.inquiries, localDb.inquiries]);
 
   const enterDemoMode = useCallback(
     (preset: DemoPreset) => {
@@ -852,15 +918,28 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     async (
       input: RegisterTutorInput
     ): Promise<{ ok: boolean; error?: string; needsEmailConfirm?: boolean }> => {
-      const cleanSlug = slugify(input.slug || input.className) || `class-${Date.now()}`;
-      const cleanInvite = (input.inviteCode || generateInviteCode(input.className)).toUpperCase();
+      const phoneErr = getMobilePhoneError(input.phone, {
+        required: true,
+        label: 'Mobile / WhatsApp number',
+      });
+      if (phoneErr) return { ok: false, error: phoneErr };
+
+      const normalizedInput: RegisterTutorInput = {
+        ...input,
+        phone: sanitizePhoneInput(input.phone),
+      };
+      const cleanSlug =
+        slugify(normalizedInput.slug || normalizedInput.className) || `class-${Date.now()}`;
+      const cleanInvite = (
+        normalizedInput.inviteCode || generateInviteCode(normalizedInput.className)
+      ).toUpperCase();
       const nowIso = new Date().toISOString();
 
       if (supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
         if (!supabase) return { ok: false, error: 'Supabase client unavailable.' };
 
-        const { password: rawPassword, ...pendingSetupWithoutPassword } = input;
+        const { password: rawPassword, ...pendingSetupWithoutPassword } = normalizedInput;
         const compactMetaSetup: PendingTutorSetup = {
           ...pendingSetupWithoutPassword,
           slug: cleanSlug,
@@ -1048,9 +1127,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     async (code: string): Promise<Tuition | null> => {
       const clean = code.trim().toUpperCase();
       if (!clean) return null;
-      const fromLocal = localDb.tuitions.find((t) => t.invite_code.toUpperCase() === clean);
+      const fromLocal = localDb.tuitions.find(
+        (t) => t.invite_code.toUpperCase() === clean && t.is_active !== false
+      );
       if (fromLocal) return fromLocal;
-      const fromDemo = demoDb.tuitions.find((t) => t.invite_code.toUpperCase() === clean);
+      const fromDemo = demoDb.tuitions.find(
+        (t) => t.invite_code.toUpperCase() === clean && t.is_active !== false
+      );
       if (fromDemo) return fromDemo;
 
       if (supabaseEnabled) {
@@ -1073,9 +1156,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     async (slug: string): Promise<Tuition | null> => {
       const clean = slug.trim().toLowerCase();
       if (!clean) return null;
-      const fromLocal = localDb.tuitions.find((t) => t.slug.toLowerCase() === clean);
+      const fromLocal = localDb.tuitions.find(
+        (t) => t.slug.toLowerCase() === clean && t.is_active !== false
+      );
       if (fromLocal) return fromLocal;
-      const fromDemo = demoDb.tuitions.find((t) => t.slug.toLowerCase() === clean);
+      const fromDemo = demoDb.tuitions.find(
+        (t) => t.slug.toLowerCase() === clean && t.is_active !== false
+      );
       if (fromDemo) return fromDemo;
 
       if (supabaseEnabled) {
@@ -1102,9 +1189,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       password: string;
       inviteCode: string;
     }): Promise<{ ok: boolean; error?: string; needsEmailConfirm?: boolean }> => {
+      const phoneErr = getMobilePhoneError(input.phone, {
+        required: true,
+        label: 'Registered parent mobile number',
+      });
+      if (phoneErr) return { ok: false, error: phoneErr };
+
+      const cleanPhoneDigits = sanitizePhoneInput(input.phone);
       const tuition = await getPublicTuitionByInviteCode(input.inviteCode);
       if (!tuition) {
-        return { ok: false, error: 'Invalid Class Invite Code. Ask your tutor for the invite link.' };
+        return {
+          ok: false,
+          error: 'Class invite code not found or this institute is currently paused.',
+        };
       }
 
       const nowIso = new Date().toISOString();
@@ -1118,12 +1215,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           options: {
             data: {
               full_name: input.fullName.trim(),
-              phone: input.phone.trim(),
+              phone: cleanPhoneDigits,
               role: 'parent',
               pending_parent: {
                 tuition_id: tuition.id,
                 full_name: input.fullName.trim(),
-                phone: input.phone.trim(),
+                phone: cleanPhoneDigits,
                 email: input.email.trim(),
               },
             },
@@ -1150,7 +1247,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           tuition_id: tuition.id,
           role: 'parent',
           full_name: input.fullName.trim(),
-          phone: input.phone.trim(),
+          phone: cleanPhoneDigits,
           email: input.email.trim(),
           avatar_url: '',
           created_at: nowIso,
@@ -1993,11 +2090,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       preferredSlot: string;
       message: string;
     }): Promise<{ ok: boolean; error?: string }> => {
+      const phoneErr = getMobilePhoneError(input.phone, {
+        required: true,
+        label: 'WhatsApp / Phone number',
+      });
+      if (phoneErr) return { ok: false, error: phoneErr };
+
+      const cleanPhoneDigits = sanitizePhoneInput(input.phone);
       const newInquiry: Inquiry = {
         id: createUuid(),
         tuition_id: input.tuitionId,
         contact_name: input.contactName.trim(),
-        phone: input.phone.trim(),
+        phone: cleanPhoneDigits,
         student_name: input.studentName.trim(),
         level: input.level,
         preferred_slot: input.preferredSlot,
@@ -2006,10 +2110,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         created_at: new Date().toISOString(),
       };
 
-      const inDemo = demoDb.tuitions.some((t) => t.id === input.tuitionId);
-      const inLocal = localDb.tuitions.some((t) => t.id === input.tuitionId);
+      const inDemo = demoDb.tuitions.find((t) => t.id === input.tuitionId);
+      const inLocal = localDb.tuitions.find((t) => t.id === input.tuitionId);
 
       if (inDemo) {
+        if (!inDemo.is_active) return { ok: false, error: 'Admissions are currently paused for this class.' };
         persistDemoDb((prev) => ({
           ...prev,
           inquiries: [newInquiry, ...prev.inquiries],
@@ -2018,6 +2123,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (inLocal) {
+        if (!inLocal.is_active) return { ok: false, error: 'Admissions are currently paused for this class.' };
         persistLocalDb((prev) => ({
           ...prev,
           inquiries: [newInquiry, ...prev.inquiries],
@@ -2084,7 +2190,23 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     async (tuitionId: string, patch: Partial<Tuition>) => {
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
-        await supabase?.from('tuitions').update(patch).eq('id', tuitionId);
+        if (supabase) {
+          const { error } = await supabase.from('tuitions').update(patch).eq('id', tuitionId);
+          // Backward compatibility if optional 002 columns (suspension_reason/suspended_strict) are not in schema yet
+          if (
+            error &&
+            (error.code === 'PGRST204' ||
+              error.message?.includes('suspension_reason') ||
+              error.message?.includes('suspended_strict'))
+          ) {
+            const corePatch = { ...patch };
+            delete corePatch.suspension_reason;
+            delete corePatch.suspended_strict;
+            if (Object.keys(corePatch).length > 0) {
+              await supabase.from('tuitions').update(corePatch).eq('id', tuitionId);
+            }
+          }
+        }
         setSupabaseDb((prev) => ({
           ...prev,
           tuitions: prev.tuitions.map((t) => (t.id === tuitionId ? { ...t, ...patch } : t)),
@@ -2104,6 +2226,46 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           tuitions: prev.tuitions.map((t) => (t.id === tuitionId ? { ...t, ...patch } : t)),
         }));
       }
+    },
+    [session.mode, supabaseEnabled, demoDb.tuitions, localDb.tuitions, persistDemoDb, persistLocalDb]
+  );
+
+  const adminDeleteTuition = useCallback(
+    async (tuitionId: string): Promise<{ ok: boolean; error?: string }> => {
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        const { error } = await supabase.from('tuitions').delete().eq('id', tuitionId);
+        if (error) return { ok: false, error: error.message };
+        setSupabaseDb((prev) => ({
+          ...prev,
+          tuitions: prev.tuitions.filter((t) => t.id !== tuitionId),
+          students: prev.students.filter((s) => s.tuition_id !== tuitionId),
+          fees: prev.fees.filter((f) => f.tuition_id !== tuitionId),
+          inquiries: prev.inquiries.filter((i) => i.tuition_id !== tuitionId),
+        }));
+        return { ok: true };
+      }
+
+      if (demoDb.tuitions.some((t) => t.id === tuitionId)) {
+        persistDemoDb((prev) => ({
+          ...prev,
+          tuitions: prev.tuitions.filter((t) => t.id !== tuitionId),
+          students: prev.students.filter((s) => s.tuition_id !== tuitionId),
+          fees: prev.fees.filter((f) => f.tuition_id !== tuitionId),
+          inquiries: prev.inquiries.filter((i) => i.tuition_id !== tuitionId),
+        }));
+      }
+      if (localDb.tuitions.some((t) => t.id === tuitionId)) {
+        persistLocalDb((prev) => ({
+          ...prev,
+          tuitions: prev.tuitions.filter((t) => t.id !== tuitionId),
+          students: prev.students.filter((s) => s.tuition_id !== tuitionId),
+          fees: prev.fees.filter((f) => f.tuition_id !== tuitionId),
+          inquiries: prev.inquiries.filter((i) => i.tuition_id !== tuitionId),
+        }));
+      }
+      return { ok: true };
     },
     [session.mode, supabaseEnabled, demoDb.tuitions, localDb.tuitions, persistDemoDb, persistLocalDb]
   );
@@ -2149,7 +2311,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     currentUser,
     activeTuition,
     allTuitions,
+    allProfiles,
     allStudentsCountByTuition,
+    allFeesSummaryByTuition,
+    allInquiriesCountByTuition,
     students,
     attendance,
     homework,
@@ -2194,6 +2359,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     updateInquiryStatus,
     convertInquiryToStudent,
     adminUpdateTuition,
+    adminDeleteTuition,
     getPublicTuitionBySlug,
     getPublicTuitionByInviteCode,
     uploadMediaFile,

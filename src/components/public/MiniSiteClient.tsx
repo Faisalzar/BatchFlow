@@ -20,6 +20,7 @@ import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { ClickSpark, DotGrid, Magnet, SpotlightCard } from '@/components/reactbits';
 import { useClassora } from '@/lib/data-provider';
+import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 import { Tuition } from '@/types/database';
 
 export function MiniSiteClient({ slug }: { slug: string }) {
@@ -58,6 +59,14 @@ export function MiniSiteClient({ slug }: { slug: string }) {
   const handleInquiry = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tuition) return;
+    const phoneErr = getMobilePhoneError(phone, {
+      required: true,
+      label: 'WhatsApp / Phone number',
+    });
+    if (phoneErr) {
+      toast.error(phoneErr);
+      return;
+    }
     setSubmitting(true);
     const res = await submitPublicInquiry({
       tuitionId: tuition.id,
@@ -89,9 +98,11 @@ export function MiniSiteClient({ slug }: { slug: string }) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#F9F9FB] dark:bg-[#09090B] p-6 text-center space-y-4">
         <ClassoraLogo />
-        <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">Class Page Not Found</h1>
+        <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
+          Class Page Not Found or Temporarily Paused
+        </h1>
         <p className="text-sm text-[#52525B] max-w-md">
-          No active tuition workspace matched <code className="font-mono-num">/t/{slug}</code>.
+          No active tuition workspace matched <code className="font-mono-num">/t/{slug}</code> (or admissions are temporarily paused).
         </p>
         <Link href="/" className="rounded-xl bg-[#1D4ED8] dark:bg-[#3B82F6] px-5 py-2.5 text-sm font-semibold text-white">
           Back to BatchFlow Home
@@ -298,12 +309,14 @@ export function MiniSiteClient({ slug }: { slug: string }) {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold mb-1">WhatsApp / Phone Number *</label>
+                      <label className="block text-xs font-semibold mb-1">WhatsApp / Phone Number (10 digits) *</label>
                       <input
                         type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
                         required
                         value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
+                        onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
                         placeholder="10-digit mobile number"
                         className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-mono-num outline-none focus:border-[#1D4ED8]"
                       />

@@ -38,6 +38,7 @@ export default function ParentFeesPage() {
   const [paymentNote, setPaymentNote] = useState('');
   const [proofUrl, setProofUrl] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const isTuitionPaused = Boolean(activeTuition && !activeTuition.is_active);
 
   const childFees = useMemo(() => {
     if (!activeChild) return [];
@@ -53,6 +54,10 @@ export default function ParentFeesPage() {
   }, [activeChild, getStudentArrearsBreakdown, currentMonth]);
 
   const openPayModal = (fee: Fee) => {
+    if (isTuitionPaused) {
+      toast.error('New fee submissions are paused while this class is suspended. Past PDF receipts remain downloadable.');
+      return;
+    }
     setPayModalFee(fee);
     setPayTab(activeTuition?.accepts_upi ? 'upi' : 'cash');
     setUtrLast4('');
@@ -188,7 +193,7 @@ export default function ParentFeesPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    {fee.status !== 'paid' && fee.status !== 'verification_pending' && (
+                    {fee.status !== 'paid' && fee.status !== 'verification_pending' && !isTuitionPaused && (
                       <Magnet>
                         <button
                           type="button"
