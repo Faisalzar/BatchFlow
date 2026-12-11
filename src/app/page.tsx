@@ -52,15 +52,47 @@ export default function LandingPage() {
   const isAuthenticatedUser = ready && Boolean(currentUser) && mode !== 'demo';
   const dashboardHref = isAuthenticatedUser ? getDashboardPathForRole(currentUser?.role) : '/tutor';
   const heroRef = useRef<HTMLDivElement>(null);
+  const suppressScrollSpyUntilRef = useRef<number>(0);
   const [activeNavIndex, setActiveNavIndex] = useState<number>(-1);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const scrollToSection = (sectionId: string) => {
+    const el = document.getElementById(sectionId);
+    if (el) {
+      suppressScrollSpyUntilRef.current = Date.now() + 700;
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   useEffect(() => {
     const sectionIds = ['portals', 'features', 'sandbox', 'pricing'];
+    const baseRouterState = window.history.state;
+
+    const handleHashIfPresent = () => {
+      const rawHash = window.location.hash.replace(/^#/, '');
+      if (rawHash && sectionIds.includes(rawHash)) {
+        const idx = sectionIds.indexOf(rawHash);
+        if (idx >= 0) setActiveNavIndex(idx);
+        suppressScrollSpyUntilRef.current = Date.now() + 700;
+        window.setTimeout(() => {
+          document.getElementById(rawHash)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 60);
+        window.history.replaceState(
+          window.history.state ?? baseRouterState,
+          '',
+          window.location.pathname + window.location.search
+        );
+      }
+    };
+
+    handleHashIfPresent();
+    window.addEventListener('hashchange', handleHashIfPresent);
+
     let rafId = 0;
 
     const updateActiveSection = () => {
       rafId = 0;
+      if (Date.now() < suppressScrollSpyUntilRef.current) return;
       const markerY = 180;
       let matched = -1;
 
@@ -93,6 +125,7 @@ export default function LandingPage() {
     window.addEventListener('resize', onScroll, { passive: true });
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('hashchange', handleHashIfPresent);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
     };
@@ -286,11 +319,11 @@ export default function LandingPage() {
     [bentoStudents]
   );
 
-  const navItems = [
-    { label: 'Portals', href: '#portals' },
-    { label: 'Features', href: '#features' },
-    { label: 'Demo', href: '#sandbox' },
-    { label: 'Pricing', href: '#pricing' },
+  const navItems: { label: string; targetId: string }[] = [
+    { label: 'Portals', targetId: 'portals' },
+    { label: 'Features', targetId: 'features' },
+    { label: 'Demo', targetId: 'sandbox' },
+    { label: 'Pricing', targetId: 'pricing' },
   ];
 
   const pricingPlans = [
@@ -375,7 +408,12 @@ export default function LandingPage() {
             <GooeyNav
               items={navItems}
               activeIndex={activeNavIndex}
-              onChange={(idx) => setActiveNavIndex(idx)}
+              onChange={(idx, item) => {
+                setActiveNavIndex(idx);
+                if (item.targetId) {
+                  scrollToSection(item.targetId);
+                }
+              }}
               theme={theme === 'dark' ? 'dark' : 'light'}
               frame={false}
               size="sm"
@@ -467,15 +505,16 @@ export default function LandingPage() {
                   {navItems.map((item, idx) => {
                     const isActive = activeNavIndex === idx;
                     return (
-                      <a
-                        key={item.href}
-                        href={item.href}
+                      <button
+                        key={item.targetId}
+                        type="button"
                         onClick={() => {
                           setActiveNavIndex(idx);
                           setMobileMenuOpen(false);
+                          window.setTimeout(() => scrollToSection(item.targetId), 60);
                         }}
                         aria-current={isActive ? 'page' : undefined}
-                        className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold border transition-colors ${
+                        className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold border transition-colors cursor-pointer ${
                           isActive
                             ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white shadow-xs'
                             : 'border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 text-[#09090B] dark:text-zinc-200'
@@ -483,7 +522,7 @@ export default function LandingPage() {
                       >
                         <span>{item.label}</span>
                         <ArrowRight className={`h-3.5 w-3.5 ${isActive ? 'text-white' : 'text-zinc-400'}`} />
-                      </a>
+                      </button>
                     );
                   })}
                 </div>

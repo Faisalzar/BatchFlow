@@ -19,6 +19,7 @@ type Rgba = number[];
 export interface GooeyNavItem {
   label?: string;
   href?: string;
+  targetId?: string;
   icon?: ReactNode;
 }
 

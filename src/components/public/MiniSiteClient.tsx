@@ -145,12 +145,17 @@ export function MiniSiteClient({ slug }: { slug: string }) {
             >
               Existing Parent? Join
             </Link>
-            <a
-              href="#admission-form"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm"
+            <button
+              type="button"
+              onClick={() =>
+                document
+                  .getElementById('admission-form')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
             >
               Enquire Now
-            </a>
+            </button>
           </div>
         </div>
       </header>
