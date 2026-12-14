@@ -22,6 +22,7 @@ import { FeeStatusBadge, PaymentModeBadge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
+import { formatJoinDateShort, isStudentEligibleForBillingMonth } from '@/lib/alphabet';
 import { downloadFeeReceiptPDF } from '@/lib/pdf-generator';
 import {
   formatBillingMonthLabel,
@@ -120,24 +121,31 @@ function TutorFeesContent() {
 
   const filteredFees = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return monthFees.filter((f) => {
-      const stu = students.find((s) => s.id === f.student_id);
-      if (statusFilter !== 'all' && f.status !== statusFilter) return false;
-      if (modeFilter !== 'all') {
-        const effMode =
-          f.payment_mode ??
-          (stu?.preferred_payment_mode !== 'any' ? stu?.preferred_payment_mode : null);
-        if (effMode !== modeFilter) return false;
-      }
-      if (q && stu) {
-        return (
-          stu.full_name.toLowerCase().includes(q) ||
-          stu.level.toLowerCase().includes(q) ||
-          stu.student_code.toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
+    const studentMap = new Map(students.map((s) => [s.id, s]));
+    return monthFees
+      .filter((f) => {
+        const stu = studentMap.get(f.student_id);
+        if (statusFilter !== 'all' && f.status !== statusFilter) return false;
+        if (modeFilter !== 'all') {
+          const effMode =
+            f.payment_mode ??
+            (stu?.preferred_payment_mode !== 'any' ? stu?.preferred_payment_mode : null);
+          if (effMode !== modeFilter) return false;
+        }
+        if (q && stu) {
+          return (
+            stu.full_name.toLowerCase().includes(q) ||
+            stu.level.toLowerCase().includes(q) ||
+            stu.student_code.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const nameA = studentMap.get(a.student_id)?.full_name.trim() || '';
+        const nameB = studentMap.get(b.student_id)?.full_name.trim() || '';
+        return nameA.localeCompare(nameB, undefined, { sensitivity: 'base' });
+      });
   }, [monthFees, students, statusFilter, modeFilter, searchQuery]);
 
   const openRecordModal = (fee: Fee) => {
@@ -180,14 +188,32 @@ function TutorFeesContent() {
   };
 
   const handleGenerateMonth = async () => {
+    const existingIds = new Set(monthFees.map((f) => f.student_id));
+    const skippedJoinedLater = students.filter(
+      (s) =>
+        s.is_active &&
+        !existingIds.has(s.id) &&
+        !isStudentEligibleForBillingMonth(s, selectedMonth)
+    ).length;
+
     const createdCount = await generateMonthlyFees(selectedMonth);
+    const monthLabel = formatBillingMonthLabel(selectedMonth);
+
     if (createdCount === 0) {
-      toast.info(
-        `All active students already have fee invoices for ${formatBillingMonthLabel(selectedMonth)}.`
+      if (skippedJoinedLater > 0) {
+        toast.info(
+          `No new invoices generated for ${monthLabel}. ${skippedJoinedLater} active student${skippedJoinedLater === 1 ? '' : 's'} joined after ${monthLabel} and ${skippedJoinedLater === 1 ? 'is' : 'are'} excluded.`
+        );
+      } else {
+        toast.info(`All eligible active students already have fee invoices for ${monthLabel}.`);
+      }
+    } else if (skippedJoinedLater > 0) {
+      toast.success(
+        `Generated ${createdCount} fee invoice${createdCount === 1 ? '' : 's'} for ${monthLabel} (${skippedJoinedLater} joined later skipped).`
       );
     } else {
       toast.success(
-        `Generated ${createdCount} fee invoices for ${formatBillingMonthLabel(selectedMonth)}!`
+        `Generated ${createdCount} fee invoice${createdCount === 1 ? '' : 's'} for ${monthLabel}!`
       );
     }
   };
@@ -448,6 +474,9 @@ function TutorFeesContent() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#52525B] dark:text-zinc-400">
+                      <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                        Joined: {formatJoinDateShort(stu.joined_at)}
+                      </span>
                       <span className="font-mono-num">
                         Current:{' '}
                         <strong className="text-[#09090B] dark:text-zinc-200">

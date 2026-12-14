@@ -43,6 +43,7 @@ import {
   generateReceiptNumber,
   getTodayISO,
 } from './upi';
+import { isStudentEligibleForBillingMonth } from './alphabet';
 import {
   createUuid,
   generateInviteCode,
@@ -201,6 +202,7 @@ export interface AddStudentInput {
   student_phone?: string;
   student_portal_enabled: boolean;
   portal_shared_with_parent?: boolean;
+  joined_at?: string;
   pin?: string;
 }
 
@@ -1773,7 +1775,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         streak_days: 0,
         stars_count: 0,
         is_active: true,
-        joined_at: getTodayISO(),
+        joined_at:
+          input.joined_at && /^\d{4}-\d{2}-\d{2}$/.test(input.joined_at.trim())
+            ? input.joined_at.trim()
+            : getTodayISO(),
         created_at: nowIso,
       };
 
@@ -2667,7 +2672,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const existingStudentIds = new Set(
         fees.filter((f) => f.billing_month === billingMonth).map((f) => f.student_id)
       );
-      const activeList = students.filter((s) => s.is_active && !existingStudentIds.has(s.id));
+      const activeList = students.filter(
+        (s) =>
+          s.is_active &&
+          !existingStudentIds.has(s.id) &&
+          isStudentEligibleForBillingMonth(s, billingMonth)
+      );
       if (!activeList.length) return 0;
 
       const nowIso = new Date().toISOString();

@@ -36,15 +36,25 @@ import {
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { PeopleSubNav } from '@/components/tutor/PeopleSubNav';
+import {
+  AlphabetJumpBar,
+  AlphabetSectionHeader,
+} from '@/components/tutor/AlphabetJumpBar';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { TiltedCard } from '@/components/reactbits';
 import { FeeStatusBadge, PaymentModeBadge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import {
+  formatJoinDateShort,
+  getStudentAlphabetLetter,
+  groupStudentsByAlphabet,
+  sortStudentsAlphabetically,
+} from '@/lib/alphabet';
 import { useClassora } from '@/lib/data-provider';
 import { downloadFeeReceiptPDF, downloadProgressReportPDF } from '@/lib/pdf-generator';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
-import { computeNetMonthlyFee, formatBillingMonthLabel, formatINR } from '@/lib/upi';
+import { computeNetMonthlyFee, formatBillingMonthLabel, formatINR, getTodayISO } from '@/lib/upi';
 import { generateRandomPin } from '@/lib/utils';
 import { sendWhatsAppNotification } from '@/lib/whatsapp';
 import { PaymentPref, Profile, Student } from '@/types/database';
@@ -77,6 +87,7 @@ export default function TutorStudentsPage() {
   const [payPrefFilter, setPayPrefFilter] = useState<'all' | PaymentPref>('all');
   const [portalFilter, setPortalFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
   const [parentLinkFilter, setParentLinkFilter] = useState<'all' | 'linked' | 'unlinked'>('all');
+  const [selectedLetter, setSelectedLetter] = useState('All');
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -102,6 +113,7 @@ export default function TutorStudentsPage() {
   const [usualSlot, setUsualSlot] = useState(sessions[0] ?? 'Morning');
   const [monthlyFee, setMonthlyFee] = useState('1500');
   const [siblingDiscount, setSiblingDiscount] = useState('0');
+  const [joinedAt, setJoinedAt] = useState(() => getTodayISO());
   const [preferredPayMode, setPreferredPayMode] = useState<PaymentPref>('any');
   const [parentName, setParentName] = useState('');
   const [parentPhone, setParentPhone] = useState('');
@@ -184,9 +196,9 @@ export default function TutorStudentsPage() {
     });
   };
 
-  const filteredStudents = useMemo(() => {
+  const baseFilteredStudents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return students.filter((s) => {
+    const matched = students.filter((s) => {
       if (levelFilter !== 'All' && s.level !== levelFilter) return false;
       if (slotFilter !== 'All' && s.usual_slot !== slotFilter) return false;
       if (payPrefFilter !== 'all' && s.preferred_payment_mode !== payPrefFilter) return false;
@@ -205,7 +217,20 @@ export default function TutorStudentsPage() {
       }
       return true;
     });
+    return sortStudentsAlphabetically(matched);
   }, [students, levelFilter, slotFilter, payPrefFilter, portalFilter, parentLinkFilter, searchQuery]);
+
+  const filteredStudents = useMemo(() => {
+    if (selectedLetter === 'All') return baseFilteredStudents;
+    return baseFilteredStudents.filter(
+      (s) => getStudentAlphabetLetter(s.full_name) === selectedLetter
+    );
+  }, [baseFilteredStudents, selectedLetter]);
+
+  const groupedStudents = useMemo(
+    () => groupStudentsByAlphabet(filteredStudents),
+    [filteredStudents]
+  );
 
   const openAddModal = () => {
     setEditingStudent(null);
@@ -215,6 +240,7 @@ export default function TutorStudentsPage() {
     setUsualSlot(sessions[0] ?? 'Morning');
     setMonthlyFee('1500');
     setSiblingDiscount('0');
+    setJoinedAt(getTodayISO());
     setPreferredPayMode('any');
     setParentName('');
     setParentPhone('');
@@ -235,6 +261,7 @@ export default function TutorStudentsPage() {
     setUsualSlot(sessions[0] ?? 'Morning');
     setMonthlyFee('1500');
     setSiblingDiscount('0');
+    setJoinedAt(getTodayISO());
     setPreferredPayMode('any');
     setParentName(parent.full_name || '');
     setParentPhone(parent.phone || '');
@@ -255,6 +282,7 @@ export default function TutorStudentsPage() {
     setUsualSlot(stu.usual_slot);
     setMonthlyFee(String(stu.monthly_fee));
     setSiblingDiscount(String(stu.sibling_discount));
+    setJoinedAt((stu.joined_at || getTodayISO()).slice(0, 10));
     setPreferredPayMode(stu.preferred_payment_mode);
     setParentName(stu.parent_name ?? '');
     setParentPhone(stu.parent_phone ?? '');
@@ -407,6 +435,7 @@ export default function TutorStudentsPage() {
         usual_slot: usualSlot,
         monthly_fee: Number(monthlyFee) || 0,
         sibling_discount: Number(siblingDiscount) || 0,
+        joined_at: joinedAt || getTodayISO(),
         preferred_payment_mode: preferredPayMode,
         parent_name: parentName.trim() || null,
         parent_phone: parentPhone.trim() || null,
@@ -445,6 +474,7 @@ export default function TutorStudentsPage() {
         usual_slot: usualSlot,
         monthly_fee: Number(monthlyFee) || 0,
         sibling_discount: Number(siblingDiscount) || 0,
+        joined_at: joinedAt || getTodayISO(),
         preferred_payment_mode: preferredPayMode,
         parent_name: parentName.trim(),
         parent_phone: parentPhone.trim(),
@@ -685,6 +715,14 @@ export default function TutorStudentsPage() {
           </div>
         </div>
 
+        {students.length > 0 && (
+          <AlphabetJumpBar
+            students={baseFilteredStudents}
+            selectedLetter={selectedLetter}
+            onSelectLetter={setSelectedLetter}
+          />
+        )}
+
         {students.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-12 text-center space-y-3">
             <GraduationCap className="h-10 w-10 text-[#1D4ED8] mx-auto" />
@@ -702,9 +740,30 @@ export default function TutorStudentsPage() {
               <UserPlus className="h-4 w-4" /> Add First Student
             </button>
           </div>
+        ) : filteredStudents.length === 0 ? (
+          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-10 text-center space-y-3">
+            <p className="text-sm font-semibold text-[#09090B] dark:text-white">
+              No students match the current A–Z / search filters.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedLetter('All');
+                setSearchQuery('');
+                setLevelFilter('All');
+                setSlotFilter('All');
+                setPayPrefFilter('all');
+                setPortalFilter('all');
+                setParentLinkFilter('all');
+              }}
+              className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+            >
+              Reset All Filters
+            </button>
+          </div>
         ) : (
           <>
-            {/* Desktop Table */}
+            {/* Desktop Table (A-Z Grouped with Alphabet Headers) */}
             <div className="hidden md:block rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] overflow-hidden shadow-editorial">
               <table className="w-full text-left text-sm">
                 <thead className="bg-[#F9F9FB] dark:bg-zinc-900/70 text-xs uppercase text-[#52525B] dark:text-zinc-400 border-b border-[#E4E4E7] dark:border-white/[0.06]">
@@ -719,33 +778,55 @@ export default function TutorStudentsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
-                  {filteredStudents.map((stu) => {
-                    const netFee = computeNetMonthlyFee(stu.monthly_fee, stu.sibling_discount);
-                    return (
-                      <tr
-                        key={stu.id}
-                        onClick={() => {
-                          setDrawerStudentId(stu.id);
-                          setDrawerTab('overview');
-                        }}
-                        className="hover:bg-[#F9F9FB] dark:hover:bg-zinc-900/50 cursor-pointer transition-colors"
-                      >
-                        <td className="px-4 py-3">
-                          <div className="font-semibold text-[#09090B] dark:text-white">{stu.full_name}</div>
-                          <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#52525B] dark:text-zinc-400 font-mono-num mt-0.5">
-                            <span>{stu.student_code}</span>
-                            {stu.student_portal_enabled && (
-                              <span className="rounded bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-1.5 py-0.5 text-[10px] font-sans font-semibold text-[#0369A1] dark:text-sky-300">
-                                Portal ON
+                  {groupedStudents.map((group) => (
+                    <React.Fragment key={`desktop-grp-${group.letter}`}>
+                      <tr className="bg-[#F8FAFC] dark:bg-white/[0.03] border-y border-[#E4E4E7] dark:border-white/[0.06]">
+                        <td colSpan={7} className="px-4 py-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5">
+                              <span className="h-6 w-6 rounded-lg bg-[#1D4ED8]/10 dark:bg-blue-500/15 border border-[#1D4ED8]/25 dark:border-blue-500/30 inline-flex items-center justify-center text-xs font-mono font-bold text-[#1D4ED8] dark:text-blue-400">
+                                {group.letter}
                               </span>
-                            )}
-                            {stu.student_portal_enabled && stu.portal_shared_with_parent && (
-                              <span className="rounded bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-1.5 py-0.5 text-[10px] font-sans font-semibold text-[#059669] dark:text-emerald-300">
-                                Shared to Parent
+                              <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                                Students starting with &ldquo;{group.letter}&rdquo;
                               </span>
-                            )}
+                            </div>
+                            <span className="text-[11px] font-mono-num text-zinc-500 dark:text-zinc-400">
+                              {group.items.length} {group.items.length === 1 ? 'student' : 'students'}
+                            </span>
                           </div>
                         </td>
+                      </tr>
+                      {group.items.map((stu) => {
+                        const netFee = computeNetMonthlyFee(stu.monthly_fee, stu.sibling_discount);
+                        return (
+                          <tr
+                            key={stu.id}
+                            onClick={() => {
+                              setDrawerStudentId(stu.id);
+                              setDrawerTab('overview');
+                            }}
+                            className="hover:bg-[#F9F9FB] dark:hover:bg-zinc-900/50 cursor-pointer transition-colors"
+                          >
+                            <td className="px-4 py-3">
+                              <div className="font-semibold text-[#09090B] dark:text-white">{stu.full_name}</div>
+                              <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#52525B] dark:text-zinc-400 font-mono-num mt-0.5">
+                                <span>{stu.student_code}</span>
+                                <span className="text-[10px] font-sans text-zinc-400 dark:text-zinc-500">
+                                  · Joined {formatJoinDateShort(stu.joined_at)}
+                                </span>
+                                {stu.student_portal_enabled && (
+                                  <span className="rounded bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-1.5 py-0.5 text-[10px] font-sans font-semibold text-[#0369A1] dark:text-sky-300">
+                                    Portal ON
+                                  </span>
+                                )}
+                                {stu.student_portal_enabled && stu.portal_shared_with_parent && (
+                                  <span className="rounded bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-1.5 py-0.5 text-[10px] font-sans font-semibold text-[#059669] dark:text-emerald-300">
+                                    Shared to Parent
+                                  </span>
+                                )}
+                              </div>
+                            </td>
                         <td className="px-4 py-3">
                           <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800/60 px-2.5 py-1 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
                             {stu.level}
@@ -834,34 +915,39 @@ export default function TutorStudentsPage() {
                           </div>
                         </td>
                       </tr>
-                    );
-                  })}
+                        );
+                      })}
+                    </React.Fragment>
+                  ))}
                 </tbody>
               </table>
             </div>
 
-            {/* Mobile Stacked Cards */}
-            <div className="md:hidden space-y-3">
-              {filteredStudents.map((stu) => {
-                const netFee = computeNetMonthlyFee(stu.monthly_fee, stu.sibling_discount);
-                return (
-                  <div
-                    key={stu.id}
-                    onClick={() => {
-                      setDrawerStudentId(stu.id);
-                      setDrawerTab('overview');
-                    }}
-                    className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 space-y-2.5 shadow-editorial cursor-pointer"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="font-semibold text-base text-[#09090B] dark:text-white">
-                          {stu.full_name}
-                        </p>
-                        <p className="text-xs font-mono-num text-[#52525B] dark:text-zinc-400">
-                          {stu.student_code} · {stu.usual_slot}
-                        </p>
-                      </div>
+            {/* Mobile Stacked Cards (A-Z Grouped with Alphabet Headers) */}
+            <div className="md:hidden space-y-4">
+              {groupedStudents.map((group) => (
+                <div key={`mobile-grp-${group.letter}`} className="space-y-2.5">
+                  <AlphabetSectionHeader letter={group.letter} count={group.items.length} />
+                  {group.items.map((stu) => {
+                    const netFee = computeNetMonthlyFee(stu.monthly_fee, stu.sibling_discount);
+                    return (
+                      <div
+                        key={stu.id}
+                        onClick={() => {
+                          setDrawerStudentId(stu.id);
+                          setDrawerTab('overview');
+                        }}
+                        className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 space-y-2.5 shadow-editorial cursor-pointer"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="font-semibold text-base text-[#09090B] dark:text-white">
+                              {stu.full_name}
+                            </p>
+                            <p className="text-xs font-mono-num text-[#52525B] dark:text-zinc-400">
+                              {stu.student_code} · {stu.usual_slot} · Joined {formatJoinDateShort(stu.joined_at)}
+                            </p>
+                          </div>
                       <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800/60 px-2.5 py-1 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
                         {stu.level}
                       </span>
@@ -929,8 +1015,10 @@ export default function TutorStudentsPage() {
                       </div>
                     </div>
                   </div>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              ))}
             </div>
           </>
         )}
@@ -1041,7 +1129,7 @@ export default function TutorStudentsPage() {
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-semibold mb-1">Monthly Fee (₹) *</label>
               <input
@@ -1062,6 +1150,19 @@ export default function TutorStudentsPage() {
                 onChange={(e) => setSiblingDiscount(e.target.value)}
                 className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
               />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Joining Date *</label>
+              <input
+                type="date"
+                required
+                value={joinedAt}
+                onChange={(e) => setJoinedAt(e.target.value)}
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
+              />
+              <p className="mt-1 text-[10px] text-[#52525B] dark:text-zinc-400">
+                Monthly fees bill from this month onward.
+              </p>
             </div>
           </div>
 

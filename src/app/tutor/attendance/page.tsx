@@ -13,9 +13,17 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
-import { useTheme } from '@/components/providers/ThemeProvider';
-import { AnimatedList, ClickSpark } from '@/components/reactbits';
+import {
+  AlphabetJumpBar,
+  AlphabetSectionHeader,
+} from '@/components/tutor/AlphabetJumpBar';
+import { ClickSpark } from '@/components/reactbits';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import {
+  getStudentAlphabetLetter,
+  groupStudentsByAlphabet,
+  sortStudentsAlphabetically,
+} from '@/lib/alphabet';
 import { useClassora } from '@/lib/data-provider';
 import { detectActiveSession, getTodayISO } from '@/lib/upi';
 import { sendWhatsAppNotification } from '@/lib/whatsapp';
@@ -39,7 +47,6 @@ function AnimatedCheckIcon({ active }: { active: boolean }) {
 }
 
 export default function TutorAttendancePage() {
-  const { theme } = useTheme();
   const {
     activeTuition,
     students,
@@ -56,6 +63,7 @@ export default function TutorAttendancePage() {
   const [activeSession, setActiveSession] = useState(() => detectActiveSession(sessions));
   const [levelFilter, setLevelFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedLetter, setSelectedLetter] = useState('All');
 
   const effectiveSession = sessions.includes(activeSession)
     ? activeSession
@@ -63,32 +71,33 @@ export default function TutorAttendancePage() {
 
   const activeStudents = useMemo(() => students.filter((s) => s.is_active), [students]);
 
-  const sortedAndFiltered = useMemo(() => {
+  const baseFilteredStudents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return activeStudents
-      .filter((s) => {
-        if (levelFilter !== 'All' && s.level !== levelFilter) return false;
-        if (q) {
-          return (
-            s.full_name.toLowerCase().includes(q) ||
-            s.level.toLowerCase().includes(q) ||
-            s.student_code.toLowerCase().includes(q)
-          );
-        }
-        return true;
-      })
-      .sort((a, b) => {
-        const aRegular =
-          a.usual_slot.toLowerCase() === effectiveSession.toLowerCase() ||
-          a.usual_slot.toLowerCase() === 'both';
-        const bRegular =
-          b.usual_slot.toLowerCase() === effectiveSession.toLowerCase() ||
-          b.usual_slot.toLowerCase() === 'both';
-        if (aRegular && !bRegular) return -1;
-        if (!aRegular && bRegular) return 1;
-        return a.full_name.localeCompare(b.full_name);
-      });
-  }, [activeStudents, levelFilter, searchQuery, effectiveSession]);
+    const matched = activeStudents.filter((s) => {
+      if (levelFilter !== 'All' && s.level !== levelFilter) return false;
+      if (q) {
+        return (
+          s.full_name.toLowerCase().includes(q) ||
+          s.level.toLowerCase().includes(q) ||
+          s.student_code.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+    return sortStudentsAlphabetically(matched);
+  }, [activeStudents, levelFilter, searchQuery]);
+
+  const sortedAndFiltered = useMemo(() => {
+    if (selectedLetter === 'All') return baseFilteredStudents;
+    return baseFilteredStudents.filter(
+      (s) => getStudentAlphabetLetter(s.full_name) === selectedLetter
+    );
+  }, [baseFilteredStudents, selectedLetter]);
+
+  const groupedAttendanceStudents = useMemo(
+    () => groupStudentsByAlphabet(sortedAndFiltered),
+    [sortedAndFiltered]
+  );
 
   const getStatusFor = (studentId: string, sessionName: string): AttendanceStatus | null => {
     const found = attendance.find(
@@ -275,6 +284,14 @@ export default function TutorAttendancePage() {
         </div>
 
         {/* Students List */}
+        {activeStudents.length > 0 && (
+          <AlphabetJumpBar
+            students={baseFilteredStudents}
+            selectedLetter={selectedLetter}
+            onSelectLetter={setSelectedLetter}
+          />
+        )}
+
         {activeStudents.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 p-10 text-center space-y-3 bg-white dark:bg-[#121215]">
             <p className="text-sm font-semibold text-[#09090B] dark:text-zinc-200">
@@ -288,51 +305,56 @@ export default function TutorAttendancePage() {
             </Link>
           </div>
         ) : sortedAndFiltered.length === 0 ? (
-          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-8 text-center text-sm text-[#52525B]">
-            No students match this filter.
+          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-8 text-center text-sm text-[#52525B] space-y-2.5">
+            <p>No students match this filter.</p>
+            {selectedLetter !== 'All' && (
+              <button
+                type="button"
+                onClick={() => setSelectedLetter('All')}
+                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3.5 py-1.5 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+              >
+                Show All Letters
+              </button>
+            )}
           </div>
         ) : (
-          <AnimatedList
-            theme={theme === 'dark' ? 'dark' : 'light'}
-            frame={false}
-            width="100%"
-            maxHeight="none"
-            showGradients={false}
-            selectOnHover={false}
-            enableArrowNavigation={false}
-            accentColor="#1D4ED8"
-            gap={12}
-            itemClassName="!p-0 !bg-transparent !shadow-none !cursor-default"
-            items={sortedAndFiltered.map((s) => ({ id: s.id, title: s.full_name }))}
-            renderItem={(_, idx) => {
-              const stu = sortedAndFiltered[idx];
-              if (!stu) return null;
-              const currentStatus = getStatusFor(stu.id, effectiveSession);
-              const isRegular =
-                stu.usual_slot.toLowerCase() === effectiveSession.toLowerCase() ||
-                stu.usual_slot.toLowerCase() === 'both';
+          <div className="space-y-4">
+            {groupedAttendanceStudents.map((group) => (
+              <div key={`att-grp-${group.letter}`} className="space-y-2.5">
+                <AlphabetSectionHeader letter={group.letter} count={group.items.length} />
+                {group.items.map((stu, idx) => {
+                  const currentStatus = getStatusFor(stu.id, effectiveSession);
+                  const isRegular =
+                    stu.usual_slot.toLowerCase() === effectiveSession.toLowerCase() ||
+                    stu.usual_slot.toLowerCase() === 'both';
 
-              return (
-                <div className="w-full rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-editorial">
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-base font-semibold text-[#09090B] dark:text-white">
-                        {stu.full_name}
-                      </span>
-                      <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800/60 px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8] dark:text-sky-300">
-                        {stu.level}
-                      </span>
-                      {!isRegular && (
-                        <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-[#52525B] dark:text-zinc-300">
-                          Drop-In ({stu.usual_slot})
-                        </span>
-                      )}
-                    </div>
+                  return (
+                    <motion.div
+                      key={stu.id}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.2, delay: Math.min(idx * 0.025, 0.2) }}
+                      className="w-full rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-editorial"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-base font-semibold text-[#09090B] dark:text-white">
+                            {stu.full_name}
+                          </span>
+                          <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800/60 px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8] dark:text-sky-300">
+                            {stu.level}
+                          </span>
+                          {!isRegular && (
+                            <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-[#52525B] dark:text-zinc-300">
+                              Drop-In ({stu.usual_slot})
+                            </span>
+                          )}
+                        </div>
 
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      {sessions.map((slot) => {
-                        const slotStatus = getStatusFor(stu.id, slot);
-                        const badgeEmoji =
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          {sessions.map((slot) => {
+                            const slotStatus = getStatusFor(stu.id, slot);
+                            const badgeEmoji =
                           slotStatus === 'present'
                             ? '✅'
                             : slotStatus === 'late'
@@ -428,10 +450,12 @@ export default function TutorAttendancePage() {
                       </motion.button>
                     )}
                   </div>
-                </div>
+                </motion.div>
               );
-            }}
-          />
+            })}
+              </div>
+            ))}
+          </div>
         )}
       </div>
     </DashboardShell>
