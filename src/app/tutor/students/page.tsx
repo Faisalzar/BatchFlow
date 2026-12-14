@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Award,
   BookOpen,
   CalendarCheck2,
@@ -21,6 +22,7 @@ import {
   Search,
   Share2,
   Star,
+  Unlink,
   UserPlus,
 } from 'lucide-react';
 import {
@@ -73,6 +75,16 @@ export default function TutorStudentsPage() {
   const [slotFilter, setSlotFilter] = useState('All');
   const [payPrefFilter, setPayPrefFilter] = useState<'all' | PaymentPref>('all');
   const [portalFilter, setPortalFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
+  const [parentLinkFilter, setParentLinkFilter] = useState<'all' | 'linked' | 'unlinked'>('all');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const qLink = new URLSearchParams(window.location.search).get('link');
+      if (qLink === 'unlinked' || qLink === 'linked') {
+        setParentLinkFilter(qLink);
+      }
+    }
+  }, []);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
@@ -125,6 +137,47 @@ export default function TutorStudentsPage() {
     [students]
   );
 
+  const livePhoneMatch = useMemo(() => {
+    const clean10 = sanitizePhoneInput(parentPhone).slice(-10);
+    if (clean10.length !== 10) return null;
+    const matchedParent = tuitionParents.find(
+      (p) => sanitizePhoneInput(p.phone ?? '').slice(-10) === clean10
+    );
+    const matchedSiblings = students.filter(
+      (s) =>
+        s.id !== editingStudent?.id &&
+        sanitizePhoneInput(s.parent_phone ?? '').slice(-10) === clean10
+    );
+    const typedName = parentName.trim().toLowerCase();
+    const nameMismatch =
+      Boolean(matchedParent) &&
+      typedName.length >= 2 &&
+      !matchedParent!.full_name.toLowerCase().includes(typedName) &&
+      !typedName.includes(matchedParent!.full_name.toLowerCase().split(' ')[0] || '');
+
+    return { matchedParent, matchedSiblings, nameMismatch };
+  }, [parentPhone, parentName, tuitionParents, students, editingStudent]);
+
+  const sendParentInviteOnWhatsApp = (stu: Student) => {
+    if (!activeTuition) return;
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : 'https://batchflow-app.vercel.app';
+    sendWhatsAppNotification({
+      tuition: activeTuition,
+      recipientPhone: stu.parent_phone,
+      fallbackStudentPhone: stu.student_phone,
+      type: 'parent_portal_invite',
+      data: {
+        studentName: stu.full_name,
+        level: stu.level,
+        inviteCode: activeTuition.invite_code,
+        inviteUrl: `${origin}/join/${activeTuition.invite_code}`,
+        studentCode: stu.student_code,
+        studentPin: (stu.student_portal_pin || stu.portal_pin_display || '').trim() || undefined,
+      },
+    });
+  };
+
   const filteredStudents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return students.filter((s) => {
@@ -133,6 +186,8 @@ export default function TutorStudentsPage() {
       if (payPrefFilter !== 'all' && s.preferred_payment_mode !== payPrefFilter) return false;
       if (portalFilter === 'enabled' && !s.student_portal_enabled) return false;
       if (portalFilter === 'disabled' && s.student_portal_enabled) return false;
+      if (parentLinkFilter === 'linked' && !s.parent_id) return false;
+      if (parentLinkFilter === 'unlinked' && s.parent_id) return false;
       if (q) {
         return (
           s.full_name.toLowerCase().includes(q) ||
@@ -144,7 +199,7 @@ export default function TutorStudentsPage() {
       }
       return true;
     });
-  }, [students, levelFilter, slotFilter, payPrefFilter, portalFilter, searchQuery]);
+  }, [students, levelFilter, slotFilter, payPrefFilter, portalFilter, parentLinkFilter, searchQuery]);
 
   const openAddModal = () => {
     setEditingStudent(null);
@@ -333,6 +388,12 @@ export default function TutorStudentsPage() {
     }
 
     if (editingStudent) {
+      const prevPhone10 = sanitizePhoneInput(editingStudent.parent_phone ?? '').slice(-10);
+      const nextPhone10 = sanitizePhoneInput(parentPhone).slice(-10);
+      const phoneChanged = prevPhone10 !== nextPhone10;
+      const origParentId = editingStudent.parent_id ?? '';
+      const dropdownChanged = selectedParentAccountId !== origParentId;
+
       const updatePatch: Partial<Student> & { newPin?: string } = {
         full_name: fullName.trim(),
         level: level.trim(),
@@ -348,15 +409,27 @@ export default function TutorStudentsPage() {
         portal_shared_with_parent: portalEnabled ? shareWithParent : false,
         newPin: /^\d{4}$/.test(pinInput) ? pinInput : undefined,
       };
-      if (selectedParentAccountId) {
+
+      if (dropdownChanged) {
+        updatePatch.parent_id = selectedParentAccountId || null;
+      } else if (!phoneChanged && selectedParentAccountId) {
         updatePatch.parent_id = selectedParentAccountId;
       }
+      // Note: if phoneChanged && !dropdownChanged, leave parent_id undefined so updateStudent()
+      // automatically unlinks the old parent and re-links strictly to the new parent phone!
+
       const res = await updateStudent(editingStudent.id, updatePatch);
       if (!res.ok) {
         toast.error(res.error || 'Could not update student.');
         return;
       }
-      toast.success(`Updated ${fullName.trim()}`);
+      if (phoneChanged && editingStudent.parent_id) {
+        toast.success(
+          `Updated ${fullName.trim()} — previous parent was safely unlinked and re-matched to the new mobile number.`
+        );
+      } else {
+        toast.success(`Updated ${fullName.trim()}`);
+      }
     } else {
       const resolvedPin = /^\d{4}$/.test(pinInput) ? pinInput : generateRandomPin();
       const created = await addStudent({
@@ -375,13 +448,23 @@ export default function TutorStudentsPage() {
         pin: resolvedPin,
       });
       if (created) {
+        let finalLinked = Boolean(created.parent_id);
         if (selectedParentAccountId && created.parent_id !== selectedParentAccountId) {
-          await linkStudentToParentAccount(created.id, selectedParentAccountId);
+          const linkedRes = await linkStudentToParentAccount(created.id, selectedParentAccountId);
+          if (linkedRes.ok) finalLinked = true;
         }
         toast.success(
           `Enrolled ${created.full_name} (${created.student_code})${
             created.student_portal_enabled ? ` · Portal PIN: ${resolvedPin}` : ''
-          }`
+          }`,
+          !finalLinked && created.parent_phone
+            ? {
+                action: {
+                  label: 'WhatsApp Invite',
+                  onClick: () => sendParentInviteOnWhatsApp(created),
+                },
+              }
+            : undefined
         );
       }
     }
@@ -549,22 +632,48 @@ export default function TutorStudentsPage() {
             </select>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-[#52525B] dark:text-zinc-400 font-medium">Student Portal:</span>
-            {(['all', 'enabled', 'disabled'] as const).map((pf) => (
-              <button
-                key={pf}
-                type="button"
-                onClick={() => setPortalFilter(pf)}
-                className={`rounded-lg px-2.5 py-1 font-semibold capitalize cursor-pointer ${
-                  portalFilter === pf
-                    ? 'bg-[#1D4ED8] dark:bg-[#3B82F6] text-white'
-                    : 'bg-zinc-100 dark:bg-zinc-800 text-[#52525B] dark:text-zinc-300'
-                }`}
-              >
-                {pf === 'all' ? 'All' : pf === 'enabled' ? 'Portal Active' : 'Parent Managed Only'}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[#52525B] dark:text-zinc-400 font-medium">Student Portal:</span>
+              {(['all', 'enabled', 'disabled'] as const).map((pf) => (
+                <button
+                  key={pf}
+                  type="button"
+                  onClick={() => setPortalFilter(pf)}
+                  className={`rounded-lg px-2.5 py-1 font-semibold capitalize cursor-pointer ${
+                    portalFilter === pf
+                      ? 'bg-[#1D4ED8] dark:bg-[#3B82F6] text-white'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-[#52525B] dark:text-zinc-300'
+                  }`}
+                >
+                  {pf === 'all' ? 'All' : pf === 'enabled' ? 'Portal Active' : 'Parent Managed Only'}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[#52525B] dark:text-zinc-400 font-medium">Parent App Link:</span>
+              {([
+                { key: 'all', label: 'All' },
+                { key: 'linked', label: 'Linked ✓' },
+                { key: 'unlinked', label: `Not Linked (${unlinkedStudents.length})` },
+              ] as const).map((pl) => (
+                <button
+                  key={pl.key}
+                  type="button"
+                  onClick={() => setParentLinkFilter(pl.key)}
+                  className={`rounded-lg px-2.5 py-1 font-semibold cursor-pointer ${
+                    parentLinkFilter === pl.key
+                      ? pl.key === 'unlinked'
+                        ? 'bg-[#B45309] text-white'
+                        : 'bg-[#059669] text-white'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-[#52525B] dark:text-zinc-300'
+                  }`}
+                >
+                  {pl.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -670,6 +779,19 @@ export default function TutorStudentsPage() {
                         </td>
                         <td className="px-4 py-3 text-right">
                           <div className="inline-flex items-center justify-end gap-1.5">
+                            {!stu.parent_id && (stu.parent_phone || stu.student_phone) && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  sendParentInviteOnWhatsApp(stu);
+                                }}
+                                title="Send Parent Invite on WhatsApp & verify phone number"
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] hover:bg-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                              >
+                                <WhatsAppIcon className="h-3 w-3" /> Invite
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={(e) => {
@@ -747,6 +869,18 @@ export default function TutorStudentsPage() {
                         <PaymentModeBadge mode={stu.preferred_payment_mode} />
                       </div>
                       <div className="flex items-center gap-1.5">
+                        {!stu.parent_id && (stu.parent_phone || stu.student_phone) && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              sendParentInviteOnWhatsApp(stu);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1 text-xs font-semibold text-white"
+                          >
+                            <WhatsAppIcon className="h-3 w-3" /> Invite
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={(e) => {
@@ -970,6 +1104,53 @@ export default function TutorStudentsPage() {
               />
             </div>
           </div>
+
+          {livePhoneMatch && (
+            <div
+              className={`rounded-xl border px-3 py-2 text-xs flex items-start gap-2 ${
+                livePhoneMatch.nameMismatch
+                  ? 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E] dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+                  : livePhoneMatch.matchedParent
+                    ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46] dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+                    : livePhoneMatch.matchedSiblings.length > 0
+                      ? 'border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200'
+                      : 'border-[#E4E4E7] bg-[#F9F9FB] text-[#52525B] dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-400'
+              }`}
+            >
+              {livePhoneMatch.nameMismatch ? (
+                <>
+                  <AlertTriangle className="h-4 w-4 text-[#B45309] shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Caution — Name Mismatch:</strong> This mobile belongs to registered parent{' '}
+                    <strong>{livePhoneMatch.matchedParent!.full_name}</strong>. Confirm the 10 digits before saving so another family doesn&apos;t see this child!
+                  </span>
+                </>
+              ) : livePhoneMatch.matchedParent ? (
+                <>
+                  <Check className="h-4 w-4 text-[#059669] shrink-0 mt-0.5" />
+                  <span>
+                    Matches registered Parent Portal account:{' '}
+                    <strong>{livePhoneMatch.matchedParent.full_name}</strong> (auto-links immediately).
+                  </span>
+                </>
+              ) : livePhoneMatch.matchedSiblings.length > 0 ? (
+                <>
+                  <Check className="h-4 w-4 text-[#1D4ED8] shrink-0 mt-0.5" />
+                  <span>
+                    Matches existing sibling family:{' '}
+                    <strong>
+                      {livePhoneMatch.matchedSiblings.map((s) => s.full_name).join(', ')}
+                    </strong>
+                  </span>
+                </>
+              ) : (
+                <span>
+                  No Parent Portal account with this phone yet — after saving, send a 1-tap{' '}
+                  <strong>WhatsApp Invite</strong> to verify the number immediately on Day 1.
+                </span>
+              )}
+            </div>
+          )}
 
           <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3.5 space-y-3">
             <label className="flex items-center justify-between cursor-pointer">
@@ -1322,12 +1503,47 @@ export default function TutorStudentsPage() {
             {drawerTab === 'overview' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3">
-                    <p className="text-[#52525B] dark:text-zinc-400">Contact Details</p>
-                    <p className="font-semibold mt-1">{drawerStudent.parent_name || 'Self-Managed'}</p>
-                    <p className="font-mono-num text-[#52525B] dark:text-zinc-400 inline-flex items-center gap-1 mt-0.5">
+                  <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[#52525B] dark:text-zinc-400">Parent Account Link</p>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          drawerStudent.parent_id
+                            ? 'bg-[#ECFDF5] text-[#059669]'
+                            : 'bg-[#FFFBEB] text-[#B45309]'
+                        }`}
+                      >
+                        {drawerStudent.parent_id ? 'Linked ✓' : 'Not Linked'}
+                      </span>
+                    </div>
+                    <p className="font-semibold">{drawerStudent.parent_name || 'Self-Managed'}</p>
+                    <p className="font-mono-num text-[#52525B] dark:text-zinc-400 inline-flex items-center gap-1">
                       <Phone className="h-3 w-3" /> {drawerStudent.parent_phone || drawerStudent.student_phone || '-'}
                     </p>
+                    <div className="pt-1 flex flex-wrap gap-1.5">
+                      {drawerStudent.parent_id ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const r = await linkStudentToParentAccount(drawerStudent.id, null);
+                            if (r.ok) {
+                              toast.info('Parent unlinked. Edit parent phone or invite the right parent.');
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] bg-[#FFF1F2] px-2 py-1 text-[11px] font-semibold text-[#BE123C] cursor-pointer"
+                        >
+                          <Unlink className="h-3 w-3" /> Unlink Parent
+                        </button>
+                      ) : (drawerStudent.parent_phone || drawerStudent.student_phone) ? (
+                        <button
+                          type="button"
+                          onClick={() => sendParentInviteOnWhatsApp(drawerStudent)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] px-2 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                        >
+                          <WhatsAppIcon className="h-3 w-3" /> WhatsApp Parent Invite
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
                   <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3">
                     <p className="text-[#52525B] dark:text-zinc-400">Fee Profile</p>

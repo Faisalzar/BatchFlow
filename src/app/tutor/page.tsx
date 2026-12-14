@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react';
 import Link from 'next/link';
 import {
+  AlertTriangle,
   ArrowRight,
   Banknote,
   BookOpen,
@@ -48,6 +49,10 @@ export default function TutorOverviewPage() {
   const currMonth = getCurrentBillingMonth();
 
   const activeStudents = useMemo(() => students.filter((s) => s.is_active), [students]);
+  const unlinkedStudents = useMemo(
+    () => activeStudents.filter((s) => !s.parent_id),
+    [activeStudents]
+  );
 
   const todayCheckinsBySession = useMemo(() => {
     const slots = activeTuition?.sessions_offered ?? ['Morning', 'Evening'];
@@ -382,6 +387,32 @@ export default function TutorOverviewPage() {
             )}
           </Link>
         </div>
+
+        {/* Unlinked Parent Watchdog (prevents silent wrong-number blackouts) */}
+        {unlinkedStudents.length > 0 && (
+          <div className="rounded-2xl border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-900/60 text-[#B45309] dark:text-amber-300 mt-0.5">
+                <AlertTriangle className="h-4 w-4" />
+              </span>
+              <div className="space-y-0.5">
+                <p className="text-sm font-bold text-[#92400E] dark:text-amber-200">
+                  {unlinkedStudents.length} student{unlinkedStudents.length === 1 ? '' : 's'} not linked to a Parent Portal yet
+                </p>
+                <p className="text-xs text-[#92400E]/90 dark:text-amber-300/90">
+                  Check parent phone numbers for typos or send a 1-tap WhatsApp invite ({unlinkedStudents.slice(0, 3).map((s) => s.full_name).join(', ')}
+                  {unlinkedStudents.length > 3 ? ` +${unlinkedStudents.length - 3} more` : ''}). Once fixed, all past attendance, homework, tests &amp; fees appear automatically.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/tutor/students?link=unlinked"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#B45309] hover:bg-amber-800 px-3.5 py-2 text-xs font-semibold text-white shrink-0 w-fit"
+            >
+              Review Unlinked ({unlinkedStudents.length}) <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        )}
 
         {/* Recharts Charts */}
         <div className="grid gap-6 lg:grid-cols-2">

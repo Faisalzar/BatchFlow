@@ -7,7 +7,8 @@ export type WhatsAppNotificationType =
   | 'fee_reminder'
   | 'fee_paid_confirmation'
   | 'test_result'
-  | 'student_portal_login';
+  | 'student_portal_login'
+  | 'parent_portal_invite';
 
 export interface WhatsAppPayload {
   tuition: Pick<Tuition, 'name' | 'upi_id' | 'accepts_cash' | 'accepts_upi' | 'whatsapp_mode'>;
@@ -37,6 +38,8 @@ export interface WhatsAppPayload {
     studentCode?: string;
     studentPin?: string;
     portalUrl?: string;
+    inviteCode?: string;
+    inviteUrl?: string;
   };
 }
 
@@ -159,6 +162,27 @@ export function formatWhatsAppMessage(payload: WhatsAppPayload): string {
         data.studentPin ? `*4-Digit PIN:* \`${data.studentPin}\`` : '',
         ``,
         `Use these to view homework, attendance & practice quizzes anytime (fees are never shown in Student Portal). — ${className}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
+
+    case 'parent_portal_invite': {
+      const joinLink =
+        data.inviteUrl ||
+        `https://batchflow-app.vercel.app/join${data.inviteCode ? `/${data.inviteCode}` : ''}`;
+      return [
+        `*Parent Portal Invite — ${className}*`,
+        ``,
+        `Namaste! *${data.studentName}*${data.level ? ` (${data.level})` : ''} has been enrolled at *${className}*.`,
+        `Join our Parent Portal in 30 seconds using this mobile number to track daily attendance, homework, report cards & fees:`,
+        ``,
+        `*Join Link:* ${joinLink}`,
+        data.inviteCode ? `*Class Invite Code:* \`${data.inviteCode}\`` : '',
+        data.studentCode ? `*Student ID:* \`${data.studentCode}\`` : '',
+        data.studentPin ? `*Student PIN:* \`${data.studentPin}\`` : '',
+        ``,
+        `If you don't see your child's profile right after joining, please reply so we can verify your phone number. — ${className}`,
       ]
         .filter(Boolean)
         .join('\n');

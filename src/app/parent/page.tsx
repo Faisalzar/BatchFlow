@@ -15,6 +15,7 @@ import {
   IndianRupee,
   KeyRound,
   Star,
+  Unlink,
   Upload,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -37,10 +38,13 @@ export default function ParentDailyFeedPage() {
     fees,
     updateHomeworkStatus,
     uploadMediaFile,
+    unlinkWrongChildFromParent,
   } = useClassora();
 
   const [uploadingHwId, setUploadingHwId] = useState<string | null>(null);
   const [revealStudentPin, setRevealStudentPin] = useState(false);
+  const [confirmUnlinkId, setConfirmUnlinkId] = useState<string | null>(null);
+  const [unlinking, setUnlinking] = useState(false);
   const [copiedCred, setCopiedCred] = useState<'id' | 'pin' | 'url' | null>(null);
   const today = getTodayISO();
 
@@ -137,6 +141,45 @@ export default function ParentDailyFeedPage() {
                   {activeChild.stream_or_board ? ` (${activeChild.stream_or_board})` : ''} · Usual:{' '}
                   {activeChild.usual_slot} · ID:{' '}
                   <span className="font-mono-num">{activeChild.student_code}</span>
+                  {' · '}
+                  {confirmUnlinkId === activeChild.id ? (
+                    <span className="inline-flex items-center gap-1.5 ml-1">
+                      <button
+                        type="button"
+                        disabled={unlinking}
+                        onClick={async () => {
+                          setUnlinking(true);
+                          const res = await unlinkWrongChildFromParent(activeChild.id);
+                          setUnlinking(false);
+                          setConfirmUnlinkId(null);
+                          if (res.ok) {
+                            toast.info('Removed from your account. Connect your child or contact your tutor.');
+                          } else {
+                            toast.error(res.error || 'Could not unlink.');
+                          }
+                        }}
+                        className="font-semibold text-[#BE123C] hover:underline cursor-pointer"
+                      >
+                        {unlinking ? 'Unlinking...' : 'Confirm Unlink'}
+                      </button>
+                      <span>/</span>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmUnlinkId(null)}
+                        className="font-semibold text-[#52525B] hover:underline cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmUnlinkId(activeChild.id)}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#BE123C] hover:underline ml-1 cursor-pointer"
+                    >
+                      <Unlink className="h-3 w-3" /> Not your child?
+                    </button>
+                  )}
                 </p>
               </div>
 

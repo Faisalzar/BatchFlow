@@ -284,6 +284,9 @@ interface DataContextValue {
     studentCode: string;
     pin: string;
   }) => Promise<{ ok: boolean; studentName?: string; error?: string }>;
+  unlinkWrongChildFromParent: (
+    studentId: string
+  ) => Promise<{ ok: boolean; error?: string }>;
   markAttendance: (params: {
     studentId: string;
     date: string;
@@ -1832,6 +1835,44 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [currentUser, session.mode, supabaseEnabled, loadSupabaseSession, students, updateActiveDb]
   );
 
+  const unlinkWrongChildFromParent = useCallback(
+    async (studentId: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!currentUser || currentUser.role !== 'parent') {
+        return { ok: false, error: 'Parent account required.' };
+      }
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+
+        const { data, error } = await supabase.rpc('unlink_wrong_student_from_parent', {
+          p_student_id: studentId,
+        });
+
+        if (error) {
+          return { ok: false, error: error.message };
+        }
+        const res = data as { ok?: boolean; error?: string } | null;
+        if (!res?.ok) {
+          return { ok: false, error: res?.error || 'Could not unlink student.' };
+        }
+        await loadSupabaseSession();
+        return { ok: true };
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        students: prev.students.map((s) =>
+          s.id === studentId && s.parent_id === currentUser.id
+            ? { ...s, parent_id: null, parent_phone: null }
+            : s
+        ),
+      }));
+      return { ok: true };
+    },
+    [currentUser, session.mode, supabaseEnabled, loadSupabaseSession, updateActiveDb]
+  );
+
   const markAttendance = useCallback(
     async (params: {
       studentId: string;
@@ -2698,6 +2739,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     linkStudentToParentAccount,
     updateParentPhoneAndRelink,
     linkChildWithStudentCode,
+    unlinkWrongChildFromParent,
     markAttendance,
     clearAttendance,
     markAllRegularsPresent,
