@@ -45,7 +45,20 @@ self.addEventListener('push', (event) => {
     },
   };
 
-  event.waitUntil(self.registration.showNotification(finalTitle, options));
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(finalTitle, options),
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+        clients.forEach((client) => {
+          try {
+            client.postMessage({ type: 'BATCHFLOW_PUSH_RECEIVED', url: payload.url || '/' });
+          } catch {
+            // Ignore client postMessage error
+          }
+        });
+      }),
+    ])
+  );
 });
 
 self.addEventListener('notificationclick', (event) => {

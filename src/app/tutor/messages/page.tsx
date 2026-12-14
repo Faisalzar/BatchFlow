@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -39,6 +39,7 @@ export default function TutorMessagesPage() {
   const [broadcastTitle, setBroadcastTitle] = useState('');
   const [broadcastBody, setBroadcastBody] = useState('');
   const [broadcastImportant, setBroadcastImportant] = useState(false);
+  const chatScrollRef = useRef<HTMLDivElement>(null);
 
   const systemMessages = useMemo(
     () =>
@@ -94,6 +95,14 @@ export default function TutorMessagesPage() {
     () => parentThreads.find((t) => t.parent.id === selectedThreadKey) ?? null,
     [parentThreads, selectedThreadKey]
   );
+
+  const activeThreadMsgCount = activeParentThread?.msgs.length ?? 0;
+  useEffect(() => {
+    const box = chatScrollRef.current;
+    if (box) {
+      box.scrollTop = box.scrollHeight;
+    }
+  }, [selectedThreadKey, activeThreadMsgCount]);
 
   const handleSendThreadReply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -164,11 +173,17 @@ export default function TutorMessagesPage() {
       <div className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
-              Parent Messages &amp; Alerts
-            </h1>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
+                Parent Messages &amp; Alerts
+              </h1>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-semibold text-[#059669] dark:text-emerald-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#059669] animate-pulse" />
+                Live Sync
+              </span>
+            </div>
             <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
-              Send reminders or <strong>! Important</strong> notices directly to parents&apos; portals and phone notification panels.
+              Send reminders or <strong>! Important</strong> notices directly to parents&apos; portals — updates appear live without refreshing.
             </p>
           </div>
           <button
@@ -339,7 +354,10 @@ export default function TutorMessagesPage() {
                   </div>
                 </div>
 
-                <div className="flex-1 py-4 space-y-3 overflow-y-auto max-h-[380px]">
+                <div
+                  ref={chatScrollRef}
+                  className="flex-1 py-4 space-y-3 overflow-y-auto max-h-[380px]"
+                >
                   {activeParentThread.msgs.length === 0 ? (
                     <p className="text-xs text-[#52525B] text-center py-8">
                       No messages yet with {activeParentThread.parent.full_name}. Send your first message below!

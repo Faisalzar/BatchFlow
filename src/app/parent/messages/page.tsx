@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MessageSquare, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
@@ -22,6 +22,7 @@ export default function ParentMessagesPage() {
   const [body, setBody] = useState('');
   const [isImportant, setIsImportant] = useState(false);
   const [sending, setSending] = useState(false);
+  const chatScrollRef = useRef<HTMLDivElement>(null);
 
   const myMessages = useMemo(() => {
     if (!currentUser) return [];
@@ -40,6 +41,13 @@ export default function ParentMessagesPage() {
       markPortalMessagesRead();
     }
   }, [unreadCount, markPortalMessagesRead]);
+
+  useEffect(() => {
+    const box = chatScrollRef.current;
+    if (box) {
+      box.scrollTop = box.scrollHeight;
+    }
+  }, [myMessages.length]);
 
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,11 +77,17 @@ export default function ParentMessagesPage() {
         <SiblingSwitcher />
 
         <div>
-          <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
-            Messages from {activeTuition?.name ?? 'Your Tutor'}
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
+              Messages from {activeTuition?.name ?? 'Your Tutor'}
+            </h1>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-semibold text-[#059669] dark:text-emerald-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#059669] animate-pulse" />
+              Live Sync
+            </span>
+          </div>
           <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
-            Receive reminders, urgent <strong>! Important</strong> notices, and message your tutor directly.
+            Receive reminders, urgent <strong>! Important</strong> notices, and reply live without refreshing.
           </p>
         </div>
 
@@ -91,7 +105,7 @@ export default function ParentMessagesPage() {
               </p>
             </div>
           ) : (
-            <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+            <div ref={chatScrollRef} className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
               {myMessages.map((msg) => {
                 const isParentSender = msg.sender_role === 'parent';
                 return (

@@ -1,6 +1,14 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { toast } from 'sonner';
 import {
   Attendance,
@@ -666,6 +674,242 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       mounted = false;
     };
   }, [supabaseEnabled, loadSupabaseSession]);
+
+  // Track seen message IDs so live incoming messages trigger instant alerts without duplicate toasts
+  const knownMessageIdsRef = useRef<Set<string>>(new Set());
+  const seededKnownMessagesRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!ready || !session.currentUserId) {
+      knownMessageIdsRef.current.clear();
+      seededKnownMessagesRef.current = null;
+      return;
+    }
+    const msgs = session.mode === 'supabase' ? supabaseDb.portal_messages : localDb.portal_messages;
+    if (seededKnownMessagesRef.current !== session.currentUserId) {
+      knownMessageIdsRef.current = new Set((msgs ?? []).map((m) => m.id));
+      seededKnownMessagesRef.current = session.currentUserId;
+    }
+  }, [ready, session.mode, session.currentUserId, supabaseDb.portal_messages, localDb.portal_messages]);
+
+  const notifyIncomingLiveMessage = useCallback(
+    (msg: PortalMessage, userId: string, userRole: string) => {
+      if (knownMessageIdsRef.current.has(msg.id)) return;
+      knownMessageIdsRef.current.add(msg.id);
+      if (msg.sender_id === userId) return;
+      if (userRole === 'parent' && msg.parent_id !== userId) return;
+
+      const preview = msg.body.length > 90 ? `${msg.body.slice(0, 90)}...` : msg.body;
+      if (msg.is_important) {
+        toast.error(`! IMPORTANT · ${msg.sender_name || 'BatchFlow'}: ${preview}`);
+      } else {
+        toast.info(`${msg.sender_name || 'New Message'}: ${preview}`);
+      }
+    },
+    []
+  );
+
+  // Live Real-Time Sync (Supabase Realtime WebSocket + lightweight visible-tab fallback + SW Push wake + Local cross-tab sync)
+  useEffect(() => {
+    if (!ready || !session.currentUserId || !session.activeTuitionId) return;
+    const activeTid = session.activeTuitionId;
+    const activeUid = session.currentUserId;
+
+    // 1. Local Mode Cross-Tab Sync (instant updates across 2 tabs without refreshing)
+    if (session.mode === 'local') {
+      const userProfile = localDb.profiles.find((p) => p.id === activeUid);
+      const userRole = userProfile?.role ?? 'parent';
+
+      const handleStorage = (e: StorageEvent) => {
+        if (e.key !== LOCAL_DB_KEY || !e.newValue) return;
+        try {
+          const parsed = JSON.parse(e.newValue) as ClassoraDataset;
+          for (const m of parsed.portal_messages ?? []) {
+            if (m.tuition_id === activeTid) {
+              notifyIncomingLiveMessage(m, activeUid, userRole);
+            }
+          }
+          setLocalDb(parsed);
+        } catch {
+          // Ignore malformed storage snapshot
+        }
+      };
+
+      const handleLocalFocus = () => {
+        const latest = readLocalStorage<ClassoraDataset>(LOCAL_DB_KEY, emptyDataset());
+        for (const m of latest.portal_messages ?? []) {
+          if (m.tuition_id === activeTid) {
+            notifyIncomingLiveMessage(m, activeUid, userRole);
+          }
+        }
+        setLocalDb(latest);
+      };
+
+      window.addEventListener('storage', handleStorage);
+      window.addEventListener('focus', handleLocalFocus);
+      const timer = window.setInterval(handleLocalFocus, 3000);
+      return () => {
+        window.removeEventListener('storage', handleStorage);
+        window.removeEventListener('focus', handleLocalFocus);
+        window.clearInterval(timer);
+      };
+    }
+
+    // 2. Live Supabase Mode: Realtime WebSocket + lightweight visible sync
+    if (session.mode !== 'supabase' || !supabaseEnabled || !supabaseProfile) return;
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+
+    const userRole = supabaseProfile.role;
+    let disposed = false;
+
+    const syncLiveMessages = async () => {
+      if (disposed) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+
+      const { data: latestMsgs, error } = await supabase
+        .from('portal_messages')
+        .select('*')
+        .eq('tuition_id', activeTid)
+        .order('created_at', { ascending: false })
+        .limit(100);
+
+      if (!error && Array.isArray(latestMsgs) && !disposed) {
+        const incoming = latestMsgs as PortalMessage[];
+        for (const m of incoming) {
+          notifyIncomingLiveMessage(m, activeUid, userRole);
+        }
+        setSupabaseDb((prev) => ({
+          ...prev,
+          portal_messages: incoming,
+        }));
+      }
+    };
+
+    const syncLiveWorkspace = async () => {
+      if (disposed) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      await syncLiveMessages();
+
+      const [studentsRes, profilesRes] = await Promise.all([
+        supabase
+          .from('students')
+          .select('*')
+          .eq('tuition_id', activeTid)
+          .order('created_at', { ascending: true }),
+        userRole === 'tutor'
+          ? supabase
+              .from('profiles')
+              .select('id, tuition_id, role, full_name, phone, email, avatar_url, created_at')
+              .eq('tuition_id', activeTid)
+          : Promise.resolve({ data: null }),
+      ]);
+
+      if (!disposed) {
+        setSupabaseDb((prev) => ({
+          ...prev,
+          students: (studentsRes.data as Student[]) ?? prev.students,
+          profiles:
+            Array.isArray(profilesRes.data) && profilesRes.data.length > 0
+              ? (profilesRes.data as Profile[])
+              : prev.profiles,
+        }));
+      }
+    };
+
+    const channel = supabase
+      .channel(`batchflow-live-${activeTid}-${activeUid}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'portal_messages',
+          filter: `tuition_id=eq.${activeTid}`,
+        },
+        (payload) => {
+          if (disposed) return;
+          if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+            const row = payload.new as PortalMessage;
+            if (userRole === 'parent' && row.parent_id !== activeUid) return;
+            if (payload.eventType === 'INSERT') {
+              notifyIncomingLiveMessage(row, activeUid, userRole);
+            }
+            setSupabaseDb((prev) => {
+              const existingList = prev.portal_messages ?? [];
+              const exists = existingList.some((m) => m.id === row.id);
+              return {
+                ...prev,
+                portal_messages: exists
+                  ? existingList.map((m) => (m.id === row.id ? row : m))
+                  : [row, ...existingList],
+              };
+            });
+          } else if (payload.eventType === 'DELETE') {
+            const oldId = (payload.old as { id?: string } | null)?.id;
+            if (oldId) {
+              setSupabaseDb((prev) => ({
+                ...prev,
+                portal_messages: (prev.portal_messages ?? []).filter((m) => m.id !== oldId),
+              }));
+            }
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'students',
+          filter: `tuition_id=eq.${activeTid}`,
+        },
+        () => {
+          syncLiveWorkspace();
+        }
+      )
+      .subscribe();
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        syncLiveWorkspace();
+      }
+    };
+
+    const handleSwMessage = (ev: MessageEvent) => {
+      if (ev.data?.type === 'BATCHFLOW_PUSH_RECEIVED') {
+        syncLiveMessages();
+      }
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    navigator.serviceWorker?.addEventListener('message', handleSwMessage);
+
+    // Lightweight fallback sync every 4s on visible tabs in case Realtime isn't enabled on table yet
+    const msgPollTimer = window.setInterval(syncLiveMessages, 4000);
+    // Sync students/parents cleanly every 16s on visible tabs (unlink tags / new parents)
+    const rosterPollTimer = window.setInterval(syncLiveWorkspace, 16000);
+
+    return () => {
+      disposed = true;
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      navigator.serviceWorker?.removeEventListener('message', handleSwMessage);
+      window.clearInterval(msgPollTimer);
+      window.clearInterval(rosterPollTimer);
+      supabase.removeChannel(channel);
+    };
+  }, [
+    ready,
+    session.mode,
+    session.currentUserId,
+    session.activeTuitionId,
+    supabaseEnabled,
+    supabaseProfile,
+    localDb.profiles,
+    notifyIncomingLiveMessage,
+  ]);
 
   const activeDb = useMemo(() => {
     if (session.mode === 'supabase') return supabaseDb;
