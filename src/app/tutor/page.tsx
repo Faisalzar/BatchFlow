@@ -29,6 +29,7 @@ import {
 } from 'recharts';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
+import { PushNotificationBanner } from '@/components/pwa/PushNotificationBanner';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import {
   AnimatedList,
@@ -51,6 +52,10 @@ export default function TutorOverviewPage() {
   const activeStudents = useMemo(() => students.filter((s) => s.is_active), [students]);
   const unlinkedStudents = useMemo(
     () => activeStudents.filter((s) => !s.parent_id),
+    [activeStudents]
+  );
+  const parentUnlinkedAlerts = useMemo(
+    () => activeStudents.filter((s) => Boolean(s.unlinked_by_parent_at)),
     [activeStudents]
   );
 
@@ -388,6 +393,31 @@ export default function TutorOverviewPage() {
           </Link>
         </div>
 
+        {/* Urgent Alert if any Wrong Parent clicked "Not my child" */}
+        {parentUnlinkedAlerts.length > 0 && (
+          <div className="rounded-2xl border border-[#FECDD3] dark:border-rose-900 bg-[#FFF1F2] dark:bg-rose-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-100 dark:bg-rose-900/60 text-[#BE123C] dark:text-rose-300 mt-0.5">
+                <AlertTriangle className="h-4 w-4" />
+              </span>
+              <div className="space-y-0.5">
+                <p className="text-sm font-bold text-[#BE123C] dark:text-rose-200">
+                  Wrong-Parent Unlink Alert ({parentUnlinkedAlerts.length})
+                </p>
+                <p className="text-xs text-[#9F1239] dark:text-rose-300">
+                  {parentUnlinkedAlerts.map((s) => `${s.full_name} (unlinked by ${s.unlinked_by_parent_name || 'parent'})`).join(', ')} — enter the real parent phone number to re-link.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/tutor/parents"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-rose-800 px-3.5 py-2 text-xs font-semibold text-white shrink-0 w-fit"
+            >
+              View Unlink Alert <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        )}
+
         {/* Unlinked Parent Watchdog (prevents silent wrong-number blackouts) */}
         {unlinkedStudents.length > 0 && (
           <div className="rounded-2xl border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -413,6 +443,9 @@ export default function TutorOverviewPage() {
             </Link>
           </div>
         )}
+
+        {/* PWA Phone Push Notification Enable Banner */}
+        <PushNotificationBanner />
 
         {/* Recharts Charts */}
         <div className="grid gap-6 lg:grid-cols-2">

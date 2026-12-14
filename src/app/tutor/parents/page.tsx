@@ -1,0 +1,557 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Link2,
+  MessageSquare,
+  Phone,
+  Search,
+  Send,
+  UserCheck,
+  UserPlus,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { DashboardShell } from '@/components/layout/DashboardShell';
+import { PeopleSubNav } from '@/components/tutor/PeopleSubNav';
+import { Modal } from '@/components/ui/Modal';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import { useClassora } from '@/lib/data-provider';
+import { sanitizePhoneInput } from '@/lib/phone';
+import { computeNetMonthlyFee, formatINR, getCurrentBillingMonth } from '@/lib/upi';
+import { sendWhatsAppNotification } from '@/lib/whatsapp';
+import { Profile, Student } from '@/types/database';
+
+interface FamilyGroup {
+  key: string;
+  parentProfile: Profile | null;
+  parentName: string;
+  parentPhone: string;
+  parentEmail: string;
+  children: Student[];
+  monthlyTotal: number;
+  totalDue: number;
+  totalPaid: number;
+  totalPending: number;
+  hasUnlinkAlert: boolean;
+}
+
+export default function TutorParentsDirectoryPage() {
+  const {
+    activeTuition,
+    students,
+    fees,
+    tuitionParents,
+    linkStudentToParentAccount,
+    sendPortalMessage,
+  } = useClassora();
+
+  const currMonth = getCurrentBillingMonth();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filter, setFilter] = useState<'all' | 'joined' | 'unjoined' | 'pending_fees' | 'paid'>('all');
+
+  // Quick Message Modal
+  const [msgTargetParent, setMsgTargetParent] = useState<FamilyGroup | null>(null);
+  const [msgTitle, setMsgTitle] = useState('');
+  const [msgBody, setMsgBody] = useState('');
+  const [msgImportant, setMsgImportant] = useState(false);
+  const [msgSending, setMsgSending] = useState(false);
+
+  const activeStudents = useMemo(() => students.filter((s) => s.is_active), [students]);
+
+  const parentUnlinkedAlerts = useMemo(
+    () => activeStudents.filter((s) => Boolean(s.unlinked_by_parent_at)),
+    [activeStudents]
+  );
+
+  const unlinkedStudents = useMemo(
+    () => activeStudents.filter((s) => !s.parent_id),
+    [activeStudents]
+  );
+
+  const families = useMemo<FamilyGroup[]>(() => {
+    const map = new Map<string, FamilyGroup>();
+
+    const computeFeeStats = (childrenList: Student[]) => {
+      const childIds = new Set(childrenList.map((c) => c.id));
+      const familyFees = fees.filter((f) => childIds.has(f.student_id));
+      const totalDue = familyFees.reduce((s, f) => s + Number(f.amount_due || 0), 0);
+      const totalPaid = familyFees.reduce((s, f) => s + Number(f.amount_paid || 0), 0);
+      const totalPending = familyFees.reduce(
+        (s, f) => s + Math.max(0, Number(f.amount_due || 0) - Number(f.amount_paid || 0)),
+        0
+      );
+      const monthlyTotal = childrenList.reduce(
+        (s, c) => s + computeNetMonthlyFee(c.monthly_fee, c.sibling_discount),
+        0
+      );
+      return { totalDue, totalPaid, totalPending, monthlyTotal };
+    };
+
+    // 1. Seed all registered Parent accounts first
+    for (const prof of tuitionParents) {
+      const linkedKids = activeStudents.filter((s) => s.parent_id === prof.id);
+      const stats = computeFeeStats(linkedKids);
+      map.set(`p:${prof.id}`, {
+        key: `p:${prof.id}`,
+        parentProfile: prof,
+        parentName: prof.full_name,
+        parentPhone: prof.phone || linkedKids[0]?.parent_phone || '',
+        parentEmail: prof.email,
+        children: linkedKids,
+        ...stats,
+        hasUnlinkAlert: linkedKids.some((c) => Boolean(c.unlinked_by_parent_at)),
+      });
+    }
+
+    // 2. Group unlinked active students by normalized parent_phone (or standalone if no phone)
+    for (const stu of activeStudents) {
+      if (stu.parent_id && map.has(`p:${stu.parent_id}`)) continue;
+      const clean10 = sanitizePhoneInput(stu.parent_phone ?? '').slice(-10);
+      const key = clean10.length === 10 ? `ph:${clean10}` : `s:${stu.id}`;
+      const existing = map.get(key);
+      const kids = existing ? [...existing.children, stu] : [stu];
+      const stats = computeFeeStats(kids);
+
+      map.set(key, {
+        key,
+        parentProfile: null,
+        parentName:
+          existing?.parentName ||
+          stu.parent_name ||
+          (clean10 ? 'Parent (Not Joined App Yet)' : 'Self-Managed / No Parent'),
+        parentPhone: stu.parent_phone || existing?.parentPhone || '',
+        parentEmail: '',
+        children: kids,
+        ...stats,
+        hasUnlinkAlert: kids.some((c) => Boolean(c.unlinked_by_parent_at)),
+      });
+    }
+
+    return Array.from(map.values()).sort((a, b) => {
+      if (a.totalPending !== b.totalPending) return b.totalPending - a.totalPending;
+      return a.parentName.localeCompare(b.parentName);
+    });
+  }, [tuitionParents, activeStudents, fees]);
+
+  const filteredFamilies = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return families.filter((fam) => {
+      if (filter === 'joined' && !fam.parentProfile) return false;
+      if (filter === 'unjoined' && fam.parentProfile) return false;
+      if (filter === 'pending_fees' && fam.totalPending <= 0) return false;
+      if (filter === 'paid' && !(fam.totalDue > 0 && fam.totalPending === 0)) return false;
+      if (q) {
+        const matchParent =
+          fam.parentName.toLowerCase().includes(q) ||
+          fam.parentPhone.includes(q) ||
+          fam.parentEmail.toLowerCase().includes(q);
+        const matchChild = fam.children.some(
+          (c) =>
+            c.full_name.toLowerCase().includes(q) ||
+            c.student_code.toLowerCase().includes(q) ||
+            c.level.toLowerCase().includes(q)
+        );
+        return matchParent || matchChild;
+      }
+      return true;
+    });
+  }, [families, filter, searchQuery]);
+
+  const handleQuickSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!msgTargetParent?.parentProfile) return;
+    setMsgSending(true);
+    const res = await sendPortalMessage({
+      parentIds: [msgTargetParent.parentProfile.id],
+      studentId: msgTargetParent.children[0]?.id ?? null,
+      title: msgTitle,
+      body: msgBody,
+      isImportant: msgImportant,
+    });
+    setMsgSending(false);
+    if (!res.ok) {
+      toast.error(res.error || 'Could not send message.');
+      return;
+    }
+    toast.success(`Message sent to ${msgTargetParent.parentName}!`);
+    setMsgTargetParent(null);
+    setMsgTitle('');
+    setMsgBody('');
+    setMsgImportant(false);
+  };
+
+  return (
+    <DashboardShell role="tutor" searchQuery={searchQuery} onSearchChange={setSearchQuery}>
+      <div className="space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
+              Parents &amp; Families ({filteredFamilies.length})
+            </h1>
+            <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
+              See every parent, their enrolled children, combined family fees, and send direct messages.
+            </p>
+          </div>
+          <Link
+            href="/tutor/messages"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm w-fit"
+          >
+            <MessageSquare className="h-4 w-4" />
+            Open Messages Inbox
+          </Link>
+        </div>
+
+        <PeopleSubNav active="parents" />
+
+        {/* Alert: Students Unlinked by Wrong Parent ("Not my child") */}
+        {parentUnlinkedAlerts.length > 0 && (
+          <div className="rounded-2xl border border-[#FECDD3] dark:border-rose-900 bg-[#FFF1F2] dark:bg-rose-950/30 p-4 space-y-2.5">
+            <h2 className="text-sm font-bold text-[#BE123C] dark:text-rose-200 flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4" />
+              Unlinked by Parent Alert ({parentUnlinkedAlerts.length})
+            </h2>
+            <p className="text-xs text-[#9F1239] dark:text-rose-300">
+              These students were marked &ldquo;Not my child&rdquo; inside another parent&apos;s portal. Their previous wrong phone was cleared — please enter the real parent&apos;s phone number.
+            </p>
+            <div className="space-y-2">
+              {parentUnlinkedAlerts.map((stu) => (
+                <div
+                  key={stu.id}
+                  className="rounded-xl border border-[#FECDD3] dark:border-rose-800/70 bg-white dark:bg-[#121215] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                >
+                  <div>
+                    <p className="font-semibold text-sm text-[#09090B] dark:text-white">
+                      {stu.full_name}{' '}
+                      <span className="font-mono-num text-xs text-[#52525B]">({stu.student_code})</span>
+                    </p>
+                    <p className="text-[#BE123C] dark:text-rose-300">
+                      Unlinked by <strong>{stu.unlinked_by_parent_name || 'Parent'}</strong>
+                      {stu.unlinked_phone_snapshot
+                        ? ` · Cleared wrong phone: ${stu.unlinked_phone_snapshot}`
+                        : ''}
+                    </p>
+                  </div>
+                  <Link
+                    href={`/tutor/students?search=${encodeURIComponent(stu.student_code)}`}
+                    className="inline-flex items-center gap-1 rounded-xl bg-[#BE123C] hover:bg-rose-800 px-3 py-1.5 text-xs font-semibold text-white shrink-0 w-fit"
+                  >
+                    Fix Parent Phone →
+                  </Link>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Filters */}
+        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 space-y-3 shadow-editorial">
+          <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2">
+            <Search className="h-4 w-4 text-zinc-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search parent name, child name, student ID, phone or email..."
+              className="w-full bg-transparent text-sm outline-none"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-2 text-xs">
+            {[
+              { key: 'all' as const, label: `All Families (${families.length})` },
+              { key: 'joined' as const, label: 'App Joined ✓' },
+              { key: 'unjoined' as const, label: 'Not Joined App' },
+              { key: 'pending_fees' as const, label: 'Fees Pending' },
+              { key: 'paid' as const, label: 'All Fees Paid ✓' },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setFilter(tab.key)}
+                className={`rounded-lg px-3 py-1.5 font-semibold cursor-pointer ${
+                  filter === tab.key
+                    ? 'bg-[#1D4ED8] dark:bg-[#3B82F6] text-white'
+                    : 'bg-zinc-100 dark:bg-zinc-800 text-[#52525B] dark:text-zinc-300'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Family Cards List */}
+        {filteredFamilies.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-12 text-center space-y-3">
+            <UserCheck className="h-10 w-10 text-[#1D4ED8] mx-auto" />
+            <h2 className="text-lg font-bold text-[#09090B] dark:text-white">
+              No Families Found
+            </h2>
+            <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400 max-w-md mx-auto">
+              Enroll students with parent phones or share your Class Invite Link (<code className="font-mono-num">/join/{activeTuition?.invite_code}</code>) so parents appear here.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {filteredFamilies.map((fam) => (
+              <div
+                key={fam.key}
+                className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 sm:p-5 shadow-editorial space-y-3"
+              >
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-bold text-[#09090B] dark:text-white">
+                        {fam.parentName}
+                      </h3>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                          fam.parentProfile
+                            ? 'bg-[#ECFDF5] text-[#059669] dark:bg-emerald-950/60 dark:text-emerald-300'
+                            : 'bg-[#FFFBEB] text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300'
+                        }`}
+                      >
+                        {fam.parentProfile ? 'Parent App Active ✓' : 'Not Registered Yet'}
+                      </span>
+                      {fam.children.length > 1 && (
+                        <span className="rounded-full bg-[#F0F9FF] text-[#0369A1] border border-[#BAE6FD] px-2.5 py-0.5 text-[10px] font-semibold">
+                          {fam.children.length} Siblings
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-[#52525B] dark:text-zinc-400">
+                      <span className="inline-flex items-center gap-1 font-mono-num">
+                        <Phone className="h-3 w-3" /> {fam.parentPhone || 'No mobile set'}
+                      </span>
+                      {fam.parentEmail && <span>· {fam.parentEmail}</span>}
+                    </div>
+                  </div>
+
+                  {/* Family Fee Summary Badge & Quick Actions */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs">
+                      <span className="text-[#52525B] dark:text-zinc-400">Family Fees: </span>
+                      {fam.totalPending > 0 ? (
+                        <strong className="font-mono-num text-[#BE123C] dark:text-rose-400">
+                          {formatINR(fam.totalPending)} Pending
+                        </strong>
+                      ) : fam.totalDue > 0 ? (
+                        <strong className="font-mono-num text-[#059669] dark:text-emerald-400 inline-flex items-center gap-1">
+                          <CheckCircle2 className="h-3 w-3" /> {formatINR(fam.totalPaid)} Paid
+                        </strong>
+                      ) : (
+                        <strong className="font-mono-num text-[#09090B] dark:text-white">
+                          {formatINR(fam.monthlyTotal)}/mo
+                        </strong>
+                      )}
+                    </div>
+
+                    {fam.parentProfile && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMsgTargetParent(fam);
+                          setMsgTitle(fam.totalPending > 0 ? 'Fee Reminder' : '');
+                          setMsgBody('');
+                          setMsgImportant(false);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5" /> Message
+                      </button>
+                    )}
+
+                    {(fam.parentPhone || fam.children[0]?.student_phone) && activeTuition && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const childSummary = fam.children.map((c) => c.full_name).join(', ');
+                          if (fam.totalPending > 0 && fam.children[0]) {
+                            sendWhatsAppNotification({
+                              tuition: activeTuition,
+                              recipientPhone: fam.parentPhone,
+                              fallbackStudentPhone: fam.children[0].student_phone,
+                              type: 'fee_reminder',
+                              data: {
+                                studentName: childSummary || fam.parentName,
+                                level: fam.children[0].level,
+                                billingMonth: currMonth,
+                                amountDue: fam.totalPending,
+                              },
+                            });
+                          } else if (fam.children[0]) {
+                            const origin =
+                              typeof window !== 'undefined'
+                                ? window.location.origin
+                                : 'https://batchflow-app.vercel.app';
+                            sendWhatsAppNotification({
+                              tuition: activeTuition,
+                              recipientPhone: fam.parentPhone,
+                              fallbackStudentPhone: fam.children[0].student_phone,
+                              type: 'parent_portal_invite',
+                              data: {
+                                studentName: childSummary,
+                                inviteCode: activeTuition.invite_code,
+                                inviteUrl: `${origin}/join/${activeTuition.invite_code}`,
+                                studentCode: fam.children[0].student_code,
+                              },
+                            });
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                      >
+                        <WhatsAppIcon className="h-3.5 w-3.5" />
+                        {fam.totalPending > 0 ? 'WhatsApp Fee Due' : 'WhatsApp Invite'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Linked Children Row */}
+                {fam.children.length > 0 ? (
+                  <div className="flex flex-wrap gap-2 pt-1 border-t border-zinc-100 dark:border-white/[0.06]">
+                    {fam.children.map((child) => {
+                      const childPending = fees
+                        .filter((f) => f.student_id === child.id)
+                        .reduce(
+                          (s, f) => s + Math.max(0, Number(f.amount_due || 0) - Number(f.amount_paid || 0)),
+                          0
+                        );
+                      return (
+                        <Link
+                          key={child.id}
+                          href={`/tutor/students?search=${encodeURIComponent(child.student_code)}`}
+                          className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs hover:border-[#1D4ED8] transition-colors"
+                        >
+                          <span className="font-semibold text-[#09090B] dark:text-white">
+                            {child.full_name}
+                          </span>
+                          <span className="text-[#52525B] dark:text-zinc-400">
+                            {child.level}
+                          </span>
+                          <span className="font-mono-num text-[11px] text-[#1D4ED8] dark:text-[#3B82F6]">
+                            {child.student_code}
+                          </span>
+                          <span
+                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-mono-num font-semibold ${
+                              childPending > 0
+                                ? 'bg-[#FFF1F2] text-[#BE123C]'
+                                : 'bg-[#ECFDF5] text-[#059669]'
+                            }`}
+                          >
+                            {childPending > 0 ? `${formatINR(childPending)} due` : 'Paid ✓'}
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-100 dark:border-white/[0.06] text-xs">
+                    <span className="text-[#B45309] dark:text-amber-300 font-medium inline-flex items-center gap-1.5">
+                      <Link2 className="h-3.5 w-3.5" /> No child matched to this parent account yet.
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {fam.parentProfile && unlinkedStudents.length > 0 && (
+                        <select
+                          defaultValue=""
+                          onChange={async (e) => {
+                            const sid = e.target.value;
+                            if (!sid || !fam.parentProfile) return;
+                            const r = await linkStudentToParentAccount(sid, fam.parentProfile.id);
+                            if (r.ok) {
+                              toast.success(`Linked child to ${fam.parentName}!`);
+                            } else {
+                              toast.error(r.error || 'Could not link student.');
+                            }
+                          }}
+                          className="rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-1 text-xs font-semibold outline-none"
+                        >
+                          <option value="">Link existing student...</option>
+                          {unlinkedStudents.map((st) => (
+                            <option key={st.id} value={st.id}>
+                              {st.full_name} ({st.student_code} · {st.level})
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <Link
+                        href="/tutor/students"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#1D4ED8] px-2.5 py-1 text-xs font-semibold text-white"
+                      >
+                        <UserPlus className="h-3 w-3" /> Enroll Child
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Quick Message Modal */}
+      <Modal
+        open={Boolean(msgTargetParent)}
+        onClose={() => setMsgTargetParent(null)}
+        title={`Message ${msgTargetParent?.parentName ?? ''}`}
+        subtitle="Delivers inside Parent Portal Inbox + triggers mobile push popup if enabled"
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleQuickSendMessage} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold mb-1">Subject / Tag (Optional)</label>
+            <input
+              type="text"
+              value={msgTitle}
+              onChange={(e) => setMsgTitle(e.target.value)}
+              placeholder="e.g., Fee Reminder, Test Tomorrow, Holiday Notice"
+              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-sm outline-none focus:border-[#1D4ED8]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold mb-1">Message *</label>
+            <textarea
+              rows={3}
+              required
+              value={msgBody}
+              onChange={(e) => setMsgBody(e.target.value)}
+              placeholder="Write your update for the parent..."
+              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-sm outline-none focus:border-[#1D4ED8]"
+            />
+          </div>
+
+          <label className="flex items-center justify-between rounded-xl border border-[#FECDD3] dark:border-rose-900/60 bg-[#FFF1F2]/60 dark:bg-rose-950/20 p-3 cursor-pointer">
+            <div>
+              <p className="text-xs font-bold text-[#BE123C] dark:text-rose-300">
+                Mark as ! Important
+              </p>
+              <p className="text-[11px] text-[#52525B] dark:text-zinc-400">
+                Shows urgent <strong>! IMPORTANT</strong> badge on notification &amp; parent inbox (leave off for normal messages)
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={msgImportant}
+              onChange={(e) => setMsgImportant(e.target.checked)}
+              className="h-4 w-4 accent-[#BE123C]"
+            />
+          </label>
+
+          <button
+            type="submit"
+            disabled={msgSending}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
+          >
+            <Send className="h-4 w-4" />
+            {msgSending ? 'Sending...' : 'Send Message'}
+          </button>
+        </form>
+      </Modal>
+    </DashboardShell>
+  );
+}

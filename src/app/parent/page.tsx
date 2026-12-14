@@ -14,6 +14,7 @@ import {
   Flame,
   IndianRupee,
   KeyRound,
+  MessageSquare,
   Star,
   Unlink,
   Upload,
@@ -22,6 +23,7 @@ import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { SiblingSwitcher } from '@/components/parent/SiblingSwitcher';
 import { UnlinkedParentConnectCard } from '@/components/parent/UnlinkedParentConnectCard';
+import { PushNotificationBanner } from '@/components/pwa/PushNotificationBanner';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { AnimatedList, BlurText, Magnet, SpotlightCard } from '@/components/reactbits';
 import { useClassora } from '@/lib/data-provider';
@@ -31,17 +33,24 @@ export default function ParentDailyFeedPage() {
   const { theme } = useTheme();
   const {
     activeTuition,
+    currentUser,
     activeChild,
     attendance,
     homework,
     homeworkStatus,
     fees,
+    portalMessages,
     updateHomeworkStatus,
     uploadMediaFile,
     unlinkWrongChildFromParent,
   } = useClassora();
 
   const [uploadingHwId, setUploadingHwId] = useState<string | null>(null);
+
+  const unreadTutorMessages = useMemo(() => {
+    if (!currentUser) return [];
+    return portalMessages.filter((m) => m.parent_id === currentUser.id && !m.is_read_by_parent);
+  }, [portalMessages, currentUser]);
   const [revealStudentPin, setRevealStudentPin] = useState(false);
   const [confirmUnlinkId, setConfirmUnlinkId] = useState<string | null>(null);
   const [unlinking, setUnlinking] = useState(false);
@@ -260,6 +269,48 @@ export default function ParentDailyFeedPage() {
                 </Magnet>
               </SpotlightCard>
             </div>
+
+            {/* PWA Notification Opt-in & Unread Tutor Messages Notice */}
+            <PushNotificationBanner />
+
+            {unreadTutorMessages.length > 0 && (
+              <Link
+                href="/parent/messages"
+                className={`rounded-2xl border p-4 flex items-center justify-between gap-3 ${
+                  unreadTutorMessages.some((m) => m.is_important)
+                    ? 'border-[#FECDD3] bg-[#FFF1F2] dark:border-rose-800 dark:bg-rose-950/40'
+                    : 'border-[#BAE6FD] bg-[#F0F9FF] dark:border-sky-800 dark:bg-sky-950/40'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 text-xs">
+                  <MessageSquare
+                    className={`h-4 w-4 shrink-0 ${
+                      unreadTutorMessages.some((m) => m.is_important)
+                        ? 'text-[#BE123C]'
+                        : 'text-[#1D4ED8]'
+                    }`}
+                  />
+                  <div>
+                    <div className="flex items-center gap-2">
+                      {unreadTutorMessages.some((m) => m.is_important) && (
+                        <span className="rounded-full bg-[#BE123C] px-2 py-0.5 text-[10px] font-bold text-white">
+                          ! IMPORTANT
+                        </span>
+                      )}
+                      <span className="font-bold text-[#09090B] dark:text-white">
+                        {unreadTutorMessages.length} new message{unreadTutorMessages.length > 1 ? 's' : ''} from tutor
+                      </span>
+                    </div>
+                    <p className="text-[#52525B] dark:text-zinc-300 mt-0.5 line-clamp-1">
+                      {unreadTutorMessages[0]?.body}
+                    </p>
+                  </div>
+                </div>
+                <span className="rounded-xl bg-white dark:bg-[#121215] border border-[#E4E4E7] dark:border-white/10 px-3 py-1.5 text-xs font-semibold shrink-0">
+                  Open Inbox →
+                </span>
+              </Link>
+            )}
 
             {/* Student Portal Credentials Card (Shared by Tutor) */}
             {(() => {

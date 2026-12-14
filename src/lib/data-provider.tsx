@@ -15,6 +15,7 @@ import {
   InquiryStatus,
   PaymentMode,
   PaymentPref,
+  PortalMessage,
   Profile,
   Quiz,
   QuizAttempt,
@@ -129,6 +130,7 @@ function emptyDataset(): ClassoraDataset {
     quizzes: [],
     quiz_attempts: [],
     inquiries: [],
+    portal_messages: [],
   };
 }
 
@@ -228,6 +230,7 @@ interface DataContextValue {
   quizzes: Quiz[];
   quizAttempts: QuizAttempt[];
   inquiries: Inquiry[];
+  portalMessages: PortalMessage[];
   // Parent multi-child & Tutor-registered parent roster
   tuitionParents: Profile[];
   parentChildren: Student[];
@@ -389,6 +392,17 @@ interface DataContextValue {
     inquiry: Inquiry,
     monthlyFee: number
   ) => Promise<Student | null>;
+  sendPortalMessage: (params: {
+    parentIds: string[];
+    studentId?: string | null;
+    title?: string;
+    body: string;
+    isImportant: boolean;
+  }) => Promise<{ ok: boolean; sentCount: number; error?: string; needsSchemaMigration?: boolean }>;
+  markPortalMessagesRead: (params?: {
+    parentId?: string | null;
+    includeSystem?: boolean;
+  }) => Promise<void>;
   adminUpdateTuition: (tuitionId: string, patch: Partial<Tuition>) => Promise<void>;
   adminDeleteTuition: (tuitionId: string) => Promise<{ ok: boolean; error?: string }>;
   getPublicTuitionBySlug: (slug: string) => Promise<Tuition | null>;
@@ -553,6 +567,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       attemptsRes,
       inqRes,
       tuitionProfilesRes,
+      messagesRes,
     ] = await Promise.all([
       supabase.from('tuitions').select('*').eq('id', tid).single(),
       supabase.from('students').select('*').eq('tuition_id', tid).order('created_at', { ascending: true }),
@@ -573,6 +588,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             .select('id, tuition_id, role, full_name, phone, email, avatar_url, created_at')
             .eq('tuition_id', tid)
         : Promise.resolve({ data: [] }),
+      supabase
+        .from('portal_messages')
+        .select('*')
+        .eq('tuition_id', tid)
+        .order('created_at', { ascending: false }),
     ]);
 
     const studentsList = (studentsRes.data as Student[]) ?? [];
@@ -590,6 +610,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       quizzes: (quizzesRes.data as Quiz[]) ?? [],
       quiz_attempts: (attemptsRes.data as QuizAttempt[]) ?? [],
       inquiries: (inqRes.data as Inquiry[]) ?? [],
+      portal_messages: (messagesRes.data as PortalMessage[]) ?? [],
     });
 
     setSession({
@@ -715,6 +736,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const inquiries = useMemo(
     () => (tid ? activeDb.inquiries.filter((i) => i.tuition_id === tid) : []),
     [activeDb.inquiries, tid]
+  );
+  const portalMessages = useMemo(
+    () => (tid ? (activeDb.portal_messages ?? []).filter((m) => m.tuition_id === tid) : []),
+    [activeDb.portal_messages, tid]
   );
 
   // WhatsApp "Reminded Today ✓" persistence scoped per tenant + calendar day
@@ -1589,6 +1614,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         finalPatch.parent_id = matched?.id ?? null;
       }
 
+      if (finalPatch.parent_id || (finalPatch.parent_phone && finalPatch.parent_phone.trim())) {
+        finalPatch.unlinked_by_parent_at = null;
+        finalPatch.unlinked_by_parent_name = null;
+        finalPatch.unlinked_phone_snapshot = null;
+      }
+
       let needsSchemaMigration = false;
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
@@ -1852,25 +1883,255 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         if (error) {
           return { ok: false, error: error.message };
         }
-        const res = data as { ok?: boolean; error?: string } | null;
+        const res = data as { ok?: boolean; error?: string; student_name?: string; tuition_id?: string } | null;
         if (!res?.ok) {
           return { ok: false, error: res?.error || 'Could not unlink student.' };
         }
+
+        // Notify tutor via Web Push (best-effort)
+        if (res.tuition_id) {
+          fetch('/api/push/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              tuitionId: res.tuition_id,
+              targetRole: 'tutor',
+              title: 'Wrong-Parent Unlink Alert',
+              messageBody: `${currentUser.full_name} marked ${res.student_name || 'a student'} as "Not my child" and unlinked.`,
+              url: '/tutor/messages',
+              isImportant: true,
+            }),
+          }).catch(() => {});
+        }
+
         await loadSupabaseSession();
         return { ok: true };
       }
 
+      const nowIso = new Date().toISOString();
+      const userPhone = normalizePhone10(currentUser.phone);
+      const targetStu = students.find(
+        (s) =>
+          s.id === studentId &&
+          (s.parent_id === currentUser.id ||
+            (userPhone !== '' && normalizePhone10(s.parent_phone) === userPhone))
+      );
+
+      if (!targetStu) {
+        return { ok: false, error: 'Student not linked to your account.' };
+      }
+
+      const alertMsg: PortalMessage = {
+        id: createUuid(),
+        tuition_id: targetStu.tuition_id,
+        parent_id: null,
+        student_id: targetStu.id,
+        sender_id: currentUser.id,
+        sender_role: 'system',
+        sender_name: currentUser.full_name,
+        title: 'Wrong-Parent Unlink Alert',
+        body: `${currentUser.full_name} marked "${targetStu.full_name}" (${targetStu.student_code}) as "Not my child" and unlinked from their Parent Portal. Mistaken phone (${targetStu.parent_phone || 'N/A'}) was cleared — please enter the real parent phone.`,
+        is_important: true,
+        is_read_by_tutor: false,
+        is_read_by_parent: true,
+        created_at: nowIso,
+      };
+
       updateActiveDb((prev) => ({
         ...prev,
         students: prev.students.map((s) =>
-          s.id === studentId && s.parent_id === currentUser.id
-            ? { ...s, parent_id: null, parent_phone: null }
+          s.id === studentId
+            ? {
+                ...s,
+                parent_id: null,
+                parent_phone: null,
+                unlinked_by_parent_at: nowIso,
+                unlinked_by_parent_name: currentUser.full_name,
+                unlinked_phone_snapshot: s.parent_phone,
+              }
             : s
         ),
+        portal_messages: [alertMsg, ...(prev.portal_messages ?? [])],
       }));
       return { ok: true };
     },
-    [currentUser, session.mode, supabaseEnabled, loadSupabaseSession, updateActiveDb]
+    [currentUser, session.mode, supabaseEnabled, loadSupabaseSession, students, updateActiveDb]
+  );
+
+  const sendPortalMessage = useCallback(
+    async ({
+      parentIds,
+      studentId,
+      title,
+      body,
+      isImportant,
+    }: {
+      parentIds: string[];
+      studentId?: string | null;
+      title?: string;
+      body: string;
+      isImportant: boolean;
+    }): Promise<{ ok: boolean; sentCount: number; error?: string; needsSchemaMigration?: boolean }> => {
+      if (!activeTuition || !currentUser) {
+        return { ok: false, sentCount: 0, error: 'Active session required.' };
+      }
+      const cleanBody = body.trim();
+      if (!cleanBody) {
+        return { ok: false, sentCount: 0, error: 'Please write a message first.' };
+      }
+      const cleanTitle = title?.trim() || (isImportant ? 'Important Notice' : 'Class Update');
+      const nowIso = new Date().toISOString();
+
+      const recipientIds =
+        currentUser.role === 'parent'
+          ? [currentUser.id]
+          : Array.from(new Set(parentIds.filter(Boolean)));
+
+      if (recipientIds.length === 0) {
+        return { ok: false, sentCount: 0, error: 'No registered Parent Portal recipient selected.' };
+      }
+
+      const newRows: PortalMessage[] = recipientIds.map((pid) => ({
+        id: createUuid(),
+        tuition_id: activeTuition.id,
+        parent_id: pid,
+        student_id: studentId ?? null,
+        sender_id: currentUser.id,
+        sender_role: currentUser.role === 'tutor' ? 'tutor' : 'parent',
+        sender_name: currentUser.full_name,
+        title: cleanTitle,
+        body: cleanBody,
+        is_important: isImportant,
+        is_read_by_tutor: currentUser.role === 'tutor',
+        is_read_by_parent: currentUser.role === 'parent',
+        created_at: nowIso,
+      }));
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          const { error } = await supabase.from('portal_messages').insert(newRows);
+          if (error) {
+            const msg = error.message.toLowerCase();
+            if (msg.includes('portal_messages') || error.code === '42P01') {
+              return {
+                ok: false,
+                sentCount: 0,
+                needsSchemaMigration: true,
+                error: 'Database table portal_messages missing — please run SQL migration 004 in Supabase.',
+              };
+            }
+            return { ok: false, sentCount: 0, error: error.message };
+          }
+
+          // Trigger Web Push notifications (best-effort)
+          if (currentUser.role === 'tutor') {
+            if (recipientIds.length === 1) {
+              fetch('/api/push/send', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  tuitionId: activeTuition.id,
+                  targetUserId: recipientIds[0],
+                  targetRole: 'parent',
+                  title: `${activeTuition.name}: ${cleanTitle}`,
+                  messageBody: cleanBody,
+                  url: '/parent/messages',
+                  isImportant,
+                }),
+              }).catch(() => {});
+            } else {
+              fetch('/api/push/send', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  tuitionId: activeTuition.id,
+                  targetRole: 'parent',
+                  title: `${activeTuition.name}: ${cleanTitle}`,
+                  messageBody: cleanBody,
+                  url: '/parent/messages',
+                  isImportant,
+                }),
+              }).catch(() => {});
+            }
+          } else {
+            fetch('/api/push/send', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                tuitionId: activeTuition.id,
+                targetRole: 'tutor',
+                title: `Message from ${currentUser.full_name}`,
+                messageBody: cleanBody,
+                url: '/tutor/messages',
+                isImportant,
+              }),
+            }).catch(() => {});
+          }
+        }
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        portal_messages: [...newRows, ...(prev.portal_messages ?? [])],
+      }));
+
+      return { ok: true, sentCount: newRows.length };
+    },
+    [activeTuition, currentUser, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const markPortalMessagesRead = useCallback(
+    async (params?: { parentId?: string | null; includeSystem?: boolean }) => {
+      if (!activeTuition || !currentUser) return;
+      const isTutor = currentUser.role === 'tutor';
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          if (isTutor) {
+            let query = supabase
+              .from('portal_messages')
+              .update({ is_read_by_tutor: true })
+              .eq('tuition_id', activeTuition.id)
+              .eq('is_read_by_tutor', false);
+
+            if (params?.parentId) {
+              query = query.eq('parent_id', params.parentId);
+            } else if (params?.includeSystem) {
+              query = query.is('parent_id', null);
+            }
+            await query;
+          } else if (currentUser.role === 'parent') {
+            await supabase
+              .from('portal_messages')
+              .update({ is_read_by_parent: true })
+              .eq('tuition_id', activeTuition.id)
+              .eq('parent_id', currentUser.id)
+              .eq('is_read_by_parent', false);
+          }
+        }
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        portal_messages: (prev.portal_messages ?? []).map((m) => {
+          if (m.tuition_id !== activeTuition.id) return m;
+          if (isTutor) {
+            const matchThread =
+              (!params?.parentId && !params?.includeSystem) ||
+              (params?.parentId && m.parent_id === params.parentId) ||
+              (params?.includeSystem && m.parent_id === null);
+            return matchThread ? { ...m, is_read_by_tutor: true } : m;
+          }
+          if (currentUser.role === 'parent' && m.parent_id === currentUser.id) {
+            return { ...m, is_read_by_parent: true };
+          }
+          return m;
+        }),
+      }));
+    },
+    [activeTuition, currentUser, session.mode, supabaseEnabled, updateActiveDb]
   );
 
   const markAttendance = useCallback(
@@ -2721,6 +2982,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     quizzes,
     quizAttempts,
     inquiries,
+    portalMessages,
     tuitionParents,
     parentChildren,
     activeChild,
@@ -2760,6 +3022,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     submitPublicInquiry,
     updateInquiryStatus,
     convertInquiryToStudent,
+    sendPortalMessage,
+    markPortalMessagesRead,
     adminUpdateTuition,
     adminDeleteTuition,
     getPublicTuitionBySlug,

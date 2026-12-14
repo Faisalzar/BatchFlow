@@ -15,10 +15,12 @@ import {
   LayoutDashboard,
   Lock,
   LogOut,
+  MessageSquare,
   Search,
   Settings,
   Shield,
   TrendingUp,
+  UserCheck,
   Users,
 } from 'lucide-react';
 import { ClassoraLogo } from '@/components/brand/Logo';
@@ -36,6 +38,7 @@ interface NavItem {
   href: string;
   icon: React.ReactNode;
   badge?: number;
+  hideOnMobileDock?: boolean;
 }
 
 interface DashboardShellProps {
@@ -62,8 +65,11 @@ export function DashboardShell({
     mode,
     currentUser,
     activeTuition,
+    students,
     fees,
     inquiries,
+    portalMessages,
+    tuitionParents,
     logout,
   } = useClassora();
 
@@ -91,12 +97,41 @@ export function DashboardShell({
     [inquiries]
   );
 
+  const parentAttentionCount = useMemo(() => {
+    const unlinkedWarnings = students.filter((s) => s.is_active && Boolean(s.unlinked_by_parent_at)).length;
+    const waitingParents = tuitionParents.filter(
+      (p) => !students.some((s) => s.is_active && s.parent_id === p.id)
+    ).length;
+    return unlinkedWarnings + waitingParents;
+  }, [students, tuitionParents]);
+
+  const unreadMessagesCount = useMemo(() => {
+    if (!currentUser) return 0;
+    if (role === 'tutor') {
+      return portalMessages.filter((m) => !m.is_read_by_tutor).length;
+    }
+    if (role === 'parent') {
+      return portalMessages.filter(
+        (m) => m.parent_id === currentUser.id && !m.is_read_by_parent
+      ).length;
+    }
+    return 0;
+  }, [portalMessages, currentUser, role]);
+
   const navItems: NavItem[] = useMemo(() => {
     if (role === 'tutor') {
       return [
         { label: 'Overview', shortLabel: 'Home', href: '/tutor', icon: <LayoutDashboard className="h-4 w-4" /> },
         { label: 'Attendance', shortLabel: 'Attend', href: '/tutor/attendance', icon: <CalendarCheck2 className="h-4 w-4" /> },
         { label: 'Students', shortLabel: 'Students', href: '/tutor/students', icon: <Users className="h-4 w-4" /> },
+        {
+          label: 'Parents',
+          shortLabel: 'Parents',
+          href: '/tutor/parents',
+          icon: <UserCheck className="h-4 w-4" />,
+          badge: parentAttentionCount,
+          hideOnMobileDock: true,
+        },
         { label: 'Homework', shortLabel: 'HW', href: '/tutor/homework', icon: <BookOpen className="h-4 w-4" /> },
         {
           label: 'Fee Ledger',
@@ -105,7 +140,20 @@ export function DashboardShell({
           icon: <IndianRupee className="h-4 w-4" />,
           badge: pendingVerifications,
         },
-        { label: 'Tests & Quizzes', shortLabel: 'Tests', href: '/tutor/tests', icon: <Award className="h-4 w-4" /> },
+        {
+          label: 'Messages',
+          shortLabel: 'Msgs',
+          href: '/tutor/messages',
+          icon: <MessageSquare className="h-4 w-4" />,
+          badge: unreadMessagesCount,
+        },
+        {
+          label: 'Tests & Quizzes',
+          shortLabel: 'Tests',
+          href: '/tutor/tests',
+          icon: <Award className="h-4 w-4" />,
+          hideOnMobileDock: true,
+        },
         {
           label: 'Settings & Leads',
           shortLabel: 'Setup',
@@ -120,6 +168,13 @@ export function DashboardShell({
       return [
         { label: 'Daily Feed', shortLabel: 'Feed', href: '/parent', icon: <LayoutDashboard className="h-4 w-4" /> },
         { label: 'Fees & UPI / Cash', shortLabel: 'Fees', href: '/parent/fees', icon: <IndianRupee className="h-4 w-4" /> },
+        {
+          label: 'Messages',
+          shortLabel: 'Msgs',
+          href: '/parent/messages',
+          icon: <MessageSquare className="h-4 w-4" />,
+          badge: unreadMessagesCount,
+        },
         { label: 'Progress & Reports', shortLabel: 'Progress', href: '/parent/progress', icon: <TrendingUp className="h-4 w-4" /> },
       ];
     }
@@ -127,15 +182,19 @@ export function DashboardShell({
     return [
       { label: 'Platform Admin', shortLabel: 'Admin', href: '/admin', icon: <Shield className="h-4 w-4" /> },
     ];
-  }, [role, pendingVerifications, newInquiriesCount]);
+  }, [role, pendingVerifications, newInquiriesCount, parentAttentionCount, unreadMessagesCount]);
 
-  const dockItems: DockItemData[] = navItems.map((item) => ({
-    label: item.shortLabel,
-    icon: item.icon,
-    active: pathname === item.href,
-    badge: item.badge && item.badge > 0 ? item.badge : undefined,
-    onClick: () => router.push(item.href),
-  }));
+  const dockItems: DockItemData[] = navItems
+    .filter((item) => !item.hideOnMobileDock)
+    .map((item) => ({
+      label: item.shortLabel,
+      icon: item.icon,
+      active:
+        pathname === item.href ||
+        (item.href === '/tutor/students' && pathname === '/tutor/parents'),
+      badge: item.badge && item.badge > 0 ? item.badge : undefined,
+      onClick: () => router.push(item.href),
+    }));
 
   const currentSlot =
     activeSession ||

@@ -35,6 +35,7 @@ import {
 } from 'recharts';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
+import { PeopleSubNav } from '@/components/tutor/PeopleSubNav';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { TiltedCard } from '@/components/reactbits';
 import { FeeStatusBadge, PaymentModeBadge } from '@/components/ui/Badge';
@@ -79,9 +80,14 @@ export default function TutorStudentsPage() {
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const qLink = new URLSearchParams(window.location.search).get('link');
+      const sp = new URLSearchParams(window.location.search);
+      const qLink = sp.get('link');
+      const qSearch = sp.get('search');
       if (qLink === 'unlinked' || qLink === 'linked') {
         setParentLinkFilter(qLink);
+      }
+      if (qSearch) {
+        setSearchQuery(qSearch);
       }
     }
   }, []);
@@ -513,6 +519,8 @@ export default function TutorStudentsPage() {
           </button>
         </div>
 
+        <PeopleSubNav active="students" />
+
         {/* Registered Parents Awaiting Child Match */}
         {unlinkedParents.length > 0 && (
           <div className="rounded-2xl border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 p-4 space-y-3">
@@ -765,16 +773,27 @@ export default function TutorStudentsPage() {
                             <span>{stu.parent_name || 'Self-Managed'}</span>
                             <span
                               className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
-                                stu.parent_id
-                                  ? 'bg-[#ECFDF5] text-[#059669] dark:bg-emerald-950/60 dark:text-emerald-300'
-                                  : 'bg-[#FFFBEB] text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300'
+                                stu.unlinked_by_parent_at
+                                  ? 'bg-[#FFF1F2] text-[#BE123C] dark:bg-rose-950/60 dark:text-rose-300'
+                                  : stu.parent_id
+                                    ? 'bg-[#ECFDF5] text-[#059669] dark:bg-emerald-950/60 dark:text-emerald-300'
+                                    : 'bg-[#FFFBEB] text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300'
                               }`}
                             >
-                              {stu.parent_id ? 'Parent Linked' : 'Not Linked'}
+                              {stu.unlinked_by_parent_at
+                                ? `Unlinked by ${stu.unlinked_by_parent_name || 'Parent'}`
+                                : stu.parent_id
+                                  ? 'Parent Linked'
+                                  : 'Not Linked'}
                             </span>
                           </div>
                           <div className="font-mono-num text-[#52525B] dark:text-zinc-400">
                             {stu.parent_phone || stu.student_phone || '-'}
+                            {stu.unlinked_by_parent_at && stu.unlinked_phone_snapshot && (
+                              <span className="block text-[10px] font-sans text-[#BE123C]">
+                                Cleared wrong no: {stu.unlinked_phone_snapshot}
+                              </span>
+                            )}
                           </div>
                         </td>
                         <td className="px-4 py-3 text-right">
@@ -850,12 +869,18 @@ export default function TutorStudentsPage() {
                     <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
                       <span
                         className={`rounded-full px-2 py-0.5 ${
-                          stu.parent_id
-                            ? 'bg-[#ECFDF5] text-[#059669]'
-                            : 'bg-[#FFFBEB] text-[#B45309]'
+                          stu.unlinked_by_parent_at
+                            ? 'bg-[#FFF1F2] text-[#BE123C]'
+                            : stu.parent_id
+                              ? 'bg-[#ECFDF5] text-[#059669]'
+                              : 'bg-[#FFFBEB] text-[#B45309]'
                         }`}
                       >
-                        {stu.parent_id ? 'Parent Linked' : 'Parent Not Linked'}
+                        {stu.unlinked_by_parent_at
+                          ? `Unlinked by ${stu.unlinked_by_parent_name || 'Parent'}`
+                          : stu.parent_id
+                            ? 'Parent Linked'
+                            : 'Parent Not Linked'}
                       </span>
                       {stu.student_portal_enabled && (
                         <span className="rounded-full bg-[#F0F9FF] text-[#0369A1] px-2 py-0.5">
@@ -1508,12 +1533,18 @@ export default function TutorStudentsPage() {
                       <p className="text-[#52525B] dark:text-zinc-400">Parent Account Link</p>
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          drawerStudent.parent_id
-                            ? 'bg-[#ECFDF5] text-[#059669]'
-                            : 'bg-[#FFFBEB] text-[#B45309]'
+                          drawerStudent.unlinked_by_parent_at
+                            ? 'bg-[#FFF1F2] text-[#BE123C]'
+                            : drawerStudent.parent_id
+                              ? 'bg-[#ECFDF5] text-[#059669]'
+                              : 'bg-[#FFFBEB] text-[#B45309]'
                         }`}
                       >
-                        {drawerStudent.parent_id ? 'Linked ✓' : 'Not Linked'}
+                        {drawerStudent.unlinked_by_parent_at
+                          ? `Unlinked by ${drawerStudent.unlinked_by_parent_name || 'Parent'}`
+                          : drawerStudent.parent_id
+                            ? 'Linked ✓'
+                            : 'Not Linked'}
                       </span>
                     </div>
                     <p className="font-semibold">{drawerStudent.parent_name || 'Self-Managed'}</p>

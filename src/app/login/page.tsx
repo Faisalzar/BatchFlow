@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowRight,
+  CheckCircle2,
   Eye,
   EyeOff,
   GraduationCap,
@@ -12,6 +13,7 @@ import {
   LayoutDashboard,
   Lock,
   Mail,
+  Phone,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -20,8 +22,12 @@ import { AuthRedirectGuard } from '@/components/auth/AuthRedirectGuard';
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle } from '@/components/providers/ThemeProvider';
 import { ClickSpark, DotGrid, Magnet } from '@/components/reactbits';
+import { Modal } from '@/components/ui/Modal';
+import { StrongPasswordField } from '@/components/ui/StrongPasswordField';
 import { getDashboardPathForRole } from '@/lib/auth-routes';
 import { useClassora } from '@/lib/data-provider';
+import { getFirstPasswordError } from '@/lib/password';
+import { sanitizePhoneInput } from '@/lib/phone';
 import { submitStudentPortalLogin } from '@/lib/student-auth-client';
 
 type PortalTab = 'tutor' | 'parent' | 'student';
@@ -60,6 +66,131 @@ function LoginHubContent() {
   const [studentCode, setStudentCode] = useState('');
   const [pin, setPin] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // Forgot Password OTP Modal State
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotChannel, setForgotChannel] = useState<'email' | 'phone'>('email');
+  const [forgotIdentifier, setForgotIdentifier] = useState('');
+  const [forgotStep, setForgotStep] = useState<'request' | 'verify'>('request');
+  const [forgotResetToken, setForgotResetToken] = useState('');
+  const [forgotMaskedEmail, setForgotMaskedEmail] = useState('');
+  const [forgotModeInfo, setForgotModeInfo] = useState<'custom_otp' | 'supabase_recovery' | 'local' | null>(null);
+  const [forgotOtp, setForgotOtp] = useState('');
+  const [forgotNewPassword, setForgotNewPassword] = useState('');
+  const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
+  const [forgotBusy, setForgotBusy] = useState(false);
+
+  const openForgotModal = () => {
+    setForgotChannel('email');
+    setForgotIdentifier(email.trim());
+    setForgotStep('request');
+    setForgotResetToken('');
+    setForgotMaskedEmail('');
+    setForgotModeInfo(null);
+    setForgotOtp('');
+    setForgotNewPassword('');
+    setForgotConfirmPassword('');
+    setForgotOpen(true);
+  };
+
+  const handleRequestResetOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotBusy(true);
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'request',
+          channel: forgotChannel,
+          identifier: forgotIdentifier,
+          portal: portal === 'parent' ? 'parent' : 'tutor',
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        mode?: 'custom_otp' | 'supabase_recovery' | 'local';
+        maskedEmail?: string;
+        resetToken?: string;
+        deliveryChannel?: string;
+        localHintOtp?: string;
+      };
+      if (!res.ok || !data.ok) {
+        toast.error(data.error || 'Could not initiate password reset.');
+        setForgotBusy(false);
+        return;
+      }
+
+      setForgotModeInfo(data.mode ?? 'supabase_recovery');
+      setForgotMaskedEmail(data.maskedEmail ?? '');
+      setForgotResetToken(data.resetToken ?? '');
+      setForgotStep('verify');
+
+      if (data.mode === 'local') {
+        toast.info(`Local mode test OTP: ${data.localHintOtp ?? '482910'}`);
+      } else if (data.deliveryChannel === 'email_via_phone') {
+        toast.success(`Found account! Sent OTP / reset email to ${data.maskedEmail}`);
+      } else {
+        toast.success(`Reset OTP / link sent to ${data.maskedEmail}`);
+      }
+    } catch {
+      toast.error('Network error while requesting password reset.');
+    }
+    setForgotBusy(false);
+  };
+
+  const handleVerifyResetOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const pwdErr = getFirstPasswordError(forgotNewPassword);
+    if (pwdErr) {
+      toast.error(pwdErr);
+      return;
+    }
+    if (forgotNewPassword !== forgotConfirmPassword) {
+      toast.error('Confirm password does not match your new password.');
+      return;
+    }
+
+    if (forgotModeInfo === 'local') {
+      if (forgotOtp.trim() !== '482910') {
+        toast.error('Enter local test OTP 482910.');
+        return;
+      }
+      toast.success('Local workspace password reset verified! Sign in now.');
+      setForgotOpen(false);
+      return;
+    }
+
+    setForgotBusy(true);
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'verify',
+          email: forgotChannel === 'email' ? forgotIdentifier.trim() : undefined,
+          resetToken: forgotResetToken || undefined,
+          otp: forgotOtp.trim(),
+          newPassword: forgotNewPassword,
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        toast.error(data.error || 'Verification failed.');
+        setForgotBusy(false);
+        return;
+      }
+      if (forgotChannel === 'email' && forgotIdentifier.trim()) {
+        setEmail(forgotIdentifier.trim());
+      }
+      toast.success('Password reset complete! Please sign in with your new password.');
+      setForgotOpen(false);
+    } catch {
+      toast.error('Network error verifying OTP.');
+    }
+    setForgotBusy(false);
+  };
 
   const handleAccountSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -177,9 +308,18 @@ function LoginHubContent() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
-                      Password
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-semibold text-[#09090B] dark:text-zinc-200">
+                        Password
+                      </label>
+                      <button
+                        type="button"
+                        onClick={openForgotModal}
+                        className="text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6] hover:underline cursor-pointer"
+                      >
+                        Forgot Password?
+                      </button>
+                    </div>
                     <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/15 transition-all">
                       <Lock className="h-4 w-4 text-zinc-400 shrink-0" />
                       <input
@@ -331,6 +471,154 @@ function LoginHubContent() {
             Open Student Login Portal →
           </Link>
         </div>
+
+        <Modal
+          open={forgotOpen}
+          onClose={() => setForgotOpen(false)}
+          title={`Reset ${portal === 'parent' ? 'Parent' : 'Tutor'} Password`}
+          subtitle="Verify via Email or your registered 10-digit Mobile Number"
+          maxWidthClass="max-w-md"
+        >
+          {forgotStep === 'request' ? (
+            <form onSubmit={handleRequestResetOtp} className="space-y-4">
+              <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotChannel('email');
+                    setForgotIdentifier(email.trim());
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold cursor-pointer ${
+                    forgotChannel === 'email'
+                      ? 'bg-[#1D4ED8] text-white shadow-xs'
+                      : 'text-[#52525B] dark:text-zinc-400'
+                  }`}
+                >
+                  <Mail className="h-3.5 w-3.5" /> Email OTP
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotChannel('phone');
+                    setForgotIdentifier('');
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold cursor-pointer ${
+                    forgotChannel === 'phone'
+                      ? 'bg-[#1D4ED8] text-white shadow-xs'
+                      : 'text-[#52525B] dark:text-zinc-400'
+                  }`}
+                >
+                  <Phone className="h-3.5 w-3.5" /> Phone Lookup
+                </button>
+              </div>
+
+              {forgotChannel === 'email' ? (
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Registered Email Address *</label>
+                  <input
+                    type="email"
+                    required
+                    value={forgotIdentifier}
+                    onChange={(e) => setForgotIdentifier(e.target.value)}
+                    placeholder="you@example.com"
+                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    Registered 10-Digit Mobile Number *
+                  </label>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    required
+                    value={forgotIdentifier}
+                    onChange={(e) => setForgotIdentifier(sanitizePhoneInput(e.target.value))}
+                    placeholder="10-digit mobile number"
+                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-mono-num outline-none focus:border-[#1D4ED8]"
+                  />
+                  <p className="text-[11px] text-[#52525B] dark:text-zinc-400 mt-1">
+                    Looks up your account by mobile number and sends your verification OTP / reset link directly to the linked email.
+                  </p>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={forgotBusy}
+                className="w-full rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
+              >
+                {forgotBusy ? 'Sending OTP...' : 'Send Verification OTP'}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleVerifyResetOtp} className="space-y-4">
+              <div className="rounded-xl border border-[#A7F3D0] dark:border-emerald-800 bg-[#ECFDF5] dark:bg-emerald-950/30 p-3 text-xs text-[#065F46] dark:text-emerald-200 flex items-start gap-2">
+                <CheckCircle2 className="h-4 w-4 text-[#059669] shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold">
+                    {forgotModeInfo === 'local'
+                      ? 'Local Mode OTP Ready (Test OTP: 482910)'
+                      : `Reset OTP / link dispatched to ${forgotMaskedEmail}`}
+                  </p>
+                  <p className="mt-0.5 opacity-90">
+                    Enter the OTP code from your email below and choose a strong new password (or click the reset link in your email).
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">OTP / Verification Code *</label>
+                <input
+                  type="text"
+                  required
+                  value={forgotOtp}
+                  onChange={(e) => setForgotOtp(e.target.value.trim())}
+                  placeholder="Enter OTP from email"
+                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-mono-num tracking-widest outline-none focus:border-[#1D4ED8]"
+                />
+              </div>
+
+              <StrongPasswordField
+                label="New Strong Password *"
+                value={forgotNewPassword}
+                onChange={setForgotNewPassword}
+                placeholder="Create a strong new password"
+              />
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Confirm New Password *</label>
+                <input
+                  type="password"
+                  required
+                  value={forgotConfirmPassword}
+                  onChange={(e) => setForgotConfirmPassword(e.target.value)}
+                  placeholder="Re-enter new password"
+                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setForgotStep('request')}
+                  className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2.5 text-xs font-semibold cursor-pointer"
+                >
+                  Back
+                </button>
+                <button
+                  type="submit"
+                  disabled={forgotBusy}
+                  className="flex-1 rounded-xl bg-[#059669] hover:bg-emerald-700 py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
+                >
+                  {forgotBusy ? 'Resetting...' : 'Verify OTP & Update Password'}
+                </button>
+              </div>
+            </form>
+          )}
+        </Modal>
       </DotGrid>
     </AuthRedirectGuard>
   );

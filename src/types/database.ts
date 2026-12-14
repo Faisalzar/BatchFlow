@@ -73,6 +73,9 @@ export interface Student {
   student_portal_enabled: boolean;
   student_portal_pin?: string | null;
   portal_shared_with_parent?: boolean;
+  unlinked_by_parent_at?: string | null;
+  unlinked_by_parent_name?: string | null;
+  unlinked_phone_snapshot?: string | null;
   streak_days: number;
   stars_count: number;
   is_active: boolean;
@@ -244,6 +247,24 @@ export interface ContactMessage {
   created_at: string;
 }
 
+export type PortalMessageSenderRole = 'tutor' | 'parent' | 'system';
+
+export interface PortalMessage {
+  id: string;
+  tuition_id: string;
+  parent_id: string | null;
+  student_id: string | null;
+  sender_id: string | null;
+  sender_role: PortalMessageSenderRole;
+  sender_name: string;
+  title: string;
+  body: string;
+  is_important: boolean;
+  is_read_by_tutor: boolean;
+  is_read_by_parent: boolean;
+  created_at: string;
+}
+
 export interface ClassoraDataset {
   tuitions: Tuition[];
   profiles: Profile[];
@@ -257,4 +278,5 @@ export interface ClassoraDataset {
   quizzes: Quiz[];
   quiz_attempts: QuizAttempt[];
   inquiries: Inquiry[];
+  portal_messages: PortalMessage[];
 }
