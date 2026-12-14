@@ -15,11 +15,9 @@ import {
   LayoutDashboard,
   Lock,
   LogOut,
-  RotateCcw,
   Search,
   Settings,
   Shield,
-  Sparkles,
   TrendingUp,
   Users,
 } from 'lucide-react';
@@ -66,8 +64,6 @@ export function DashboardShell({
     activeTuition,
     fees,
     inquiries,
-    enterDemoMode,
-    resetDemoSandbox,
     logout,
   } = useClassora();
 
@@ -77,7 +73,6 @@ export function DashboardShell({
   const wrongRoleRedirect =
     ready &&
     Boolean(currentUser) &&
-    mode !== 'demo' &&
     currentUser?.role !== role &&
     currentUser?.role !== 'super_admin';
 
@@ -159,39 +154,48 @@ export function DashboardShell({
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#F9F9FB] dark:bg-[#09090B] p-6 text-center space-y-5">
         <ClassoraLogo size="lg" />
         <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
-          Sign In or Try a Demo Sandbox
+          {role === 'admin'
+            ? 'Platform Admin Sign In Required'
+            : role === 'parent'
+              ? 'Sign In to Your Parent Portal'
+              : 'Sign In to Your Coaching Workspace'}
         </h1>
         <p className="max-w-md text-sm text-[#52525B] dark:text-zinc-400">
-          Connect to your tuition workspace or launch an isolated fictional demo workspace to explore all features.
+          {role === 'admin'
+            ? 'This console is restricted to authorized BatchFlow administrators.'
+            : role === 'parent'
+              ? 'Sign in with your parent account or join your child’s class using your Tutor Invite Code.'
+              : 'Sign in with your tutor credentials or launch your free tuition workspace in 60 seconds.'}
         </p>
         <div className="flex flex-wrap justify-center gap-3">
           <Link
-            href="/login"
+            href={role === 'parent' ? '/login?portal=parent' : '/login'}
             className="rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-5 py-2.5 text-sm font-semibold text-white shadow-sm"
           >
-            Login
+            {role === 'admin' ? 'Admin Sign In' : 'Login'}
           </Link>
+          {role === 'tutor' && (
+            <Link
+              href="/register"
+              className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-5 py-2.5 text-sm font-semibold text-[#09090B] dark:text-white"
+            >
+              Create Free Class
+            </Link>
+          )}
+          {role === 'parent' && (
+            <Link
+              href="/join"
+              className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-5 py-2.5 text-sm font-semibold text-[#09090B] dark:text-white"
+            >
+              Join with Invite Code
+            </Link>
+          )}
           <Link
-            href="/register"
-            className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-5 py-2.5 text-sm font-semibold text-[#09090B] dark:text-white"
+            href="/"
+            className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-5 py-2.5 text-sm font-semibold text-[#52525B] dark:text-zinc-300"
           >
-            Create Free Class
+            Back to Home
           </Link>
-          <button
-            type="button"
-            onClick={() =>
-              enterDemoMode(
-                role === 'parent'
-                  ? 'parent_deshmukh'
-                  : role === 'admin'
-                    ? 'admin'
-                    : 'tutor_brightspark'
-              )
-            }
-            className="rounded-xl bg-[#059669] hover:bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white cursor-pointer"
-          >
-            Launch Demo Sandbox
-          </button>
         </div>
       </div>
     );
@@ -262,75 +266,6 @@ export function DashboardShell({
       {isParentSafePause && activeTuition && (
         <div className="bg-[#FFFBEB] dark:bg-amber-950/60 border-b border-[#FDE68A] dark:border-amber-800 px-4 py-2.5 text-xs text-[#92400E] dark:text-amber-200 text-center font-medium">
           <strong>Notice:</strong> {activeTuition.name} is temporarily paused on BatchFlow. New fee payments, UPI QR links &amp; homework uploads are disabled — your historical attendance &amp; <strong>PDF Fee Receipts</strong> remain safe to download.
-        </div>
-      )}
-      {/* Editorial Demo Sandbox Banner */}
-      {mode === 'demo' && (
-        <div className="bg-[#09090B] dark:bg-[#121215] border-b border-zinc-800 text-zinc-100 px-4 py-2 text-xs font-medium flex flex-wrap items-center justify-between gap-2 z-50">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-3.5 w-3.5 text-[#3B82F6] shrink-0" />
-            <span>
-              <strong className="text-white">Demo Sandbox Mode</strong> — Create a real account to save your own tuition data.
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                enterDemoMode('tutor_brightspark');
-                router.push('/tutor');
-              }}
-              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
-                activeTuition?.slug === 'brightspark-demo' && role === 'tutor'
-                  ? 'bg-[#1D4ED8] text-white'
-                  : 'bg-white/10 hover:bg-white/20 text-zinc-200'
-              }`}
-            >
-              BrightSpark (KG–10th)
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                enterDemoMode('tutor_vertex');
-                router.push('/tutor');
-              }}
-              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
-                activeTuition?.slug === 'vertex-demo' && role === 'tutor'
-                  ? 'bg-[#1D4ED8] text-white'
-                  : 'bg-white/10 hover:bg-white/20 text-zinc-200'
-              }`}
-            >
-              Vertex (11th–12th &amp; NEET)
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                enterDemoMode('parent_deshmukh');
-                router.push('/parent');
-              }}
-              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
-                role === 'parent'
-                  ? 'bg-[#059669] text-white'
-                  : 'bg-white/10 hover:bg-white/20 text-zinc-200'
-              }`}
-            >
-              Parent View
-            </button>
-            <button
-              type="button"
-              onClick={resetDemoSandbox}
-              title="Reset demo sandbox"
-              className="inline-flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/20 px-2 py-1 text-[11px] font-semibold text-zinc-200 cursor-pointer"
-            >
-              <RotateCcw className="h-3 w-3" /> Reset
-            </button>
-            <Link
-              href="/register"
-              className="rounded-lg bg-white text-[#09090B] px-2.5 py-1 text-[11px] font-semibold hover:bg-zinc-200"
-            >
-              Create Real Account
-            </Link>
-          </div>
         </div>
       )}
 

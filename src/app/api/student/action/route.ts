@@ -67,6 +67,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // In demo/local mode, client store persists non-financial student mutations after server verifies signed session
+  // In local fallback mode, client store persists non-financial student mutations after server verifies signed session
   return NextResponse.json({ ok: true, mode: session.mode, studentId: session.studentId });
 }

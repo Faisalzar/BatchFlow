@@ -78,8 +78,8 @@ export default function ContactPage() {
   const { theme } = useTheme();
   const spotlightTheme = theme === 'dark' ? 'dark' : 'light';
   const spotlightTint = theme === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(29, 78, 216, 0.08)';
-  const { ready, currentUser, mode } = useClassora();
-  const isAuthenticatedUser = ready && Boolean(currentUser) && mode !== 'demo';
+  const { ready, currentUser } = useClassora();
+  const isAuthenticatedUser = ready && Boolean(currentUser);
   const dashboardHref = isAuthenticatedUser ? getDashboardPathForRole(currentUser?.role) : '/tutor';
 
   // Form state
@@ -688,7 +688,7 @@ export default function ContactPage() {
                         type="text"
                         value={instituteName}
                         onChange={(e) => setInstituteName(e.target.value)}
-                        placeholder="e.g., BrightSpark Tuition or Vertex Scholars"
+                        placeholder="e.g., Apex Coaching Classes"
                         className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
                       />
                     </div>

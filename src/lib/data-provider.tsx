@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import {
   Attendance,
   AttendanceStatus,
+  ClassoraDataset,
   Fee,
   Homework,
   HomeworkStatus,
@@ -24,16 +25,6 @@ import {
   Tuition,
   TuitionCategory,
 } from '@/types/database';
-import {
-  ClassoraDataset,
-  createDemoDataset,
-  DEMO_BRIGHTSPARK_ID,
-  DEMO_PARENT_DESHMUKH_ID,
-  DEMO_SUPER_ADMIN_ID,
-  DEMO_TUTOR_A_ID,
-  DEMO_TUTOR_B_ID,
-  DEMO_VERTEX_ID,
-} from './demo-data';
 import { getSupabaseBrowserClient } from './supabase/client';
 import { isSupabaseConfigured } from './supabase/config';
 import { getFirstPasswordError } from './password';
@@ -52,8 +43,7 @@ import {
   slugify,
 } from './utils';
 
-export type WorkspaceMode = 'demo' | 'local' | 'supabase';
-export type DemoPreset = 'tutor_brightspark' | 'tutor_vertex' | 'parent_deshmukh' | 'admin';
+export type WorkspaceMode = 'local' | 'supabase';
 
 interface SessionState {
   mode: WorkspaceMode | null;
@@ -63,7 +53,6 @@ interface SessionState {
 }
 
 const SESSION_STORAGE_KEY = 'classora_session_state_v1';
-const DEMO_DB_KEY = 'classora_demo_db_v1';
 const LOCAL_DB_KEY = 'classora_local_db_v1';
 const PENDING_TUTOR_SETUP_KEY = 'batchflow_pending_tutor_setup_v1';
 
@@ -230,9 +219,7 @@ interface DataContextValue {
   parentChildren: Student[];
   activeChild: Student | null;
   setActiveChildId: (id: string) => void;
-  // Demo / Auth / Navigation actions
-  enterDemoMode: (preset: DemoPreset) => void;
-  resetDemoSandbox: () => void;
+  // Auth & Navigation actions
   logout: () => Promise<void>;
   checkSlugAvailable: (slug: string) => Promise<boolean>;
   registerTutorWorkspace: (
@@ -384,7 +371,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     activeChildId: null,
   });
 
-  const [demoDb, setDemoDb] = useState<ClassoraDataset>(() => createDemoDataset());
   const [localDb, setLocalDb] = useState<ClassoraDataset>(() => emptyDataset());
   const [supabaseDb, setSupabaseDb] = useState<ClassoraDataset>(() => emptyDataset());
   const [supabaseProfile, setSupabaseProfile] = useState<Profile | null>(null);
@@ -392,14 +378,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const persistSession = useCallback((next: SessionState) => {
     setSession(next);
     writeLocalStorage(SESSION_STORAGE_KEY, next);
-  }, []);
-
-  const persistDemoDb = useCallback((updater: (prev: ClassoraDataset) => ClassoraDataset) => {
-    setDemoDb((prev) => {
-      const next = updater(prev);
-      writeLocalStorage(DEMO_DB_KEY, next);
-      return next;
-    });
   }, []);
 
   const persistLocalDb = useCallback((updater: (prev: ClassoraDataset) => ClassoraDataset) => {
@@ -580,15 +558,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let mounted = true;
     async function hydrate() {
-      const storedDemo = readLocalStorage<ClassoraDataset | null>(DEMO_DB_KEY, null);
-      if (storedDemo && storedDemo.tuitions.length > 0) {
-        setDemoDb(storedDemo);
-      } else {
-        const freshDemo = createDemoDataset();
-        setDemoDb(freshDemo);
-        writeLocalStorage(DEMO_DB_KEY, freshDemo);
-      }
-
       const storedLocal = readLocalStorage<ClassoraDataset>(LOCAL_DB_KEY, emptyDataset());
       setLocalDb(storedLocal);
 
@@ -599,7 +568,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         activeChildId: null,
       });
 
-      if (savedSession.mode === 'demo' || savedSession.mode === 'local') {
+      if (savedSession.mode === 'local' && !supabaseEnabled) {
         if (mounted) {
           setSession(savedSession);
           setReady(true);
@@ -616,7 +585,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (mounted) {
-        setSession(savedSession);
+        setSession(
+          savedSession.mode === 'local' && !supabaseEnabled
+            ? savedSession
+            : { mode: null, currentUserId: null, activeTuitionId: null, activeChildId: null }
+        );
         setReady(true);
       }
     }
@@ -629,21 +602,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const activeDb = useMemo(() => {
     if (session.mode === 'supabase') return supabaseDb;
-    if (session.mode === 'local') return localDb;
-    return demoDb;
-  }, [session.mode, supabaseDb, localDb, demoDb]);
+    return localDb;
+  }, [session.mode, supabaseDb, localDb]);
 
   const updateActiveDb = useCallback(
     (updater: (prev: ClassoraDataset) => ClassoraDataset) => {
       if (session.mode === 'supabase') {
         setSupabaseDb(updater);
-      } else if (session.mode === 'local') {
-        persistLocalDb(updater);
       } else {
-        persistDemoDb(updater);
+        persistLocalDb(updater);
       }
     },
-    [session.mode, persistLocalDb, persistDemoDb]
+    [session.mode, persistLocalDb]
   );
 
   const currentUser = useMemo(() => {
@@ -780,39 +750,26 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const allTuitions = useMemo(() => {
     if (session.mode === 'supabase') return supabaseDb.tuitions;
-    // Combine local + demo for Super Admin overview in sandbox/local mode
-    const map = new Map<string, Tuition>();
-    for (const t of demoDb.tuitions) map.set(t.id, t);
-    for (const t of localDb.tuitions) map.set(t.id, t);
-    return Array.from(map.values());
-  }, [session.mode, supabaseDb.tuitions, demoDb.tuitions, localDb.tuitions]);
+    return localDb.tuitions;
+  }, [session.mode, supabaseDb.tuitions, localDb.tuitions]);
 
   const allProfiles = useMemo(() => {
     if (session.mode === 'supabase') return supabaseDb.profiles;
-    const map = new Map<string, Profile>();
-    for (const p of demoDb.profiles) map.set(p.id, p);
-    for (const p of localDb.profiles) map.set(p.id, p);
-    return Array.from(map.values());
-  }, [session.mode, supabaseDb.profiles, demoDb.profiles, localDb.profiles]);
+    return localDb.profiles;
+  }, [session.mode, supabaseDb.profiles, localDb.profiles]);
 
   const allStudentsCountByTuition = useMemo(() => {
     const counts: Record<string, number> = {};
-    const list =
-      session.mode === 'supabase'
-        ? supabaseDb.students
-        : [...demoDb.students, ...localDb.students];
+    const list = session.mode === 'supabase' ? supabaseDb.students : localDb.students;
     for (const s of list) {
       counts[s.tuition_id] = (counts[s.tuition_id] ?? 0) + 1;
     }
     return counts;
-  }, [session.mode, supabaseDb.students, demoDb.students, localDb.students]);
+  }, [session.mode, supabaseDb.students, localDb.students]);
 
   const allFeesSummaryByTuition = useMemo(() => {
     const map: Record<string, { collectedUpi: number; collectedCash: number; pending: number }> = {};
-    const list =
-      session.mode === 'supabase'
-        ? supabaseDb.fees
-        : [...demoDb.fees, ...localDb.fees];
+    const list = session.mode === 'supabase' ? supabaseDb.fees : localDb.fees;
     for (const f of list) {
       if (!map[f.tuition_id]) {
         map[f.tuition_id] = { collectedUpi: 0, collectedCash: 0, pending: 0 };
@@ -828,14 +785,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }
     }
     return map;
-  }, [session.mode, supabaseDb.fees, demoDb.fees, localDb.fees]);
+  }, [session.mode, supabaseDb.fees, localDb.fees]);
 
   const allInquiriesCountByTuition = useMemo(() => {
     const map: Record<string, { total: number; newCount: number; enrolledCount: number }> = {};
-    const list =
-      session.mode === 'supabase'
-        ? supabaseDb.inquiries
-        : [...demoDb.inquiries, ...localDb.inquiries];
+    const list = session.mode === 'supabase' ? supabaseDb.inquiries : localDb.inquiries;
     for (const inq of list) {
       if (!map[inq.tuition_id]) {
         map[inq.tuition_id] = { total: 0, newCount: 0, enrolledCount: 0 };
@@ -845,55 +799,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (inq.status === 'enrolled') map[inq.tuition_id].enrolledCount += 1;
     }
     return map;
-  }, [session.mode, supabaseDb.inquiries, demoDb.inquiries, localDb.inquiries]);
-
-  const enterDemoMode = useCallback(
-    (preset: DemoPreset) => {
-      const currentDemo = readLocalStorage<ClassoraDataset | null>(DEMO_DB_KEY, null);
-      const ensuredDemo =
-        currentDemo && currentDemo.tuitions.length > 0 ? currentDemo : createDemoDataset();
-      setDemoDb(ensuredDemo);
-      writeLocalStorage(DEMO_DB_KEY, ensuredDemo);
-
-      if (preset === 'tutor_brightspark') {
-        persistSession({
-          mode: 'demo',
-          currentUserId: DEMO_TUTOR_A_ID,
-          activeTuitionId: DEMO_BRIGHTSPARK_ID,
-          activeChildId: null,
-        });
-      } else if (preset === 'tutor_vertex') {
-        persistSession({
-          mode: 'demo',
-          currentUserId: DEMO_TUTOR_B_ID,
-          activeTuitionId: DEMO_VERTEX_ID,
-          activeChildId: null,
-        });
-      } else if (preset === 'parent_deshmukh') {
-        persistSession({
-          mode: 'demo',
-          currentUserId: DEMO_PARENT_DESHMUKH_ID,
-          activeTuitionId: DEMO_BRIGHTSPARK_ID,
-          activeChildId: 'st-bst-1',
-        });
-      } else {
-        persistSession({
-          mode: 'demo',
-          currentUserId: DEMO_SUPER_ADMIN_ID,
-          activeTuitionId: null,
-          activeChildId: null,
-        });
-      }
-    },
-    [persistSession]
-  );
-
-  const resetDemoSandbox = useCallback(() => {
-    const fresh = createDemoDataset();
-    setDemoDb(fresh);
-    writeLocalStorage(DEMO_DB_KEY, fresh);
-    toast.success('Demo Sandbox reset to initial fictional sample data.');
-  }, []);
+  }, [session.mode, supabaseDb.inquiries, localDb.inquiries]);
 
   const logout = useCallback(async () => {
     if (supabaseEnabled) {
@@ -913,9 +819,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     async (rawSlug: string): Promise<boolean> => {
       const s = slugify(rawSlug);
       if (!s) return false;
-      const takenLocal =
-        demoDb.tuitions.some((t) => t.slug === s) ||
-        localDb.tuitions.some((t) => t.slug === s);
+      const takenLocal = localDb.tuitions.some((t) => t.slug === s);
       if (takenLocal) return false;
 
       if (supabaseEnabled) {
@@ -931,7 +835,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }
       return true;
     },
-    [demoDb.tuitions, localDb.tuitions, supabaseEnabled]
+    [localDb.tuitions, supabaseEnabled]
   );
 
   const registerTutorWorkspace = useCallback(
@@ -1137,7 +1041,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       return {
         ok: false,
         error:
-          'Account not found. Connect Supabase in .env.local for cloud accounts, register a new workspace, or preview the Demo Sandbox.',
+          'Account not found. Connect Supabase in .env.local for cloud accounts or register a new workspace.',
       };
     },
     [supabaseEnabled, localDb, loadSupabaseSession, persistSession]
@@ -1151,13 +1055,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       currentPassword: string;
       newPassword: string;
     }): Promise<{ ok: boolean; error?: string }> => {
-      if (session.mode === 'demo') {
-        return {
-          ok: false,
-          error:
-            'Demo Sandbox accounts are read-only previews. Sign in with a real account to update your password.',
-        };
-      }
       if (!currentPassword.trim()) {
         return { ok: false, error: 'Please enter your current password.' };
       }
@@ -1221,13 +1118,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         (t) => t.invite_code.toUpperCase() === clean && t.is_active !== false
       );
       if (fromLocal) return fromLocal;
-      const fromDemo = demoDb.tuitions.find(
-        (t) => t.invite_code.toUpperCase() === clean && t.is_active !== false
-      );
-      if (fromDemo) return fromDemo;
       return null;
     },
-    [localDb.tuitions, demoDb.tuitions, supabaseEnabled]
+    [localDb.tuitions, supabaseEnabled]
   );
 
   const getPublicTuitionBySlug = useCallback(
@@ -1251,13 +1144,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         (t) => t.slug.toLowerCase() === clean && t.is_active !== false
       );
       if (fromLocal) return fromLocal;
-      const fromDemo = demoDb.tuitions.find(
-        (t) => t.slug.toLowerCase() === clean && t.is_active !== false
-      );
-      if (fromDemo) return fromDemo;
       return null;
     },
-    [localDb.tuitions, demoDb.tuitions, supabaseEnabled]
+    [localDb.tuitions, supabaseEnabled]
   );
 
   const registerParentAccount = useCallback(
@@ -1421,14 +1310,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      // Local / Demo fallback
-      const isDemoTarget = demoDb.tuitions.some((t) => t.id === tuition.id);
-      const sourceDb = isDemoTarget ? demoDb : localDb;
-      const targetUpdater = isDemoTarget ? persistDemoDb : persistLocalDb;
-      const targetMode: WorkspaceMode = isDemoTarget ? 'demo' : 'local';
-
+      // Local fallback (when Supabase env vars are not configured)
       const cleanPhone = normalizePhone10(input.phone);
-      const duplicateProfile = sourceDb.profiles.find(
+      const duplicateProfile = localDb.profiles.find(
         (p) =>
           p.email.trim().toLowerCase() === cleanEmail ||
           (p.role === 'parent' &&
@@ -1460,7 +1344,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
       let firstMatchedChildId: string | null = null;
 
-      targetUpdater((prev) => {
+      persistLocalDb((prev) => {
         const updatedStudents = prev.students.map((s) => {
           if (
             s.tuition_id === tuition.id &&
@@ -1480,7 +1364,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       });
 
       persistSession({
-        mode: targetMode,
+        mode: 'local',
         currentUserId: parentId,
         activeTuitionId: tuition.id,
         activeChildId: firstMatchedChildId,
@@ -1491,9 +1375,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       getPublicTuitionByInviteCode,
       supabaseEnabled,
       loadSupabaseSession,
-      demoDb,
-      localDb,
-      persistDemoDb,
+      localDb.profiles,
       persistLocalDb,
       persistSession,
     ]
@@ -1552,7 +1434,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         preferred_payment_mode: input.preferred_payment_mode,
         student_code: studentCode,
         student_pin_hash: pinHash,
-        demo_pin: rawPin,
+        portal_pin_display: rawPin,
         student_portal_enabled: input.student_portal_enabled,
         streak_days: 0,
         stars_count: 0,
@@ -1564,7 +1446,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
         if (supabase) {
-          const { demo_pin: _ignored, ...dbPayload } = newStudent;
+          const { portal_pin_display: _ignored, ...dbPayload } = newStudent;
           void _ignored;
           const { data, error } = await supabase
             .from('students')
@@ -1575,7 +1457,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             toast.error(error.message);
             return null;
           }
-          const created = { ...(data as Student), demo_pin: rawPin };
+          const created = { ...(data as Student), portal_pin_display: rawPin };
           updateActiveDb((prev) => ({ ...prev, students: [...prev.students, created] }));
           return created;
         }
@@ -1597,12 +1479,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const finalPatch: Partial<Student> = { ...rest };
       if (newPin && /^\d{4}$/.test(newPin.trim())) {
         finalPatch.student_pin_hash = await hashPinSHA256(newPin.trim());
-        finalPatch.demo_pin = newPin.trim();
+        finalPatch.portal_pin_display = newPin.trim();
       }
 
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
-        const { demo_pin: _ignored, ...dbPatch } = finalPatch;
+        const { portal_pin_display: _ignored, ...dbPatch } = finalPatch;
         void _ignored;
         await supabase
           ?.from('students')
@@ -1896,23 +1778,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       };
 
       if (params.tuitionIdOverride) {
-        // Check if student belongs to demo or local db
-        const inDemo = demoDb.tuitions.some((t) => t.id === targetTuitionId);
-        if (inDemo) persistDemoDb(updater);
-        else persistLocalDb(updater);
+        persistLocalDb(updater);
       } else {
         updateActiveDb(updater);
       }
     },
-    [
-      activeTuition,
-      session.mode,
-      supabaseEnabled,
-      updateActiveDb,
-      demoDb.tuitions,
-      persistDemoDb,
-      persistLocalDb,
-    ]
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb, persistLocalDb]
   );
 
   const generateMonthlyFees = useCallback(
@@ -2253,14 +2124,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (params.tuitionIdOverride) {
-        const inDemo = demoDb.tuitions.some((t) => t.id === targetTuitionId);
-        if (inDemo) persistDemoDb(updater);
-        else persistLocalDb(updater);
+        persistLocalDb(updater);
       } else {
         updateActiveDb(updater);
       }
     },
-    [activeTuition, demoDb.tuitions, persistDemoDb, persistLocalDb, updateActiveDb]
+    [activeTuition, persistLocalDb, updateActiveDb]
   );
 
   const submitPublicInquiry = useCallback(
@@ -2293,18 +2162,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         created_at: new Date().toISOString(),
       };
 
-      const inDemo = demoDb.tuitions.find((t) => t.id === input.tuitionId);
       const inLocal = localDb.tuitions.find((t) => t.id === input.tuitionId);
-
-      if (inDemo) {
-        if (!inDemo.is_active) return { ok: false, error: 'Admissions are currently paused for this class.' };
-        persistDemoDb((prev) => ({
-          ...prev,
-          inquiries: [newInquiry, ...prev.inquiries],
-        }));
-        return { ok: true };
-      }
-
       if (inLocal) {
         if (!inLocal.is_active) return { ok: false, error: 'Admissions are currently paused for this class.' };
         persistLocalDb((prev) => ({
@@ -2325,7 +2183,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: false, error: 'Class not found.' };
     },
-    [demoDb.tuitions, localDb.tuitions, persistDemoDb, persistLocalDb, supabaseEnabled]
+    [localDb.tuitions, persistLocalDb, supabaseEnabled]
   );
 
   const updateInquiryStatus = useCallback(
@@ -2397,12 +2255,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      if (demoDb.tuitions.some((t) => t.id === tuitionId)) {
-        persistDemoDb((prev) => ({
-          ...prev,
-          tuitions: prev.tuitions.map((t) => (t.id === tuitionId ? { ...t, ...patch } : t)),
-        }));
-      }
       if (localDb.tuitions.some((t) => t.id === tuitionId)) {
         persistLocalDb((prev) => ({
           ...prev,
@@ -2410,7 +2262,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         }));
       }
     },
-    [session.mode, supabaseEnabled, demoDb.tuitions, localDb.tuitions, persistDemoDb, persistLocalDb]
+    [session.mode, supabaseEnabled, localDb.tuitions, persistLocalDb]
   );
 
   const adminDeleteTuition = useCallback(
@@ -2430,15 +2282,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         return { ok: true };
       }
 
-      if (demoDb.tuitions.some((t) => t.id === tuitionId)) {
-        persistDemoDb((prev) => ({
-          ...prev,
-          tuitions: prev.tuitions.filter((t) => t.id !== tuitionId),
-          students: prev.students.filter((s) => s.tuition_id !== tuitionId),
-          fees: prev.fees.filter((f) => f.tuition_id !== tuitionId),
-          inquiries: prev.inquiries.filter((i) => i.tuition_id !== tuitionId),
-        }));
-      }
       if (localDb.tuitions.some((t) => t.id === tuitionId)) {
         persistLocalDb((prev) => ({
           ...prev,
@@ -2450,7 +2293,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }
       return { ok: true };
     },
-    [session.mode, supabaseEnabled, demoDb.tuitions, localDb.tuitions, persistDemoDb, persistLocalDb]
+    [session.mode, supabaseEnabled, localDb.tuitions, persistLocalDb]
   );
 
   const uploadMediaFile = useCallback(
@@ -2468,7 +2311,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      // Demo / Local safe data-URL conversion
+      // Local fallback data-URL conversion
       return new Promise((resolve) => {
         const reader = new FileReader();
         reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
@@ -2482,9 +2325,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const getDatasetForStudentPortal = useCallback(
     (tuitionId: string): ClassoraDataset => {
       if (localDb.tuitions.some((t) => t.id === tuitionId)) return localDb;
-      return demoDb;
+      return emptyDataset();
     },
-    [localDb, demoDb]
+    [localDb]
   );
 
   const value: DataContextValue = {
@@ -2511,8 +2354,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     parentChildren,
     activeChild,
     setActiveChildId,
-    enterDemoMode,
-    resetDemoSandbox,
     logout,
     checkSlugAvailable,
     registerTutorWorkspace,

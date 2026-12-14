@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion, useScroll, useTransform } from 'framer-motion';
 import {
   ArrowRight,
@@ -12,7 +11,6 @@ import {
   CalendarCheck2,
   Check,
   CheckCircle2,
-  Clock,
   FileText,
   GraduationCap,
   IndianRupee,
@@ -46,10 +44,9 @@ import { getDashboardPathForRole } from '@/lib/auth-routes';
 import { useClassora } from '@/lib/data-provider';
 
 export default function LandingPage() {
-  const router = useRouter();
   const { theme } = useTheme();
-  const { ready, currentUser, activeTuition, mode, enterDemoMode, logout } = useClassora();
-  const isAuthenticatedUser = ready && Boolean(currentUser) && mode !== 'demo';
+  const { ready, currentUser, activeTuition, logout } = useClassora();
+  const isAuthenticatedUser = ready && Boolean(currentUser);
   const dashboardHref = isAuthenticatedUser ? getDashboardPathForRole(currentUser?.role) : '/tutor';
   const heroRef = useRef<HTMLDivElement>(null);
   const suppressScrollSpyUntilRef = useRef<number>(0);
@@ -65,7 +62,7 @@ export default function LandingPage() {
   };
 
   useEffect(() => {
-    const sectionIds = ['portals', 'features', 'sandbox', 'pricing'];
+    const sectionIds = ['portals', 'features', 'preview', 'pricing'];
     const baseRouterState = window.history.state;
 
     const handleHashIfPresent = () => {
@@ -144,8 +141,8 @@ export default function LandingPage() {
     { id: '3', initials: 'P', name: 'Priya M.', present: false },
   ]);
 
-  // Interactive Demo showcase state
-  const [demoTab, setDemoTab] = useState<'attendance' | 'fees' | 'updates' | 'reports'>('attendance');
+  // Interactive workflow preview state (local UI walkthrough only)
+  const [previewTab, setPreviewTab] = useState<'attendance' | 'fees' | 'updates' | 'reports'>('attendance');
   const [showcaseRows, setShowcaseRows] = useState([
     { id: 's1', initials: 'AS', name: 'Ananya Sharma', slot: 'Morning · 10th Std', present: true },
     { id: 's2', initials: 'RK', name: 'Rohan Kapoor', slot: 'Morning · 10th Std', present: true },
@@ -157,14 +154,6 @@ export default function LandingPage() {
   const showcasePercent = Math.round((showcasePresentCount / showcaseRows.length) * 100);
   const ringCircumference = 2 * Math.PI * 34;
   const ringDashOffset = ringCircumference * (1 - showcasePercent / 100);
-
-  const handleDemoLaunch = (
-    preset: 'tutor_brightspark' | 'tutor_vertex' | 'parent_deshmukh' | 'admin',
-    targetPath: string
-  ) => {
-    enterDemoMode(preset);
-    router.push(targetPath);
-  };
 
   const bentoItems: MagicBentoItem[] = useMemo(
     () => [
@@ -322,7 +311,7 @@ export default function LandingPage() {
   const navItems: { label: string; targetId: string }[] = [
     { label: 'Portals', targetId: 'portals' },
     { label: 'Features', targetId: 'features' },
-    { label: 'Demo', targetId: 'sandbox' },
+    { label: 'Preview', targetId: 'preview' },
     { label: 'Pricing', targetId: 'pricing' },
   ];
 
@@ -685,7 +674,7 @@ export default function LandingPage() {
                   type="button"
                   onClick={() =>
                     document
-                      .getElementById(isAuthenticatedUser ? 'sandbox' : 'portals')
+                      .getElementById(isAuthenticatedUser ? 'preview' : 'portals')
                       ?.scrollIntoView({ behavior: 'smooth' })
                   }
                   className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/15 bg-white dark:bg-[#121215] px-5 py-3.5 text-sm font-semibold text-[#09090B] dark:text-white hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800 transition-colors shadow-xs cursor-pointer"
@@ -693,7 +682,7 @@ export default function LandingPage() {
                   {isAuthenticatedUser ? (
                     <>
                       <Play className="h-3.5 w-3.5 text-[#1D4ED8] fill-current" />
-                      Try Interactive Demo
+                      Product Preview
                     </>
                   ) : (
                     <>
@@ -1130,66 +1119,63 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Interactive Demo & Live Sandbox Showcase matching Reference Layout */}
-      <section id="sandbox" className="scroll-mt-20 py-16 sm:py-20 px-4 sm:px-6 border-b border-[#E4E4E7] dark:border-white/[0.08]">
+      {/* Interactive Product Preview & Direct Onboarding Links */}
+      <section id="preview" className="scroll-mt-20 py-16 sm:py-20 px-4 sm:px-6 border-b border-[#E4E4E7] dark:border-white/[0.08]">
         <div className="mx-auto max-w-7xl">
           <div className="rounded-3xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-6 sm:p-10 shadow-editorial grid gap-10 lg:grid-cols-12 items-center">
-            {/* Left Copy & Real Role Switchers */}
+            {/* Left Copy & Production Portal Links */}
             <div className="lg:col-span-5 space-y-5">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300">
-                <Sparkles className="h-3.5 w-3.5" /> Try BatchFlow
+                <Sparkles className="h-3.5 w-3.5" /> Interactive Product Preview
               </span>
               <h2 className="text-2xl sm:text-3xl font-bold text-[#09090B] dark:text-white leading-tight">
-                Explore the platform in an interactive demo
+                See every BatchFlow workflow in action
               </h2>
               <p className="text-sm text-[#52525B] dark:text-zinc-400 leading-relaxed">
-                Test isolated multi-tenant workspaces using completely fictional demo data — mark attendance, record Cash vs. UPI fees, generate PDF receipts, and test the sibling switcher without creating an account.
+                Preview interactive attendance check-ins, Cash &amp; UPI fee tracking, zero-cost WhatsApp alerts, and branded PDF reports—then launch your real workspace in seconds.
               </p>
 
               <div className="grid gap-2.5 sm:grid-cols-2">
                 <ClickSpark sparkColor={['#1D4ED8', '#1D4ED8']} sparkCount={8}>
-                  <button
-                    type="button"
-                    onClick={() => handleDemoLaunch('tutor_brightspark', '/tutor')}
-                    className="w-full flex items-center justify-between rounded-xl bg-[#1D4ED8] dark:bg-[#3B82F6] px-4 py-3 text-left text-xs font-semibold text-white shadow-sm hover:opacity-95 transition cursor-pointer"
+                  <Link
+                    href="/register"
+                    className="w-full flex items-center justify-between rounded-xl bg-[#1D4ED8] dark:bg-[#3B82F6] px-4 py-3 text-left text-xs font-semibold text-white shadow-sm hover:opacity-95 transition"
                   >
                     <span>
-                      BrightSpark Tuition
+                      Create Free Class
                       <span className="block text-[10px] font-normal text-sky-100">
-                        School Tutor (KG–10th)
+                        Tutor Onboarding (KG–College)
                       </span>
                     </span>
                     <ArrowRight className="h-4 w-4 shrink-0" />
-                  </button>
+                  </Link>
                 </ClickSpark>
 
-                <button
-                  type="button"
-                  onClick={() => handleDemoLaunch('tutor_vertex', '/tutor')}
-                  className="w-full flex items-center justify-between rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF]/70 dark:bg-sky-950/40 px-4 py-3 text-left text-xs font-semibold text-[#1D4ED8] dark:text-sky-200 hover:bg-[#F0F9FF] transition cursor-pointer"
+                <Link
+                  href="/join"
+                  className="w-full flex items-center justify-between rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF]/70 dark:bg-sky-950/40 px-4 py-3 text-left text-xs font-semibold text-[#1D4ED8] dark:text-sky-200 hover:bg-[#F0F9FF] transition"
                 >
                   <span>
-                    Vertex Scholars
+                    Join with Invite Code
                     <span className="block text-[10px] font-normal text-[#52525B] dark:text-zinc-400">
-                      11th–12th &amp; NEET Tutor
+                      Parent Portal &amp; Siblings
                     </span>
                   </span>
                   <ArrowRight className="h-4 w-4 shrink-0" />
-                </button>
+                </Link>
 
-                <button
-                  type="button"
-                  onClick={() => handleDemoLaunch('parent_deshmukh', '/parent')}
-                  className="w-full flex items-center justify-between rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-4 py-3 text-left text-xs font-semibold text-[#09090B] dark:text-white hover:border-[#1D4ED8] transition cursor-pointer"
+                <Link
+                  href="/login"
+                  className="w-full flex items-center justify-between rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-4 py-3 text-left text-xs font-semibold text-[#09090B] dark:text-white hover:border-[#1D4ED8] transition"
                 >
                   <span>
-                    Parent Portal
+                    Tutor / Parent Login
                     <span className="block text-[10px] font-normal text-[#52525B] dark:text-zinc-400">
-                      2 Siblings + UPI / Cash
+                      Open Existing Account
                     </span>
                   </span>
                   <ArrowRight className="h-4 w-4 shrink-0 text-[#1D4ED8]" />
-                </button>
+                </Link>
 
                 <Link
                   href="/student-login"
@@ -1198,7 +1184,7 @@ export default function LandingPage() {
                   <span>
                     Student Portal
                     <span className="block text-[10px] font-normal text-[#52525B] dark:text-zinc-400">
-                      12th Sci / 8th Std Quizzes
+                      Student ID + 4-Digit PIN
                     </span>
                   </span>
                   <ArrowRight className="h-4 w-4 shrink-0 text-[#1D4ED8]" />
@@ -1220,9 +1206,9 @@ export default function LandingPage() {
                     <button
                       key={tabItem.key}
                       type="button"
-                      onClick={() => setDemoTab(tabItem.key)}
+                      onClick={() => setPreviewTab(tabItem.key)}
                       className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                        demoTab === tabItem.key
+                        previewTab === tabItem.key
                           ? 'bg-[#F0F9FF] dark:bg-sky-950/80 text-[#1D4ED8] dark:text-sky-200 border border-[#BAE6FD] dark:border-sky-700'
                           : 'text-[#52525B] dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-900'
                       }`}
@@ -1235,7 +1221,7 @@ export default function LandingPage() {
 
                 {/* Middle Content + Right Radial Gauge */}
                 <div className="sm:col-span-9 rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-4 space-y-4">
-                  {demoTab === 'attendance' && (
+                  {previewTab === 'attendance' && (
                     <div className="grid gap-4 sm:grid-cols-12 items-center">
                       <div className="sm:col-span-8 space-y-2.5">
                         <div className="flex items-center justify-between">
@@ -1321,7 +1307,7 @@ export default function LandingPage() {
                     </div>
                   )}
 
-                  {demoTab === 'fees' && (
+                  {previewTab === 'fees' && (
                     <div className="space-y-3">
                       <p className="text-xs font-semibold text-[#09090B] dark:text-white">
                         Zero-Fee UPI QR + Cash Ledger Preview
@@ -1356,28 +1342,27 @@ export default function LandingPage() {
                     </div>
                   )}
 
-                  {demoTab === 'updates' && (
+                  {previewTab === 'updates' && (
                     <div className="space-y-2.5 text-xs">
                       <p className="font-semibold text-[#09090B] dark:text-white">
                         Pre-formatted WhatsApp Queue (₹0 API cost)
                       </p>
                       <div className="rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/40 border border-[#A7F3D0] dark:border-emerald-800 p-3 text-[#065F46] dark:text-emerald-200 space-y-1">
-                        <p className="font-semibold">*Fee Reminder — BrightSpark Tuition*</p>
+                        <p className="font-semibold">*Fee Reminder — Apex Coaching Classes*</p>
                         <p>
-                          Dear Parent, tuition fee for *Kabir Verma* (10th Std) is pending: *₹3,000* (includes ₹1,500 previous arrears). Pay via UPI ID: brightspark.demo@okaxis or Cash.
+                          Dear Parent, tuition fee for *Kabir Verma* (10th Std) is pending: *₹3,000* (includes ₹1,500 previous arrears). Pay via UPI ID: apexcoaching@okaxis or Cash.
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDemoLaunch('tutor_brightspark', '/tutor/fees')}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                      <Link
+                        href="/register"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] px-3.5 py-2 text-xs font-semibold text-white"
                       >
-                        <WhatsAppIcon className="h-3.5 w-3.5" /> Open Full Fee Queue in Sandbox
-                      </button>
+                        <WhatsAppIcon className="h-3.5 w-3.5" /> Set Up Fee Queue Free
+                      </Link>
                     </div>
                   )}
 
-                  {demoTab === 'reports' && (
+                  {previewTab === 'reports' && (
                     <div className="space-y-3 text-xs">
                       <p className="font-semibold text-[#09090B] dark:text-white">
                         Client-Side Branded PDF Report Cards &amp; Receipts
@@ -1385,13 +1370,12 @@ export default function LandingPage() {
                       <p className="text-[#52525B] dark:text-zinc-400">
                         Instant downloads with zero server costs — displays attendance %, subject marks table, Cash vs. UPI mode, and UTR last 4 digits.
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => handleDemoLaunch('tutor_vertex', '/tutor/tests')}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                      <Link
+                        href="/register"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-3.5 py-2 text-xs font-semibold text-white"
                       >
-                        <FileText className="h-3.5 w-3.5" /> Try PDF Report Card in Sandbox
-                      </button>
+                        <FileText className="h-3.5 w-3.5" /> Start Generating PDFs Free
+                      </Link>
                     </div>
                   )}
                 </div>
@@ -1539,13 +1523,12 @@ export default function LandingPage() {
                 Start Free <ArrowRight className="h-4 w-4" />
               </Link>
             </Magnet>
-            <button
-              type="button"
-              onClick={() => handleDemoLaunch('tutor_brightspark', '/tutor')}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-6 py-3 text-sm font-semibold text-white hover:bg-white/20 transition-colors cursor-pointer"
+            <Link
+              href="/contact"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-6 py-3 text-sm font-semibold text-white hover:bg-white/20 transition-colors"
             >
-              <Clock className="h-4 w-4" /> Explore Live Demo
-            </button>
+              <Users className="h-4 w-4" /> Contact Support
+            </Link>
           </div>
         </div>
       </section>
@@ -1577,16 +1560,6 @@ export default function LandingPage() {
             <Link href="/contact" className="hover:text-[#1D4ED8] dark:hover:text-white font-semibold">
               Contact Us
             </Link>
-            <Link href="/t/brightspark-demo" className="hover:text-[#1D4ED8] dark:hover:text-white">
-              BrightSpark Mini-Site
-            </Link>
-            <button
-              type="button"
-              onClick={() => handleDemoLaunch('admin', '/admin')}
-              className="hover:text-[#1D4ED8] dark:hover:text-white cursor-pointer"
-            >
-              Admin Demo
-            </button>
           </div>
         </div>
       </footer>

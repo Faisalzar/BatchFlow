@@ -134,7 +134,7 @@ export default function TutorStudentsPage() {
     setParentPhone(stu.parent_phone ?? '');
     setStudentPhone(stu.student_phone ?? '');
     setPortalEnabled(stu.student_portal_enabled);
-    setPinInput(stu.demo_pin ?? '');
+    setPinInput(stu.portal_pin_display ?? '');
     setShowInlineLevel(false);
     setFormOpen(true);
   };
@@ -210,7 +210,7 @@ export default function TutorStudentsPage() {
       if (created) {
         toast.success(
           `Enrolled ${created.full_name} (${created.student_code})${
-            created.student_portal_enabled ? ` · Portal PIN: ${created.demo_pin}` : ''
+            created.student_portal_enabled ? ` · Portal PIN: ${created.portal_pin_display}` : ''
           }`
         );
       }

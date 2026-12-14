@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
-import { createDemoDataset } from '@/lib/demo-data';
 import {
   sha256Hex,
   signStudentSession,
@@ -73,47 +72,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 2. Demo Sandbox lookup (strictly fictional demo students)
-    const demo = createDemoDataset();
-    const demoStudent = demo.students.find(
-      (s) =>
-        s.student_code.toUpperCase() === studentCode &&
-        s.student_portal_enabled &&
-        s.is_active &&
-        s.student_pin_hash === pinHash
-    );
-    if (demoStudent) {
-      const tuition = demo.tuitions.find((t) => t.id === demoStudent.tuition_id);
-      const identity: StudentPortalIdentity = {
-        id: demoStudent.id,
-        tuition_id: demoStudent.tuition_id,
-        full_name: demoStudent.full_name,
-        level: demoStudent.level,
-        stream_or_board: demoStudent.stream_or_board,
-        usual_slot: demoStudent.usual_slot,
-        student_code: demoStudent.student_code,
-        streak_days: demoStudent.streak_days,
-        stars_count: demoStudent.stars_count,
-        tuition_name: tuition?.name ?? 'BatchFlow Demo',
-        tuition_slug: tuition?.slug ?? 'brightspark-demo',
-      };
-      const token = await signStudentSession({
-        studentId: identity.id,
-        tuitionId: identity.tuition_id,
-        studentCode: identity.student_code,
-        mode: 'demo',
-      });
-      const res = NextResponse.json({ student: identity, mode: 'demo' });
-      res.cookies.set(STUDENT_COOKIE_NAME, token, {
-        httpOnly: true,
-        sameSite: 'lax',
-        path: '/',
-        maxAge: 60 * 60 * 24 * 7,
-      });
-      return res;
-    }
-
-    // 3. Local Preview Workspace candidate (only when Supabase is NOT configured)
+    // 2. Local Workspace candidate (only when Supabase is NOT configured)
     if (!isSupabaseConfigured() && body.localCandidate) {
       const cand = body.localCandidate;
       if (cand.tuition_is_active === false) {

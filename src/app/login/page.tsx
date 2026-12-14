@@ -12,7 +12,6 @@ import {
   LayoutDashboard,
   Lock,
   Mail,
-  Sparkles,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -30,7 +29,7 @@ type PortalTab = 'tutor' | 'parent' | 'student';
 function LoginHubContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { loginAccount, enterDemoMode } = useClassora();
+  const { loginAccount } = useClassora();
 
   const initialPortalParam = searchParams.get('portal');
   const initialEmailParam = searchParams.get('email') ?? '';
@@ -268,7 +267,7 @@ function LoginHubContent() {
                       required
                       value={studentCode}
                       onChange={(e) => setStudentCode(e.target.value.toUpperCase())}
-                      placeholder="e.g., BST-101 or VTX-201"
+                      placeholder="e.g., CLS-101"
                       className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-mono-num uppercase tracking-wider outline-none focus:border-[#1D4ED8]"
                     />
                   </div>
@@ -323,34 +322,6 @@ function LoginHubContent() {
                 </div>
               </>
             )}
-
-            <div className="mt-6 pt-5 border-t border-zinc-100 dark:border-white/[0.06]">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2 flex items-center gap-1">
-                <Sparkles className="h-3 w-3 text-[#1D4ED8]" /> Quick Demo Sandbox Preview
-              </p>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => {
-                    enterDemoMode('tutor_brightspark');
-                    router.replace('/tutor');
-                  }}
-                  className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-2 font-semibold text-[#09090B] dark:text-zinc-200 hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800 cursor-pointer"
-                >
-                  BrightSpark Tutor
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    enterDemoMode('parent_deshmukh');
-                    router.replace('/parent');
-                  }}
-                  className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-2 font-semibold text-[#09090B] dark:text-zinc-200 hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800 cursor-pointer"
-                >
-                  Parent (2 Siblings)
-                </button>
-              </div>
-            </div>
           </div>
         </div>
 

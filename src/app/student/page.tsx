@@ -42,7 +42,7 @@ export default function StudentPortalPage() {
   const [sessionMeta, setSessionMeta] = useState<{
     studentId: string;
     tuitionId: string;
-    mode: 'supabase' | 'demo' | 'local';
+    mode: 'supabase' | 'local';
   } | null>(null);
 
   const [tab, setTab] = useState<'homework' | 'quizzes' | 'attendance' | 'scores'>('homework');
@@ -62,7 +62,7 @@ export default function StudentPortalPage() {
         const json = (await res.json().catch(() => null)) as {
           authenticated?: boolean;
           paused?: boolean;
-          mode?: 'supabase' | 'demo' | 'local';
+          mode?: 'supabase' | 'local';
           session?: { studentId: string; tuitionId: string };
           bundle?: StudentPortalBundle;
         } | null;

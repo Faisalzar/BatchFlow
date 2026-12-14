@@ -24,10 +24,10 @@ export function AuthRedirectGuard({
   children,
 }: AuthRedirectGuardProps) {
   const router = useRouter();
-  const { ready, currentUser, mode } = useClassora();
+  const { ready, currentUser } = useClassora();
   const [studentRedirecting, setStudentRedirecting] = useState(false);
 
-  const isStaffOrParentAuthenticated = !studentOnly && ready && Boolean(currentUser) && mode !== 'demo';
+  const isStaffOrParentAuthenticated = !studentOnly && ready && Boolean(currentUser);
 
   const checkStudentSession = useCallback(async () => {
     if (!checkStudent) return;
@@ -66,13 +66,13 @@ export function AuthRedirectGuard({
   useEffect(() => {
     if (studentOnly) return;
     const handlePageShow = (event: PageTransitionEvent) => {
-      if (event.persisted && ready && currentUser && mode !== 'demo') {
+      if (event.persisted && ready && currentUser) {
         router.replace(getDashboardPathForRole(currentUser.role));
       }
     };
     window.addEventListener('pageshow', handlePageShow);
     return () => window.removeEventListener('pageshow', handlePageShow);
-  }, [studentOnly, ready, currentUser, mode, router]);
+  }, [studentOnly, ready, currentUser, router]);
 
   if (isStaffOrParentAuthenticated || studentRedirecting) {
     return (

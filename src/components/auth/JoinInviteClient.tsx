@@ -11,7 +11,6 @@ import {
   Phone,
   Search,
   ShieldCheck,
-  Sparkles,
   User,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -191,7 +190,7 @@ export function JoinInviteClient({ inviteCode: initialInviteCode = '' }: { invit
                         required
                         value={codeInput}
                         onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-                        placeholder="e.g., ZARIWA777 or BRIGHT2026"
+                        placeholder="e.g., APEX2026"
                         className="w-full bg-transparent text-sm font-mono-num uppercase tracking-wider outline-none"
                       />
                     </div>
@@ -207,25 +206,6 @@ export function JoinInviteClient({ inviteCode: initialInviteCode = '' }: { invit
                     </button>
                   </Magnet>
                 </form>
-
-                <div className="pt-4 border-t border-zinc-100 dark:border-white/[0.06] space-y-2 text-xs">
-                  <p className="font-semibold text-[#52525B] dark:text-zinc-400 flex items-center gap-1">
-                    <Sparkles className="h-3.5 w-3.5 text-[#1D4ED8]" /> Want to test the Demo Parent Sign Up?
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCodeInput('BRIGHT2026');
-                      lookupCode('BRIGHT2026');
-                    }}
-                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-left font-medium text-[#09090B] dark:text-zinc-200 hover:border-[#1D4ED8] cursor-pointer flex items-center justify-between"
-                  >
-                    <span>
-                      Try Demo Code <span className="font-mono-num font-bold text-[#1D4ED8]">BRIGHT2026</span>
-                    </span>
-                    <ArrowRight className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                  </button>
-                </div>
               </div>
             ) : (
               <>
@@ -253,11 +233,6 @@ export function JoinInviteClient({ inviteCode: initialInviteCode = '' }: { invit
                     <p className="text-xs text-[#52525B] dark:text-zinc-300 mt-1">
                       Use the same mobile number shared with your tutor to automatically link all your children under one login.
                     </p>
-                    {(tuition.invite_code === 'BRIGHT2026' || tuition.invite_code === 'VERTEX2026') && (
-                      <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-2.5 py-0.5 text-[10px] font-semibold text-[#059669] dark:text-emerald-300">
-                        <Sparkles className="h-3 w-3" /> Demo Sandbox Invite Code
-                      </p>
-                    )}
                   </div>
 
                 {alreadyRegisteredError && (

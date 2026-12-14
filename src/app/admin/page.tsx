@@ -854,7 +854,7 @@ export default function SuperAdminPage() {
 
           {mode !== 'supabase' ? (
             <div className="rounded-xl border border-dashed border-[#E4E4E7] dark:border-white/10 p-5 text-center text-xs text-[#52525B]">
-              Demo Sandbox mode active. Real visitor messages submitted via <code className="font-mono-num">/contact</code> appear here in live Supabase mode.
+              Connect live Supabase in environment settings to view <code className="font-mono-num">/contact</code> visitor inquiries.
             </div>
           ) : loadingInbox ? (
             <p className="text-xs text-[#52525B]">Loading contact messages...</p>

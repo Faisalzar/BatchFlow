@@ -76,8 +76,8 @@ export interface Student {
   is_active: boolean;
   joined_at: string;
   created_at: string;
-  // Optional client-only demo display PIN (never stored in real DB)
-  demo_pin?: string;
+  // Optional client-only display PIN returned right after creating/updating portal PIN (never stored in DB)
+  portal_pin_display?: string;
 }
 
 export interface Attendance {
@@ -240,4 +240,19 @@ export interface ContactMessage {
   email_delivered: boolean;
   status: 'new' | 'replied' | 'resolved';
   created_at: string;
+}
+
+export interface ClassoraDataset {
+  tuitions: Tuition[];
+  profiles: Profile[];
+  students: Student[];
+  attendance: Attendance[];
+  homework: Homework[];
+  homework_status: HomeworkStatus[];
+  fees: Fee[];
+  tests: Test[];
+  test_scores: TestScore[];
+  quizzes: Quiz[];
+  quiz_attempts: QuizAttempt[];
+  inquiries: Inquiry[];
 }

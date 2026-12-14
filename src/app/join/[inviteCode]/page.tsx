@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { JoinInviteClient } from '@/components/auth/JoinInviteClient';
-import { createDemoDataset } from '@/lib/demo-data';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 
 interface InviteTuitionMetaRow {
@@ -13,11 +12,6 @@ interface InviteTuitionMetaRow {
 async function fetchInviteTuitionMeta(inviteCode: string): Promise<InviteTuitionMetaRow | null> {
   const clean = inviteCode.trim().toUpperCase();
   if (!clean) return null;
-
-  const demoMatch = createDemoDataset().tuitions.find(
-    (t) => t.invite_code.toUpperCase() === clean
-  );
-  if (demoMatch) return demoMatch;
 
   try {
     const supabase = await getSupabaseServerClient();

@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { MiniSiteClient } from '@/components/public/MiniSiteClient';
-import { createDemoDataset } from '@/lib/demo-data';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 
 interface PublicTuitionMetaRow {
@@ -14,9 +13,6 @@ interface PublicTuitionMetaRow {
 async function fetchPublicTuitionMeta(slug: string): Promise<PublicTuitionMetaRow | null> {
   const clean = slug.trim().toLowerCase();
   if (!clean) return null;
-
-  const demoMatch = createDemoDataset().tuitions.find((t) => t.slug.toLowerCase() === clean);
-  if (demoMatch) return demoMatch;
 
   try {
     const supabase = await getSupabaseServerClient();

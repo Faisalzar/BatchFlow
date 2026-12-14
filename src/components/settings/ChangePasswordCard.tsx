@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import {
-  AlertCircle,
   Check,
   Copy,
   Eye,
@@ -21,7 +20,7 @@ import {
 } from '@/lib/password';
 
 export function ChangePasswordCard() {
-  const { currentUser, mode, updateAccountPassword } = useClassora();
+  const { currentUser, updateAccountPassword } = useClassora();
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -32,7 +31,6 @@ export function ChangePasswordCard() {
   const [copiedNew, setCopiedNew] = useState(false);
 
   const strength = evaluatePasswordStrength(newPassword);
-  const isDemo = mode === 'demo';
 
   const handleGenerateStrong = () => {
     const generated = generateUniqueStrongPassword(14);
@@ -57,10 +55,6 @@ export function ChangePasswordCard() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isDemo) {
-      toast.error('Demo Sandbox accounts are read-only previews.');
-      return;
-    }
     if (!currentPassword.trim()) {
       toast.error('Please enter your current password.');
       return;
@@ -111,22 +105,12 @@ export function ChangePasswordCard() {
         <button
           type="button"
           onClick={handleGenerateStrong}
-          disabled={isDemo}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300 hover:bg-sky-100/80 disabled:opacity-50 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300 hover:bg-sky-100/80 cursor-pointer"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           Generate Strong Password
         </button>
       </div>
-
-      {isDemo && (
-        <div className="flex items-start gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] dark:bg-amber-950/40 dark:border-amber-800 px-3.5 py-2.5 text-xs text-[#B45309] dark:text-amber-300">
-          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-          <span>
-            You are previewing the Demo Sandbox. Sign in with your live Supabase Admin or Tutor account to change a real password.
-          </span>
-        </div>
-      )}
 
       <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-3 items-start">
         <div>
@@ -136,11 +120,10 @@ export function ChangePasswordCard() {
             <input
               type={showCurrent ? 'text' : 'password'}
               required
-              disabled={isDemo}
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               placeholder="Enter current password"
-              className="w-full bg-transparent text-sm outline-none disabled:opacity-50"
+              className="w-full bg-transparent text-sm outline-none"
             />
             <button
               type="button"
@@ -171,11 +154,10 @@ export function ChangePasswordCard() {
             <input
               type={showNew ? 'text' : 'password'}
               required
-              disabled={isDemo}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Min 8 chars, A-Z, 0-9, !@#"
-              className="w-full bg-transparent text-sm outline-none disabled:opacity-50"
+              className="w-full bg-transparent text-sm outline-none"
             />
             <button
               type="button"
@@ -195,11 +177,10 @@ export function ChangePasswordCard() {
             <input
               type={showNew ? 'text' : 'password'}
               required
-              disabled={isDemo}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Re-enter new password"
-              className="w-full bg-transparent text-sm outline-none disabled:opacity-50"
+              className="w-full bg-transparent text-sm outline-none"
             />
           </div>
         </div>
@@ -275,7 +256,7 @@ export function ChangePasswordCard() {
           </p>
           <button
             type="submit"
-            disabled={isDemo || saving}
+            disabled={saving}
             className="inline-flex items-center gap-2 rounded-xl bg-[#09090B] hover:bg-zinc-800 dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs disabled:opacity-50 cursor-pointer"
           >
             <KeyRound className="h-4 w-4" />

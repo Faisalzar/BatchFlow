@@ -11,7 +11,6 @@ import {
   HelpCircle,
   KeyRound,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AuthRedirectGuard } from '@/components/auth/AuthRedirectGuard';
@@ -122,7 +121,7 @@ function StudentLoginContent() {
                       required
                       value={studentCode}
                       onChange={(e) => setStudentCode(e.target.value.toUpperCase())}
-                      placeholder="e.g., BST-101 or VTX-201"
+                      placeholder="e.g., CLS-101"
                       className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-3 text-sm font-mono-num uppercase tracking-wider outline-none focus:border-[#1D4ED8]"
                     />
                   </div>
@@ -181,7 +180,7 @@ function StudentLoginContent() {
                         1. Ask your Tutor for your Student ID &amp; 4-digit PIN
                       </p>
                       <p className="text-[#52525B] dark:text-zinc-400 mt-0.5">
-                        Your tutor enables &ldquo;Student Portal Login&rdquo; inside their Students tab and shares your ID (like <span className="font-mono-num font-semibold">BST-101</span>) &amp; PIN.
+                        Your tutor enables &ldquo;Student Portal Login&rdquo; inside their Students tab and shares your ID (like <span className="font-mono-num font-semibold">CLS-101</span>) &amp; PIN.
                       </p>
                     </div>
                   </div>
@@ -210,53 +209,7 @@ function StudentLoginContent() {
               </div>
             )}
 
-            <div className="mt-6 pt-5 border-t border-zinc-100 dark:border-white/[0.06]">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2.5 flex items-center gap-1">
-                <Sparkles className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                Demo Sandbox Student Previews
-              </p>
-              <div className="grid grid-cols-1 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTab('login');
-                    setStudentCode('BST-101');
-                    setPin('1234');
-                    performLogin('BST-101', '1234');
-                  }}
-                  className="flex items-center justify-between rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-left text-xs hover:border-[#1D4ED8] transition-colors cursor-pointer"
-                >
-                  <div>
-                    <span className="font-semibold text-[#09090B] dark:text-white">Aarav Deshmukh (8th Std)</span>
-                    <span className="block text-[11px] text-[#52525B] dark:text-zinc-400 font-mono-num">
-                      BrightSpark Demo · ID: BST-101 · PIN: 1234
-                    </span>
-                  </div>
-                  <ArrowRight className="h-4 w-4 text-[#1D4ED8]" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTab('login');
-                    setStudentCode('VTX-201');
-                    setPin('4321');
-                    performLogin('VTX-201', '4321');
-                  }}
-                  className="flex items-center justify-between rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-left text-xs hover:border-[#1D4ED8] transition-colors cursor-pointer"
-                >
-                  <div>
-                    <span className="font-semibold text-[#09090B] dark:text-white">Arjun Malhotra (12th Science)</span>
-                    <span className="block text-[11px] text-[#52525B] dark:text-zinc-400 font-mono-num">
-                      Vertex Demo · ID: VTX-201 · PIN: 4321
-                    </span>
-                  </div>
-                  <ArrowRight className="h-4 w-4 text-[#1D4ED8]" />
-                </button>
-              </div>
-            </div>
-
-            <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-[#52525B] dark:text-zinc-400">
+            <p className="mt-5 flex items-center justify-center gap-1.5 text-[11px] text-[#52525B] dark:text-zinc-400">
               <ShieldCheck className="h-3.5 w-3.5 text-[#059669]" />
               Academic View Only — Zero Fee or Invoice Data Accessible
             </p>

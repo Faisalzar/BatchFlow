@@ -5,34 +5,6 @@ export async function submitStudentPortalLogin(
   pin: string
 ): Promise<{ ok: boolean; fullName?: string; error?: string }> {
   try {
-    if (typeof window !== 'undefined') {
-      try {
-        const rawDemo = window.localStorage.getItem('classora_demo_db_v1');
-        if (rawDemo) {
-          const parsedDemo = JSON.parse(rawDemo) as {
-            students?: Array<{ tuition_id: string; student_code: string }>;
-            tuitions?: Array<{ id: string; is_active?: boolean }>;
-          };
-          const matchedDemoStu = parsedDemo.students?.find(
-            (s) => s.student_code.toUpperCase() === studentCode.trim().toUpperCase()
-          );
-          if (matchedDemoStu) {
-            const matchedDemoTuition = parsedDemo.tuitions?.find(
-              (t) => t.id === matchedDemoStu.tuition_id
-            );
-            if (matchedDemoTuition && matchedDemoTuition.is_active === false) {
-              return {
-                ok: false,
-                error: 'Your coaching institute’s Student Portal is currently paused. Contact your tutor.',
-              };
-            }
-          }
-        }
-      } catch {
-        // Ignore storage read errors
-      }
-    }
-
     let localCandidate = null;
     if (!isSupabaseConfigured() && typeof window !== 'undefined') {
       try {

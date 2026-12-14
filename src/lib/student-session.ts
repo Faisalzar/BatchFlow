@@ -4,7 +4,7 @@ export interface StudentSessionPayload {
   studentId: string;
   tuitionId: string;
   studentCode: string;
-  mode: 'supabase' | 'demo' | 'local';
+  mode: 'supabase' | 'local';
   exp: number;
 }
 
