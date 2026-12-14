@@ -71,12 +71,14 @@ export interface Student {
   student_code: string;
   student_pin_hash: string | null;
   student_portal_enabled: boolean;
+  student_portal_pin?: string | null;
+  portal_shared_with_parent?: boolean;
   streak_days: number;
   stars_count: number;
   is_active: boolean;
   joined_at: string;
   created_at: string;
-  // Optional client-only display PIN returned right after creating/updating portal PIN (never stored in DB)
+  // Client-side fallback PIN when DB schema lacks student_portal_pin
   portal_pin_display?: string;
 }
 

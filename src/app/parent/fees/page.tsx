@@ -7,6 +7,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { SiblingSwitcher } from '@/components/parent/SiblingSwitcher';
+import { UnlinkedParentConnectCard } from '@/components/parent/UnlinkedParentConnectCard';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { ClickSpark, Magnet, TiltedCard } from '@/components/reactbits';
 import { FeeStatusBadge, PaymentModeBadge } from '@/components/ui/Badge';
@@ -141,9 +142,7 @@ export default function ParentFeesPage() {
         )}
 
         {!activeChild ? (
-          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-8 text-center text-sm text-[#52525B]">
-            Select a child above to view fee invoices.
-          </div>
+          <UnlinkedParentConnectCard />
         ) : childFees.length === 0 ? (
           <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-8 text-center text-sm text-[#52525B]">
             No fee invoices generated yet for {activeChild.full_name}.

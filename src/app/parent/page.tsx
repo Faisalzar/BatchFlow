@@ -5,15 +5,22 @@ import Link from 'next/link';
 import {
   BookOpen,
   CalendarCheck2,
+  Check,
   CheckCircle2,
+  Copy,
+  ExternalLink,
+  Eye,
+  EyeOff,
   Flame,
   IndianRupee,
+  KeyRound,
   Star,
   Upload,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { SiblingSwitcher } from '@/components/parent/SiblingSwitcher';
+import { UnlinkedParentConnectCard } from '@/components/parent/UnlinkedParentConnectCard';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { AnimatedList, BlurText, Magnet, SpotlightCard } from '@/components/reactbits';
 import { useClassora } from '@/lib/data-provider';
@@ -33,7 +40,20 @@ export default function ParentDailyFeedPage() {
   } = useClassora();
 
   const [uploadingHwId, setUploadingHwId] = useState<string | null>(null);
+  const [revealStudentPin, setRevealStudentPin] = useState(false);
+  const [copiedCred, setCopiedCred] = useState<'id' | 'pin' | 'url' | null>(null);
   const today = getTodayISO();
+
+  const copyText = async (value: string, field: 'id' | 'pin' | 'url') => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedCred(field);
+      setTimeout(() => setCopiedCred(null), 1600);
+      toast.success('Copied!');
+    } catch {
+      toast.error('Unable to copy.');
+    }
+  };
   const isTuitionPaused = Boolean(activeTuition && !activeTuition.is_active);
 
   const sessions = useMemo(
@@ -102,12 +122,7 @@ export default function ParentDailyFeedPage() {
         <SiblingSwitcher />
 
         {!activeChild ? (
-          <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-2">
-            <p className="text-lg font-bold">No Linked Child Found</p>
-            <p className="text-sm text-[#52525B] dark:text-zinc-400">
-              Ask your tutor to ensure your phone number matches the student&apos;s parent phone.
-            </p>
-          </div>
+          <UnlinkedParentConnectCard />
         ) : (
           <>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -202,6 +217,163 @@ export default function ParentDailyFeedPage() {
                 </Magnet>
               </SpotlightCard>
             </div>
+
+            {/* Student Portal Credentials Card (Shared by Tutor) */}
+            {(() => {
+              const sharedPin = (
+                activeChild.student_portal_pin ||
+                activeChild.portal_pin_display ||
+                ''
+              ).trim();
+              const isShared = Boolean(
+                activeChild.student_portal_enabled && activeChild.portal_shared_with_parent
+              );
+              const studentPortalUrl =
+                typeof window !== 'undefined'
+                  ? `${window.location.origin}/student-login`
+                  : 'https://batchflow-app.vercel.app/student-login';
+
+              return (
+                <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800/70 bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#F0F9FF] dark:bg-sky-950 text-[#1D4ED8]">
+                        <KeyRound className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <h2 className="text-sm sm:text-base font-bold text-[#09090B] dark:text-white">
+                          {activeChild.full_name}&apos;s Student Portal Login
+                        </h2>
+                        <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                          For homework, practice quizzes &amp; attendance only (fees are never shown in Student Portal)
+                        </p>
+                      </div>
+                    </div>
+
+                    <span
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold w-fit ${
+                        isShared
+                          ? 'bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669]'
+                          : activeChild.student_portal_enabled
+                            ? 'bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309]'
+                            : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                      }`}
+                    >
+                      {isShared
+                        ? 'Shared by Tutor ✓'
+                        : activeChild.student_portal_enabled
+                          ? 'Active · PIN Not Shared Yet'
+                          : 'Portal Disabled'}
+                    </span>
+                  </div>
+
+                  {isShared ? (
+                    <div className="grid gap-3 sm:grid-cols-3 pt-1">
+                      <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
+                            Student ID
+                          </p>
+                          <p className="font-mono-num text-sm font-bold text-[#09090B] dark:text-white mt-0.5">
+                            {activeChild.student_code}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => copyText(activeChild.student_code, 'id')}
+                          className="rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-1.5 text-xs font-semibold hover:border-[#1D4ED8] cursor-pointer"
+                          title="Copy Student ID"
+                        >
+                          {copiedCred === 'id' ? (
+                            <Check className="h-3.5 w-3.5 text-[#059669]" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5 text-[#52525B]" />
+                          )}
+                        </button>
+                      </div>
+
+                      <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
+                            4-Digit PIN
+                          </p>
+                          {sharedPin ? (
+                            <p className="font-mono-num text-sm font-bold tracking-widest text-[#09090B] dark:text-white mt-0.5">
+                              {revealStudentPin ? sharedPin : '••••'}
+                            </p>
+                          ) : (
+                            <p className="text-xs text-[#B45309] mt-0.5">
+                              Ask tutor to click Share Login once
+                            </p>
+                          )}
+                        </div>
+                        {sharedPin && (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setRevealStudentPin(!revealStudentPin)}
+                              className="rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-1.5 text-xs hover:border-[#1D4ED8] cursor-pointer"
+                              aria-label={revealStudentPin ? 'Hide PIN' : 'Show PIN'}
+                            >
+                              {revealStudentPin ? (
+                                <EyeOff className="h-3.5 w-3.5 text-[#52525B]" />
+                              ) : (
+                                <Eye className="h-3.5 w-3.5 text-[#52525B]" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => copyText(sharedPin, 'pin')}
+                              className="rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-1.5 text-xs hover:border-[#1D4ED8] cursor-pointer"
+                              title="Copy PIN"
+                            >
+                              {copiedCred === 'pin' ? (
+                                <Check className="h-3.5 w-3.5 text-[#059669]" />
+                              ) : (
+                                <Copy className="h-3.5 w-3.5 text-[#52525B]" />
+                              )}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
+                            Student Login Link
+                          </p>
+                          <Link
+                            href="/student-login"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline mt-0.5"
+                          >
+                            Open Portal <ExternalLink className="h-3 w-3" />
+                          </Link>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => copyText(studentPortalUrl, 'url')}
+                          className="rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-1.5 text-xs hover:border-[#1D4ED8] cursor-pointer"
+                          title="Copy Student Portal Link"
+                        >
+                          {copiedCred === 'url' ? (
+                            <Check className="h-3.5 w-3.5 text-[#059669]" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5 text-[#52525B]" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                      Student ID: <strong className="font-mono-num">{activeChild.student_code}</strong> ·{' '}
+                      {activeChild.student_portal_enabled
+                        ? 'Your tutor has not shared the 4-digit PIN to the Parent Portal yet. Ask them to click "Share Login" in Students.'
+                        : 'Student Portal login is currently disabled by your tutor.'}
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
 
             <div className="space-y-3">
               <h2 className="text-lg font-bold flex items-center gap-2">

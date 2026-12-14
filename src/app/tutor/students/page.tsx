@@ -5,14 +5,21 @@ import {
   Award,
   BookOpen,
   CalendarCheck2,
+  Check,
+  Copy,
   Edit2,
+  Eye,
+  EyeOff,
   FileDown,
   Flame,
   GraduationCap,
   KeyRound,
+  Link2,
   Phone,
   Plus,
+  RefreshCw,
   Search,
+  Share2,
   Star,
   UserPlus,
 } from 'lucide-react';
@@ -30,12 +37,14 @@ import { useTheme } from '@/components/providers/ThemeProvider';
 import { TiltedCard } from '@/components/reactbits';
 import { FeeStatusBadge, PaymentModeBadge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
 import { downloadFeeReceiptPDF, downloadProgressReportPDF } from '@/lib/pdf-generator';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 import { computeNetMonthlyFee, formatBillingMonthLabel, formatINR } from '@/lib/upi';
 import { generateRandomPin } from '@/lib/utils';
-import { PaymentPref, Student } from '@/types/database';
+import { sendWhatsAppNotification } from '@/lib/whatsapp';
+import { PaymentPref, Profile, Student } from '@/types/database';
 
 export default function TutorStudentsPage() {
   const { theme } = useTheme();
@@ -48,8 +57,11 @@ export default function TutorStudentsPage() {
     fees,
     tests,
     testScores,
+    tuitionParents,
     addStudent,
     updateStudent,
+    shareStudentLoginToParent,
+    linkStudentToParentAccount,
     updateTuitionSettings,
   } = useClassora();
 
@@ -77,10 +89,41 @@ export default function TutorStudentsPage() {
   const [parentPhone, setParentPhone] = useState('');
   const [studentPhone, setStudentPhone] = useState('');
   const [portalEnabled, setPortalEnabled] = useState(false);
+  const [shareWithParent, setShareWithParent] = useState(true);
   const [pinInput, setPinInput] = useState(() => generateRandomPin());
+  const [selectedParentAccountId, setSelectedParentAccountId] = useState('');
 
-  const [drawerStudent, setDrawerStudent] = useState<Student | null>(null);
+  const [shareModalStudentId, setShareModalStudentId] = useState<string | null>(null);
+  const [shareModalEnablePortal, setShareModalEnablePortal] = useState(true);
+  const [shareModalVisibleToParent, setShareModalVisibleToParent] = useState(true);
+  const [shareModalPin, setShareModalPin] = useState('');
+  const [sharePinReveal, setSharePinReveal] = useState(false);
+  const [shareSaving, setShareSaving] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const [drawerStudentId, setDrawerStudentId] = useState<string | null>(null);
   const [drawerTab, setDrawerTab] = useState<'overview' | 'fees' | 'attendance' | 'homework'>('overview');
+
+  const drawerStudent = useMemo(
+    () => (drawerStudentId ? students.find((s) => s.id === drawerStudentId) ?? null : null),
+    [drawerStudentId, students]
+  );
+
+  const shareStudent = useMemo(
+    () => (shareModalStudentId ? students.find((s) => s.id === shareModalStudentId) ?? null : null),
+    [shareModalStudentId, students]
+  );
+
+  const unlinkedParents = useMemo(() => {
+    return tuitionParents.filter(
+      (p) => !students.some((s) => s.is_active && s.parent_id === p.id)
+    );
+  }, [tuitionParents, students]);
+
+  const unlinkedStudents = useMemo(
+    () => students.filter((s) => s.is_active && !s.parent_id),
+    [students]
+  );
 
   const filteredStudents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -116,7 +159,29 @@ export default function TutorStudentsPage() {
     setParentPhone('');
     setStudentPhone('');
     setPortalEnabled(false);
+    setShareWithParent(true);
     setPinInput(generateRandomPin());
+    setSelectedParentAccountId('');
+    setShowInlineLevel(false);
+    setFormOpen(true);
+  };
+
+  const openAddModalForParent = (parent: Profile) => {
+    setEditingStudent(null);
+    setFullName('');
+    setLevel(levels[0] ?? 'General Batch');
+    setStreamOrBoard('');
+    setUsualSlot(sessions[0] ?? 'Morning');
+    setMonthlyFee('1500');
+    setSiblingDiscount('0');
+    setPreferredPayMode('any');
+    setParentName(parent.full_name || '');
+    setParentPhone(parent.phone || '');
+    setStudentPhone('');
+    setPortalEnabled(true);
+    setShareWithParent(true);
+    setPinInput(generateRandomPin());
+    setSelectedParentAccountId(parent.id);
     setShowInlineLevel(false);
     setFormOpen(true);
   };
@@ -134,9 +199,100 @@ export default function TutorStudentsPage() {
     setParentPhone(stu.parent_phone ?? '');
     setStudentPhone(stu.student_phone ?? '');
     setPortalEnabled(stu.student_portal_enabled);
-    setPinInput(stu.portal_pin_display ?? '');
+    setShareWithParent(stu.portal_shared_with_parent ?? stu.student_portal_enabled);
+    setPinInput(stu.student_portal_pin ?? stu.portal_pin_display ?? '');
+    setSelectedParentAccountId(stu.parent_id ?? '');
     setShowInlineLevel(false);
     setFormOpen(true);
+  };
+
+  const openShareModal = (stu: Student) => {
+    const existingPin = (stu.student_portal_pin ?? stu.portal_pin_display ?? '').trim();
+    setShareModalStudentId(stu.id);
+    setShareModalEnablePortal(true);
+    setShareModalVisibleToParent(stu.portal_shared_with_parent ?? true);
+    setShareModalPin(existingPin);
+    setSharePinReveal(false);
+  };
+
+  const getStudentLoginOrigin = () =>
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/student-login`
+      : 'https://batchflow-app.vercel.app/student-login';
+
+  const handleCopyCredentials = async (stu: Student, pin?: string | null) => {
+    const portalLink = getStudentLoginOrigin();
+    const lines = [
+      `${activeTuition?.name ?? 'BatchFlow'} — Student Portal Login`,
+      `Student: ${stu.full_name} (${stu.level})`,
+      `Login URL: ${portalLink}`,
+      `Student ID: ${stu.student_code}`,
+      pin ? `4-Digit PIN: ${pin}` : `4-Digit PIN: (Set in Tutor Dashboard)`,
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(lines);
+      setCopiedId(stu.id);
+      setTimeout(() => setCopiedId(null), 1800);
+      toast.success('Student login details copied!');
+    } catch {
+      toast.error('Unable to copy to clipboard.');
+    }
+  };
+
+  const handleShareSave = async (andWhatsApp = false) => {
+    if (!shareStudent || !activeTuition) return;
+    const existingPin = (shareStudent.student_portal_pin ?? shareStudent.portal_pin_display ?? '').trim();
+    const cleanPin = shareModalPin.trim();
+    const resolvedPin = /^\d{4}$/.test(cleanPin) ? cleanPin : existingPin;
+
+    if (shareModalEnablePortal && !/^\d{4}$/.test(resolvedPin)) {
+      toast.error('Please enter or generate a 4-digit Student PIN first.');
+      return;
+    }
+
+    setShareSaving(true);
+    const res = await shareStudentLoginToParent({
+      studentId: shareStudent.id,
+      enablePortal: shareModalEnablePortal,
+      shareWithParent: shareModalVisibleToParent,
+      pin: resolvedPin || undefined,
+    });
+    setShareSaving(false);
+
+    if (!res.ok) {
+      toast.error(res.error || 'Could not update Student Portal sharing settings.');
+      return;
+    }
+
+    if (res.needsSchemaMigration) {
+      toast.warning(
+        'Student Portal PIN updated! Run SQL migration 003 in Supabase so the Parent Portal card stores the PIN permanently.'
+      );
+    } else if (shareModalEnablePortal && shareModalVisibleToParent) {
+      toast.success(
+        `Shared ${shareStudent.full_name}'s Student ID & PIN with ${
+          shareStudent.parent_id ? 'their linked Parent Portal!' : 'Parent Portal (auto-shows once parent links)!'
+        }`
+      );
+    } else {
+      toast.success('Student Portal sharing settings saved.');
+    }
+
+    if (andWhatsApp) {
+      sendWhatsAppNotification({
+        tuition: activeTuition,
+        recipientPhone: shareStudent.parent_phone,
+        fallbackStudentPhone: shareStudent.student_phone,
+        type: 'student_portal_login',
+        data: {
+          studentName: shareStudent.full_name,
+          level: shareStudent.level,
+          studentCode: shareStudent.student_code,
+          studentPin: res.pinUsed || resolvedPin,
+          portalUrl: getStudentLoginOrigin(),
+        },
+      });
+    }
   };
 
   const handleAddInlineLevel = async () => {
@@ -177,7 +333,7 @@ export default function TutorStudentsPage() {
     }
 
     if (editingStudent) {
-      await updateStudent(editingStudent.id, {
+      const updatePatch: Partial<Student> & { newPin?: string } = {
         full_name: fullName.trim(),
         level: level.trim(),
         stream_or_board: streamOrBoard.trim() || null,
@@ -189,10 +345,20 @@ export default function TutorStudentsPage() {
         parent_phone: parentPhone.trim() || null,
         student_phone: studentPhone.trim() || null,
         student_portal_enabled: portalEnabled,
+        portal_shared_with_parent: portalEnabled ? shareWithParent : false,
         newPin: /^\d{4}$/.test(pinInput) ? pinInput : undefined,
-      });
+      };
+      if (selectedParentAccountId) {
+        updatePatch.parent_id = selectedParentAccountId;
+      }
+      const res = await updateStudent(editingStudent.id, updatePatch);
+      if (!res.ok) {
+        toast.error(res.error || 'Could not update student.');
+        return;
+      }
       toast.success(`Updated ${fullName.trim()}`);
     } else {
+      const resolvedPin = /^\d{4}$/.test(pinInput) ? pinInput : generateRandomPin();
       const created = await addStudent({
         full_name: fullName.trim(),
         level: level.trim(),
@@ -205,12 +371,16 @@ export default function TutorStudentsPage() {
         parent_phone: parentPhone.trim(),
         student_phone: studentPhone.trim(),
         student_portal_enabled: portalEnabled,
-        pin: /^\d{4}$/.test(pinInput) ? pinInput : generateRandomPin(),
+        portal_shared_with_parent: portalEnabled ? shareWithParent : false,
+        pin: resolvedPin,
       });
       if (created) {
+        if (selectedParentAccountId && created.parent_id !== selectedParentAccountId) {
+          await linkStudentToParentAccount(created.id, selectedParentAccountId);
+        }
         toast.success(
           `Enrolled ${created.full_name} (${created.student_code})${
-            created.student_portal_enabled ? ` · Portal PIN: ${created.portal_pin_display}` : ''
+            created.student_portal_enabled ? ` · Portal PIN: ${resolvedPin}` : ''
           }`
         );
       }
@@ -259,6 +429,73 @@ export default function TutorStudentsPage() {
             Add Student
           </button>
         </div>
+
+        {/* Registered Parents Awaiting Child Match */}
+        {unlinkedParents.length > 0 && (
+          <div className="rounded-2xl border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-[#92400E] dark:text-amber-200 flex items-center gap-1.5">
+                  <Link2 className="h-4 w-4 text-[#B45309]" />
+                  Registered Parents Awaiting Child Link ({unlinkedParents.length})
+                </h2>
+                <p className="text-xs text-[#92400E]/90 dark:text-amber-300/90 mt-0.5">
+                  These parents joined via your invite code but don&apos;t match an enrolled child&apos;s phone yet — link or enroll their child in 1 click.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              {unlinkedParents.map((par) => (
+                <div
+                  key={par.id}
+                  className="rounded-xl border border-[#FDE68A]/80 dark:border-amber-800/60 bg-white dark:bg-[#121215] p-3 flex flex-col md:flex-row md:items-center justify-between gap-2.5"
+                >
+                  <div className="text-xs space-y-0.5">
+                    <p className="font-semibold text-sm text-[#09090B] dark:text-white">{par.full_name}</p>
+                    <p className="text-[#52525B] dark:text-zinc-400">
+                      Mobile: <span className="font-mono-num font-semibold text-[#09090B] dark:text-zinc-200">{par.phone || 'Not set'}</span> · {par.email}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {unlinkedStudents.length > 0 && (
+                      <select
+                        defaultValue=""
+                        onChange={async (e) => {
+                          const sid = e.target.value;
+                          if (!sid) return;
+                          const r = await linkStudentToParentAccount(sid, par.id);
+                          if (r.ok) {
+                            toast.success(`Linked ${par.full_name} to student profile!`);
+                          } else {
+                            toast.error(r.error || 'Could not link parent.');
+                          }
+                        }}
+                        className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold outline-none"
+                      >
+                        <option value="">Link to existing student...</option>
+                        {unlinkedStudents.map((st) => (
+                          <option key={st.id} value={st.id}>
+                            {st.full_name} ({st.student_code} · {st.level})
+                          </option>
+                        ))}
+                      </select>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => openAddModalForParent(par)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                    >
+                      <UserPlus className="h-3.5 w-3.5" /> + Enroll Child
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Filters */}
         <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 space-y-3 shadow-editorial">
@@ -371,18 +608,23 @@ export default function TutorStudentsPage() {
                       <tr
                         key={stu.id}
                         onClick={() => {
-                          setDrawerStudent(stu);
+                          setDrawerStudentId(stu.id);
                           setDrawerTab('overview');
                         }}
                         className="hover:bg-[#F9F9FB] dark:hover:bg-zinc-900/50 cursor-pointer transition-colors"
                       >
                         <td className="px-4 py-3">
                           <div className="font-semibold text-[#09090B] dark:text-white">{stu.full_name}</div>
-                          <div className="flex items-center gap-2 text-xs text-[#52525B] dark:text-zinc-400 font-mono-num">
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#52525B] dark:text-zinc-400 font-mono-num mt-0.5">
                             <span>{stu.student_code}</span>
                             {stu.student_portal_enabled && (
                               <span className="rounded bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-1.5 py-0.5 text-[10px] font-sans font-semibold text-[#0369A1] dark:text-sky-300">
                                 Portal ON
+                              </span>
+                            )}
+                            {stu.student_portal_enabled && stu.portal_shared_with_parent && (
+                              <span className="rounded bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-1.5 py-0.5 text-[10px] font-sans font-semibold text-[#059669] dark:text-emerald-300">
+                                Shared to Parent
                               </span>
                             )}
                           </div>
@@ -410,24 +652,45 @@ export default function TutorStudentsPage() {
                           <PaymentModeBadge mode={stu.preferred_payment_mode} />
                         </td>
                         <td className="px-4 py-3 text-xs">
-                          <div className="font-medium text-[#09090B] dark:text-zinc-200">
-                            {stu.parent_name || 'Self-Managed'}
+                          <div className="font-medium text-[#09090B] dark:text-zinc-200 flex flex-wrap items-center gap-1.5">
+                            <span>{stu.parent_name || 'Self-Managed'}</span>
+                            <span
+                              className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                                stu.parent_id
+                                  ? 'bg-[#ECFDF5] text-[#059669] dark:bg-emerald-950/60 dark:text-emerald-300'
+                                  : 'bg-[#FFFBEB] text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300'
+                              }`}
+                            >
+                              {stu.parent_id ? 'Parent Linked' : 'Not Linked'}
+                            </span>
                           </div>
                           <div className="font-mono-num text-[#52525B] dark:text-zinc-400">
                             {stu.parent_phone || stu.student_phone || '-'}
                           </div>
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openEditModal(stu);
-                            }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1.5 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-                          >
-                            <Edit2 className="h-3 w-3" /> Edit
-                          </button>
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openShareModal(stu);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/50 px-2.5 py-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300 hover:bg-sky-100/70 cursor-pointer"
+                            >
+                              <Share2 className="h-3 w-3" /> Share Login
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openEditModal(stu);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1.5 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                            >
+                              <Edit2 className="h-3 w-3" /> Edit
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -444,7 +707,7 @@ export default function TutorStudentsPage() {
                   <div
                     key={stu.id}
                     onClick={() => {
-                      setDrawerStudent(stu);
+                      setDrawerStudentId(stu.id);
                       setDrawerTab('overview');
                     }}
                     className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 space-y-2.5 shadow-editorial cursor-pointer"
@@ -462,21 +725,49 @@ export default function TutorStudentsPage() {
                         {stu.level}
                       </span>
                     </div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
+                      <span
+                        className={`rounded-full px-2 py-0.5 ${
+                          stu.parent_id
+                            ? 'bg-[#ECFDF5] text-[#059669]'
+                            : 'bg-[#FFFBEB] text-[#B45309]'
+                        }`}
+                      >
+                        {stu.parent_id ? 'Parent Linked' : 'Parent Not Linked'}
+                      </span>
+                      {stu.student_portal_enabled && (
+                        <span className="rounded-full bg-[#F0F9FF] text-[#0369A1] px-2 py-0.5">
+                          Portal ON {stu.portal_shared_with_parent ? '· Shared to Parent' : ''}
+                        </span>
+                      )}
+                    </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                       <div className="flex items-center gap-2">
                         <span className="font-mono-num text-sm font-bold">{formatINR(netFee)}/mo</span>
                         <PaymentModeBadge mode={stu.preferred_payment_mode} />
                       </div>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openEditModal(stu);
-                        }}
-                        className="rounded-lg border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1 text-xs font-semibold"
-                      >
-                        Edit
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openShareModal(stu);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-2.5 py-1 text-xs font-semibold text-[#1D4ED8]"
+                        >
+                          <Share2 className="h-3 w-3" /> Share
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEditModal(stu);
+                          }}
+                          className="rounded-lg border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1 text-xs font-semibold"
+                        >
+                          Edit
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -615,6 +906,34 @@ export default function TutorStudentsPage() {
             </div>
           </div>
 
+          {tuitionParents.length > 0 && (
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                Link to Registered Parent Account (Optional)
+              </label>
+              <select
+                value={selectedParentAccountId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedParentAccountId(val);
+                  const chosen = tuitionParents.find((p) => p.id === val);
+                  if (chosen) {
+                    if (!parentName.trim()) setParentName(chosen.full_name);
+                    if (chosen.phone) setParentPhone(chosen.phone);
+                  }
+                }}
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs sm:text-sm outline-none"
+              >
+                <option value="">Auto-match by Parent Phone below</option>
+                {tuitionParents.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.full_name} ({p.phone || p.email})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-semibold mb-1">Parent Name (Optional)</label>
@@ -671,21 +990,40 @@ export default function TutorStudentsPage() {
             </label>
 
             {portalEnabled && (
-              <div className="flex items-center gap-3 pt-1">
-                <KeyRound className="h-4 w-4 text-[#1D4ED8] shrink-0" />
-                <div className="flex-1">
-                  <label className="block text-[11px] font-semibold text-[#52525B]">
-                    4-Digit Student PIN {editingStudent ? '(Leave blank to keep existing)' : ''}
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={4}
-                    value={pinInput}
-                    onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                    placeholder="4-digit PIN e.g. 1234"
-                    className="mt-0.5 w-36 rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-1.5 text-sm font-mono-num tracking-widest outline-none"
-                  />
+              <div className="space-y-3 pt-1">
+                <div className="flex flex-wrap items-end gap-3">
+                  <KeyRound className="h-4 w-4 text-[#1D4ED8] shrink-0 mb-2" />
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#52525B]">
+                      4-Digit Student PIN {editingStudent ? '(Enter new to reset or keep existing)' : ''}
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={4}
+                      value={pinInput}
+                      onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                      placeholder="e.g. 1234"
+                      className="mt-0.5 w-36 rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-1.5 text-sm font-mono-num tracking-widest outline-none"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPinInput(generateRandomPin())}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-2.5 py-1.5 text-xs font-semibold hover:border-[#1D4ED8] cursor-pointer"
+                  >
+                    <RefreshCw className="h-3 w-3 text-[#1D4ED8]" /> Generate PIN
+                  </button>
                 </div>
+
+                <label className="flex items-center gap-2 text-xs font-semibold text-[#09090B] dark:text-zinc-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={shareWithParent}
+                    onChange={(e) => setShareWithParent(e.target.checked)}
+                    className="h-4 w-4 accent-[#1D4ED8]"
+                  />
+                  <span>Share Student ID &amp; 4-digit PIN inside Parent Portal</span>
+                </label>
               </div>
             )}
           </div>
@@ -708,10 +1046,159 @@ export default function TutorStudentsPage() {
         </form>
       </Modal>
 
+      {/* Share Student Portal Login Modal */}
+      <Modal
+        open={Boolean(shareStudent)}
+        onClose={() => setShareModalStudentId(null)}
+        title={`Share Student Login — ${shareStudent?.full_name ?? ''}`}
+        subtitle={`Student ID: ${shareStudent?.student_code ?? ''} · Push credentials to Parent Portal or send via WhatsApp`}
+        maxWidthClass="max-w-md"
+      >
+        {shareStudent && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3.5 text-xs space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[#52525B] dark:text-zinc-400">Student ID</span>
+                <span className="font-mono-num font-bold text-sm text-[#09090B] dark:text-white">
+                  {shareStudent.student_code}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[#52525B] dark:text-zinc-400">Parent Portal Status</span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                    shareStudent.parent_id
+                      ? 'bg-[#ECFDF5] text-[#059669]'
+                      : 'bg-[#FFFBEB] text-[#B45309]'
+                  }`}
+                >
+                  {shareStudent.parent_id ? 'Parent Linked ✓' : 'Parent Not Joined / Linked Yet'}
+                </span>
+              </div>
+            </div>
+
+            <label className="flex items-center justify-between rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3 cursor-pointer">
+              <div>
+                <p className="text-sm font-semibold">Student Portal Login Enabled</p>
+                <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                  Allows logging in at /student-login (no fee info visible)
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={shareModalEnablePortal}
+                onChange={(e) => setShareModalEnablePortal(e.target.checked)}
+                className="h-4 w-4 accent-[#1D4ED8]"
+              />
+            </label>
+
+            {shareModalEnablePortal && (
+              <>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold">4-Digit Student Access PIN *</label>
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <input
+                        type={sharePinReveal ? 'text' : 'password'}
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={shareModalPin}
+                        onChange={(e) =>
+                          setShareModalPin(e.target.value.replace(/\D/g, '').slice(0, 4))
+                        }
+                        placeholder="Enter 4-digit PIN"
+                        className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 pr-9 text-sm font-mono-num tracking-widest outline-none focus:border-[#1D4ED8]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setSharePinReveal(!sharePinReveal)}
+                        aria-label={sharePinReveal ? 'Hide PIN' : 'Show PIN'}
+                        className="absolute right-2.5 top-2 text-zinc-400 hover:text-zinc-600 cursor-pointer"
+                      >
+                        {sharePinReveal ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShareModalPin(generateRandomPin());
+                        setSharePinReveal(true);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-2 text-xs font-semibold hover:border-[#1D4ED8] cursor-pointer"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5 text-[#1D4ED8]" /> Generate
+                    </button>
+                  </div>
+                  {!shareModalPin && shareStudent.student_portal_enabled && (
+                    <p className="text-[11px] text-[#B45309] dark:text-amber-300">
+                      Set or generate a 4-digit PIN once so it can be shared cleanly to the Parent Portal &amp; WhatsApp.
+                    </p>
+                  )}
+                </div>
+
+                <label className="flex items-center justify-between rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF]/60 dark:bg-sky-950/30 p-3 cursor-pointer">
+                  <div>
+                    <p className="text-sm font-semibold text-[#09090B] dark:text-white">
+                      Show inside Parent Portal
+                    </p>
+                    <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                      Parent sees Student ID &amp; PIN card inside /parent
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={shareModalVisibleToParent}
+                    onChange={(e) => setShareModalVisibleToParent(e.target.checked)}
+                    className="h-4 w-4 accent-[#1D4ED8]"
+                  />
+                </label>
+              </>
+            )}
+
+            <div className="grid gap-2 pt-1 sm:grid-cols-2">
+              <button
+                type="button"
+                disabled={shareSaving}
+                onClick={() => handleShareSave(false)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white disabled:opacity-60 cursor-pointer"
+              >
+                <Share2 className="h-4 w-4" />
+                {shareSaving ? 'Saving...' : 'Save & Share to Parent'}
+              </button>
+
+              <button
+                type="button"
+                disabled={shareSaving}
+                onClick={() => handleShareSave(true)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-emerald-700 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white disabled:opacity-60 cursor-pointer"
+              >
+                <WhatsAppIcon className="h-4 w-4" /> Save &amp; WhatsApp
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleCopyCredentials(shareStudent, shareModalPin || undefined)}
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 py-2 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-900 cursor-pointer"
+            >
+              {copiedId === shareStudent.id ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-[#059669]" /> Copied Login Credentials!
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" /> Copy Student ID, PIN &amp; Login Link
+                </>
+              )}
+            </button>
+          </div>
+        )}
+      </Modal>
+
       {/* Rich Student 360 Drawer with Obsidian TiltedCard */}
       <Modal
         open={Boolean(drawerStudent)}
-        onClose={() => setDrawerStudent(null)}
+        onClose={() => setDrawerStudentId(null)}
         drawer
         title={drawerStudent?.full_name}
         subtitle={`${drawerStudent?.student_code ?? ''} · ${drawerStudent?.level ?? ''} · ${drawerStudent?.usual_slot ?? ''}`}
@@ -851,6 +1338,44 @@ export default function TutorStudentsPage() {
                       <PaymentModeBadge mode={drawerStudent.preferred_payment_mode} />
                     </div>
                   </div>
+                </div>
+
+                {/* Student Portal & Parent Portal Link Box */}
+                <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800/70 bg-[#F0F9FF]/50 dark:bg-sky-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-sm text-[#09090B] dark:text-white inline-flex items-center gap-1.5">
+                        <KeyRound className="h-4 w-4 text-[#1D4ED8]" /> Student Portal &amp; Parent Link
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          drawerStudent.portal_shared_with_parent && drawerStudent.student_portal_enabled
+                            ? 'bg-[#ECFDF5] text-[#059669]'
+                            : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                        }`}
+                      >
+                        {drawerStudent.student_portal_enabled
+                          ? drawerStudent.portal_shared_with_parent
+                            ? 'Shared to Parent Portal'
+                            : 'Portal ON · Not Shared Yet'
+                          : 'Portal Disabled'}
+                      </span>
+                    </div>
+                    <p className="text-[#52525B] dark:text-zinc-400">
+                      Student ID: <strong className="font-mono-num text-[#09090B] dark:text-white">{drawerStudent.student_code}</strong> · PIN:{' '}
+                      <strong className="font-mono-num text-[#09090B] dark:text-white">
+                        {drawerStudent.student_portal_pin || drawerStudent.portal_pin_display || 'Not stored (click Share Login to set)'}
+                      </strong>
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openShareModal(drawerStudent)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-2 text-xs font-semibold text-white shrink-0 cursor-pointer"
+                  >
+                    <Share2 className="h-3.5 w-3.5" /> Share / Manage Login
+                  </button>
                 </div>
 
                 <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 p-4">

@@ -190,7 +190,20 @@ export interface AddStudentInput {
   parent_phone?: string;
   student_phone?: string;
   student_portal_enabled: boolean;
+  portal_shared_with_parent?: boolean;
   pin?: string;
+}
+
+function isMissingPortalShareColumnError(
+  err?: { message?: string; code?: string } | null
+): boolean {
+  const msg = (err?.message ?? '').toLowerCase();
+  return (
+    err?.code === '42703' ||
+    err?.code === 'PGRST204' ||
+    msg.includes('student_portal_pin') ||
+    msg.includes('portal_shared_with_parent')
+  );
 }
 
 interface DataContextValue {
@@ -215,10 +228,12 @@ interface DataContextValue {
   quizzes: Quiz[];
   quizAttempts: QuizAttempt[];
   inquiries: Inquiry[];
-  // Parent multi-child
+  // Parent multi-child & Tutor-registered parent roster
+  tuitionParents: Profile[];
   parentChildren: Student[];
   activeChild: Student | null;
   setActiveChildId: (id: string) => void;
+  refreshWorkspace: () => Promise<void>;
   // Auth & Navigation actions
   logout: () => Promise<void>;
   checkSlugAvailable: (slug: string) => Promise<boolean>;
@@ -248,7 +263,27 @@ interface DataContextValue {
   // Tenant operations
   updateTuitionSettings: (patch: Partial<Tuition>) => Promise<void>;
   addStudent: (input: AddStudentInput) => Promise<Student | null>;
-  updateStudent: (id: string, patch: Partial<Student> & { newPin?: string }) => Promise<void>;
+  updateStudent: (
+    id: string,
+    patch: Partial<Student> & { newPin?: string }
+  ) => Promise<{ ok: boolean; error?: string; needsSchemaMigration?: boolean }>;
+  shareStudentLoginToParent: (params: {
+    studentId: string;
+    shareWithParent: boolean;
+    enablePortal?: boolean;
+    pin?: string;
+  }) => Promise<{ ok: boolean; error?: string; needsSchemaMigration?: boolean; pinUsed?: string }>;
+  linkStudentToParentAccount: (
+    studentId: string,
+    parentProfileId: string | null
+  ) => Promise<{ ok: boolean; error?: string }>;
+  updateParentPhoneAndRelink: (
+    phone: string
+  ) => Promise<{ ok: boolean; linkedCount: number; error?: string }>;
+  linkChildWithStudentCode: (params: {
+    studentCode: string;
+    pin: string;
+  }) => Promise<{ ok: boolean; studentName?: string; error?: string }>;
   markAttendance: (params: {
     studentId: string;
     date: string;
@@ -514,6 +549,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       quizzesRes,
       attemptsRes,
       inqRes,
+      tuitionProfilesRes,
     ] = await Promise.all([
       supabase.from('tuitions').select('*').eq('id', tid).single(),
       supabase.from('students').select('*').eq('tuition_id', tid).order('created_at', { ascending: true }),
@@ -528,12 +564,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       profile.role === 'tutor'
         ? supabase.from('inquiries').select('*').eq('tuition_id', tid).order('created_at', { ascending: false })
         : Promise.resolve({ data: [] }),
+      profile.role === 'tutor'
+        ? supabase
+            .from('profiles')
+            .select('id, tuition_id, role, full_name, phone, email, avatar_url, created_at')
+            .eq('tuition_id', tid)
+        : Promise.resolve({ data: [] }),
     ]);
 
     const studentsList = (studentsRes.data as Student[]) ?? [];
+    const loadedProfiles = (tuitionProfilesRes.data as Profile[]) ?? [];
     setSupabaseDb({
       tuitions: tuitionRes.data ? [tuitionRes.data as Tuition] : [],
-      profiles: [profile],
+      profiles: loadedProfiles.length ? loadedProfiles : [profile],
       students: studentsList,
       attendance: (attRes.data as Attendance[]) ?? [],
       homework: (hwRes.data as Homework[]) ?? [],
@@ -747,6 +790,20 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     },
     [session, persistSession]
   );
+
+  const tuitionParents = useMemo(() => {
+    if (!tid) return [];
+    return activeDb.profiles.filter((p) => p.tuition_id === tid && p.role === 'parent');
+  }, [activeDb.profiles, tid]);
+
+  const refreshWorkspace = useCallback(async () => {
+    if (session.mode === 'supabase' && supabaseEnabled) {
+      await loadSupabaseSession();
+      return;
+    }
+    const storedLocal = readLocalStorage<ClassoraDataset>(LOCAL_DB_KEY, emptyDataset());
+    setLocalDb(storedLocal);
+  }, [session.mode, supabaseEnabled, loadSupabaseSession]);
 
   const allTuitions = useMemo(() => {
     if (session.mode === 'supabase') return supabaseDb.tuitions;
@@ -1408,6 +1465,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const pinHash = await hashPinSHA256(rawPin);
       const studentCode = generateStudentCode(activeTuition.name, students.length);
       const cleanParentPhone = normalizePhone10(input.parent_phone);
+      const shareWithParent = Boolean(
+        input.student_portal_enabled && (input.portal_shared_with_parent ?? true)
+      );
 
       // Auto-link parent if profile exists in activeDb
       const matchedParent = activeDb.profiles.find(
@@ -1434,6 +1494,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         preferred_payment_mode: input.preferred_payment_mode,
         student_code: studentCode,
         student_pin_hash: pinHash,
+        student_portal_pin: input.student_portal_enabled ? rawPin : null,
+        portal_shared_with_parent: shareWithParent,
         portal_pin_display: rawPin,
         student_portal_enabled: input.student_portal_enabled,
         streak_days: 0,
@@ -1448,16 +1510,41 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         if (supabase) {
           const { portal_pin_display: _ignored, ...dbPayload } = newStudent;
           void _ignored;
-          const { data, error } = await supabase
+          let { data, error } = await supabase
             .from('students')
             .insert(dbPayload)
             .select('*')
             .single();
+
+          if (error && isMissingPortalShareColumnError(error)) {
+            const {
+              student_portal_pin: _dropPin,
+              portal_shared_with_parent: _dropShared,
+              ...legacyPayload
+            } = dbPayload;
+            void _dropPin;
+            void _dropShared;
+            const retry = await supabase
+              .from('students')
+              .insert(legacyPayload)
+              .select('*')
+              .single();
+            data = retry.data;
+            error = retry.error;
+          }
+
           if (error) {
             toast.error(error.message);
             return null;
           }
-          const created = { ...(data as Student), portal_pin_display: rawPin };
+          const created = {
+            ...(data as Student),
+            student_portal_pin:
+              (data as Student).student_portal_pin ?? (input.student_portal_enabled ? rawPin : null),
+            portal_shared_with_parent:
+              (data as Student).portal_shared_with_parent ?? shareWithParent,
+            portal_pin_display: rawPin,
+          };
           updateActiveDb((prev) => ({ ...prev, students: [...prev.students, created] }));
           return created;
         }
@@ -1473,24 +1560,67 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateStudent = useCallback(
-    async (id: string, patch: Partial<Student> & { newPin?: string }) => {
-      if (!activeTuition) return;
+    async (
+      id: string,
+      patch: Partial<Student> & { newPin?: string }
+    ): Promise<{ ok: boolean; error?: string; needsSchemaMigration?: boolean }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
       const { newPin, ...rest } = patch;
       const finalPatch: Partial<Student> = { ...rest };
       if (newPin && /^\d{4}$/.test(newPin.trim())) {
-        finalPatch.student_pin_hash = await hashPinSHA256(newPin.trim());
-        finalPatch.portal_pin_display = newPin.trim();
+        const cleanPin = newPin.trim();
+        finalPatch.student_pin_hash = await hashPinSHA256(cleanPin);
+        finalPatch.student_portal_pin = cleanPin;
+        finalPatch.portal_pin_display = cleanPin;
       }
 
+      if (finalPatch.parent_phone !== undefined && finalPatch.parent_id === undefined) {
+        const cleanPhone = normalizePhone10(finalPatch.parent_phone);
+        const matched = activeDb.profiles.find(
+          (p) =>
+            p.tuition_id === activeTuition.id &&
+            p.role === 'parent' &&
+            cleanPhone !== '' &&
+            normalizePhone10(p.phone) === cleanPhone
+        );
+        finalPatch.parent_id = matched?.id ?? null;
+      }
+
+      let needsSchemaMigration = false;
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
-        const { portal_pin_display: _ignored, ...dbPatch } = finalPatch;
-        void _ignored;
-        await supabase
-          ?.from('students')
-          .update(dbPatch)
-          .eq('id', id)
-          .eq('tuition_id', activeTuition.id);
+        if (supabase) {
+          const { portal_pin_display: _ignored, ...dbPatch } = finalPatch;
+          void _ignored;
+          const { error } = await supabase
+            .from('students')
+            .update(dbPatch)
+            .eq('id', id)
+            .eq('tuition_id', activeTuition.id);
+
+          if (error) {
+            if (isMissingPortalShareColumnError(error)) {
+              needsSchemaMigration = true;
+              const {
+                student_portal_pin: _dropPin,
+                portal_shared_with_parent: _dropShared,
+                ...legacyPatch
+              } = dbPatch;
+              void _dropPin;
+              void _dropShared;
+              if (Object.keys(legacyPatch).length > 0) {
+                const { error: retryErr } = await supabase
+                  .from('students')
+                  .update(legacyPatch)
+                  .eq('id', id)
+                  .eq('tuition_id', activeTuition.id);
+                if (retryErr) return { ok: false, error: retryErr.message };
+              }
+            } else {
+              return { ok: false, error: error.message };
+            }
+          }
+        }
       }
 
       updateActiveDb((prev) => ({
@@ -1499,8 +1629,207 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           s.id === id && s.tuition_id === activeTuition.id ? { ...s, ...finalPatch } : s
         ),
       }));
+      return { ok: true, needsSchemaMigration };
     },
-    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, activeDb.profiles, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const shareStudentLoginToParent = useCallback(
+    async ({
+      studentId,
+      shareWithParent,
+      enablePortal = true,
+      pin,
+    }: {
+      studentId: string;
+      shareWithParent: boolean;
+      enablePortal?: boolean;
+      pin?: string;
+    }): Promise<{ ok: boolean; error?: string; needsSchemaMigration?: boolean; pinUsed?: string }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      const stu = students.find((s) => s.id === studentId);
+      if (!stu) return { ok: false, error: 'Student not found.' };
+
+      const cleanPin = pin?.trim();
+      const existingPin = (stu.student_portal_pin ?? stu.portal_pin_display ?? '').trim();
+      let resolvedPin = cleanPin && /^\d{4}$/.test(cleanPin) ? cleanPin : existingPin;
+
+      if (enablePortal && !/^\d{4}$/.test(resolvedPin) && !stu.student_pin_hash) {
+        resolvedPin = generateRandomPin();
+      }
+
+      const patch: Partial<Student> & { newPin?: string } = {
+        student_portal_enabled: enablePortal,
+        portal_shared_with_parent: enablePortal ? shareWithParent : false,
+      };
+      if (/^\d{4}$/.test(resolvedPin)) {
+        patch.newPin = resolvedPin;
+      }
+
+      const res = await updateStudent(studentId, patch);
+      return {
+        ...res,
+        pinUsed: /^\d{4}$/.test(resolvedPin) ? resolvedPin : undefined,
+      };
+    },
+    [activeTuition, students, updateStudent]
+  );
+
+  const linkStudentToParentAccount = useCallback(
+    async (studentId: string, parentProfileId: string | null): Promise<{ ok: boolean; error?: string }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      if (!parentProfileId) {
+        const res = await updateStudent(studentId, { parent_id: null });
+        return { ok: res.ok, error: res.error };
+      }
+      const parentProf = activeDb.profiles.find(
+        (p) => p.id === parentProfileId && p.tuition_id === activeTuition.id && p.role === 'parent'
+      );
+      if (!parentProf) return { ok: false, error: 'Parent profile not found in this tuition.' };
+
+      const stu = students.find((s) => s.id === studentId);
+      const res = await updateStudent(studentId, {
+        parent_id: parentProf.id,
+        parent_name: stu?.parent_name?.trim() ? stu.parent_name : parentProf.full_name,
+        parent_phone: stu?.parent_phone?.trim() ? stu.parent_phone : parentProf.phone,
+      });
+      return { ok: res.ok, error: res.error };
+    },
+    [activeTuition, activeDb.profiles, students, updateStudent]
+  );
+
+  const updateParentPhoneAndRelink = useCallback(
+    async (phone: string): Promise<{ ok: boolean; linkedCount: number; error?: string }> => {
+      if (!currentUser || currentUser.role !== 'parent') {
+        return { ok: false, linkedCount: 0, error: 'Parent account required.' };
+      }
+      const phoneErr = getMobilePhoneError(phone, { required: true, label: 'Parent mobile number' });
+      if (phoneErr) return { ok: false, linkedCount: 0, error: phoneErr };
+
+      const cleanPhone = sanitizePhoneInput(phone);
+      const clean10 = normalizePhone10(cleanPhone);
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, linkedCount: 0, error: 'Supabase unavailable.' };
+
+        const { error: profErr } = await supabase
+          .from('profiles')
+          .update({ phone: cleanPhone })
+          .eq('id', currentUser.id);
+        if (profErr) return { ok: false, linkedCount: 0, error: profErr.message };
+
+        await loadSupabaseSession();
+        const { data: linkedRows } = await supabase
+          .from('students')
+          .select('id')
+          .eq('parent_id', currentUser.id)
+          .eq('is_active', true);
+
+        return { ok: true, linkedCount: linkedRows?.length ?? 0 };
+      }
+
+      let matchedCount = 0;
+      updateActiveDb((prev) => ({
+        ...prev,
+        profiles: prev.profiles.map((p) =>
+          p.id === currentUser.id ? { ...p, phone: cleanPhone } : p
+        ),
+        students: prev.students.map((s) => {
+          if (
+            s.tuition_id === currentUser.tuition_id &&
+            s.is_active &&
+            normalizePhone10(s.parent_phone) === clean10
+          ) {
+            matchedCount += 1;
+            return { ...s, parent_id: currentUser.id };
+          }
+          return s;
+        }),
+      }));
+
+      return { ok: true, linkedCount: matchedCount };
+    },
+    [currentUser, session.mode, supabaseEnabled, loadSupabaseSession, updateActiveDb]
+  );
+
+  const linkChildWithStudentCode = useCallback(
+    async ({
+      studentCode,
+      pin,
+    }: {
+      studentCode: string;
+      pin: string;
+    }): Promise<{ ok: boolean; studentName?: string; error?: string }> => {
+      if (!currentUser || currentUser.role !== 'parent') {
+        return { ok: false, error: 'Parent account required.' };
+      }
+      const cleanCode = studentCode.trim().toUpperCase();
+      const cleanPin = pin.trim();
+      if (!cleanCode || !/^\d{4}$/.test(cleanPin)) {
+        return { ok: false, error: 'Enter a valid Student ID and 4-digit PIN.' };
+      }
+      const pinHash = await hashPinSHA256(cleanPin);
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+
+        const { data, error } = await supabase.rpc('link_parent_to_student_by_code', {
+          p_student_code: cleanCode,
+          p_pin_hash: pinHash,
+        });
+
+        if (error) {
+          const msg = error.message.toLowerCase();
+          if (msg.includes('link_parent_to_student_by_code')) {
+            return {
+              ok: false,
+              error:
+                'Database setup incomplete: please ask your coaching owner to run migration 003 in Supabase, or have your tutor match your parent phone number.',
+            };
+          }
+          return { ok: false, error: error.message };
+        }
+
+        const result = data as { ok?: boolean; error?: string; student_name?: string } | null;
+        if (!result?.ok) {
+          return {
+            ok: false,
+            error: result?.error || 'Could not link student with that ID and PIN.',
+          };
+        }
+
+        await loadSupabaseSession();
+        return { ok: true, studentName: result.student_name };
+      }
+
+      const target = students.find(
+        (s) =>
+          s.is_active &&
+          s.student_code.toUpperCase() === cleanCode &&
+          s.student_portal_enabled &&
+          s.student_pin_hash === pinHash
+      );
+      if (!target) {
+        return { ok: false, error: 'Invalid Student ID, PIN, or Student Portal not enabled yet.' };
+      }
+      updateActiveDb((prev) => ({
+        ...prev,
+        students: prev.students.map((s) =>
+          s.id === target.id
+            ? {
+                ...s,
+                parent_id: currentUser.id,
+                parent_phone: s.parent_phone?.trim() ? s.parent_phone : currentUser.phone,
+                parent_name: s.parent_name?.trim() ? s.parent_name : currentUser.full_name,
+              }
+            : s
+        ),
+      }));
+      return { ok: true, studentName: target.full_name };
+    },
+    [currentUser, session.mode, supabaseEnabled, loadSupabaseSession, students, updateActiveDb]
   );
 
   const markAttendance = useCallback(
@@ -2351,9 +2680,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     quizzes,
     quizAttempts,
     inquiries,
+    tuitionParents,
     parentChildren,
     activeChild,
     setActiveChildId,
+    refreshWorkspace,
     logout,
     checkSlugAvailable,
     registerTutorWorkspace,
@@ -2363,6 +2694,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     updateTuitionSettings,
     addStudent,
     updateStudent,
+    shareStudentLoginToParent,
+    linkStudentToParentAccount,
+    updateParentPhoneAndRelink,
+    linkChildWithStudentCode,
     markAttendance,
     clearAttendance,
     markAllRegularsPresent,

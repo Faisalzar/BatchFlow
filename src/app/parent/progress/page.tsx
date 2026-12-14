@@ -14,6 +14,7 @@ import {
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { SiblingSwitcher } from '@/components/parent/SiblingSwitcher';
+import { UnlinkedParentConnectCard } from '@/components/parent/UnlinkedParentConnectCard';
 import { BlurText, Counter, Magnet, SpotlightCard } from '@/components/reactbits';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { useClassora } from '@/lib/data-provider';
@@ -53,9 +54,7 @@ export default function ParentProgressPage() {
         <SiblingSwitcher />
 
         {!activeChild || !stats || !activeTuition ? (
-          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-8 text-center text-sm text-[#52525B]">
-            Select a child above to view academic progress.
-          </div>
+          <UnlinkedParentConnectCard />
         ) : (
           <>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

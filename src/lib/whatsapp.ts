@@ -6,7 +6,8 @@ export type WhatsAppNotificationType =
   | 'daily_homework'
   | 'fee_reminder'
   | 'fee_paid_confirmation'
-  | 'test_result';
+  | 'test_result'
+  | 'student_portal_login';
 
 export interface WhatsAppPayload {
   tuition: Pick<Tuition, 'name' | 'upi_id' | 'accepts_cash' | 'accepts_upi' | 'whatsapp_mode'>;
@@ -33,6 +34,9 @@ export interface WhatsAppPayload {
     marksObtained?: number;
     maxMarks?: number;
     remarks?: string;
+    studentCode?: string;
+    studentPin?: string;
+    portalUrl?: string;
   };
 }
 
@@ -142,6 +146,23 @@ export function formatWhatsAppMessage(payload: WhatsAppPayload): string {
       ]
         .filter(Boolean)
         .join('\n');
+
+    case 'student_portal_login': {
+      const loginLink = data.portalUrl || 'https://batchflow-app.vercel.app/student-login';
+      return [
+        `*Student Portal Login — ${className}*`,
+        ``,
+        `Namaste! Here are the Student Portal login details for *${data.studentName}*${data.level ? ` (${data.level})` : ''}:`,
+        ``,
+        `*Login Link:* ${loginLink}`,
+        `*Student ID:* \`${data.studentCode || ''}\``,
+        data.studentPin ? `*4-Digit PIN:* \`${data.studentPin}\`` : '',
+        ``,
+        `Use these to view homework, attendance & practice quizzes anytime (fees are never shown in Student Portal). — ${className}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
   }
 }
 
