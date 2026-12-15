@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { getSupabaseAdminClient } from '@/lib/supabase/auto-absent-server';
 import { STUDENT_COOKIE_NAME, verifyStudentSession } from '@/lib/student-session';
 import { normalizeMediaUrls } from '@/lib/media';
 
@@ -76,6 +77,7 @@ export async function POST(req: NextRequest) {
       const cleanNote =
         body.studentNote !== undefined ? (body.studentNote ?? '').trim() : null;
 
+      let usedLegacyFallback = false;
       let { data, error } = await supabase.rpc('submit_student_homework', {
         p_student_id: session.studentId,
         p_tuition_id: session.tuitionId,
@@ -86,6 +88,7 @@ export async function POST(req: NextRequest) {
       });
 
       if (error && isMissingRpcError(error)) {
+        usedLegacyFallback = true;
         const prev5 = await supabase.rpc('submit_student_homework', {
           p_student_id: session.studentId,
           p_tuition_id: session.tuitionId,
@@ -98,6 +101,7 @@ export async function POST(req: NextRequest) {
       }
 
       if (error && isMissingRpcError(error)) {
+        usedLegacyFallback = true;
         const legacy = await supabase.rpc('submit_student_homework', {
           p_student_id: session.studentId,
           p_tuition_id: session.tuitionId,
@@ -109,7 +113,35 @@ export async function POST(req: NextRequest) {
       }
 
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      return NextResponse.json({ ok: true, data });
+
+      let noteSaved = true;
+      let needsMigration: string | null = null;
+      if (usedLegacyFallback && body.studentNote !== undefined) {
+        const admin = getSupabaseAdminClient();
+        if (admin) {
+          const { data: noteRow, error: noteErr } = await admin
+            .from('homework_status')
+            .update({ student_note: cleanNote || null })
+            .eq('homework_id', body.homeworkId)
+            .eq('student_id', session.studentId)
+            .select('*')
+            .maybeSingle();
+
+          if (noteErr) {
+            if (cleanNote && cleanNote.length > 0) {
+              noteSaved = false;
+              needsMigration = '010';
+            }
+          } else if (noteRow) {
+            data = noteRow;
+          }
+        } else if (cleanNote && cleanNote.length > 0) {
+          noteSaved = false;
+          needsMigration = '010';
+        }
+      }
+
+      return NextResponse.json({ ok: true, data, noteSaved, needsMigration });
     }
 
     if (body.action === 'start_quiz' && body.quizId) {

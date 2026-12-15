@@ -8,7 +8,9 @@ ALTER TABLE public.homework_status
   ADD COLUMN IF NOT EXISTS student_note text;
 
 -- 2. Upgrade submit_student_homework to accept optional student note
+DROP FUNCTION IF EXISTS public.submit_student_homework(uuid, uuid, uuid, text);
 DROP FUNCTION IF EXISTS public.submit_student_homework(uuid, uuid, uuid, text, jsonb);
+DROP FUNCTION IF EXISTS public.submit_student_homework(uuid, uuid, uuid, text, jsonb, text);
 
 CREATE OR REPLACE FUNCTION public.submit_student_homework(
   p_student_id uuid,
@@ -151,3 +153,5 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.get_storage_usage_stats() TO authenticated;
+
+NOTIFY pgrst, 'reload schema';

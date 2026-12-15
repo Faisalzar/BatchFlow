@@ -268,9 +268,25 @@ export default function StudentPortalPage() {
       }),
     });
 
+    let submitJson: {
+      ok?: boolean;
+      error?: string;
+      noteSaved?: boolean;
+      needsMigration?: string | null;
+    } | null = null;
+    try {
+      submitJson = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        noteSaved?: boolean;
+        needsMigration?: string | null;
+      };
+    } catch {
+      submitJson = null;
+    }
+
     if (sessionMeta.mode === 'supabase' && !res.ok) {
-      const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
-      toast.error(errJson?.error || 'Could not submit homework.');
+      toast.error(submitJson?.error || 'Could not submit homework.');
       return;
     }
 
@@ -285,9 +301,16 @@ export default function StudentPortalPage() {
         tuitionIdOverride: resolvedBundle.student.tuition_id,
       });
     } else {
-      const meRes = await fetch('/api/student/me');
+      const meRes = await fetch('/api/student/me', { cache: 'no-store' });
       const meJson = (await meRes.json()) as { bundle?: StudentPortalBundle };
       if (meJson.bundle) setBundle(meJson.bundle);
+    }
+
+    if (submitJson?.noteSaved === false) {
+      toast.warning(
+        'Homework image saved, but Database Migration 010 is required in Supabase SQL Editor for text notes to reach your tutor.'
+      );
+      return;
     }
 
     if (!isEdit && !wasAlreadySubmitted) {
@@ -333,7 +356,7 @@ export default function StudentPortalPage() {
 
   const refreshStudentBundle = useCallback(async () => {
     if (!sessionMeta || sessionMeta.mode !== 'supabase') return;
-    const meRes = await fetch('/api/student/me');
+    const meRes = await fetch('/api/student/me', { cache: 'no-store' });
     const meJson = (await meRes.json().catch(() => null)) as {
       bundle?: StudentPortalBundle;
     } | null;

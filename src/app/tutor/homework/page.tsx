@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
   CheckCircle2,
+  Copy,
   Edit2,
+  MessageSquare,
   Plus,
   RotateCcw,
   Star,
@@ -21,6 +23,7 @@ import { ImageLightboxModal } from '@/components/ui/ImageLightboxModal';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
+import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import {
   isHomeworkOverdue,
   normalizeMediaUrls,
@@ -33,15 +36,51 @@ import { Homework, HomeworkTargetType } from '@/types/database';
 export default function TutorHomeworkPage() {
   const { theme } = useTheme();
   const {
+    mode,
+    supabaseEnabled,
     activeTuition,
     students,
     homework,
     homeworkStatus,
+    refreshWorkspace,
     createHomework,
     updateHomework,
     updateHomeworkStatus,
     uploadMediaFile,
   } = useClassora();
+
+  const [missingNoteSchema, setMissingNoteSchema] = useState(false);
+
+  useEffect(() => {
+    if (mode !== 'supabase' || !supabaseEnabled) {
+      setMissingNoteSchema(false);
+      return;
+    }
+    let active = true;
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    supabase
+      .from('homework_status')
+      .select('student_note')
+      .limit(1)
+      .then(({ error }) => {
+        if (!active) return;
+        const msg = (error?.message ?? '').toLowerCase();
+        if (
+          error &&
+          (error.code === '42703' ||
+            error.code === 'PGRST204' ||
+            msg.includes('student_note'))
+        ) {
+          setMissingNoteSchema(true);
+        } else {
+          setMissingNoteSchema(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [mode, supabaseEnabled]);
 
   const today = getTodayISO();
   const levels = activeTuition?.levels_offered ?? [];
@@ -253,6 +292,60 @@ export default function TutorHomeworkPage() {
           </button>
         </div>
 
+        {missingNoteSchema && (
+          <div className="rounded-2xl border border-[#FDE68A] dark:border-amber-800 bg-[#FFFBEB] dark:bg-amber-950/40 p-4 text-xs text-[#92400E] dark:text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <p className="font-bold flex items-center gap-1.5">
+                <AlertTriangle className="h-4 w-4 text-[#B45309] shrink-0" />
+                Database Migration 010 Required for Student Written Notes
+              </p>
+              <p>
+                Run <code className="font-mono-num">supabase/migrations/010_homework_student_note_and_storage_stats.sql</code> in Supabase SQL Editor so student notes submitted on homework appear below.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                const sqlSnippet = `ALTER TABLE public.homework_status ADD COLUMN IF NOT EXISTS student_note text;
+DROP FUNCTION IF EXISTS public.submit_student_homework(uuid, uuid, uuid, text);
+DROP FUNCTION IF EXISTS public.submit_student_homework(uuid, uuid, uuid, text, jsonb);
+DROP FUNCTION IF EXISTS public.submit_student_homework(uuid, uuid, uuid, text, jsonb, text);
+CREATE OR REPLACE FUNCTION public.submit_student_homework(p_student_id uuid, p_tuition_id uuid, p_homework_id uuid, p_photo_url text DEFAULT NULL, p_photo_urls jsonb DEFAULT NULL, p_student_note text DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_row public.homework_status; v_urls jsonb := '[]'::jsonb; v_first text;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.students s JOIN public.tuitions t ON t.id = s.tuition_id WHERE s.id = p_student_id AND s.tuition_id = p_tuition_id AND s.student_portal_enabled = true AND s.is_active = true AND t.is_active = true) THEN
+    RAISE EXCEPTION 'Unauthorized or paused student portal';
+  END IF;
+  IF p_photo_urls IS NOT NULL AND jsonb_typeof(p_photo_urls) = 'array' THEN
+    SELECT coalesce(jsonb_agg(elem), '[]'::jsonb) INTO v_urls FROM jsonb_array_elements_text(p_photo_urls) AS elem WHERE trim(elem) <> '';
+  ELSIF p_photo_url IS NOT NULL AND trim(p_photo_url) <> '' THEN
+    v_urls := jsonb_build_array(trim(p_photo_url));
+  END IF;
+  v_first := CASE WHEN jsonb_array_length(v_urls) > 0 THEN v_urls->>0 ELSE NULL END;
+  INSERT INTO public.homework_status (tuition_id, homework_id, student_id, status, submission_photo_url, submission_photo_urls, student_note, updated_at)
+  VALUES (p_tuition_id, p_homework_id, p_student_id, 'submitted', v_first, v_urls, nullif(trim(coalesce(p_student_note, '')), ''), now())
+  ON CONFLICT (homework_id, student_id) DO UPDATE SET
+    status = 'submitted'::public.homework_status_enum,
+    submission_photo_url = CASE WHEN p_photo_urls IS NOT NULL THEN v_first ELSE coalesce(v_first, public.homework_status.submission_photo_url) END,
+    submission_photo_urls = CASE WHEN p_photo_urls IS NOT NULL THEN v_urls WHEN jsonb_array_length(v_urls) > 0 THEN v_urls ELSE public.homework_status.submission_photo_urls END,
+    student_note = CASE WHEN p_student_note IS NOT NULL THEN nullif(trim(p_student_note), '') ELSE public.homework_status.student_note END,
+    updated_at = now()
+  RETURNING * INTO v_row;
+  RETURN to_jsonb(v_row);
+END; $$;
+GRANT EXECUTE ON FUNCTION public.submit_student_homework(uuid, uuid, uuid, text, jsonb, text) TO anon, authenticated;
+NOTIFY pgrst, 'reload schema';`;
+                await navigator.clipboard.writeText(sqlSnippet);
+                toast.success('Copied Migration 010 SQL — paste & run in Supabase SQL Editor!');
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#B45309] hover:bg-amber-800 px-3 py-1.5 text-xs font-semibold text-white shrink-0 cursor-pointer"
+            >
+              <Copy className="h-3.5 w-3.5" /> Copy Migration 010 SQL
+            </button>
+          </div>
+        )}
+
         {sortedHomework.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             {(
@@ -427,7 +520,10 @@ export default function TutorHomeworkPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setInspectHwId(hw.id)}
+                        onClick={() => {
+                          setInspectHwId(hw.id);
+                          void refreshWorkspace();
+                        }}
                         className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3.5 py-2 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
                       >
                         Submissions ({submittedOrCheckedCount}/{targets.length})
@@ -723,11 +819,16 @@ export default function TutorHomeworkPage() {
                   </div>
 
                   {st?.student_note && (
-                    <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white/80 dark:bg-zinc-900/70 px-3 py-2 text-xs text-[#09090B] dark:text-zinc-200">
-                      <span className="font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">
-                        Student Note:
-                      </span>{' '}
-                      &ldquo;{st.student_note}&rdquo;
+                    <div className="rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-white dark:bg-zinc-900 px-3.5 py-2.5 text-xs text-[#09090B] dark:text-zinc-100 flex items-start gap-2 shadow-xs">
+                      <MessageSquare className="h-3.5 w-3.5 text-[#1D4ED8] dark:text-[#3B82F6] shrink-0 mt-0.5" />
+                      <div className="min-w-0">
+                        <span className="font-semibold text-[#1D4ED8] dark:text-[#3B82F6] block text-[11px] uppercase tracking-wider">
+                          Student Note
+                        </span>
+                        <p className="whitespace-pre-wrap break-words mt-0.5 text-xs">
+                          &ldquo;{st.student_note}&rdquo;
+                        </p>
+                      </div>
                     </div>
                   )}
 
