@@ -143,7 +143,7 @@ export default function SuperAdminPage() {
   const [loadingStorage, setLoadingStorage] = useState(false);
 
   const loadStorageStats = React.useCallback(async () => {
-    if (mode === 'supabase' && currentUser?.role !== 'super_admin') return;
+    if (currentUser?.role !== 'super_admin') return;
     setLoadingStorage(true);
     try {
       const res = await fetch('/api/admin/storage', { cache: 'no-store' });
@@ -171,7 +171,7 @@ export default function SuperAdminPage() {
     } finally {
       setLoadingStorage(false);
     }
-  }, [mode, currentUser?.role]);
+  }, [currentUser?.role]);
 
   useEffect(() => {
     loadStorageStats();
