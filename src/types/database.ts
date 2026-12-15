@@ -107,6 +107,7 @@ export interface Homework {
   target_level: string | null;
   target_student_ids: string[] | null;
   attachment_url: string | null;
+  attachment_urls?: string[] | null;
   due_date: string;
   created_at: string;
 }
@@ -118,6 +119,7 @@ export interface HomeworkStatus {
   student_id: string;
   status: HomeworkStatusType;
   submission_photo_url: string | null;
+  submission_photo_urls?: string[] | null;
   tutor_feedback: string | null;
   updated_at: string;
 }

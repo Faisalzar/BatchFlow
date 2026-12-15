@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { STUDENT_COOKIE_NAME, verifyStudentSession } from '@/lib/student-session';
+import { normalizeMediaUrls } from '@/lib/media';
 
 type StudentActionBody = {
   action:
@@ -12,6 +13,7 @@ type StudentActionBody = {
     | 'submit_quiz';
   homeworkId?: string;
   photoUrl?: string | null;
+  photoUrls?: string[];
   quizId?: string;
   attemptId?: string;
   questionIndex?: number;
@@ -64,12 +66,32 @@ export async function POST(req: NextRequest) {
     }
 
     if (body.action === 'submit_homework' && body.homeworkId) {
-      const { data, error } = await supabase.rpc('submit_student_homework', {
+      const hasArrayPayload = Array.isArray(body.photoUrls);
+      const urls = normalizeMediaUrls(
+        hasArrayPayload ? body.photoUrls : undefined,
+        body.photoUrl ?? null
+      );
+      const primaryUrl = urls[0] ?? null;
+
+      let { data, error } = await supabase.rpc('submit_student_homework', {
         p_student_id: session.studentId,
         p_tuition_id: session.tuitionId,
         p_homework_id: body.homeworkId,
-        p_photo_url: body.photoUrl ?? null,
+        p_photo_url: primaryUrl,
+        p_photo_urls: hasArrayPayload ? urls : null,
       });
+
+      if (error && isMissingRpcError(error)) {
+        const legacy = await supabase.rpc('submit_student_homework', {
+          p_student_id: session.studentId,
+          p_tuition_id: session.tuitionId,
+          p_homework_id: body.homeworkId,
+          p_photo_url: primaryUrl,
+        });
+        data = legacy.data;
+        error = legacy.error;
+      }
+
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
       return NextResponse.json({ ok: true, data });
     }

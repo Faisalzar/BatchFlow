@@ -22,6 +22,7 @@ import {
   Search,
   Share2,
   Star,
+  Trash2,
   Unlink,
   UserPlus,
 } from 'lucide-react';
@@ -55,6 +56,7 @@ import {
 } from '@/lib/alphabet';
 import { AUTO_ABSENT_NOTE } from '@/lib/attendance-eod';
 import { useClassora } from '@/lib/data-provider';
+import { isHomeworkOverdue } from '@/lib/media';
 import { downloadFeeReceiptPDF, downloadProgressReportPDF } from '@/lib/pdf-generator';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 import { computeNetMonthlyFee, formatBillingMonthLabel, formatINR, getTodayISO } from '@/lib/upi';
@@ -76,6 +78,7 @@ export default function TutorStudentsPage() {
     tuitionParents,
     addStudent,
     updateStudent,
+    removeStudentFromClass,
     shareStudentLoginToParent,
     linkStudentToParentAccount,
     updateTuitionSettings,
@@ -136,6 +139,8 @@ export default function TutorStudentsPage() {
 
   const [drawerStudentId, setDrawerStudentId] = useState<string | null>(null);
   const [drawerTab, setDrawerTab] = useState<'overview' | 'fees' | 'attendance' | 'homework'>('overview');
+  const [removeTargetStudent, setRemoveTargetStudent] = useState<Student | null>(null);
+  const [removingStudent, setRemovingStudent] = useState(false);
 
   const drawerStudent = useMemo(
     () => (drawerStudentId ? students.find((s) => s.id === drawerStudentId) ?? null : null),
@@ -926,6 +931,17 @@ export default function TutorStudentsPage() {
                             >
                               <Edit2 className="h-3 w-3" /> Edit
                             </button>
+                            <button
+                              type="button"
+                              title={`Remove ${stu.full_name} from class`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setRemoveTargetStudent(stu);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] dark:border-rose-900 bg-[#FFF1F2] dark:bg-rose-950/40 px-2.5 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-rose-300 hover:bg-rose-100 cursor-pointer"
+                            >
+                              <Trash2 className="h-3 w-3" /> Remove
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -1025,6 +1041,16 @@ export default function TutorStudentsPage() {
                           className="rounded-lg border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1 text-xs font-semibold"
                         >
                           Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setRemoveTargetStudent(stu);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] bg-[#FFF1F2] px-2.5 py-1 text-xs font-semibold text-[#BE123C]"
+                        >
+                          <Trash2 className="h-3 w-3" /> Remove
                         </button>
                       </div>
                     </div>
@@ -1622,26 +1648,35 @@ export default function TutorStudentsPage() {
                 ))}
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  downloadProgressReportPDF({
-                    tuition: activeTuition,
-                    student: drawerStudent,
-                    attendancePercent: drawerStats.attPct,
-                    attendanceStats: {
-                      presentCount: drawerStats.attPresent,
-                      totalCount: drawerStats.attTotal,
-                    },
-                    tests,
-                    testScores: drawerStats.stuScores,
-                  });
-                  toast.success('Progress Report Card PDF downloaded!');
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-3 py-1.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300 cursor-pointer"
-              >
-                <FileDown className="h-3.5 w-3.5" /> Report Card PDF
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    downloadProgressReportPDF({
+                      tuition: activeTuition,
+                      student: drawerStudent,
+                      attendancePercent: drawerStats.attPct,
+                      attendanceStats: {
+                        presentCount: drawerStats.attPresent,
+                        totalCount: drawerStats.attTotal,
+                      },
+                      tests,
+                      testScores: drawerStats.stuScores,
+                    });
+                    toast.success('Progress Report Card PDF downloaded!');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-3 py-1.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300 cursor-pointer"
+                >
+                  <FileDown className="h-3.5 w-3.5" /> Report Card PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRemoveTargetStudent(drawerStudent)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#FECDD3] dark:border-rose-900 bg-[#FFF1F2] dark:bg-rose-950/50 px-3 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-rose-300 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Remove Student
+                </button>
+              </div>
             </div>
 
             {drawerTab === 'overview' && (
@@ -1855,20 +1890,44 @@ export default function TutorStudentsPage() {
                     const st = homeworkStatus.find(
                       (hs) => hs.homework_id === hw.id && hs.student_id === drawerStudent.id
                     );
+                    const statusVal = st?.status ?? 'pending';
+                    const isOverdue = isHomeworkOverdue(hw.due_date, statusVal);
                     return (
                       <div
                         key={hw.id}
-                        className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3 text-xs space-y-1"
+                        className={`rounded-xl border p-3 text-xs space-y-1 ${
+                          statusVal === 'checked'
+                            ? 'border-[#6EE7B7] bg-[#ECFDF5]/80 dark:border-emerald-800 dark:bg-emerald-950/30'
+                            : isOverdue
+                              ? 'border-[#FDA4AF] bg-[#FFF1F2]/85 dark:border-rose-800 dark:bg-rose-950/30'
+                              : 'border-[#E4E4E7] dark:border-white/10'
+                        }`}
                       >
                         <div className="flex items-center justify-between">
                           <span className="font-semibold text-sm inline-flex items-center gap-1.5">
                             <BookOpen className="h-3.5 w-3.5 text-[#1D4ED8]" /> {hw.title}
                           </span>
-                          <span className="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 font-semibold capitalize">
-                            {st?.status ?? 'pending'}
+                          <span
+                            className={`rounded-full px-2 py-0.5 font-semibold ${
+                              statusVal === 'checked'
+                                ? 'bg-[#D1FAE5] text-[#047857]'
+                                : isOverdue
+                                  ? 'bg-[#FFE4E6] text-[#BE123C]'
+                                  : statusVal === 'submitted'
+                                    ? 'bg-[#E0F2FE] text-[#0369A1]'
+                                    : 'bg-zinc-100 dark:bg-zinc-800 text-[#52525B] dark:text-zinc-300'
+                            }`}
+                          >
+                            {statusVal === 'checked'
+                              ? 'Done ✓'
+                              : isOverdue
+                                ? 'Overdue ❌'
+                                : statusVal === 'submitted'
+                                  ? 'Submitted'
+                                  : 'Pending'}
                           </span>
                         </div>
-                        <p className="text-[#52525B]">
+                        <p className="text-[#52525B] dark:text-zinc-400">
                           {hw.subject} · Due {hw.due_date}
                         </p>
                       </div>
@@ -1877,6 +1936,61 @@ export default function TutorStudentsPage() {
                 )}
               </div>
             )}
+          </div>
+        )}
+      </Modal>
+
+      {/* Remove Student Confirmation Modal */}
+      <Modal
+        open={Boolean(removeTargetStudent)}
+        onClose={() => !removingStudent && setRemoveTargetStudent(null)}
+        title={`Remove ${removeTargetStudent?.full_name ?? 'Student'} from Class?`}
+        subtitle={`${removeTargetStudent?.student_code ?? ''} · ${removeTargetStudent?.level ?? ''}`}
+        maxWidthClass="max-w-md"
+      >
+        {removeTargetStudent && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-[#FECDD3] dark:border-rose-900 bg-[#FFF1F2] dark:bg-rose-950/40 p-3.5 text-xs text-[#BE123C] dark:text-rose-200 space-y-1.5">
+              <p className="font-semibold flex items-center gap-1.5">
+                <AlertTriangle className="h-4 w-4 shrink-0" /> Student Dropping Out?
+              </p>
+              <p>
+                Removing permanently deletes <strong>{removeTargetStudent.full_name}</strong>&apos;s enrollment, attendance history, fees, homework submissions, and quiz records from this class and blocks Student Portal access.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={removingStudent}
+                onClick={() => setRemoveTargetStudent(null)}
+                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={removingStudent}
+                onClick={async () => {
+                  setRemovingStudent(true);
+                  const res = await removeStudentFromClass(removeTargetStudent.id);
+                  setRemovingStudent(false);
+                  if (!res.ok) {
+                    toast.error(res.error || 'Could not remove student.');
+                    return;
+                  }
+                  if (drawerStudentId === removeTargetStudent.id) {
+                    setDrawerStudentId(null);
+                  }
+                  toast.success(`${removeTargetStudent.full_name} removed from class.`);
+                  setRemoveTargetStudent(null);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-rose-800 px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {removingStudent ? 'Removing...' : 'Remove Permanently'}
+              </button>
+            </div>
           </div>
         )}
       </Modal>

@@ -3,11 +3,13 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
+  AlertTriangle,
   BookOpen,
   CalendarCheck2,
   Check,
   CheckCircle2,
   Copy,
+  Edit2,
   ExternalLink,
   Eye,
   EyeOff,
@@ -18,6 +20,8 @@ import {
   Star,
   Unlink,
   Upload,
+  X,
+  ZoomIn,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
@@ -26,8 +30,10 @@ import { UnlinkedParentConnectCard } from '@/components/parent/UnlinkedParentCon
 import { PushNotificationBanner } from '@/components/pwa/PushNotificationBanner';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { AnimatedList, BlurText, Magnet, SpotlightCard } from '@/components/reactbits';
+import { ImageLightboxModal } from '@/components/ui/ImageLightboxModal';
 import { computeStudentAttendanceStats } from '@/lib/alphabet';
 import { useClassora } from '@/lib/data-provider';
+import { isHomeworkOverdue, normalizeMediaUrls } from '@/lib/media';
 import { formatINR, getTodayISO } from '@/lib/upi';
 
 export default function ParentDailyFeedPage() {
@@ -47,6 +53,13 @@ export default function ParentDailyFeedPage() {
   } = useClassora();
 
   const [uploadingHwId, setUploadingHwId] = useState<string | null>(null);
+  const [editingHwId, setEditingHwId] = useState<string | null>(null);
+  const [editDraftUrls, setEditDraftUrls] = useState<string[]>([]);
+  const [lightbox, setLightbox] = useState<{
+    images: string[];
+    index: number;
+    title: string;
+  } | null>(null);
 
   const unreadTutorMessages = useMemo(() => {
     if (!currentUser) return [];
@@ -110,29 +123,52 @@ export default function ParentDailyFeedPage() {
       .reduce((s, f) => s + Math.max(0, Number(f.amount_due) - Number(f.amount_paid)), 0);
   }, [activeChild, fees]);
 
-  const handleMarkHwDone = async (homeworkId: string, photoUrl?: string | null) => {
+  const handleMarkHwDone = async (homeworkId: string, photoUrls?: string[]) => {
     if (!activeChild) return;
+    const st = homeworkStatus.find(
+      (hs) => hs.homework_id === homeworkId && hs.student_id === activeChild.id
+    );
+    const resolvedUrls =
+      photoUrls ??
+      normalizeMediaUrls(st?.submission_photo_urls, st?.submission_photo_url);
+
     await updateHomeworkStatus({
       homeworkId,
       studentId: activeChild.id,
       status: 'submitted',
-      submissionPhotoUrl: photoUrl ?? undefined,
+      submissionPhotoUrl: resolvedUrls[0] ?? null,
+      submissionPhotoUrls: resolvedUrls,
     });
-    toast.success(`Marked homework done for ${activeChild.full_name}!`);
+    toast.success(`Submitted homework for ${activeChild.full_name}!`);
   };
 
   const handleNotebookUpload = async (
     homeworkId: string,
-    e: React.ChangeEvent<HTMLInputElement>
+    e: React.ChangeEvent<HTMLInputElement>,
+    appendToExisting = true
   ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (!files.length || !activeChild) return;
     setUploadingHwId(homeworkId);
-    const url = await uploadMediaFile(file, 'homework-media');
-    setUploadingHwId(null);
-    if (url) {
-      await handleMarkHwDone(homeworkId, url);
+    const urls: string[] = [];
+    for (const file of files) {
+      const url = await uploadMediaFile(file, 'homework-media');
+      if (url) urls.push(url);
     }
+    setUploadingHwId(null);
+    if (urls.length === 0) {
+      toast.error('Could not upload selected image(s).');
+      return;
+    }
+    const st = homeworkStatus.find(
+      (hs) => hs.homework_id === homeworkId && hs.student_id === activeChild.id
+    );
+    const existing = appendToExisting
+      ? normalizeMediaUrls(st?.submission_photo_urls, st?.submission_photo_url)
+      : [];
+    const nextUrls = Array.from(new Set([...existing, ...urls]));
+    await handleMarkHwDone(homeworkId, nextUrls);
   };
 
   return (
@@ -511,22 +547,49 @@ export default function ParentDailyFeedPage() {
                     const st = homeworkStatus.find(
                       (hs) => hs.homework_id === hw.id && hs.student_id === activeChild.id
                     );
-                    const done = st && (st.status === 'submitted' || st.status === 'checked');
+                    const statusVal = st?.status ?? 'pending';
+                    const done = statusVal === 'submitted' || statusVal === 'checked';
+                    const isChecked = statusVal === 'checked';
+                    const isOverdue = isHomeworkOverdue(hw.due_date, statusVal, today);
+                    const hwImages = normalizeMediaUrls(hw.attachment_urls, hw.attachment_url);
+                    const subImages = normalizeMediaUrls(
+                      st?.submission_photo_urls,
+                      st?.submission_photo_url
+                    );
+                    const isEditingThis = editingHwId === hw.id;
 
                     return (
-                      <div className="w-full rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-3 shadow-editorial">
+                      <div
+                        className={`w-full rounded-2xl border p-5 space-y-3 shadow-editorial transition-colors ${
+                          isChecked
+                            ? 'border-[#6EE7B7] bg-[#ECFDF5]/85 dark:border-emerald-700/70 dark:bg-emerald-950/30'
+                            : isOverdue
+                              ? 'border-[#FDA4AF] bg-[#FFF1F2]/85 dark:border-rose-800/80 dark:bg-rose-950/30'
+                              : 'border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215]'
+                        }`}
+                      >
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                          <div className="space-y-1">
+                          <div className="space-y-1.5 min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800/60 px-2.5 py-0.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
                                 {hw.subject}
                               </span>
-                              <span className="text-xs text-[#52525B] dark:text-zinc-400">
+                              <span className="text-xs font-mono-num text-[#52525B] dark:text-zinc-400">
                                 Due: {hw.due_date}
                               </span>
-                              {st?.status === 'checked' && (
-                                <span className="rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669] px-2.5 py-0.5 text-xs font-semibold">
-                                  Checked by Tutor ⭐
+                              {isChecked && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#D1FAE5] text-[#047857] px-2.5 py-0.5 text-xs font-bold">
+                                  <CheckCircle2 className="h-3 w-3" /> Done ✓
+                                </span>
+                              )}
+                              {isOverdue && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#FFE4E6] text-[#BE123C] px-2.5 py-0.5 text-xs font-bold">
+                                  <AlertTriangle className="h-3 w-3" /> Overdue ❌
+                                </span>
+                              )}
+                              {statusVal === 'submitted' && (
+                                <span className="rounded-full bg-[#E0F2FE] text-[#0369A1] px-2.5 py-0.5 text-xs font-semibold">
+                                  Submitted · Awaiting Tutor Review
                                 </span>
                               )}
                             </div>
@@ -538,12 +601,66 @@ export default function ParentDailyFeedPage() {
                                 {hw.description}
                               </p>
                             )}
-                            {hw.attachment_url && (
-                              <img
-                                src={hw.attachment_url}
-                                alt="Tutor attachment"
-                                className="mt-2 h-32 rounded-xl border border-[#E4E4E7] object-cover"
-                              />
+                            {hwImages.length > 0 && (
+                              <div className="pt-2 flex flex-wrap gap-2">
+                                {hwImages.map((src, imgIdx) => (
+                                  <button
+                                    key={`${hw.id}-pimg-${imgIdx}`}
+                                    type="button"
+                                    onClick={() =>
+                                      setLightbox({
+                                        images: hwImages,
+                                        index: imgIdx,
+                                        title: hw.title,
+                                      })
+                                    }
+                                    className="group relative h-24 w-24 sm:h-28 sm:w-28 overflow-hidden rounded-xl border border-[#E4E4E7] dark:border-white/15 bg-zinc-100 cursor-zoom-in"
+                                  >
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={src}
+                                      alt={`${hw.title} page ${imgIdx + 1}`}
+                                      className="h-full w-full object-cover group-hover:scale-105 transition-transform"
+                                    />
+                                    <span className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/35 transition-colors">
+                                      <ZoomIn className="h-5 w-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                                    </span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                            {!isEditingThis && subImages.length > 0 && (
+                              <div className="pt-2 space-y-1">
+                                <p className="text-[11px] font-semibold text-[#059669]">
+                                  Uploaded Notebook Pages ({subImages.length})
+                                </p>
+                                <div className="flex flex-wrap gap-2">
+                                  {subImages.map((src, sIdx) => (
+                                    <button
+                                      key={`${hw.id}-psub-${sIdx}`}
+                                      type="button"
+                                      onClick={() =>
+                                        setLightbox({
+                                          images: subImages,
+                                          index: sIdx,
+                                          title: `${activeChild.full_name} — ${hw.title}`,
+                                        })
+                                      }
+                                      className="group relative h-20 w-20 overflow-hidden rounded-xl border border-[#A7F3D0] bg-zinc-100 cursor-zoom-in"
+                                    >
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img
+                                        src={src}
+                                        alt={`Submitted page ${sIdx + 1}`}
+                                        className="h-full w-full object-cover group-hover:scale-105 transition-transform"
+                                      />
+                                      <span className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/35 transition-colors">
+                                        <ZoomIn className="h-4 w-4 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                                      </span>
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
                             )}
                             {st?.tutor_feedback && (
                               <p className="text-xs text-[#059669] dark:text-emerald-300 font-medium pt-1">
@@ -567,14 +684,15 @@ export default function ParentDailyFeedPage() {
                                   <CheckCircle2 className="h-4 w-4" />
                                   Mark Homework Done
                                 </button>
-                                <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                                <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800">
                                   <Upload className="h-3.5 w-3.5 text-[#1D4ED8]" />
                                   <span>
-                                    {uploadingHwId === hw.id ? 'Uploading...' : 'Upload Notebook Photo'}
+                                    {uploadingHwId === hw.id ? 'Uploading...' : 'Upload Notebook Pages'}
                                   </span>
                                   <input
                                     type="file"
                                     accept="image/*"
+                                    multiple
                                     onChange={(e) => handleNotebookUpload(hw.id, e)}
                                     className="hidden"
                                   />
@@ -582,18 +700,26 @@ export default function ParentDailyFeedPage() {
                               </>
                             ) : (
                               <>
-                                <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-3 py-2 text-xs font-semibold text-[#059669] dark:text-emerald-300">
-                                  <CheckCircle2 className="h-4 w-4" />
-                                  {st?.status === 'checked' ? 'Checked' : 'Submitted'}
-                                </span>
-                                <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingHwId(isEditingThis ? null : hw.id);
+                                    setEditDraftUrls(subImages);
+                                  }}
+                                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                                >
+                                  <Edit2 className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                                  {isEditingThis ? 'Close Edit' : 'Edit Pages'}
+                                </button>
+                                <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800">
                                   <Upload className="h-3.5 w-3.5 text-[#1D4ED8]" />
                                   <span>
-                                    {uploadingHwId === hw.id ? 'Uploading...' : 'Upload Notebook Photo'}
+                                    {uploadingHwId === hw.id ? 'Uploading...' : 'Add More Pages'}
                                   </span>
                                   <input
                                     type="file"
                                     accept="image/*"
+                                    multiple
                                     onChange={(e) => handleNotebookUpload(hw.id, e)}
                                     className="hidden"
                                   />
@@ -602,6 +728,90 @@ export default function ParentDailyFeedPage() {
                             )}
                           </div>
                         </div>
+
+                        {isEditingThis && !isTuitionPaused && (
+                          <div className="rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF]/70 dark:bg-sky-950/30 p-3.5 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-xs font-semibold text-[#0369A1]">
+                                Edit Notebook Pages ({editDraftUrls.length})
+                              </p>
+                              <label className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] bg-white px-2.5 py-1 text-xs font-semibold text-[#1D4ED8] cursor-pointer">
+                                <Upload className="h-3 w-3" /> Add Pages
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  multiple
+                                  onChange={async (e) => {
+                                    const picked = Array.from(e.target.files ?? []);
+                                    e.target.value = '';
+                                    if (!picked.length) return;
+                                    setUploadingHwId(hw.id);
+                                    const urls: string[] = [];
+                                    for (const f of picked) {
+                                      const u = await uploadMediaFile(f, 'homework-media');
+                                      if (u) urls.push(u);
+                                    }
+                                    setUploadingHwId(null);
+                                    if (urls.length) {
+                                      setEditDraftUrls((prev) => Array.from(new Set([...prev, ...urls])));
+                                    }
+                                  }}
+                                  className="hidden"
+                                />
+                              </label>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              {editDraftUrls.map((src, dIdx) => (
+                                <div
+                                  key={`p-edit-${hw.id}-${dIdx}`}
+                                  className="relative h-20 w-20 overflow-hidden rounded-xl border border-[#E4E4E7] bg-zinc-100"
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={src}
+                                    alt={`Page ${dIdx + 1}`}
+                                    onClick={() =>
+                                      setLightbox({
+                                        images: editDraftUrls,
+                                        index: dIdx,
+                                        title: `${activeChild.full_name} — ${hw.title}`,
+                                      })
+                                    }
+                                    className="h-full w-full object-cover cursor-zoom-in"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setEditDraftUrls((prev) => prev.filter((_, i) => i !== dIdx))
+                                    }
+                                    className="absolute top-1 right-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/75 text-white hover:bg-rose-600 cursor-pointer"
+                                  >
+                                    <X className="h-3 w-3" />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setEditingHwId(null)}
+                                className="rounded-lg border border-[#E4E4E7] bg-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await handleMarkHwDone(hw.id, editDraftUrls);
+                                  setEditingHwId(null);
+                                }}
+                                className="rounded-lg bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                              >
+                                Save Changes
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   }}
@@ -611,6 +821,14 @@ export default function ParentDailyFeedPage() {
           </>
         )}
       </div>
+
+      <ImageLightboxModal
+        open={Boolean(lightbox)}
+        images={lightbox?.images ?? []}
+        initialIndex={lightbox?.index ?? 0}
+        title={lightbox?.title}
+        onClose={() => setLightbox(null)}
+      />
     </DashboardShell>
   );
 }

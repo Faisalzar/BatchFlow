@@ -10,6 +10,7 @@ import {
   Phone,
   Search,
   Send,
+  Trash2,
   UserCheck,
   UserPlus,
 } from 'lucide-react';
@@ -46,11 +47,18 @@ export default function TutorParentsDirectoryPage() {
     tuitionParents,
     linkStudentToParentAccount,
     sendPortalMessage,
+    removeParentFromClass,
+    removeStudentFromClass,
   } = useClassora();
 
   const currMonth = getCurrentBillingMonth();
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'joined' | 'unjoined' | 'pending_fees' | 'paid'>('all');
+
+  // Remove dropped parent / family modal
+  const [removeTargetFamily, setRemoveTargetFamily] = useState<FamilyGroup | null>(null);
+  const [alsoRemoveChildren, setAlsoRemoveChildren] = useState(true);
+  const [removingFamily, setRemovingFamily] = useState(false);
 
   // Quick Message Modal
   const [msgTargetParent, setMsgTargetParent] = useState<FamilyGroup | null>(null);
@@ -408,6 +416,19 @@ export default function TutorParentsDirectoryPage() {
                         {fam.totalPending > 0 ? 'WhatsApp Fee Due' : 'WhatsApp Invite'}
                       </button>
                     )}
+
+                    {(fam.parentProfile || fam.children.length > 0) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRemoveTargetFamily(fam);
+                          setAlsoRemoveChildren(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#FECDD3] dark:border-rose-900 bg-[#FFF1F2] dark:bg-rose-950/40 hover:bg-rose-100 px-3 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-rose-300 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Remove
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -551,6 +572,108 @@ export default function TutorParentsDirectoryPage() {
             {msgSending ? 'Sending...' : 'Send Message'}
           </button>
         </form>
+      </Modal>
+
+      {/* Remove Dropped Parent / Family Modal */}
+      <Modal
+        open={Boolean(removeTargetFamily)}
+        onClose={() => !removingFamily && setRemoveTargetFamily(null)}
+        title={`Remove ${removeTargetFamily?.parentName ?? 'Parent'} from Class?`}
+        subtitle={
+          removeTargetFamily?.children.length
+            ? `Linked students: ${removeTargetFamily.children.map((c) => c.full_name).join(', ')}`
+            : 'Parent account has no linked children'
+        }
+        maxWidthClass="max-w-md"
+      >
+        {removeTargetFamily && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-[#FECDD3] dark:border-rose-900 bg-[#FFF1F2] dark:bg-rose-950/40 p-3.5 text-xs text-[#BE123C] dark:text-rose-200 space-y-1">
+              <p className="font-semibold flex items-center gap-1.5">
+                <AlertTriangle className="h-4 w-4 shrink-0" /> Parent &amp; Student Dropping Out?
+              </p>
+              <p>
+                {removeTargetFamily.parentProfile
+                  ? `This revokes ${removeTargetFamily.parentName}'s access to ${activeTuition?.name || 'this class'} and clears their class messages.`
+                  : 'This removes the unlinked family record from your class.'}
+              </p>
+            </div>
+
+            {removeTargetFamily.children.length > 0 && (
+              <label className="flex items-start gap-2.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={alsoRemoveChildren}
+                  onChange={(e) => setAlsoRemoveChildren(e.target.checked)}
+                  disabled={!removeTargetFamily.parentProfile}
+                  className="mt-0.5 h-4 w-4 accent-[#BE123C]"
+                />
+                <span className="text-xs text-[#09090B] dark:text-zinc-200">
+                  <strong>
+                    Also remove linked student
+                    {removeTargetFamily.children.length > 1 ? 's' : ''} (
+                    {removeTargetFamily.children.map((c) => c.full_name).join(', ')})
+                  </strong>
+                  <span className="block text-[11px] text-[#52525B] dark:text-zinc-400 mt-0.5">
+                    {removeTargetFamily.parentProfile
+                      ? 'Uncheck only if the student is still attending with another guardian.'
+                      : 'Required for unlinked family entries.'}
+                  </span>
+                </span>
+              </label>
+            )}
+
+            <div className="flex flex-col sm:flex-row justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={removingFamily}
+                onClick={() => setRemoveTargetFamily(null)}
+                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={removingFamily}
+                onClick={async () => {
+                  setRemovingFamily(true);
+                  if (removeTargetFamily.parentProfile) {
+                    const res = await removeParentFromClass(
+                      removeTargetFamily.parentProfile.id,
+                      { removeStudents: alsoRemoveChildren }
+                    );
+                    setRemovingFamily(false);
+                    if (!res.ok) {
+                      toast.error(res.error || 'Could not remove parent.');
+                      return;
+                    }
+                    toast.success(
+                      alsoRemoveChildren && removeTargetFamily.children.length > 0
+                        ? `Removed ${removeTargetFamily.parentName} and ${res.removedStudentsCount ?? removeTargetFamily.children.length} student(s) from class.`
+                        : `Removed ${removeTargetFamily.parentName} from class.`
+                    );
+                  } else {
+                    for (const child of removeTargetFamily.children) {
+                      const res = await removeStudentFromClass(child.id);
+                      if (!res.ok) {
+                        setRemovingFamily(false);
+                        toast.error(res.error || `Could not remove ${child.full_name}.`);
+                        return;
+                      }
+                    }
+                    setRemovingFamily(false);
+                    toast.success(`Removed ${removeTargetFamily.parentName}'s student record(s) from class.`);
+                  }
+                  setRemoveTargetFamily(null);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-rose-800 px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {removingFamily ? 'Removing...' : 'Confirm Remove'}
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </DashboardShell>
   );

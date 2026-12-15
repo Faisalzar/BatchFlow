@@ -64,6 +64,7 @@ import {
   hashPinSHA256,
   slugify,
 } from './utils';
+import { compressImageToDataUrl, normalizeMediaUrls } from './media';
 
 export type WorkspaceMode = 'local' | 'supabase';
 
@@ -327,6 +328,30 @@ function isMissingPortalShareColumnError(
   );
 }
 
+function isMissingHomeworkMultiColError(
+  err?: { message?: string; code?: string } | null
+): boolean {
+  const msg = (err?.message ?? '').toLowerCase();
+  return (
+    err?.code === '42703' ||
+    err?.code === 'PGRST204' ||
+    msg.includes('attachment_urls') ||
+    msg.includes('submission_photo_urls')
+  );
+}
+
+function isMissingRpcFunctionError(
+  err?: { message?: string; code?: string } | null
+): boolean {
+  const msg = (err?.message ?? '').toLowerCase();
+  return (
+    err?.code === '42883' ||
+    err?.code === 'PGRST202' ||
+    msg.includes('does not exist') ||
+    msg.includes('could not find the function')
+  );
+}
+
 interface DataContextValue {
   ready: boolean;
   mode: WorkspaceMode | null;
@@ -389,6 +414,13 @@ interface DataContextValue {
     id: string,
     patch: Partial<Student> & { newPin?: string }
   ) => Promise<{ ok: boolean; error?: string; needsSchemaMigration?: boolean }>;
+  removeStudentFromClass: (
+    studentId: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  removeParentFromClass: (
+    parentId: string,
+    options?: { removeStudents?: boolean }
+  ) => Promise<{ ok: boolean; removedStudentsCount?: number; error?: string }>;
   shareStudentLoginToParent: (params: {
     studentId: string;
     shareWithParent: boolean;
@@ -445,13 +477,29 @@ interface DataContextValue {
     target_level?: string | null;
     target_student_ids?: string[] | null;
     attachment_url?: string | null;
+    attachment_urls?: string[] | null;
     due_date: string;
   }) => Promise<void>;
+  updateHomework: (
+    homeworkId: string,
+    input: {
+      title: string;
+      description: string;
+      subject: string;
+      target_type: HomeworkTargetType;
+      target_level?: string | null;
+      target_student_ids?: string[] | null;
+      attachment_url?: string | null;
+      attachment_urls?: string[] | null;
+      due_date: string;
+    }
+  ) => Promise<{ ok: boolean; error?: string }>;
   updateHomeworkStatus: (params: {
     homeworkId: string;
     studentId: string;
     status: HomeworkStatusType;
     submissionPhotoUrl?: string | null;
+    submissionPhotoUrls?: string[] | null;
     tutorFeedback?: string | null;
     tuitionIdOverride?: string;
   }) => Promise<void>;
@@ -724,7 +772,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       return true;
     }
 
-    if (!profile.tuition_id) return false;
+    if (!profile.tuition_id) {
+      setSupabaseDb({
+        ...emptyDataset(),
+        profiles: [profile],
+      });
+      setSession({
+        mode: 'supabase',
+        currentUserId: profile.id,
+        activeTuitionId: null,
+        activeChildId: null,
+      });
+      return true;
+    }
     const tid = profile.tuition_id;
 
     const [
@@ -1044,7 +1104,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      const [studentsRes, profilesRes, attemptsRes] = await Promise.all([
+      const [studentsRes, profilesRes, attemptsRes, homeworkRes, hwStatusRes] = await Promise.all([
         supabase
           .from('students')
           .select('*')
@@ -1059,6 +1119,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         userRole === 'tutor'
           ? supabase.from('quiz_attempts').select('*').eq('tuition_id', activeTid)
           : Promise.resolve({ data: null }),
+        supabase
+          .from('homework')
+          .select('*')
+          .eq('tuition_id', activeTid)
+          .order('created_at', { ascending: false }),
+        supabase.from('homework_status').select('*').eq('tuition_id', activeTid),
       ]);
 
       if (!disposed) {
@@ -1072,6 +1138,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           quiz_attempts: Array.isArray(attemptsRes.data)
             ? (attemptsRes.data as QuizAttempt[])
             : prev.quiz_attempts,
+          homework: Array.isArray(homeworkRes.data)
+            ? (homeworkRes.data as Homework[])
+            : prev.homework,
+          homework_status: Array.isArray(hwStatusRes.data)
+            ? (hwStatusRes.data as HomeworkStatus[])
+            : prev.homework_status,
         }));
       }
     };
@@ -1125,6 +1197,30 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           event: '*',
           schema: 'public',
           table: 'students',
+          filter: `tuition_id=eq.${activeTid}`,
+        },
+        () => {
+          syncLiveWorkspace();
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'homework',
+          filter: `tuition_id=eq.${activeTid}`,
+        },
+        () => {
+          syncLiveWorkspace();
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'homework_status',
           filter: `tuition_id=eq.${activeTid}`,
         },
         () => {
@@ -2713,6 +2809,156 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [currentUser, session.mode, supabaseEnabled, loadSupabaseSession, students, updateActiveDb]
   );
 
+  const removeStudentFromClass = useCallback(
+    async (studentId: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!activeTuition || currentUser?.role !== 'tutor') {
+        return { ok: false, error: 'Tutor authorization required.' };
+      }
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+
+        const { data, error } = await supabase.rpc('tutor_remove_student_from_class', {
+          p_tuition_id: activeTuition.id,
+          p_student_id: studentId,
+        });
+
+        if (error) {
+          if (isMissingRpcFunctionError(error)) {
+            const { error: delErr } = await supabase
+              .from('students')
+              .delete()
+              .eq('id', studentId)
+              .eq('tuition_id', activeTuition.id);
+            if (delErr) return { ok: false, error: delErr.message };
+          } else {
+            return { ok: false, error: error.message };
+          }
+        } else {
+          const res = data as { ok?: boolean; error?: string } | null;
+          if (res && res.ok === false) {
+            return { ok: false, error: res.error || 'Could not remove student.' };
+          }
+        }
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        students: prev.students.filter(
+          (s) => !(s.id === studentId && s.tuition_id === activeTuition.id)
+        ),
+        attendance: prev.attendance.filter((a) => a.student_id !== studentId),
+        homework: prev.homework.map((h) =>
+          h.target_student_ids?.includes(studentId)
+            ? {
+                ...h,
+                target_student_ids: h.target_student_ids.filter((id) => id !== studentId),
+              }
+            : h
+        ),
+        homework_status: prev.homework_status.filter((hs) => hs.student_id !== studentId),
+        fees: prev.fees.filter((f) => f.student_id !== studentId),
+        test_scores: prev.test_scores.filter((ts) => ts.student_id !== studentId),
+        quiz_attempts: prev.quiz_attempts.filter((qa) => qa.student_id !== studentId),
+      }));
+
+      return { ok: true };
+    },
+    [activeTuition, currentUser, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const removeParentFromClass = useCallback(
+    async (
+      parentId: string,
+      options?: { removeStudents?: boolean }
+    ): Promise<{ ok: boolean; removedStudentsCount?: number; error?: string }> => {
+      if (!activeTuition || currentUser?.role !== 'tutor') {
+        return { ok: false, error: 'Tutor authorization required.' };
+      }
+
+      const removeStudents = Boolean(options?.removeStudents);
+      let removedStudentsCount = 0;
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+
+        const { data, error } = await supabase.rpc('tutor_remove_parent_from_class', {
+          p_tuition_id: activeTuition.id,
+          p_parent_id: parentId,
+          p_remove_students: removeStudents,
+        });
+
+        if (error) {
+          if (isMissingRpcFunctionError(error)) {
+            return {
+              ok: false,
+              error:
+                'Please run migration 008 in Supabase SQL Editor to enable removing parent accounts.',
+            };
+          }
+          return { ok: false, error: error.message };
+        }
+
+        const res = data as {
+          ok?: boolean;
+          error?: string;
+          removed_students_count?: number;
+        } | null;
+        if (!res?.ok) {
+          return { ok: false, error: res?.error || 'Could not remove parent from class.' };
+        }
+        removedStudentsCount = res.removed_students_count ?? 0;
+      }
+
+      updateActiveDb((prev) => {
+        const linkedIds = new Set(
+          prev.students
+            .filter((s) => s.tuition_id === activeTuition.id && s.parent_id === parentId)
+            .map((s) => s.id)
+        );
+        if (!supabaseEnabled || session.mode !== 'supabase') {
+          removedStudentsCount = removeStudents ? linkedIds.size : 0;
+        }
+        return {
+          ...prev,
+          profiles: prev.profiles.map((p) =>
+            p.id === parentId && p.tuition_id === activeTuition.id
+              ? { ...p, tuition_id: null }
+              : p
+          ),
+          students: removeStudents
+            ? prev.students.filter((s) => !linkedIds.has(s.id))
+            : prev.students.map((s) =>
+                linkedIds.has(s.id) ? { ...s, parent_id: null } : s
+              ),
+          attendance: removeStudents
+            ? prev.attendance.filter((a) => !linkedIds.has(a.student_id))
+            : prev.attendance,
+          homework_status: removeStudents
+            ? prev.homework_status.filter((hs) => !linkedIds.has(hs.student_id))
+            : prev.homework_status,
+          fees: removeStudents
+            ? prev.fees.filter((f) => !linkedIds.has(f.student_id))
+            : prev.fees,
+          test_scores: removeStudents
+            ? prev.test_scores.filter((ts) => !linkedIds.has(ts.student_id))
+            : prev.test_scores,
+          quiz_attempts: removeStudents
+            ? prev.quiz_attempts.filter((qa) => !linkedIds.has(qa.student_id))
+            : prev.quiz_attempts,
+          portal_messages: (prev.portal_messages ?? []).filter(
+            (m) => !(m.tuition_id === activeTuition.id && m.parent_id === parentId)
+          ),
+        };
+      });
+
+      return { ok: true, removedStudentsCount };
+    },
+    [activeTuition, currentUser, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
   const sendPortalMessage = useCallback(
     async ({
       parentIds,
@@ -3487,9 +3733,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       target_level?: string | null;
       target_student_ids?: string[] | null;
       attachment_url?: string | null;
+      attachment_urls?: string[] | null;
       due_date: string;
     }) => {
       if (!activeTuition) return;
+      const urls = normalizeMediaUrls(input.attachment_urls, input.attachment_url);
       const newHw: Homework = {
         id: createUuid(),
         tuition_id: activeTuition.id,
@@ -3500,21 +3748,47 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         target_level: input.target_type === 'level' ? input.target_level ?? null : null,
         target_student_ids:
           input.target_type === 'specific_students' ? input.target_student_ids ?? [] : null,
-        attachment_url: input.attachment_url ?? null,
+        attachment_url: urls[0] ?? null,
+        attachment_urls: urls,
         due_date: input.due_date,
         created_at: new Date().toISOString(),
       };
 
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
-        const { data } = await supabase
-          ?.from('homework')
-          .insert(newHw)
-          .select('*')
-          .single() ?? { data: null };
-        if (data) {
-          updateActiveDb((prev) => ({ ...prev, homework: [data as Homework, ...prev.homework] }));
-          return;
+        if (supabase) {
+          const insertRes = await supabase
+            .from('homework')
+            .insert(newHw)
+            .select('*')
+            .single();
+          let data = insertRes.data;
+
+          if (insertRes.error && isMissingHomeworkMultiColError(insertRes.error)) {
+            const { attachment_urls: _drop, ...legacyHw } = newHw;
+            void _drop;
+            const retry = await supabase
+              .from('homework')
+              .insert(legacyHw)
+              .select('*')
+              .single();
+            data = retry.data;
+          }
+
+          if (data) {
+            const saved = data as Homework;
+            updateActiveDb((prev) => ({
+              ...prev,
+              homework: [
+                {
+                  ...saved,
+                  attachment_urls: normalizeMediaUrls(saved.attachment_urls, saved.attachment_url),
+                },
+                ...prev.homework,
+              ],
+            }));
+            return;
+          }
         }
       }
 
@@ -3526,12 +3800,85 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
   );
 
+  const updateHomework = useCallback(
+    async (
+      homeworkId: string,
+      input: {
+        title: string;
+        description: string;
+        subject: string;
+        target_type: HomeworkTargetType;
+        target_level?: string | null;
+        target_student_ids?: string[] | null;
+        attachment_url?: string | null;
+        attachment_urls?: string[] | null;
+        due_date: string;
+      }
+    ): Promise<{ ok: boolean; error?: string }> => {
+      if (!activeTuition || currentUser?.role !== 'tutor') {
+        return { ok: false, error: 'Tutor authorization required.' };
+      }
+      const urls = normalizeMediaUrls(input.attachment_urls, input.attachment_url);
+      const patch = {
+        title: input.title.trim(),
+        description: input.description.trim(),
+        subject: input.subject.trim(),
+        target_type: input.target_type,
+        target_level: input.target_type === 'level' ? input.target_level ?? null : null,
+        target_student_ids:
+          input.target_type === 'specific_students' ? input.target_student_ids ?? [] : null,
+        attachment_url: urls[0] ?? null,
+        attachment_urls: urls,
+        due_date: input.due_date,
+      };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          let { error } = await supabase
+            .from('homework')
+            .update(patch)
+            .eq('id', homeworkId)
+            .eq('tuition_id', activeTuition.id);
+
+          if (error && isMissingHomeworkMultiColError(error)) {
+            const { attachment_urls: _drop, ...legacyPatch } = patch;
+            void _drop;
+            const retry = await supabase
+              .from('homework')
+              .update(legacyPatch)
+              .eq('id', homeworkId)
+              .eq('tuition_id', activeTuition.id);
+            error = retry.error;
+          }
+
+          if (error) {
+            return { ok: false, error: error.message };
+          }
+        }
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        homework: prev.homework.map((h) =>
+          h.id === homeworkId && h.tuition_id === activeTuition.id
+            ? { ...h, ...patch }
+            : h
+        ),
+      }));
+
+      return { ok: true };
+    },
+    [activeTuition, currentUser, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
   const updateHomeworkStatus = useCallback(
     async (params: {
       homeworkId: string;
       studentId: string;
       status: HomeworkStatusType;
       submissionPhotoUrl?: string | null;
+      submissionPhotoUrls?: string[] | null;
       tutorFeedback?: string | null;
       tuitionIdOverride?: string;
     }) => {
@@ -3539,20 +3886,61 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (!targetTuitionId) return;
       const nowIso = new Date().toISOString();
 
+      const currentExisting = homeworkStatus.find(
+        (hs) =>
+          hs.tuition_id === targetTuitionId &&
+          hs.homework_id === params.homeworkId &&
+          hs.student_id === params.studentId
+      );
+
+      let resolvedUrls: string[] = [];
+      if (params.submissionPhotoUrls !== undefined) {
+        resolvedUrls = normalizeMediaUrls(
+          params.submissionPhotoUrls,
+          params.submissionPhotoUrl ?? null
+        );
+      } else if (params.submissionPhotoUrl !== undefined) {
+        resolvedUrls = params.submissionPhotoUrl
+          ? normalizeMediaUrls(undefined, params.submissionPhotoUrl)
+          : [];
+      } else {
+        resolvedUrls = normalizeMediaUrls(
+          currentExisting?.submission_photo_urls,
+          currentExisting?.submission_photo_url
+        );
+      }
+
+      const resolvedPrimaryUrl = resolvedUrls[0] ?? null;
+      const resolvedFeedback =
+        params.tutorFeedback !== undefined
+          ? params.tutorFeedback
+          : currentExisting?.tutor_feedback ?? null;
+
       if (session.mode === 'supabase' && supabaseEnabled && activeTuition) {
         const supabase = getSupabaseBrowserClient();
-        await supabase?.from('homework_status').upsert(
-          {
+        if (supabase) {
+          const payload = {
             tuition_id: targetTuitionId,
             homework_id: params.homeworkId,
             student_id: params.studentId,
             status: params.status,
-            submission_photo_url: params.submissionPhotoUrl ?? null,
-            tutor_feedback: params.tutorFeedback ?? null,
+            submission_photo_url: resolvedPrimaryUrl,
+            submission_photo_urls: resolvedUrls,
+            tutor_feedback: resolvedFeedback,
             updated_at: nowIso,
-          },
-          { onConflict: 'homework_id,student_id' }
-        );
+          };
+          const { error } = await supabase
+            .from('homework_status')
+            .upsert(payload, { onConflict: 'homework_id,student_id' });
+
+          if (error && isMissingHomeworkMultiColError(error)) {
+            const { submission_photo_urls: _drop, ...legacyPayload } = payload;
+            void _drop;
+            await supabase
+              .from('homework_status')
+              .upsert(legacyPayload, { onConflict: 'homework_id,student_id' });
+          }
+        }
       }
 
       const updater = (prev: ClassoraDataset): ClassoraDataset => {
@@ -3562,16 +3950,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             hs.homework_id === params.homeworkId &&
             hs.student_id === params.studentId
         );
+        let rowUrls = resolvedUrls;
+        if (
+          params.submissionPhotoUrls === undefined &&
+          params.submissionPhotoUrl === undefined
+        ) {
+          rowUrls = normalizeMediaUrls(
+            existing?.submission_photo_urls,
+            existing?.submission_photo_url
+          );
+        }
         const nextRow: HomeworkStatus = {
           id: existing?.id ?? createUuid(),
           tuition_id: targetTuitionId,
           homework_id: params.homeworkId,
           student_id: params.studentId,
           status: params.status,
-          submission_photo_url:
-            params.submissionPhotoUrl !== undefined
-              ? params.submissionPhotoUrl
-              : existing?.submission_photo_url ?? null,
+          submission_photo_url: rowUrls[0] ?? null,
+          submission_photo_urls: rowUrls,
           tutor_feedback:
             params.tutorFeedback !== undefined
               ? params.tutorFeedback
@@ -3615,7 +4011,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         updateActiveDb(updater);
       }
     },
-    [activeTuition, session.mode, supabaseEnabled, updateActiveDb, persistLocalDb]
+    [
+      activeTuition,
+      homeworkStatus,
+      session.mode,
+      supabaseEnabled,
+      updateActiveDb,
+      persistLocalDb,
+    ]
   );
 
   const generateMonthlyFees = useCallback(
@@ -4677,13 +5080,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      // Local fallback data-URL conversion
-      return new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
-        reader.onerror = () => resolve(null);
-        reader.readAsDataURL(file);
-      });
+      // Local fallback compressed data-URL conversion
+      return compressImageToDataUrl(file);
     },
     [session.mode, supabaseEnabled, activeTuition]
   );
@@ -4732,6 +5130,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     updateTuitionSettings,
     addStudent,
     updateStudent,
+    removeStudentFromClass,
+    removeParentFromClass,
     shareStudentLoginToParent,
     linkStudentToParentAccount,
     updateParentPhoneAndRelink,
@@ -4744,6 +5144,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     markFeeReminded,
     getStudentArrearsBreakdown,
     createHomework,
+    updateHomework,
     updateHomeworkStatus,
     generateMonthlyFees,
     recordFeePayment,
