@@ -7,6 +7,7 @@ import {
   Calendar,
   CheckCheck,
   Clock,
+  RotateCcw,
   Search,
   UserPlus,
   X,
@@ -30,7 +31,17 @@ import { AUTO_ABSENT_NOTE } from '@/lib/attendance-eod';
 import { useClassora } from '@/lib/data-provider';
 import { detectActiveSession, getTodayISO } from '@/lib/upi';
 import { sendWhatsAppNotification } from '@/lib/whatsapp';
-import { AttendanceStatus } from '@/types/database';
+import { Attendance, AttendanceStatus } from '@/types/database';
+
+function isAutoEodRecord(rec?: Attendance): boolean {
+  return Boolean(
+    rec &&
+      (rec.is_auto_eod === true ||
+        (rec.is_auto_eod === undefined &&
+          rec.status === 'absent' &&
+          rec.notes === AUTO_ABSENT_NOTE))
+  );
+}
 
 function AnimatedCheckIcon({ active }: { active: boolean }) {
   return (
@@ -121,21 +132,114 @@ export default function TutorAttendancePage() {
     return getRecordFor(studentId, sessionName)?.status ?? null;
   };
 
-  const handleMark = async (studentId: string, status: AttendanceStatus) => {
-    const previousStatus = getStatusFor(studentId, effectiveSession);
+  const handleClear = async (
+    studentId: string,
+    override?: { date?: string; session?: string }
+  ) => {
+    const targetDate = override?.date ?? selectedDate;
+    const targetSession = override?.session ?? effectiveSession;
+    const prevRecord = attendance.find(
+      (a) =>
+        a.student_id === studentId &&
+        a.attendance_date === targetDate &&
+        a.session === targetSession
+    );
+    const previousStatus = prevRecord?.status ?? null;
+    if (!previousStatus) return;
+
     const stu = students.find((s) => s.id === studentId);
+    const ok = await clearAttendance({
+      studentId,
+      date: targetDate,
+      session: targetSession,
+    });
+    if (!ok) return;
+
+    toast.info(
+      `Cleared ${targetSession} attendance for ${stu?.full_name ?? 'Student'}`,
+      {
+        duration: 5000,
+        action: {
+          label: 'Undo',
+          onClick: async () => {
+            const restored = await markAttendance({
+              studentId,
+              date: targetDate,
+              session: targetSession,
+              status: previousStatus,
+            });
+            if (restored) {
+              toast.success(
+                `Restored ${stu?.full_name ?? 'Student'} to ${previousStatus.toUpperCase()}`
+              );
+            }
+          },
+        },
+      }
+    );
+  };
+
+  const handleMark = async (studentId: string, status: AttendanceStatus) => {
+    const targetDate = selectedDate;
+    const targetSession = effectiveSession;
+    const previousRecord = getRecordFor(studentId, targetSession);
+    const previousStatus = previousRecord?.status ?? null;
+    const wasAutoEod = isAutoEodRecord(previousRecord);
+    const stu = students.find((s) => s.id === studentId);
+
+    // Clicking an already manually marked status should not re-mark or offer a no-op Undo
+    if (previousStatus === status && !wasAutoEod) {
+      toast.info(
+        `${stu?.full_name ?? 'Student'} is already marked ${status.toUpperCase()} (${targetSession})`,
+        {
+          duration: 3500,
+          action: {
+            label: 'Clear',
+            onClick: () => {
+              void handleClear(studentId, { date: targetDate, session: targetSession });
+            },
+          },
+        }
+      );
+      return;
+    }
+
+    // Confirming an EOD auto-absent mark manually promotes it cleanly and offers Clear instead of a misleading Undo-to-Absent
+    if (previousStatus === 'absent' && status === 'absent' && wasAutoEod) {
+      const ok = await markAttendance({
+        studentId,
+        date: targetDate,
+        session: targetSession,
+        status: 'absent',
+      });
+      if (!ok) return;
+
+      toast.success(
+        `${stu?.full_name ?? 'Student'} confirmed ABSENT (${targetSession})`,
+        {
+          duration: 4500,
+          action: {
+            label: 'Clear',
+            onClick: () => {
+              void handleClear(studentId, { date: targetDate, session: targetSession });
+            },
+          },
+        }
+      );
+      return;
+    }
 
     // Optimistic UI mark + 5-second Undo toast only if save committed
     const ok = await markAttendance({
       studentId,
-      date: selectedDate,
-      session: effectiveSession,
+      date: targetDate,
+      session: targetSession,
       status,
     });
     if (!ok) return;
 
     toast.success(
-      `${stu?.full_name ?? 'Student'} marked ${status.toUpperCase()} (${effectiveSession})`,
+      `${stu?.full_name ?? 'Student'} marked ${status.toUpperCase()} (${targetSession})`,
       {
         duration: 5000,
         action: {
@@ -144,17 +248,21 @@ export default function TutorAttendancePage() {
             const reverted = previousStatus
               ? await markAttendance({
                   studentId,
-                  date: selectedDate,
-                  session: effectiveSession,
+                  date: targetDate,
+                  session: targetSession,
                   status: previousStatus,
                 })
               : await clearAttendance({
                   studentId,
-                  date: selectedDate,
-                  session: effectiveSession,
+                  date: targetDate,
+                  session: targetSession,
                 });
             if (reverted) {
-              toast.info(`Reverted attendance for ${stu?.full_name ?? 'Student'}`);
+              toast.info(
+                previousStatus
+                  ? `Reverted ${stu?.full_name ?? 'Student'} back to ${previousStatus.toUpperCase()}`
+                  : `Cleared attendance for ${stu?.full_name ?? 'Student'}`
+              );
             }
           },
         },
@@ -356,8 +464,7 @@ export default function TutorAttendancePage() {
                 {group.items.map((stu, idx) => {
                   const activeRecord = getRecordFor(stu.id, effectiveSession);
                   const currentStatus = activeRecord?.status ?? null;
-                  const isAutoEodAbsent =
-                    currentStatus === 'absent' && activeRecord?.notes === AUTO_ABSENT_NOTE;
+                  const isAutoEodAbsent = isAutoEodRecord(activeRecord);
                   const isRegular =
                     stu.usual_slot.toLowerCase() === effectiveSession.toLowerCase() ||
                     stu.usual_slot.toLowerCase() === 'both';
@@ -464,6 +571,21 @@ export default function TutorAttendancePage() {
                       <X className="h-3.5 w-3.5" />
                       Absent
                     </motion.button>
+
+                    {currentStatus !== null && (
+                      <motion.button
+                        initial={{ opacity: 0, scale: 0.92 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        whileTap={{ scale: 0.94 }}
+                        type="button"
+                        onClick={() => handleClear(stu.id)}
+                        title={`Clear ${effectiveSession} attendance mark`}
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-2.5 py-2 text-xs font-medium text-[#52525B] dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-[#09090B] dark:hover:text-white transition-colors cursor-pointer"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Clear
+                      </motion.button>
+                    )}
 
                     {currentStatus === 'absent' && activeTuition && (
                       <motion.button
