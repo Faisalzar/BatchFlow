@@ -2,7 +2,22 @@
 
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Award, FileDown, Plus, Sparkles, Trash2 } from 'lucide-react';
+import {
+  Award,
+  BarChart3,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  FileDown,
+  HelpCircle,
+  Pencil,
+  Plus,
+  Repeat,
+  Sparkles,
+  Trash2,
+  XCircle,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { Modal } from '@/components/ui/Modal';
@@ -12,7 +27,11 @@ import { computeStudentAttendanceStats, isStudentJoinedOnDate } from '@/lib/alph
 import { downloadProgressReportPDF } from '@/lib/pdf-generator';
 import { getTodayISO } from '@/lib/upi';
 import { sendWhatsAppNotification } from '@/lib/whatsapp';
-import { QuizQuestion, Test } from '@/types/database';
+import { Quiz, QuizAttempt, QuizQuestion, Test } from '@/types/database';
+
+function emptyQuestion(): QuizQuestion {
+  return { question: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' };
+}
 
 export default function TutorTestsPage() {
   const {
@@ -24,34 +43,52 @@ export default function TutorTestsPage() {
     quizzes,
     quizAttempts,
     createTest,
+    updateTest,
     upsertTestScore,
     createQuiz,
+    updateQuiz,
     toggleQuizActive,
   } = useClassora();
 
-  const levels = activeTuition?.levels_offered ?? [];
-  const subjects = activeTuition?.subjects ?? ['Mathematics', 'Science', 'English'];
+  const levels = useMemo(
+    () => activeTuition?.levels_offered ?? [],
+    [activeTuition?.levels_offered]
+  );
+  const subjects = useMemo(
+    () => activeTuition?.subjects ?? ['Mathematics', 'Science', 'English'],
+    [activeTuition?.subjects]
+  );
 
   const [activeTab, setActiveTab] = useState<'tests' | 'quizzes'>('tests');
   const [selectedTestId, setSelectedTestId] = useState<string | null>(null);
 
+  // Create / Edit Test state
   const [testModalOpen, setTestModalOpen] = useState(false);
+  const [editingTestId, setEditingTestId] = useState<string | null>(null);
   const [testTitle, setTestTitle] = useState('');
   const [testSubject, setTestSubject] = useState(subjects[0] ?? 'Mathematics');
   const [testLevel, setTestLevel] = useState(levels[0] ?? '');
   const [testMaxMarks, setTestMaxMarks] = useState('50');
   const [testDate, setTestDate] = useState(getTodayISO());
+  const [savingTest, setSavingTest] = useState(false);
 
   const [draftMarks, setDraftMarks] = useState<Record<string, string>>({});
   const [draftRemarks, setDraftRemarks] = useState<Record<string, string>>({});
 
+  // Create / Edit Exit Quiz state
   const [quizModalOpen, setQuizModalOpen] = useState(false);
+  const [editingQuizId, setEditingQuizId] = useState<string | null>(null);
   const [quizTitle, setQuizTitle] = useState('');
   const [quizSubject, setQuizSubject] = useState(subjects[0] ?? 'Mathematics');
   const [quizLevel, setQuizLevel] = useState(levels[0] ?? '');
-  const [questions, setQuestions] = useState<QuizQuestion[]>([
-    { question: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' },
-  ]);
+  const [quizMaxAttempts, setQuizMaxAttempts] = useState('1');
+  const [quizTimeLimit, setQuizTimeLimit] = useState('');
+  const [questions, setQuestions] = useState<QuizQuestion[]>([emptyQuestion()]);
+  const [savingQuiz, setSavingQuiz] = useState(false);
+
+  // Quiz Results & Question Breakdown state
+  const [resultsQuizId, setResultsQuizId] = useState<string | null>(null);
+  const [expandedAttemptId, setExpandedAttemptId] = useState<string | null>(null);
 
   const activeTest: Test | null = useMemo(
     () => tests.find((t) => t.id === selectedTestId) ?? tests[0] ?? null,
@@ -63,22 +100,57 @@ export default function TutorTestsPage() {
     return students.filter((s) => s.is_active && s.level === activeTest.level);
   }, [activeTest, students]);
 
-  const handleCreateTest = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!testTitle.trim()) return;
-    const created = await createTest({
-      title: testTitle,
-      subject: testSubject,
-      level: testLevel || levels[0] || 'General',
-      max_marks: Number(testMaxMarks) || 50,
-      test_date: testDate,
-    });
-    if (created) {
-      setSelectedTestId(created.id);
-      toast.success(`Test "${created.title}" created!`);
-    }
-    setTestModalOpen(false);
+  const openCreateTestModal = () => {
+    setEditingTestId(null);
     setTestTitle('');
+    setTestLevel(levels[0] ?? 'General');
+    setTestSubject(subjects[0] ?? 'Mathematics');
+    setTestMaxMarks('50');
+    setTestDate(getTodayISO());
+    setTestModalOpen(true);
+  };
+
+  const openEditTestModal = (t: Test) => {
+    setEditingTestId(t.id);
+    setTestTitle(t.title);
+    setTestLevel(t.level);
+    setTestSubject(t.subject);
+    setTestMaxMarks(String(t.max_marks));
+    setTestDate(t.test_date);
+    setTestModalOpen(true);
+  };
+
+  const handleSaveTest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!testTitle.trim() || savingTest) return;
+    setSavingTest(true);
+    try {
+      const payload = {
+        title: testTitle,
+        subject: testSubject,
+        level: testLevel || levels[0] || 'General',
+        max_marks: Math.max(1, Number(testMaxMarks) || 50),
+        test_date: testDate,
+      };
+      if (editingTestId) {
+        const updated = await updateTest(editingTestId, payload);
+        if (updated) {
+          setSelectedTestId(updated.id);
+          toast.success(`Updated "${updated.title}" (${updated.level})!`);
+          setTestModalOpen(false);
+        }
+      } else {
+        const created = await createTest(payload);
+        if (created) {
+          setSelectedTestId(created.id);
+          toast.success(`Test "${created.title}" created!`);
+          setTestModalOpen(false);
+          setTestTitle('');
+        }
+      }
+    } finally {
+      setSavingTest(false);
+    }
   };
 
   const handleSaveMark = async (studentId: string) => {
@@ -100,8 +172,40 @@ export default function TutorTestsPage() {
     toast.success('Marks saved!');
   };
 
-  const handleCreateQuiz = async (e: React.FormEvent) => {
+  const openCreateQuizModal = () => {
+    setEditingQuizId(null);
+    setQuizTitle('');
+    setQuizLevel(levels[0] ?? 'General');
+    setQuizSubject(subjects[0] ?? 'Mathematics');
+    setQuizMaxAttempts('1');
+    setQuizTimeLimit('');
+    setQuestions([emptyQuestion()]);
+    setQuizModalOpen(true);
+  };
+
+  const openEditQuizModal = (qz: Quiz) => {
+    setEditingQuizId(qz.id);
+    setQuizTitle(qz.title);
+    setQuizLevel(qz.level);
+    setQuizSubject(qz.subject);
+    setQuizMaxAttempts(String(qz.max_attempts ?? 1));
+    setQuizTimeLimit(qz.time_limit_minutes ? String(qz.time_limit_minutes) : '');
+    setQuestions(
+      qz.questions_json.length > 0
+        ? qz.questions_json.map((q) => ({
+            question: q.question,
+            options: [...q.options] as [string, string, string, string],
+            correctIndex: q.correctIndex,
+            explanation: q.explanation ?? '',
+          }))
+        : [emptyQuestion()]
+    );
+    setQuizModalOpen(true);
+  };
+
+  const handleSaveQuiz = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingQuiz) return;
     const validQuestions = questions.filter(
       (q) => q.question.trim() && q.options.every((o) => o.trim())
     );
@@ -109,17 +213,122 @@ export default function TutorTestsPage() {
       toast.error('Please add a quiz title and at least one complete 4-option question.');
       return;
     }
-    await createQuiz({
-      title: quizTitle,
-      subject: quizSubject,
-      level: quizLevel || levels[0] || 'General',
-      questions_json: validQuestions,
-    });
-    toast.success('Exit Quiz published to Student Portal!');
-    setQuizModalOpen(false);
-    setQuizTitle('');
-    setQuestions([{ question: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' }]);
+
+    const parsedAttempts = Math.min(50, Math.max(1, Math.round(Number(quizMaxAttempts) || 1)));
+    const parsedTime = quizTimeLimit.trim()
+      ? Math.min(360, Math.max(1, Math.round(Number(quizTimeLimit) || 0)))
+      : null;
+
+    setSavingQuiz(true);
+    try {
+      const payload = {
+        title: quizTitle,
+        subject: quizSubject,
+        level: quizLevel || levels[0] || 'General',
+        questions_json: validQuestions,
+        max_attempts: parsedAttempts,
+        time_limit_minutes: parsedTime,
+      };
+      if (editingQuizId) {
+        const updated = await updateQuiz(editingQuizId, payload);
+        if (updated) {
+          toast.success(`Exit Quiz "${updated.title}" updated!`);
+          setQuizModalOpen(false);
+        }
+      } else {
+        const created = await createQuiz(payload);
+        if (created) {
+          toast.success('Exit Quiz published to Student Portal!');
+          setQuizModalOpen(false);
+          setQuizTitle('');
+          setQuestions([emptyQuestion()]);
+        }
+      }
+    } finally {
+      setSavingQuiz(false);
+    }
   };
+
+  const resultsQuiz = useMemo(
+    () => quizzes.find((q) => q.id === resultsQuizId) ?? null,
+    [quizzes, resultsQuizId]
+  );
+
+  const resultsAttempts = useMemo(() => {
+    if (!resultsQuiz) return [];
+    return quizAttempts
+      .filter((a) => a.quiz_id === resultsQuiz.id)
+      .sort((a, b) => {
+        const tsA = a.completed_at ?? a.started_at ?? '';
+        const tsB = b.completed_at ?? b.started_at ?? '';
+        return tsB.localeCompare(tsA);
+      });
+  }, [quizAttempts, resultsQuiz]);
+
+  const resultsSummary = useMemo(() => {
+    if (!resultsQuiz) return null;
+    const finalized = resultsAttempts.filter((a) => a.status !== 'in_progress');
+    const inProgress = resultsAttempts.filter((a) => a.status === 'in_progress');
+    const timedOut = finalized.filter((a) => a.status === 'timed_out');
+    const uniqueStudents = new Set(resultsAttempts.map((a) => a.student_id)).size;
+    const avgPct = finalized.length
+      ? Math.round(
+          (finalized.reduce(
+            (sum, a) => sum + a.score / Math.max(1, a.total_questions),
+            0
+          ) /
+            finalized.length) *
+            100
+        )
+      : null;
+
+    const perQuestionStats = resultsQuiz.questions_json.map((q, qIdx) => {
+      let answeredCount = 0;
+      let correctCount = 0;
+      for (const att of finalized) {
+        const ans = (att.answers_json ?? []).find((x) => x.questionIndex === qIdx);
+        if (ans) {
+          answeredCount += 1;
+          if (ans.isCorrect) correctCount += 1;
+        }
+      }
+      const pct = answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : null;
+      return {
+        qIdx,
+        question: q.question,
+        answeredCount,
+        correctCount,
+        pct,
+      };
+    });
+
+    return {
+      finalizedCount: finalized.length,
+      inProgressCount: inProgress.length,
+      timedOutCount: timedOut.length,
+      uniqueStudents,
+      avgPct,
+      perQuestionStats,
+    };
+  }, [resultsQuiz, resultsAttempts]);
+
+  const openQuizResults = (qz: Quiz) => {
+    setResultsQuizId(qz.id);
+    const matching = quizAttempts
+      .filter((a) => a.quiz_id === qz.id)
+      .sort((a, b) => (b.completed_at ?? b.started_at ?? '').localeCompare(a.completed_at ?? a.started_at ?? ''));
+    setExpandedAttemptId(matching[0]?.id ?? null);
+  };
+
+  const levelChoicesForTest = useMemo(
+    () => Array.from(new Set([...levels, ...(testLevel ? [testLevel] : [])])).filter(Boolean),
+    [levels, testLevel]
+  );
+
+  const levelChoicesForQuiz = useMemo(
+    () => Array.from(new Set([...levels, ...(quizLevel ? [quizLevel] : [])])).filter(Boolean),
+    [levels, quizLevel]
+  );
 
   return (
     <DashboardShell role="tutor">
@@ -130,29 +339,21 @@ export default function TutorTestsPage() {
               Tests, Report Cards &amp; Exit Quizzes
             </h1>
             <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
-              Rapid marks entry, downloadable PDF progress cards, and interactive MCQ exit drills.
+              Edit assessments anytime, run timed MCQ drills with attempt limits, and inspect per-question student answers.
             </p>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                setTestLevel(levels[0] ?? '');
-                setTestSubject(subjects[0] ?? 'Mathematics');
-                setTestModalOpen(true);
-              }}
+              onClick={openCreateTestModal}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
             >
               <Plus className="h-4 w-4" /> New Test
             </button>
             <button
               type="button"
-              onClick={() => {
-                setQuizLevel(levels[0] ?? '');
-                setQuizSubject(subjects[0] ?? 'Mathematics');
-                setQuizModalOpen(true);
-              }}
+              onClick={openCreateQuizModal}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#09090B] hover:bg-zinc-800 dark:bg-zinc-800 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
             >
               <Sparkles className="h-4 w-4" /> New Exit Quiz
@@ -204,19 +405,39 @@ export default function TutorTestsPage() {
             <div className="grid gap-6 lg:grid-cols-12">
               <div className="lg:col-span-4 space-y-2.5">
                 {tests.map((t) => (
-                  <button
+                  <div
                     key={t.id}
-                    type="button"
                     onClick={() => setSelectedTestId(t.id)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedTestId(t.id);
+                      }
+                    }}
                     className={`w-full text-left rounded-2xl border p-4 transition-all cursor-pointer ${
                       activeTest?.id === t.id
                         ? 'border-[#1D4ED8] dark:border-[#3B82F6] bg-[#F0F9FF]/70 dark:bg-sky-950/30 shadow-editorial'
                         : 'border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] hover:border-zinc-300'
                     }`}
                   >
-                    <div className="flex items-center justify-between text-xs text-[#52525B] dark:text-zinc-400">
+                    <div className="flex items-center justify-between gap-2 text-xs text-[#52525B] dark:text-zinc-400">
                       <span className="font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">{t.level}</span>
-                      <span className="font-mono-num">{t.test_date}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono-num">{t.test_date}</span>
+                        <button
+                          type="button"
+                          title="Edit test details"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEditTestModal(t);
+                          }}
+                          className="rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 p-1.5 text-[#52525B] dark:text-zinc-300 hover:border-[#1D4ED8] hover:text-[#1D4ED8] cursor-pointer"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                     <h3 className="text-sm font-semibold text-[#09090B] dark:text-white mt-1">
                       {t.title}
@@ -224,23 +445,41 @@ export default function TutorTestsPage() {
                     <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5">
                       {t.subject} · Max {t.max_marks} Marks
                     </p>
-                  </button>
+                  </div>
                 ))}
               </div>
 
               <div className="lg:col-span-8 rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-4">
                 {activeTest && activeTuition && (
                   <>
-                    <div className="border-b border-zinc-100 dark:border-white/[0.06] pb-3">
-                      <h2 className="text-lg font-bold">{activeTest.title}</h2>
-                      <p className="text-xs text-[#52525B] dark:text-zinc-400">
-                        {activeTest.level} · {activeTest.subject} · Out of {activeTest.max_marks}
-                      </p>
+                    <div className="border-b border-zinc-100 dark:border-white/[0.06] pb-3 flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h2 className="text-lg font-bold">{activeTest.title}</h2>
+                        <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                          {activeTest.level} · {activeTest.subject} · Out of {activeTest.max_marks} ·{' '}
+                          <span className="font-mono-num">{activeTest.test_date}</span>
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openEditTestModal(activeTest)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-[#09090B] dark:text-zinc-200 hover:border-[#1D4ED8] hover:text-[#1D4ED8] cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> Edit Test
+                      </button>
                     </div>
 
                     {testTargetStudents.length === 0 ? (
                       <p className="text-xs text-[#52525B] py-4">
-                        No active students found in {activeTest.level}.
+                        No active students found in {activeTest.level}. If you selected the wrong level, click{' '}
+                        <button
+                          type="button"
+                          onClick={() => openEditTestModal(activeTest)}
+                          className="font-semibold text-[#1D4ED8] underline cursor-pointer"
+                        >
+                          Edit Test
+                        </button>{' '}
+                        to switch its Level / Batch.
                       </p>
                     ) : (
                       <div className="space-y-3">
@@ -368,45 +607,81 @@ export default function TutorTestsPage() {
               <div className="md:col-span-2 rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center">
                 <p className="font-bold">No Exit Quizzes Yet</p>
                 <p className="text-xs text-[#52525B] mt-1">
-                  Create 3-question exit drills so students earn stars and you spot weak concepts.
+                  Create timed MCQ exit drills with configurable attempt limits so students earn stars and you spot weak concepts.
                 </p>
               </div>
             ) : (
               quizzes.map((qz) => {
-                const attempts = quizAttempts.filter((a) => a.quiz_id === qz.id);
-                const avgPct = attempts.length
+                const allAttempts = quizAttempts.filter((a) => a.quiz_id === qz.id);
+                const submitted = allAttempts.filter((a) => a.status !== 'in_progress');
+                const avgPct = submitted.length
                   ? Math.round(
-                      (attempts.reduce((s, a) => s + a.score / Math.max(1, a.total_questions), 0) /
-                        attempts.length) *
+                      (submitted.reduce(
+                        (s, a) => s + a.score / Math.max(1, a.total_questions),
+                        0
+                      ) /
+                        submitted.length) *
                         100
                     )
                   : null;
+                const maxAtt = qz.max_attempts ?? 1;
                 return (
                   <div
                     key={qz.id}
-                    className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-3 shadow-editorial"
+                    className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-3.5 shadow-editorial flex flex-col justify-between"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800/60 px-2.5 py-0.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
-                          {qz.level} · {qz.subject}
-                        </span>
-                        <h3 className="text-base font-semibold mt-2">{qz.title}</h3>
-                        <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5 font-mono-num">
-                          {qz.questions_json.length} MCQs · {attempts.length} attempts
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800/60 px-2.5 py-0.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
+                            {qz.level} · {qz.subject}
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-[#52525B] dark:text-zinc-300">
+                            <Repeat className="h-3 w-3" />
+                            {maxAtt} {maxAtt === 1 ? 'Attempt' : 'Attempts'}
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-[#52525B] dark:text-zinc-300">
+                            <Clock className="h-3 w-3" />
+                            {qz.time_limit_minutes ? `${qz.time_limit_minutes} min` : 'Untimed'}
+                          </span>
+                        </div>
+                        <h3 className="text-base font-semibold text-[#09090B] dark:text-white pt-0.5">
+                          {qz.title}
+                        </h3>
+                        <p className="text-xs text-[#52525B] dark:text-zinc-400 font-mono-num">
+                          {qz.questions_json.length} MCQs · {submitted.length} submitted
                           {avgPct !== null ? ` · Avg ${avgPct}%` : ''}
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => toggleQuizActive(qz.id)}
-                        className={`rounded-full px-3 py-1 text-xs font-semibold cursor-pointer ${
+                        className={`rounded-full px-3 py-1 text-xs font-semibold shrink-0 cursor-pointer ${
                           qz.is_active
                             ? 'bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669]'
                             : 'bg-zinc-100 text-zinc-600'
                         }`}
                       >
                         {qz.is_active ? 'Active' : 'Paused'}
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-100 dark:border-white/[0.06]">
+                      <button
+                        type="button"
+                        onClick={() => openQuizResults(qz)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#F0F9FF] hover:bg-sky-100 dark:bg-sky-950/60 dark:hover:bg-sky-950 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300 cursor-pointer"
+                      >
+                        <BarChart3 className="h-3.5 w-3.5" />
+                        Results &amp; Answers ({allAttempts.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditQuizModal(qz)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-[#09090B] dark:text-zinc-200 hover:border-[#1D4ED8] hover:text-[#1D4ED8] cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit Quiz
                       </button>
                     </div>
                   </div>
@@ -417,14 +692,14 @@ export default function TutorTestsPage() {
         )}
       </div>
 
-      {/* Create Test Modal */}
+      {/* Create / Edit Test Modal */}
       <Modal
         open={testModalOpen}
-        onClose={() => setTestModalOpen(false)}
-        title="Create Assessment / Test"
+        onClose={() => !savingTest && setTestModalOpen(false)}
+        title={editingTestId ? 'Edit Assessment / Test' : 'Create Assessment / Test'}
         maxWidthClass="max-w-md"
       >
-        <form onSubmit={handleCreateTest} className="space-y-4">
+        <form onSubmit={handleSaveTest} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold mb-1">Test Title *</label>
             <input
@@ -444,7 +719,7 @@ export default function TutorTestsPage() {
                 onChange={(e) => setTestLevel(e.target.value)}
                 className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
               >
-                {levels.map((l) => (
+                {levelChoicesForTest.map((l) => (
                   <option key={l} value={l}>
                     {l}
                   </option>
@@ -458,11 +733,13 @@ export default function TutorTestsPage() {
                 onChange={(e) => setTestSubject(e.target.value)}
                 className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
               >
-                {Array.from(new Set([...subjects, 'General'])).map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
+                {Array.from(new Set([...subjects, ...(testSubject ? [testSubject] : []), 'General'])).map(
+                  (s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  )
+                )}
               </select>
             </div>
           </div>
@@ -489,22 +766,27 @@ export default function TutorTestsPage() {
           </div>
           <button
             type="submit"
-            className="w-full rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-2.5 text-sm font-semibold text-white cursor-pointer"
+            disabled={savingTest}
+            className="w-full rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 py-2.5 text-sm font-semibold text-white cursor-pointer"
           >
-            Create Test
+            {savingTest
+              ? 'Saving...'
+              : editingTestId
+                ? 'Save Test Changes'
+                : 'Create Test'}
           </button>
         </form>
       </Modal>
 
-      {/* Create Exit Quiz Modal */}
+      {/* Create / Edit Exit Quiz Modal */}
       <Modal
         open={quizModalOpen}
-        onClose={() => setQuizModalOpen(false)}
-        title="Build Exit Quiz / MCQ Drill"
-        subtitle="Students earn stars & see instant explanations."
+        onClose={() => !savingQuiz && setQuizModalOpen(false)}
+        title={editingQuizId ? 'Edit Exit Quiz / MCQ Drill' : 'Build Exit Quiz / MCQ Drill'}
+        subtitle="Configure target level, attempt limit, timer, and MCQ explanations."
         maxWidthClass="max-w-xl"
       >
-        <form onSubmit={handleCreateQuiz} className="space-y-4">
+        <form onSubmit={handleSaveQuiz} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold mb-1">Quiz Title *</label>
             <input
@@ -525,7 +807,7 @@ export default function TutorTestsPage() {
                 onChange={(e) => setQuizLevel(e.target.value)}
                 className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
               >
-                {levels.map((l) => (
+                {levelChoicesForQuiz.map((l) => (
                   <option key={l} value={l}>
                     {l}
                   </option>
@@ -539,12 +821,82 @@ export default function TutorTestsPage() {
                 onChange={(e) => setQuizSubject(e.target.value)}
                 className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
               >
-                {Array.from(new Set([...subjects, 'General'])).map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
+                {Array.from(new Set([...subjects, ...(quizSubject ? [quizSubject] : []), 'General'])).map(
+                  (s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  )
+                )}
               </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/50 p-3">
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                Attempts Allowed Per Student *
+              </label>
+              <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
+                {['1', '2', '3', '5'].map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setQuizMaxAttempts(val)}
+                    className={`rounded-lg px-2 py-1 text-[11px] font-semibold cursor-pointer ${
+                      quizMaxAttempts === val
+                        ? 'bg-[#1D4ED8] text-white'
+                        : 'bg-white dark:bg-zinc-800 border border-[#E4E4E7] dark:border-white/10 text-[#52525B] dark:text-zinc-300'
+                    }`}
+                  >
+                    {val}x
+                  </button>
+                ))}
+              </div>
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={quizMaxAttempts}
+                onChange={(e) => setQuizMaxAttempts(e.target.value)}
+                className="w-full rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-mono-num outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                Time Limit (Minutes · Optional)
+              </label>
+              <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
+                {[
+                  { label: 'No Limit', val: '' },
+                  { label: '5m', val: '5' },
+                  { label: '10m', val: '10' },
+                  { label: '15m', val: '15' },
+                ].map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => setQuizTimeLimit(opt.val)}
+                    className={`rounded-lg px-2 py-1 text-[11px] font-semibold cursor-pointer ${
+                      quizTimeLimit === opt.val
+                        ? 'bg-[#1D4ED8] text-white'
+                        : 'bg-white dark:bg-zinc-800 border border-[#E4E4E7] dark:border-white/10 text-[#52525B] dark:text-zinc-300'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="number"
+                min={1}
+                max={360}
+                value={quizTimeLimit}
+                onChange={(e) => setQuizTimeLimit(e.target.value)}
+                placeholder="Blank = Untimed"
+                className="w-full rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-mono-num outline-none"
+              />
             </div>
           </div>
 
@@ -597,7 +949,12 @@ export default function TutorTestsPage() {
                         value={opt}
                         onChange={(e) => {
                           const copy = [...questions];
-                          const nextOpts = [...copy[qIdx].options] as [string, string, string, string];
+                          const nextOpts = [...copy[qIdx].options] as [
+                            string,
+                            string,
+                            string,
+                            string,
+                          ];
                           nextOpts[optIdx] = e.target.value;
                           copy[qIdx] = { ...copy[qIdx], options: nextOpts };
                           setQuestions(copy);
@@ -625,12 +982,7 @@ export default function TutorTestsPage() {
 
           <button
             type="button"
-            onClick={() =>
-              setQuestions([
-                ...questions,
-                { question: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' },
-              ])
-            }
+            onClick={() => setQuestions([...questions, emptyQuestion()])}
             className="text-xs font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
           >
             + Add Another Question
@@ -638,11 +990,263 @@ export default function TutorTestsPage() {
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-[#09090B] hover:bg-zinc-800 dark:bg-[#3B82F6] py-2.5 text-sm font-semibold text-white cursor-pointer"
+            disabled={savingQuiz}
+            className="w-full rounded-xl bg-[#09090B] hover:bg-zinc-800 dark:bg-[#3B82F6] disabled:opacity-60 py-2.5 text-sm font-semibold text-white cursor-pointer"
           >
-            Publish Exit Quiz
+            {savingQuiz
+              ? 'Saving...'
+              : editingQuizId
+                ? 'Save Quiz Changes'
+                : 'Publish Exit Quiz'}
           </button>
         </form>
+      </Modal>
+
+      {/* Quiz Results & Question Breakdown Modal */}
+      <Modal
+        open={Boolean(resultsQuiz)}
+        onClose={() => setResultsQuizId(null)}
+        title={resultsQuiz ? `Quiz Results — ${resultsQuiz.title}` : 'Quiz Results'}
+        subtitle={
+          resultsQuiz
+            ? `${resultsQuiz.level} · ${resultsQuiz.subject} · ${resultsQuiz.questions_json.length} Questions · ${resultsQuiz.max_attempts ?? 1} Attempt(s)${resultsQuiz.time_limit_minutes ? ` · ${resultsQuiz.time_limit_minutes} min` : ''}`
+            : undefined
+        }
+        maxWidthClass="max-w-3xl"
+      >
+        {resultsQuiz && resultsSummary && (
+          <div className="space-y-5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3">
+                <p className="text-[11px] font-medium text-[#52525B] dark:text-zinc-400">
+                  Submissions
+                </p>
+                <p className="text-lg font-bold font-mono-num mt-0.5">
+                  {resultsSummary.finalizedCount}
+                  {resultsSummary.inProgressCount > 0 && (
+                    <span className="ml-1 text-[11px] font-normal text-[#0369A1]">
+                      (+{resultsSummary.inProgressCount} live)
+                    </span>
+                  )}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3">
+                <p className="text-[11px] font-medium text-[#52525B] dark:text-zinc-400">
+                  Students
+                </p>
+                <p className="text-lg font-bold font-mono-num mt-0.5">
+                  {resultsSummary.uniqueStudents}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3">
+                <p className="text-[11px] font-medium text-[#52525B] dark:text-zinc-400">
+                  Average Score
+                </p>
+                <p className="text-lg font-bold font-mono-num mt-0.5 text-[#059669]">
+                  {resultsSummary.avgPct !== null ? `${resultsSummary.avgPct}%` : '—'}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3">
+                <p className="text-[11px] font-medium text-[#52525B] dark:text-zinc-400">
+                  Time Expired
+                </p>
+                <p className="text-lg font-bold font-mono-num mt-0.5 text-[#B45309]">
+                  {resultsSummary.timedOutCount}
+                </p>
+              </div>
+            </div>
+
+            {resultsSummary.finalizedCount > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-[#09090B] dark:text-white">
+                  Per-Question Accuracy Overview
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {resultsSummary.perQuestionStats.map((qs) => {
+                    const pillCls =
+                      qs.pct === null
+                        ? 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                        : qs.pct >= 70
+                          ? 'bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]'
+                          : qs.pct >= 40
+                            ? 'bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]'
+                            : 'bg-[#FFF1F2] text-[#BE123C] border border-[#FECDD3]';
+                    return (
+                      <div
+                        key={qs.qIdx}
+                        title={qs.question}
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold font-mono-num ${pillCls}`}
+                      >
+                        Q{qs.qIdx + 1}:{' '}
+                        {qs.pct !== null
+                          ? `${qs.correctCount}/${qs.answeredCount} (${qs.pct}%)`
+                          : 'No data'}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2.5 max-h-[52vh] overflow-y-auto pr-1">
+              {resultsAttempts.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[#E4E4E7] dark:border-white/10 p-6 text-center text-xs text-[#52525B]">
+                  No students have attempted this quiz yet.
+                </div>
+              ) : (
+                resultsAttempts.map((att: QuizAttempt) => {
+                  const stu = students.find((s) => s.id === att.student_id);
+                  const pct = Math.round((att.score / Math.max(1, att.total_questions)) * 100);
+                  const expanded = expandedAttemptId === att.id;
+                  const statusLabel =
+                    att.status === 'in_progress'
+                      ? 'In Progress'
+                      : att.status === 'timed_out'
+                        ? 'Time Up'
+                        : 'Completed';
+                  const statusClass =
+                    att.status === 'in_progress'
+                      ? 'bg-[#F0F9FF] text-[#0369A1]'
+                      : att.status === 'timed_out'
+                        ? 'bg-[#FFFBEB] text-[#B45309]'
+                        : 'bg-[#ECFDF5] text-[#059669]';
+                  const tsLabel = att.completed_at ?? att.started_at;
+                  const answers = att.answers_json ?? [];
+
+                  return (
+                    <div
+                      key={att.id}
+                      className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900/40 overflow-hidden"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setExpandedAttemptId(expanded ? null : att.id)}
+                        className="w-full p-3.5 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-[#F9F9FB] dark:hover:bg-zinc-900 cursor-pointer"
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold">
+                              {stu?.full_name ?? 'Student'}
+                            </span>
+                            {stu?.student_code && (
+                              <span className="text-[11px] font-mono-num text-[#52525B]">
+                                {stu.student_code}
+                              </span>
+                            )}
+                            <span className="rounded-md bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[10px] font-semibold text-[#52525B] dark:text-zinc-300">
+                              Attempt #{att.attempt_number ?? 1}
+                            </span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusClass}`}
+                            >
+                              {statusLabel}
+                            </span>
+                          </div>
+                          {tsLabel && (
+                            <p className="text-[11px] text-[#52525B] dark:text-zinc-400 mt-0.5">
+                              {new Date(tsLabel).toLocaleString('en-IN', {
+                                day: 'numeric',
+                                month: 'short',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <span className="font-mono-num text-sm font-bold text-[#09090B] dark:text-white">
+                            {att.score}/{att.total_questions}{' '}
+                            <span className="text-xs font-medium text-[#52525B]">
+                              ({pct}%)
+                            </span>
+                          </span>
+                          {expanded ? (
+                            <ChevronUp className="h-4 w-4 text-zinc-400" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4 text-zinc-400" />
+                          )}
+                        </div>
+                      </button>
+
+                      {expanded && (
+                        <div className="border-t border-zinc-100 dark:border-white/[0.06] bg-[#F9F9FB] dark:bg-zinc-950/40 p-3.5 space-y-2.5">
+                          {answers.length === 0 ? (
+                            <p className="text-xs text-[#52525B] italic">
+                              {att.status === 'in_progress'
+                                ? 'Student has started this attempt but has not answered a question yet.'
+                                : `Per-question answer breakdown was not recorded for this earlier attempt (${att.score}/${att.total_questions} scored).`}
+                            </p>
+                          ) : (
+                            resultsQuiz.questions_json.map((q, qIdx) => {
+                              const picked = answers.find((x) => x.questionIndex === qIdx);
+                              const chosenText =
+                                picked !== undefined
+                                  ? q.options[picked.selectedIndex] ?? `Option ${picked.selectedIndex + 1}`
+                                  : null;
+                              const correctText =
+                                q.options[q.correctIndex] ?? `Option ${q.correctIndex + 1}`;
+
+                              return (
+                                <div
+                                  key={qIdx}
+                                  className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-3 text-xs space-y-1.5"
+                                >
+                                  <div className="flex items-start justify-between gap-2">
+                                    <p className="font-semibold text-[#09090B] dark:text-white">
+                                      Q{qIdx + 1}. {q.question}
+                                    </p>
+                                    {picked ? (
+                                      picked.isCorrect ? (
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] text-[#059669] px-2 py-0.5 text-[10px] font-semibold shrink-0">
+                                          <CheckCircle2 className="h-3 w-3" /> Correct
+                                        </span>
+                                      ) : (
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF1F2] text-[#BE123C] px-2 py-0.5 text-[10px] font-semibold shrink-0">
+                                          <XCircle className="h-3 w-3" /> Wrong
+                                        </span>
+                                      )
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 text-zinc-600 px-2 py-0.5 text-[10px] font-semibold shrink-0">
+                                        <HelpCircle className="h-3 w-3" /> Unattempted
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {picked ? (
+                                    <p
+                                      className={
+                                        picked.isCorrect
+                                          ? 'text-[#059669] font-medium'
+                                          : 'text-[#BE123C] font-medium'
+                                      }
+                                    >
+                                      Student chose: {chosenText}
+                                    </p>
+                                  ) : (
+                                    <p className="text-[#52525B] italic">
+                                      Skipped / not reached before submission
+                                    </p>
+                                  )}
+
+                                  {(!picked || !picked.isCorrect) && (
+                                    <p className="text-[#059669] font-medium">
+                                      Correct answer: {correctText}
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
       </Modal>
     </DashboardShell>
   );

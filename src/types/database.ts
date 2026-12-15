@@ -175,7 +175,18 @@ export interface Quiz {
   level: string;
   questions_json: QuizQuestion[];
   is_active: boolean;
+  max_attempts?: number;
+  time_limit_minutes?: number | null;
   created_at: string;
+}
+
+export type QuizAttemptStatus = 'in_progress' | 'completed' | 'timed_out';
+
+export interface QuizAnswerRecord {
+  questionIndex: number;
+  selectedIndex: number;
+  isCorrect: boolean;
+  answeredAt: string;
 }
 
 export interface QuizAttempt {
@@ -185,7 +196,12 @@ export interface QuizAttempt {
   student_id: string;
   score: number;
   total_questions: number;
-  completed_at: string;
+  attempt_number?: number;
+  status?: QuizAttemptStatus;
+  started_at?: string;
+  expires_at?: string | null;
+  completed_at: string | null;
+  answers_json?: QuizAnswerRecord[];
 }
 
 export interface Inquiry {

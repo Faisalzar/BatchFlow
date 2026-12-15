@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -10,10 +10,13 @@ import {
   BookOpen,
   CalendarCheck2,
   CheckCircle2,
+  Clock,
   Flame,
   GraduationCap,
+  Lock,
   LogOut,
   Play,
+  Repeat,
   ShieldCheck,
   Star,
   Upload,
@@ -25,7 +28,14 @@ import { BlurText, GlareHover, SpotlightCard, TiltedCard } from '@/components/re
 import { useClassora } from '@/lib/data-provider';
 import { computeStudentAttendanceStats } from '@/lib/alphabet';
 import { AUTO_ABSENT_NOTE } from '@/lib/attendance-eod';
-import { Quiz, StudentPortalBundle } from '@/types/database';
+import { Quiz, QuizAttempt, StudentPortalBundle } from '@/types/database';
+
+function formatCountdownMMSS(totalSec: number): string {
+  const s = Math.max(0, Math.floor(totalSec));
+  const mins = Math.floor(s / 60);
+  const secs = s % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
 
 export default function StudentPortalPage() {
   const router = useRouter();
@@ -34,7 +44,9 @@ export default function StudentPortalPage() {
     ready,
     getDatasetForStudentPortal,
     updateHomeworkStatus,
-    recordQuizAttempt,
+    startQuizAttemptLocal,
+    saveQuizAnswerLocal,
+    finishQuizAttemptLocal,
     uploadMediaFile,
   } = useClassora();
 
@@ -50,11 +62,23 @@ export default function StudentPortalPage() {
   const [tab, setTab] = useState<'homework' | 'quizzes' | 'attendance' | 'scores'>('homework');
 
   const [activeQuiz, setActiveQuiz] = useState<Quiz | null>(null);
+  const [activeAttempt, setActiveAttempt] = useState<QuizAttempt | null>(null);
   const [qIndex, setQIndex] = useState(0);
   const [selectedOpt, setSelectedOpt] = useState<number | null>(null);
   const [answered, setAnswered] = useState(false);
+  const [answerSubmitting, setAnswerSubmitting] = useState(false);
+  const [lastReveal, setLastReveal] = useState<{
+    isCorrect: boolean;
+    correctIndex: number;
+    explanation: string;
+  } | null>(null);
+  const [allQuestionsLocked, setAllQuestionsLocked] = useState(false);
   const [quizScore, setQuizScore] = useState(0);
   const [quizFinished, setQuizFinished] = useState(false);
+  const [timedOutFinish, setTimedOutFinish] = useState(false);
+  const [remainingSec, setRemainingSec] = useState<number | null>(null);
+  const finishingRef = useRef(false);
+  const autoResumedIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!ready) return;
@@ -183,66 +207,355 @@ export default function StudentPortalPage() {
     toast.success('Homework submitted! +1 Star earned!');
   };
 
-  const startQuiz = (q: Quiz) => {
-    setActiveQuiz(q);
-    setQIndex(0);
-    setSelectedOpt(null);
-    setAnswered(false);
-    setQuizScore(0);
+  const refreshStudentBundle = useCallback(async () => {
+    if (!sessionMeta || sessionMeta.mode !== 'supabase') return;
+    const meRes = await fetch('/api/student/me');
+    const meJson = (await meRes.json().catch(() => null)) as {
+      bundle?: StudentPortalBundle;
+    } | null;
+    if (meJson?.bundle) setBundle(meJson.bundle);
+  }, [sessionMeta]);
+
+  const applyResumeAttempt = useCallback((quiz: Quiz, attempt: QuizAttempt) => {
+    const answers = attempt.answers_json ?? [];
+    const answeredSet = new Set(answers.map((a) => a.questionIndex));
+    const firstUnanswered = quiz.questions_json.findIndex((_, idx) => !answeredSet.has(idx));
+    const allAnswered = firstUnanswered === -1;
+    const resumeIdx = allAnswered ? Math.max(0, quiz.questions_json.length - 1) : firstUnanswered;
+
+    setActiveQuiz(quiz);
+    setActiveAttempt(attempt);
+    setQuizScore(attempt.score);
+    setQIndex(resumeIdx);
     setQuizFinished(false);
+    setTimedOutFinish(false);
+    setAllQuestionsLocked(allAnswered);
+    if (allAnswered) {
+      const lastAns = answers.find((a) => a.questionIndex === resumeIdx);
+      setSelectedOpt(lastAns?.selectedIndex ?? null);
+      setAnswered(true);
+      setLastReveal({
+        isCorrect: Boolean(lastAns?.isCorrect),
+        correctIndex: -1,
+        explanation: 'All questions have been answered. Click Finish to submit your attempt.',
+      });
+    } else {
+      setSelectedOpt(null);
+      setAnswered(false);
+      setLastReveal(null);
+    }
+  }, []);
+
+  const finalizeActiveQuiz = useCallback(
+    async (
+      reason: 'completed' | 'timed_out',
+      overrideAttempt?: QuizAttempt,
+      overrideQuiz?: Quiz
+    ) => {
+      const targetAttempt = overrideAttempt ?? activeAttempt;
+      const targetQuiz = overrideQuiz ?? activeQuiz;
+      if (!targetAttempt || !targetQuiz || !sessionMeta || !resolvedBundle) return;
+      if (finishingRef.current) return;
+      finishingRef.current = true;
+
+      try {
+        let finalized: QuizAttempt | null = null;
+        if (sessionMeta.mode === 'supabase') {
+          const res = await fetch('/api/student/action', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'finish_quiz',
+              attemptId: targetAttempt.id,
+              reason,
+            }),
+          });
+          const json = (await res.json().catch(() => null)) as {
+            ok?: boolean;
+            data?: { attempt?: QuizAttempt };
+            error?: string;
+          } | null;
+          if (!res.ok || !json?.ok || !json.data?.attempt) {
+            toast.error(json?.error || 'Could not finalize quiz.');
+            return;
+          }
+          finalized = json.data.attempt;
+        } else {
+          const localRes = finishQuizAttemptLocal({
+            attemptId: targetAttempt.id,
+            studentId: resolvedBundle.student.id,
+            reason,
+          });
+          if (!localRes.ok || !localRes.attempt) {
+            toast.error(localRes.error || 'Could not finalize quiz.');
+            return;
+          }
+          finalized = localRes.attempt;
+        }
+
+        const total = targetQuiz.questions_json.length;
+        const wasTimedOut = finalized.status === 'timed_out' || reason === 'timed_out';
+        setActiveQuiz(targetQuiz);
+        setActiveAttempt(finalized);
+        setQuizScore(finalized.score);
+        setQuizFinished(true);
+        setTimedOutFinish(wasTimedOut);
+        setRemainingSec(null);
+
+        if (sessionMeta.mode === 'supabase') {
+          await refreshStudentBundle();
+        }
+
+        if (!wasTimedOut || finalized.score > 0) {
+          try {
+            confetti({ particleCount: 75, spread: 70, origin: { y: 0.65 } });
+          } catch {
+            // Ignore
+          }
+        }
+        toast[wasTimedOut ? 'warning' : 'success'](
+          wasTimedOut
+            ? `Time's up! Auto-submitted with ${finalized.score}/${total} from attempted questions.`
+            : `Quiz completed! Scored ${finalized.score}/${total} — Stars added!`
+        );
+      } finally {
+        finishingRef.current = false;
+      }
+    },
+    [
+      activeAttempt,
+      activeQuiz,
+      finishQuizAttemptLocal,
+      refreshStudentBundle,
+      resolvedBundle,
+      sessionMeta,
+    ]
+  );
+
+  // Auto-resume any active in-progress quiz across reloads so answered questions stay locked
+  useEffect(() => {
+    if (!resolvedBundle || activeQuiz || quizFinished) return;
+    const inProgress = resolvedBundle.quiz_attempts.find((a) => a.status === 'in_progress');
+    if (!inProgress) return;
+    const matchingQuiz = resolvedBundle.quizzes.find((q) => q.id === inProgress.quiz_id);
+    if (!matchingQuiz) return;
+
+    if (
+      inProgress.expires_at &&
+      Date.now() >= new Date(inProgress.expires_at).getTime()
+    ) {
+      if (autoResumedIdRef.current !== `${inProgress.id}:exp`) {
+        autoResumedIdRef.current = `${inProgress.id}:exp`;
+        setTab('quizzes');
+        void finalizeActiveQuiz('timed_out', inProgress, matchingQuiz);
+      }
+      return;
+    }
+
+    if (autoResumedIdRef.current !== inProgress.id) {
+      autoResumedIdRef.current = inProgress.id;
+      setTab('quizzes');
+      applyResumeAttempt(matchingQuiz, inProgress);
+      const answeredCount = inProgress.answers_json?.length ?? 0;
+      toast.info(
+        answeredCount > 0
+          ? `Resumed "${matchingQuiz.title}" at Question ${Math.min(matchingQuiz.questions_json.length, answeredCount + 1)} (${answeredCount} already locked).`
+          : `Resumed active quiz "${matchingQuiz.title}".`
+      );
+    }
+  }, [resolvedBundle, activeQuiz, quizFinished, applyResumeAttempt, finalizeActiveQuiz]);
+
+  // Real-time countdown driven strictly by server-issued `expires_at`
+  useEffect(() => {
+    if (
+      !activeQuiz ||
+      !activeAttempt ||
+      activeAttempt.status !== 'in_progress' ||
+      !activeAttempt.expires_at ||
+      quizFinished
+    ) {
+      setRemainingSec(null);
+      return;
+    }
+
+    const deadlineMs = new Date(activeAttempt.expires_at).getTime();
+    const tick = () => {
+      const sec = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
+      setRemainingSec(sec);
+      if (sec <= 0 && !finishingRef.current) {
+        void finalizeActiveQuiz('timed_out');
+      }
+    };
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [activeQuiz, activeAttempt, quizFinished, finalizeActiveQuiz]);
+
+  const startQuiz = async (q: Quiz) => {
+    if (!sessionMeta || !resolvedBundle) return;
+
+    if (sessionMeta.mode === 'supabase') {
+      const res = await fetch('/api/student/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'start_quiz', quizId: q.id }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        data?: { resumed?: boolean; attempt?: QuizAttempt };
+        error?: string;
+      } | null;
+      if (!res.ok || !json?.ok || !json.data?.attempt) {
+        toast.error(json?.error || 'Could not start quiz.');
+        await refreshStudentBundle();
+        return;
+      }
+      autoResumedIdRef.current = json.data.attempt.id;
+      applyResumeAttempt(q, json.data.attempt);
+      if (json.data.resumed) {
+        toast.info('Resumed your attempt right where you left off.');
+      }
+      return;
+    }
+
+    const localRes = startQuizAttemptLocal({
+      quizId: q.id,
+      studentId: resolvedBundle.student.id,
+      tuitionIdOverride: resolvedBundle.student.tuition_id,
+    });
+    if (!localRes.ok || !localRes.attempt) {
+      toast.error(localRes.error || 'Could not start quiz.');
+      return;
+    }
+    autoResumedIdRef.current = localRes.attempt.id;
+    applyResumeAttempt(q, localRes.attempt);
+    if (localRes.resumed) {
+      toast.info('Resumed your attempt right where you left off.');
+    }
   };
 
-  const handleAnswerOption = (idx: number) => {
-    if (!activeQuiz || answered) return;
+  const handleAnswerOption = async (idx: number) => {
+    if (
+      !activeQuiz ||
+      !activeAttempt ||
+      !sessionMeta ||
+      !resolvedBundle ||
+      answered ||
+      answerSubmitting ||
+      quizFinished ||
+      allQuestionsLocked
+    ) {
+      return;
+    }
+    if (remainingSec !== null && remainingSec <= 0) {
+      void finalizeActiveQuiz('timed_out');
+      return;
+    }
+
+    setAnswerSubmitting(true);
     setSelectedOpt(idx);
-    setAnswered(true);
-    if (idx === activeQuiz.questions_json[qIndex].correctIndex) {
-      setQuizScore((s) => s + 1);
+    try {
+      if (sessionMeta.mode === 'supabase') {
+        const res = await fetch('/api/student/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'answer_quiz_question',
+            attemptId: activeAttempt.id,
+            questionIndex: qIndex,
+            selectedIndex: idx,
+          }),
+        });
+        const json = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          data?: {
+            timedOut?: boolean;
+            alreadyFinalized?: boolean;
+            isCorrect?: boolean;
+            correctIndex?: number;
+            explanation?: string;
+            attempt?: QuizAttempt;
+          };
+          error?: string;
+        } | null;
+
+        if (!res.ok || !json?.ok || !json.data?.attempt) {
+          setSelectedOpt(null);
+          toast.error(json?.error || 'Could not save answer. Please retry.');
+          return;
+        }
+
+        const payload = json.data;
+        const savedAttempt = json.data.attempt;
+        setActiveAttempt(savedAttempt);
+        setQuizScore(savedAttempt.score);
+        if (payload.timedOut || payload.alreadyFinalized) {
+          setQuizFinished(true);
+          setTimedOutFinish(Boolean(payload.timedOut));
+          setRemainingSec(null);
+          await refreshStudentBundle();
+          toast.warning(
+            `Time's up! Auto-submitted with ${savedAttempt.score}/${activeQuiz.questions_json.length}.`
+          );
+          return;
+        }
+
+        setLastReveal({
+          isCorrect: Boolean(payload.isCorrect),
+          correctIndex: typeof payload.correctIndex === 'number' ? payload.correctIndex : -1,
+          explanation: payload.explanation ?? '',
+        });
+        setAnswered(true);
+        return;
+      }
+
+      const localRes = saveQuizAnswerLocal({
+        attemptId: activeAttempt.id,
+        studentId: resolvedBundle.student.id,
+        questionIndex: qIndex,
+        selectedIndex: idx,
+      });
+      if (!localRes.ok || !localRes.attempt) {
+        setSelectedOpt(null);
+        toast.error(localRes.error || 'Could not save answer.');
+        return;
+      }
+      setActiveAttempt(localRes.attempt);
+      setQuizScore(localRes.attempt.score);
+      if (localRes.timedOut || localRes.alreadyFinalized) {
+        setQuizFinished(true);
+        setTimedOutFinish(Boolean(localRes.timedOut));
+        setRemainingSec(null);
+        toast.warning(
+          `Time's up! Auto-submitted with ${localRes.attempt.score}/${activeQuiz.questions_json.length}.`
+        );
+        return;
+      }
+      setLastReveal({
+        isCorrect: Boolean(localRes.isCorrect),
+        correctIndex: typeof localRes.correctIndex === 'number' ? localRes.correctIndex : -1,
+        explanation: localRes.explanation ?? '',
+      });
+      setAnswered(true);
+    } finally {
+      setAnswerSubmitting(false);
     }
   };
 
   const handleNextQuestion = async () => {
-    if (!activeQuiz || !sessionMeta || !resolvedBundle) return;
-    if (qIndex + 1 < activeQuiz.questions_json.length) {
-      setQIndex((i) => i + 1);
+    if (!activeQuiz || !activeAttempt) return;
+    const answeredSet = new Set((activeAttempt.answers_json ?? []).map((a) => a.questionIndex));
+    const nextUnanswered = activeQuiz.questions_json.findIndex(
+      (_, idx) => idx > qIndex && !answeredSet.has(idx)
+    );
+    if (!allQuestionsLocked && nextUnanswered !== -1) {
+      setQIndex(nextUnanswered);
       setSelectedOpt(null);
       setAnswered(false);
+      setLastReveal(null);
       return;
     }
-
-    setQuizFinished(true);
-    const total = activeQuiz.questions_json.length;
-    await fetch('/api/student/action', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'submit_quiz',
-        quizId: activeQuiz.id,
-        score: quizScore,
-        totalQuestions: total,
-      }),
-    });
-
-    if (sessionMeta.mode !== 'supabase') {
-      await recordQuizAttempt({
-        quizId: activeQuiz.id,
-        studentId: resolvedBundle.student.id,
-        score: quizScore,
-        totalQuestions: total,
-        tuitionIdOverride: resolvedBundle.student.tuition_id,
-      });
-    } else {
-      const meRes = await fetch('/api/student/me');
-      const meJson = (await meRes.json()) as { bundle?: StudentPortalBundle };
-      if (meJson.bundle) setBundle(meJson.bundle);
-    }
-
-    try {
-      confetti({ particleCount: 80, spread: 70, origin: { y: 0.65 } });
-    } catch {
-      // Ignore
-    }
-    toast.success(`Quiz completed! Scored ${quizScore}/${total} — Stars added!`);
+    await finalizeActiveQuiz('completed');
   };
 
   const handleLogout = async () => {
@@ -381,7 +694,9 @@ export default function StudentPortalPage() {
                 </div>
                 <div className="rounded-2xl bg-white/10 p-3">
                   <p className="text-[10px] uppercase text-sky-200">Quizzes</p>
-                  <p className="font-mono-num text-xl font-bold mt-1">{quiz_attempts.length}</p>
+                  <p className="font-mono-num text-xl font-bold mt-1">
+                    {quiz_attempts.filter((a) => a.status !== 'in_progress').length}
+                  </p>
                   <p className="text-[10px] text-sky-200">Completed</p>
                 </div>
               </div>
@@ -577,38 +892,98 @@ export default function StudentPortalPage() {
           <div className="space-y-4">
             {activeQuiz ? (
               <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-6 shadow-editorial space-y-5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <span className="text-xs font-semibold uppercase text-[#1D4ED8] dark:text-[#3B82F6] font-mono-num">
-                      {activeQuiz.subject} · Question {qIndex + 1} of{' '}
-                      {activeQuiz.questions_json.length}
-                    </span>
-                    <h2 className="text-xl font-bold mt-0.5">{activeQuiz.title}</h2>
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase text-[#1D4ED8] dark:text-[#3B82F6] font-mono-num">
+                      <span>
+                        {activeQuiz.subject} · Question {qIndex + 1} of{' '}
+                        {activeQuiz.questions_json.length}
+                      </span>
+                      <span className="rounded-md bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[10px] text-[#52525B] dark:text-zinc-300">
+                        Attempt #{activeAttempt?.attempt_number ?? 1} of{' '}
+                        {activeQuiz.max_attempts ?? 1}
+                      </span>
+                    </div>
+                    <h2 className="text-xl font-bold mt-1">{activeQuiz.title}</h2>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveQuiz(null)}
-                    className="text-xs font-semibold text-[#52525B] hover:underline cursor-pointer"
-                  >
-                    Exit Quiz
-                  </button>
+
+                  <div className="flex items-center gap-2.5">
+                    {!quizFinished && remainingSec !== null && (
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold font-mono-num ${
+                          remainingSec <= 30
+                            ? 'border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C] animate-pulse'
+                            : 'border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] dark:bg-sky-950/60 dark:border-sky-800 dark:text-sky-200'
+                        }`}
+                      >
+                        <Clock className="h-3.5 w-3.5" />
+                        {formatCountdownMMSS(remainingSec)}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveQuiz(null);
+                        setActiveAttempt(null);
+                        setQuizFinished(false);
+                      }}
+                      className="text-xs font-semibold text-[#52525B] hover:underline cursor-pointer"
+                    >
+                      {quizFinished ? 'Close' : 'Pause & List'}
+                    </button>
+                  </div>
                 </div>
+
+                {!quizFinished && (
+                  <div className="rounded-xl border border-zinc-200 dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/60 px-3 py-2 flex items-center gap-2 text-[11px] text-[#52525B] dark:text-zinc-400">
+                    <Lock className="h-3.5 w-3.5 text-[#1D4ED8] shrink-0" />
+                    <span>
+                      Each selected answer is locked &amp; saved immediately. Refreshing resumes where you left off
+                      {activeQuiz.time_limit_minutes ? ' with the same live countdown.' : '.'}
+                    </span>
+                  </div>
+                )}
 
                 {quizFinished ? (
                   <div className="text-center py-8 space-y-3">
-                    <Award className="h-12 w-12 text-[#B45309] mx-auto" />
+                    <Award
+                      className={`h-12 w-12 mx-auto ${
+                        timedOutFinish ? 'text-[#B45309]' : 'text-[#059669]'
+                      }`}
+                    />
                     <h3 className="text-2xl font-bold font-mono-num">
-                      You Scored {quizScore} / {activeQuiz.questions_json.length}!
+                      {timedOutFinish ? "Time's Up! " : ''}You Scored {quizScore} /{' '}
+                      {activeQuiz.questions_json.length}!
                     </h3>
                     <p className="text-sm text-[#52525B] dark:text-zinc-400">
-                      You earned +{Math.max(1, quizScore)} Stars on your Scholar profile.
+                      {timedOutFinish
+                        ? `Calculated from the ${activeAttempt?.answers_json?.length ?? 0} question(s) you attempted before the timer ended.`
+                        : `Attempt #${activeAttempt?.attempt_number ?? 1} recorded · +${Math.max(1, quizScore)} Stars added to your Scholar profile.`}
                     </p>
                     <button
                       type="button"
-                      onClick={() => setActiveQuiz(null)}
+                      onClick={() => {
+                        setActiveQuiz(null);
+                        setActiveAttempt(null);
+                        setQuizFinished(false);
+                        setTimedOutFinish(false);
+                      }}
                       className="rounded-xl bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white cursor-pointer"
                     >
                       Back to Quizzes
+                    </button>
+                  </div>
+                ) : allQuestionsLocked ? (
+                  <div className="text-center py-6 space-y-3">
+                    <p className="text-sm font-semibold text-[#09090B] dark:text-white">
+                      All {activeQuiz.questions_json.length} questions in this attempt are already recorded!
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void finalizeActiveQuiz('completed')}
+                      className="rounded-xl bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white cursor-pointer"
+                    >
+                      Finish &amp; Claim Score
                     </button>
                   </div>
                 ) : (
@@ -618,7 +993,11 @@ export default function StudentPortalPage() {
                     </p>
                     <div className="grid gap-2.5 sm:grid-cols-2">
                       {activeQuiz.questions_json[qIndex].options.map((opt, idx) => {
-                        const isCorrect = idx === activeQuiz.questions_json[qIndex].correctIndex;
+                        const revealedCorrect =
+                          lastReveal?.correctIndex !== undefined && lastReveal.correctIndex >= 0
+                            ? lastReveal.correctIndex
+                            : activeQuiz.questions_json[qIndex].correctIndex;
+                        const isCorrect = answered && idx === revealedCorrect;
                         const isPicked = selectedOpt === idx;
                         let style =
                           'border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 hover:border-[#1D4ED8]';
@@ -629,15 +1008,17 @@ export default function StudentPortalPage() {
                           else if (isPicked)
                             style =
                               'border-[#BE123C] bg-[#FFF1F2] dark:bg-rose-950/60 text-[#BE123C] dark:text-rose-200';
+                        } else if (isPicked && answerSubmitting) {
+                          style = 'border-[#1D4ED8] bg-[#F0F9FF] dark:bg-sky-950/50 opacity-75';
                         }
                         return (
                           <motion.button
                             key={idx}
                             whileTap={{ scale: 0.98 }}
                             type="button"
-                            disabled={answered}
-                            onClick={() => handleAnswerOption(idx)}
-                            className={`rounded-xl border-2 p-3.5 text-left text-sm font-semibold transition-all cursor-pointer ${style}`}
+                            disabled={answered || answerSubmitting}
+                            onClick={() => void handleAnswerOption(idx)}
+                            className={`rounded-xl border-2 p-3.5 text-left text-sm font-semibold transition-all cursor-pointer disabled:cursor-default ${style}`}
                           >
                             {opt}
                           </motion.button>
@@ -649,17 +1030,19 @@ export default function StudentPortalPage() {
                       <div className="rounded-xl bg-[#F0F9FF] dark:bg-sky-950/40 border border-[#BAE6FD] dark:border-sky-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="text-xs sm:text-sm">
                           <p className="font-semibold text-[#0369A1] dark:text-sky-200">
-                            {selectedOpt === activeQuiz.questions_json[qIndex].correctIndex
+                            {lastReveal?.isCorrect
                               ? '✅ Spot on!'
                               : '💡 Concept Explanation:'}
                           </p>
                           <p className="text-[#52525B] dark:text-zinc-300 mt-0.5">
-                            {activeQuiz.questions_json[qIndex].explanation || 'Keep practicing!'}
+                            {lastReveal?.explanation ||
+                              activeQuiz.questions_json[qIndex].explanation ||
+                              'Keep practicing!'}
                           </p>
                         </div>
                         <button
                           type="button"
-                          onClick={handleNextQuestion}
+                          onClick={() => void handleNextQuestion()}
                           className="rounded-xl bg-[#1D4ED8] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shrink-0 cursor-pointer"
                         >
                           {qIndex + 1 < activeQuiz.questions_json.length
@@ -678,10 +1061,14 @@ export default function StudentPortalPage() {
             ) : (
               <div className="grid gap-4 md:grid-cols-2">
                 {quizzes.map((qz) => {
-                  const pastAttempts = quiz_attempts.filter((a) => a.quiz_id === qz.id);
-                  const best = pastAttempts.length
-                    ? Math.max(...pastAttempts.map((a) => a.score))
+                  const maxAttempts = qz.max_attempts ?? 1;
+                  const allQuizAttempts = quiz_attempts.filter((a) => a.quiz_id === qz.id);
+                  const pastCompleted = allQuizAttempts.filter((a) => a.status !== 'in_progress');
+                  const inProg = allQuizAttempts.find((a) => a.status === 'in_progress');
+                  const best = pastCompleted.length
+                    ? Math.max(...pastCompleted.map((a) => a.score))
                     : null;
+                  const exhausted = !inProg && pastCompleted.length >= maxAttempts;
                   return (
                     <SpotlightCard
                       key={qz.id}
@@ -691,22 +1078,48 @@ export default function StudentPortalPage() {
                       spotlightColor="rgba(29, 78, 216, 0.1)"
                       className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] space-y-3"
                     >
-                      <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-2.5 py-0.5 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300">
-                        {qz.subject} · {qz.questions_json.length} Questions
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-2.5 py-0.5 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300">
+                          {qz.subject} · {qz.questions_json.length} Questions
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-[#52525B] dark:text-zinc-300">
+                          <Repeat className="h-3 w-3" />
+                          {pastCompleted.length}/{maxAttempts} Attempts
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-[#52525B] dark:text-zinc-300">
+                          <Clock className="h-3 w-3" />
+                          {qz.time_limit_minutes ? `${qz.time_limit_minutes} min` : 'Untimed'}
+                        </span>
+                      </div>
                       <h3 className="text-lg font-semibold">{qz.title}</h3>
-                      <div className="flex items-center justify-between pt-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                         <span className="text-xs text-[#52525B] font-mono-num">
-                          {best !== null
-                            ? `Best Score: ${best}/${qz.questions_json.length}`
-                            : 'Not attempted yet'}
+                          {inProg
+                            ? `Attempt #${inProg.attempt_number ?? 1} in progress (${inProg.answers_json?.length ?? 0}/${qz.questions_json.length} answered)`
+                            : best !== null
+                              ? `Best Score: ${best}/${qz.questions_json.length}`
+                              : 'Not attempted yet'}
                         </span>
                         <button
                           type="button"
-                          onClick={() => startQuiz(qz)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white shadow-sm cursor-pointer"
+                          disabled={exhausted}
+                          onClick={() => void startQuiz(qz)}
+                          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold shadow-sm ${
+                            exhausted
+                              ? 'bg-zinc-200 dark:bg-zinc-800 text-zinc-500 cursor-not-allowed'
+                              : inProg
+                                ? 'bg-[#D97706] hover:bg-amber-700 text-white cursor-pointer'
+                                : 'bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] text-white cursor-pointer'
+                          }`}
                         >
-                          <Play className="h-3.5 w-3.5" /> Start Quiz
+                          <Play className="h-3.5 w-3.5" />
+                          {inProg
+                            ? `Resume Attempt #${inProg.attempt_number ?? 1}`
+                            : exhausted
+                              ? `Completed (${pastCompleted.length}/${maxAttempts})`
+                              : pastCompleted.length > 0
+                                ? `Retake (${pastCompleted.length + 1}/${maxAttempts})`
+                                : 'Start Quiz'}
                         </button>
                       </div>
                     </SpotlightCard>

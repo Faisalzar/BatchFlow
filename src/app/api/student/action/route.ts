@@ -3,6 +3,33 @@ import { getSupabaseServerClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { STUDENT_COOKIE_NAME, verifyStudentSession } from '@/lib/student-session';
 
+type StudentActionBody = {
+  action:
+    | 'submit_homework'
+    | 'start_quiz'
+    | 'answer_quiz_question'
+    | 'finish_quiz'
+    | 'submit_quiz';
+  homeworkId?: string;
+  photoUrl?: string | null;
+  quizId?: string;
+  attemptId?: string;
+  questionIndex?: number;
+  selectedIndex?: number;
+  reason?: 'completed' | 'timed_out';
+  score?: number;
+  totalQuestions?: number;
+};
+
+function isMissingRpcError(err?: { code?: string; message?: string } | null): boolean {
+  if (!err) return false;
+  return (
+    err.code === '42883' ||
+    err.code === 'PGRST202' ||
+    /does not exist|could not find the function/i.test(err.message ?? '')
+  );
+}
+
 export async function POST(req: NextRequest) {
   const token = req.cookies.get(STUDENT_COOKIE_NAME)?.value;
   const session = await verifyStudentSession(token);
@@ -10,14 +37,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const body = (await req.json()) as {
-    action: 'submit_homework' | 'submit_quiz';
-    homeworkId?: string;
-    photoUrl?: string | null;
-    quizId?: string;
-    score?: number;
-    totalQuestions?: number;
-  };
+  let body: StudentActionBody;
+  try {
+    body = (await req.json()) as StudentActionBody;
+  } catch {
+    return NextResponse.json({ error: 'Invalid request payload' }, { status: 400 });
+  }
 
   if (session.mode === 'supabase' && isSupabaseConfigured()) {
     const supabase = await getSupabaseServerClient();
@@ -49,6 +74,62 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, data });
     }
 
+    if (body.action === 'start_quiz' && body.quizId) {
+      const { data, error } = await supabase.rpc('start_student_quiz_attempt', {
+        p_student_id: session.studentId,
+        p_tuition_id: session.tuitionId,
+        p_quiz_id: body.quizId,
+      });
+      if (isMissingRpcError(error)) {
+        return NextResponse.json(
+          { error: 'Database migration 007_quiz_attempts_timer_and_edit.sql is required.' },
+          { status: 503 }
+        );
+      }
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ ok: true, data });
+    }
+
+    if (
+      body.action === 'answer_quiz_question' &&
+      body.attemptId &&
+      typeof body.questionIndex === 'number' &&
+      typeof body.selectedIndex === 'number'
+    ) {
+      const { data, error } = await supabase.rpc('save_student_quiz_answer', {
+        p_student_id: session.studentId,
+        p_tuition_id: session.tuitionId,
+        p_attempt_id: body.attemptId,
+        p_question_index: body.questionIndex,
+        p_selected_index: body.selectedIndex,
+      });
+      if (isMissingRpcError(error)) {
+        return NextResponse.json(
+          { error: 'Database migration 007_quiz_attempts_timer_and_edit.sql is required.' },
+          { status: 503 }
+        );
+      }
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ ok: true, data });
+    }
+
+    if (body.action === 'finish_quiz' && body.attemptId) {
+      const { data, error } = await supabase.rpc('finish_student_quiz_attempt', {
+        p_student_id: session.studentId,
+        p_tuition_id: session.tuitionId,
+        p_attempt_id: body.attemptId,
+        p_reason: body.reason === 'timed_out' ? 'timed_out' : 'completed',
+      });
+      if (isMissingRpcError(error)) {
+        return NextResponse.json(
+          { error: 'Database migration 007_quiz_attempts_timer_and_edit.sql is required.' },
+          { status: 503 }
+        );
+      }
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ ok: true, data });
+    }
+
     if (
       body.action === 'submit_quiz' &&
       body.quizId &&
@@ -65,6 +146,8 @@ export async function POST(req: NextRequest) {
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
       return NextResponse.json({ ok: true, data });
     }
+
+    return NextResponse.json({ error: 'Invalid student action.' }, { status: 400 });
   }
 
   // In local fallback mode, client store persists non-financial student mutations after server verifies signed session

@@ -28,6 +28,7 @@ import {
   Profile,
   Quiz,
   QuizAttempt,
+  QuizAnswerRecord,
   QuizQuestion,
   Student,
   Test,
@@ -480,6 +481,16 @@ interface DataContextValue {
     max_marks: number;
     test_date: string;
   }) => Promise<Test | null>;
+  updateTest: (
+    testId: string,
+    input: {
+      title: string;
+      subject: string;
+      level: string;
+      max_marks: number;
+      test_date: string;
+    }
+  ) => Promise<Test | null>;
   upsertTestScore: (params: {
     testId: string;
     studentId: string;
@@ -491,8 +502,48 @@ interface DataContextValue {
     subject: string;
     level: string;
     questions_json: QuizQuestion[];
-  }) => Promise<void>;
+    max_attempts?: number;
+    time_limit_minutes?: number | null;
+  }) => Promise<Quiz | null>;
+  updateQuiz: (
+    quizId: string,
+    input: {
+      title: string;
+      subject: string;
+      level: string;
+      questions_json: QuizQuestion[];
+      max_attempts?: number;
+      time_limit_minutes?: number | null;
+    }
+  ) => Promise<Quiz | null>;
   toggleQuizActive: (quizId: string) => Promise<void>;
+  startQuizAttemptLocal: (params: {
+    quizId: string;
+    studentId: string;
+    tuitionIdOverride?: string;
+  }) => { ok: boolean; error?: string; resumed?: boolean; attempt?: QuizAttempt };
+  saveQuizAnswerLocal: (params: {
+    attemptId: string;
+    studentId: string;
+    questionIndex: number;
+    selectedIndex: number;
+    tuitionIdOverride?: string;
+  }) => {
+    ok: boolean;
+    timedOut?: boolean;
+    alreadyFinalized?: boolean;
+    isCorrect?: boolean;
+    correctIndex?: number;
+    explanation?: string;
+    attempt?: QuizAttempt;
+    error?: string;
+  };
+  finishQuizAttemptLocal: (params: {
+    attemptId: string;
+    studentId: string;
+    reason?: 'completed' | 'timed_out';
+    tuitionIdOverride?: string;
+  }) => { ok: boolean; attempt?: QuizAttempt; error?: string };
   recordQuizAttempt: (params: {
     quizId: string;
     studentId: string;
@@ -993,7 +1044,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      const [studentsRes, profilesRes] = await Promise.all([
+      const [studentsRes, profilesRes, attemptsRes] = await Promise.all([
         supabase
           .from('students')
           .select('*')
@@ -1005,6 +1056,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
               .select('id, tuition_id, role, full_name, phone, email, avatar_url, created_at')
               .eq('tuition_id', activeTid)
           : Promise.resolve({ data: null }),
+        userRole === 'tutor'
+          ? supabase.from('quiz_attempts').select('*').eq('tuition_id', activeTid)
+          : Promise.resolve({ data: null }),
       ]);
 
       if (!disposed) {
@@ -1015,6 +1069,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             Array.isArray(profilesRes.data) && profilesRes.data.length > 0
               ? (profilesRes.data as Profile[])
               : prev.profiles,
+          quiz_attempts: Array.isArray(attemptsRes.data)
+            ? (attemptsRes.data as QuizAttempt[])
+            : prev.quiz_attempts,
         }));
       }
     };
@@ -3791,21 +3848,27 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         title: input.title.trim(),
         subject: input.subject.trim(),
         level: input.level,
-        max_marks: Number(input.max_marks) || 100,
+        max_marks: Math.max(1, Number(input.max_marks) || 50),
         test_date: input.test_date,
         created_at: new Date().toISOString(),
       };
 
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
-        const { data } = await supabase
-          ?.from('tests')
-          .insert(newTest)
-          .select('*')
-          .single() ?? { data: null };
-        if (data) {
-          updateActiveDb((prev) => ({ ...prev, tests: [data as Test, ...prev.tests] }));
-          return data as Test;
+        if (supabase) {
+          const { data, error } = await supabase
+            .from('tests')
+            .insert(newTest)
+            .select('*')
+            .single();
+          if (error) {
+            toast.error(error.message || 'Could not create test.');
+            return null;
+          }
+          if (data) {
+            updateActiveDb((prev) => ({ ...prev, tests: [data as Test, ...prev.tests] }));
+            return data as Test;
+          }
         }
       }
 
@@ -3813,6 +3876,71 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       return newTest;
     },
     [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const updateTest = useCallback(
+    async (
+      testId: string,
+      input: {
+        title: string;
+        subject: string;
+        level: string;
+        max_marks: number;
+        test_date: string;
+      }
+    ): Promise<Test | null> => {
+      if (!activeTuition) return null;
+      const existing = tests.find((t) => t.id === testId);
+      if (!existing) return null;
+
+      const updated: Test = {
+        ...existing,
+        title: input.title.trim(),
+        subject: input.subject.trim(),
+        level: input.level,
+        max_marks: Math.max(1, Number(input.max_marks) || 50),
+        test_date: input.test_date,
+      };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          const { data, error } = await supabase
+            .from('tests')
+            .update({
+              title: updated.title,
+              subject: updated.subject,
+              level: updated.level,
+              max_marks: updated.max_marks,
+              test_date: updated.test_date,
+            })
+            .eq('id', testId)
+            .eq('tuition_id', activeTuition.id)
+            .select('*')
+            .maybeSingle();
+
+          if (error) {
+            toast.error(error.message || 'Could not update test.');
+            return null;
+          }
+          if (data) {
+            const committed = data as Test;
+            updateActiveDb((prev) => ({
+              ...prev,
+              tests: prev.tests.map((t) => (t.id === testId ? committed : t)),
+            }));
+            return committed;
+          }
+        }
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        tests: prev.tests.map((t) => (t.id === testId ? updated : t)),
+      }));
+      return updated;
+    },
+    [activeTuition, tests, session.mode, supabaseEnabled, updateActiveDb]
   );
 
   const upsertTestScore = useCallback(
@@ -3869,8 +3997,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       subject: string;
       level: string;
       questions_json: QuizQuestion[];
-    }) => {
-      if (!activeTuition) return;
+      max_attempts?: number;
+      time_limit_minutes?: number | null;
+    }): Promise<Quiz | null> => {
+      if (!activeTuition) return null;
+      const maxAttempts = Math.min(50, Math.max(1, Number(input.max_attempts) || 1));
+      const timeLimit =
+        input.time_limit_minutes && Number(input.time_limit_minutes) > 0
+          ? Math.min(360, Math.round(Number(input.time_limit_minutes)))
+          : null;
+
       const newQuiz: Quiz = {
         id: createUuid(),
         tuition_id: activeTuition.id,
@@ -3879,17 +4015,153 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         level: input.level,
         questions_json: input.questions_json,
         is_active: true,
+        max_attempts: maxAttempts,
+        time_limit_minutes: timeLimit,
         created_at: new Date().toISOString(),
       };
 
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
-        await supabase?.from('quizzes').insert(newQuiz);
+        if (supabase) {
+          const res = await supabase
+            .from('quizzes')
+            .insert(newQuiz)
+            .select('*')
+            .maybeSingle();
+
+          if (res.error) {
+            if (res.error.code === '42703' || res.error.code === 'PGRST204') {
+              const { max_attempts: _ma, time_limit_minutes: _tl, ...legacyQuiz } = newQuiz;
+              void _ma;
+              void _tl;
+              const fallback = await supabase
+                .from('quizzes')
+                .insert(legacyQuiz)
+                .select('*')
+                .maybeSingle();
+              if (fallback.error) {
+                toast.error(fallback.error.message || 'Could not publish quiz.');
+                return null;
+              }
+              toast.warning(
+                'Quiz saved, but run migration 007_quiz_attempts_timer_and_edit.sql to enable Attempts & Timer limits.'
+              );
+              const saved = (fallback.data as Quiz) ?? newQuiz;
+              updateActiveDb((prev) => ({ ...prev, quizzes: [saved, ...prev.quizzes] }));
+              return saved;
+            }
+            toast.error(res.error.message || 'Could not publish quiz.');
+            return null;
+          }
+          const saved = (res.data as Quiz) ?? newQuiz;
+          updateActiveDb((prev) => ({ ...prev, quizzes: [saved, ...prev.quizzes] }));
+          return saved;
+        }
       }
 
       updateActiveDb((prev) => ({ ...prev, quizzes: [newQuiz, ...prev.quizzes] }));
+      return newQuiz;
     },
     [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const updateQuiz = useCallback(
+    async (
+      quizId: string,
+      input: {
+        title: string;
+        subject: string;
+        level: string;
+        questions_json: QuizQuestion[];
+        max_attempts?: number;
+        time_limit_minutes?: number | null;
+      }
+    ): Promise<Quiz | null> => {
+      if (!activeTuition) return null;
+      const existing = quizzes.find((q) => q.id === quizId);
+      if (!existing) return null;
+
+      const maxAttempts = Math.min(50, Math.max(1, Number(input.max_attempts) || 1));
+      const timeLimit =
+        input.time_limit_minutes && Number(input.time_limit_minutes) > 0
+          ? Math.min(360, Math.round(Number(input.time_limit_minutes)))
+          : null;
+
+      const updated: Quiz = {
+        ...existing,
+        title: input.title.trim(),
+        subject: input.subject.trim(),
+        level: input.level,
+        questions_json: input.questions_json,
+        max_attempts: maxAttempts,
+        time_limit_minutes: timeLimit,
+      };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          const res = await supabase
+            .from('quizzes')
+            .update({
+              title: updated.title,
+              subject: updated.subject,
+              level: updated.level,
+              questions_json: updated.questions_json,
+              max_attempts: updated.max_attempts,
+              time_limit_minutes: updated.time_limit_minutes,
+            })
+            .eq('id', quizId)
+            .eq('tuition_id', activeTuition.id)
+            .select('*')
+            .maybeSingle();
+
+          if (res.error) {
+            if (res.error.code === '42703' || res.error.code === 'PGRST204') {
+              const fallback = await supabase
+                .from('quizzes')
+                .update({
+                  title: updated.title,
+                  subject: updated.subject,
+                  level: updated.level,
+                  questions_json: updated.questions_json,
+                })
+                .eq('id', quizId)
+                .eq('tuition_id', activeTuition.id)
+                .select('*')
+                .maybeSingle();
+              if (fallback.error) {
+                toast.error(fallback.error.message || 'Could not update quiz.');
+                return null;
+              }
+              toast.warning(
+                'Quiz updated, but run migration 007_quiz_attempts_timer_and_edit.sql to save Attempts & Timer limits.'
+              );
+              const saved = (fallback.data as Quiz) ?? updated;
+              updateActiveDb((prev) => ({
+                ...prev,
+                quizzes: prev.quizzes.map((q) => (q.id === quizId ? saved : q)),
+              }));
+              return saved;
+            }
+            toast.error(res.error.message || 'Could not update quiz.');
+            return null;
+          }
+          const saved = (res.data as Quiz) ?? updated;
+          updateActiveDb((prev) => ({
+            ...prev,
+            quizzes: prev.quizzes.map((q) => (q.id === quizId ? saved : q)),
+          }));
+          return saved;
+        }
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        quizzes: prev.quizzes.map((q) => (q.id === quizId ? updated : q)),
+      }));
+      return updated;
+    },
+    [activeTuition, quizzes, session.mode, supabaseEnabled, updateActiveDb]
   );
 
   const toggleQuizActive = useCallback(
@@ -3916,6 +4188,272 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [activeTuition, quizzes, session.mode, supabaseEnabled, updateActiveDb]
   );
 
+  const startQuizAttemptLocal = useCallback(
+    (params: { quizId: string; studentId: string; tuitionIdOverride?: string }) => {
+      const targetTuitionId = params.tuitionIdOverride ?? activeTuition?.id;
+      if (!targetTuitionId) return { ok: false, error: 'Workspace unavailable.' };
+
+      const stored = readLocalStorage<ClassoraDataset>(LOCAL_DB_KEY, emptyDataset());
+      const quiz = stored.quizzes.find(
+        (q) => q.id === params.quizId && q.tuition_id === targetTuitionId
+      );
+      if (!quiz) return { ok: false, error: 'Quiz not found.' };
+
+      const nowMs = Date.now();
+      let existingInProgress = stored.quiz_attempts.find(
+        (qa) =>
+          qa.quiz_id === params.quizId &&
+          qa.student_id === params.studentId &&
+          qa.status === 'in_progress'
+      );
+
+      // Finalize expired in-progress attempt if deadline elapsed
+      if (
+        existingInProgress &&
+        existingInProgress.expires_at &&
+        nowMs >= new Date(existingInProgress.expires_at).getTime()
+      ) {
+        const expAnswers = existingInProgress.answers_json ?? [];
+        const expScore = expAnswers.filter((a) => a.isCorrect).length;
+        const finalizedExp: QuizAttempt = {
+          ...existingInProgress,
+          status: 'timed_out',
+          score: expScore,
+          completed_at: existingInProgress.expires_at,
+        };
+        const expUpdater = (prev: ClassoraDataset): ClassoraDataset => ({
+          ...prev,
+          quiz_attempts: prev.quiz_attempts.map((qa) =>
+            qa.id === finalizedExp.id ? finalizedExp : qa
+          ),
+          students:
+            expScore > 0
+              ? prev.students.map((s) =>
+                  s.id === params.studentId
+                    ? { ...s, stars_count: s.stars_count + expScore }
+                    : s
+                )
+              : prev.students,
+        });
+        writeLocalStorage(LOCAL_DB_KEY, expUpdater(stored));
+        persistLocalDb(expUpdater);
+        existingInProgress = undefined;
+      }
+
+      if (existingInProgress) {
+        return { ok: true, resumed: true, attempt: existingInProgress };
+      }
+
+      const freshStored = readLocalStorage<ClassoraDataset>(LOCAL_DB_KEY, stored);
+      const maxAttempts = quiz.max_attempts ?? 1;
+      const doneAttempts = freshStored.quiz_attempts.filter(
+        (qa) =>
+          qa.quiz_id === params.quizId &&
+          qa.student_id === params.studentId &&
+          qa.status !== 'in_progress'
+      );
+
+      if (doneAttempts.length >= maxAttempts) {
+        return {
+          ok: false,
+          error: `Maximum attempts reached (${doneAttempts.length} of ${maxAttempts}).`,
+        };
+      }
+
+      const startedIso = new Date(nowMs).toISOString();
+      const expiresIso =
+        quiz.time_limit_minutes && quiz.time_limit_minutes > 0
+          ? new Date(nowMs + quiz.time_limit_minutes * 60_000).toISOString()
+          : null;
+
+      const created: QuizAttempt = {
+        id: createUuid(),
+        tuition_id: targetTuitionId,
+        quiz_id: params.quizId,
+        student_id: params.studentId,
+        score: 0,
+        total_questions: quiz.questions_json.length,
+        attempt_number: doneAttempts.length + 1,
+        status: 'in_progress',
+        started_at: startedIso,
+        expires_at: expiresIso,
+        completed_at: null,
+        answers_json: [],
+      };
+
+      const startUpdater = (prev: ClassoraDataset): ClassoraDataset => ({
+        ...prev,
+        quiz_attempts: [created, ...prev.quiz_attempts],
+      });
+      writeLocalStorage(LOCAL_DB_KEY, startUpdater(freshStored));
+      persistLocalDb(startUpdater);
+
+      return { ok: true, resumed: false, attempt: created };
+    },
+    [activeTuition?.id, persistLocalDb]
+  );
+
+  const saveQuizAnswerLocal = useCallback(
+    (params: {
+      attemptId: string;
+      studentId: string;
+      questionIndex: number;
+      selectedIndex: number;
+    }) => {
+      const stored = readLocalStorage<ClassoraDataset>(LOCAL_DB_KEY, emptyDataset());
+      const attempt = stored.quiz_attempts.find(
+        (qa) => qa.id === params.attemptId && qa.student_id === params.studentId
+      );
+      if (!attempt) return { ok: false, error: 'Quiz attempt not found.' };
+
+      const quiz = stored.quizzes.find((q) => q.id === attempt.quiz_id);
+      if (!quiz) return { ok: false, error: 'Quiz not found.' };
+
+      if (attempt.status && attempt.status !== 'in_progress') {
+        return {
+          ok: true,
+          alreadyFinalized: true,
+          timedOut: attempt.status === 'timed_out',
+          attempt,
+        };
+      }
+
+      const nowMs = Date.now();
+      if (attempt.expires_at && nowMs > new Date(attempt.expires_at).getTime()) {
+        const expAnswers = attempt.answers_json ?? [];
+        const expScore = expAnswers.filter((a) => a.isCorrect).length;
+        const finalized: QuizAttempt = {
+          ...attempt,
+          status: 'timed_out',
+          score: expScore,
+          completed_at: attempt.expires_at,
+        };
+        const expUpdater = (prev: ClassoraDataset): ClassoraDataset => ({
+          ...prev,
+          quiz_attempts: prev.quiz_attempts.map((qa) =>
+            qa.id === finalized.id ? finalized : qa
+          ),
+          students:
+            expScore > 0
+              ? prev.students.map((s) =>
+                  s.id === params.studentId
+                    ? { ...s, stars_count: s.stars_count + expScore }
+                    : s
+                )
+              : prev.students,
+        });
+        writeLocalStorage(LOCAL_DB_KEY, expUpdater(stored));
+        persistLocalDb(expUpdater);
+        return { ok: true, timedOut: true, attempt: finalized };
+      }
+
+      const q = quiz.questions_json[params.questionIndex];
+      if (!q) return { ok: false, error: 'Invalid question.' };
+
+      const prevAnswers = attempt.answers_json ?? [];
+      const already = prevAnswers.find((a) => a.questionIndex === params.questionIndex);
+      if (already) {
+        return {
+          ok: true,
+          timedOut: false,
+          isCorrect: already.isCorrect,
+          correctIndex: q.correctIndex,
+          explanation: q.explanation,
+          attempt,
+        };
+      }
+
+      const isCorrect = params.selectedIndex === q.correctIndex;
+      const newAns: QuizAnswerRecord = {
+        questionIndex: params.questionIndex,
+        selectedIndex: params.selectedIndex,
+        isCorrect,
+        answeredAt: new Date(nowMs).toISOString(),
+      };
+      const nextAnswers = [...prevAnswers, newAns];
+      const nextScore = nextAnswers.filter((a) => a.isCorrect).length;
+      const updatedAttempt: QuizAttempt = {
+        ...attempt,
+        answers_json: nextAnswers,
+        score: nextScore,
+      };
+
+      const ansUpdater = (prev: ClassoraDataset): ClassoraDataset => ({
+        ...prev,
+        quiz_attempts: prev.quiz_attempts.map((qa) =>
+          qa.id === updatedAttempt.id ? updatedAttempt : qa
+        ),
+      });
+      writeLocalStorage(LOCAL_DB_KEY, ansUpdater(stored));
+      persistLocalDb(ansUpdater);
+
+      return {
+        ok: true,
+        timedOut: false,
+        isCorrect,
+        correctIndex: q.correctIndex,
+        explanation: q.explanation,
+        attempt: updatedAttempt,
+      };
+    },
+    [persistLocalDb]
+  );
+
+  const finishQuizAttemptLocal = useCallback(
+    (params: {
+      attemptId: string;
+      studentId: string;
+      reason?: 'completed' | 'timed_out';
+    }) => {
+      const stored = readLocalStorage<ClassoraDataset>(LOCAL_DB_KEY, emptyDataset());
+      const attempt = stored.quiz_attempts.find(
+        (qa) => qa.id === params.attemptId && qa.student_id === params.studentId
+      );
+      if (!attempt) return { ok: false, error: 'Attempt not found.' };
+      if (attempt.status && attempt.status !== 'in_progress') {
+        return { ok: true, attempt };
+      }
+
+      const nowMs = Date.now();
+      const timedOut =
+        params.reason === 'timed_out' ||
+        Boolean(attempt.expires_at && nowMs >= new Date(attempt.expires_at).getTime());
+      const answers = attempt.answers_json ?? [];
+      const finalScore = answers.filter((a) => a.isCorrect).length;
+      const bonus = timedOut ? finalScore : Math.max(1, finalScore);
+
+      const finalized: QuizAttempt = {
+        ...attempt,
+        status: timedOut ? 'timed_out' : 'completed',
+        score: finalScore,
+        completed_at:
+          timedOut && attempt.expires_at
+            ? new Date(Math.min(nowMs, new Date(attempt.expires_at).getTime())).toISOString()
+            : new Date(nowMs).toISOString(),
+      };
+
+      const finUpdater = (prev: ClassoraDataset): ClassoraDataset => ({
+        ...prev,
+        quiz_attempts: prev.quiz_attempts.map((qa) =>
+          qa.id === finalized.id ? finalized : qa
+        ),
+        students:
+          bonus > 0
+            ? prev.students.map((s) =>
+                s.id === params.studentId
+                  ? { ...s, stars_count: s.stars_count + bonus }
+                  : s
+              )
+            : prev.students,
+      });
+      writeLocalStorage(LOCAL_DB_KEY, finUpdater(stored));
+      persistLocalDb(finUpdater);
+
+      return { ok: true, attempt: finalized };
+    },
+    [persistLocalDb]
+  );
+
   const recordQuizAttempt = useCallback(
     async (params: {
       quizId: string;
@@ -3933,7 +4471,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         student_id: params.studentId,
         score: params.score,
         total_questions: params.totalQuestions,
+        attempt_number: 1,
+        status: 'completed',
+        started_at: new Date().toISOString(),
         completed_at: new Date().toISOString(),
+        answers_json: [],
       };
       const starsBonus = Math.max(1, params.score);
 
@@ -4208,9 +4750,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     switchFeePaymentMode,
     submitParentFeeReport,
     createTest,
+    updateTest,
     upsertTestScore,
     createQuiz,
+    updateQuiz,
     toggleQuizActive,
+    startQuizAttemptLocal,
+    saveQuizAnswerLocal,
+    finishQuizAttemptLocal,
     recordQuizAttempt,
     submitPublicInquiry,
     updateInquiryStatus,
