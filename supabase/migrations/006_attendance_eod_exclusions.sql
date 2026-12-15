@@ -105,7 +105,6 @@ BEGIN
       WHERE a.tuition_id = p_tuition_id
         AND a.student_id = v_student_id
         AND a.attendance_date = v_date
-        AND a.is_auto_eod = false
     ) THEN
       INSERT INTO public.attendance (
         tuition_id, student_id, attendance_date, session, status, marked_at, notes, is_auto_eod

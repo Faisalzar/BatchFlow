@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
@@ -73,8 +73,30 @@ export default function TutorAttendancePage() {
   const sessions = activeTuition?.sessions_offered ?? ['Morning', 'Evening'];
   const levels = activeTuition?.levels_offered ?? [];
 
-  const [selectedDate, setSelectedDate] = useState(getTodayISO());
+  const todayRef = useRef(getTodayISO());
+  const [selectedDate, setSelectedDate] = useState(todayRef.current);
   const [activeSession, setActiveSession] = useState(() => detectActiveSession(sessions));
+
+  // Keep selectedDate rolled forward when a kept-open PWA tab wakes up on a new IST day
+  useEffect(() => {
+    const syncDateRollover = () => {
+      const liveToday = getTodayISO();
+      if (liveToday !== todayRef.current) {
+        const prevToday = todayRef.current;
+        todayRef.current = liveToday;
+        setSelectedDate((curr) => (curr === prevToday ? liveToday : curr));
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') syncDateRollover();
+    };
+    window.addEventListener('focus', syncDateRollover);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('focus', syncDateRollover);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
   const [levelFilter, setLevelFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLetter, setSelectedLetter] = useState('All');
@@ -310,7 +332,7 @@ export default function TutorAttendancePage() {
               Flexible Session Attendance
             </h1>
             <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
-              Handles mixed-level drop-ins and double sessions (Morning + Evening) on the same day cleanly.
+              Handles Morning, Evening &amp; drop-in batches cleanly. Unmarked students stay pending all day and auto-mark Absent only after midnight (12:00 AM IST) if unmarked in all sessions.
             </p>
           </div>
 

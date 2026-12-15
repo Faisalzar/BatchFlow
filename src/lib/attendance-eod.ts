@@ -39,19 +39,27 @@ export function getLocalISODate(date: Date = new Date(), timeZone = WORKSPACE_TI
 }
 
 /**
- * Returns 24-hour `HH:MM` in the target IANA time zone (defaults to IST `Asia/Kolkata`).
+ * Returns 24-hour `HH:MM` (`00:00`–`23:59`) in the target IANA time zone (defaults to IST `Asia/Kolkata`).
  */
-export function getLocalTimeHHMM(date: Date = new Date(), timeZone = 'Asia/Kolkata'): string {
+export function getLocalTimeHHMM(date: Date = new Date(), timeZone = WORKSPACE_TIMEZONE): string {
   try {
-    return new Intl.DateTimeFormat('en-GB', {
+    const parts = new Intl.DateTimeFormat('en-US', {
       timeZone,
       hour: '2-digit',
       minute: '2-digit',
-      hour12: false,
-    }).format(date);
+      hourCycle: 'h23',
+    }).formatToParts(date);
+    const hourRaw = parts.find((p) => p.type === 'hour')?.value;
+    const minRaw = parts.find((p) => p.type === 'minute')?.value;
+    if (hourRaw !== undefined && minRaw !== undefined) {
+      const hourNorm = String(Number(hourRaw) % 24).padStart(2, '0');
+      const minNorm = minRaw.padStart(2, '0');
+      return `${hourNorm}:${minNorm}`;
+    }
   } catch {
-    return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+    // Fallback below
   }
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
 export function addDaysISO(ymd: string, deltaDays: number): string {
@@ -86,8 +94,10 @@ export interface AutoAbsentInsertRow {
 
 /**
  * Determines which ended days still lack attendance for active enrolled students and returns
- * idempotent `'absent'` rows strictly for dates whose day has ended (`< today` or `today >= 23:55`).
- * Existing tutor-marked records on a date (Present, Late, or Absent in any session) are never touched.
+ * idempotent `'absent'` rows strictly for completed calendar days (`< today` in IST).
+ * Today's attendance is NEVER auto-marked absent during Morning, Afternoon, or Evening.
+ * Existing marks on a date in ANY session (Morning, Evening, etc.) prevent auto-absent for that day.
+ * Only 1 absent row per forgotten day is recorded (in the student's primary regular slot).
  */
 export function buildMissingEndOfDayAbsentRows(params: {
   tuition: Pick<Tuition, 'id' | 'sessions_offered' | 'created_at' | 'is_active'>;
@@ -111,9 +121,8 @@ export function buildMissingEndOfDayAbsentRows(params: {
   if (!tuition.is_active) return [];
 
   const todayStr = getLocalISODate(now, timeZone);
-  const hhmm = getLocalTimeHHMM(now, timeZone);
-  const eodReachedToday = hhmm >= '23:55';
-  const endDay = eodReachedToday ? todayStr : addDaysISO(todayStr, -1);
+  // Strictly finalized calendar days only (< today): today is never auto-marked before midnight 00:00 IST.
+  const endDay = addDaysISO(todayStr, -1);
   const floorDay = addDaysISO(todayStr, -Math.max(1, maxLookbackDays));
 
   if (endDay < floorDay) return [];
@@ -149,14 +158,12 @@ export function buildMissingEndOfDayAbsentRows(params: {
     const stuJoinDay = getStudentJoinDate(stu) || trackingStart;
     if (stuJoinDay > endDay) continue;
 
-    // Auto-finalize every ended date since max(stuJoinDay, trackingStart), AND any earlier
-    // date (>= stuJoinDay) where the tutor actively marked at least one other student.
-    const regularSessions = (() => {
+    // Assign at most 1 auto-absent mark per completely unmarked day (primary slot; never duplicate across Morning + Evening for 'Both').
+    const primarySlot = (() => {
       const slot = (stu.usual_slot || '').trim();
-      if (!slot) return [sessionsOffered[0]];
-      if (slot.toLowerCase() === 'both') return sessionsOffered;
+      if (!slot || slot.toLowerCase() === 'both') return sessionsOffered[0];
       const exact = sessionsOffered.find((s) => s.toLowerCase() === slot.toLowerCase());
-      return [exact ?? sessionsOffered[0]];
+      return exact ?? sessionsOffered[0];
     })();
 
     const scanFrom = stuJoinDay > floorDay ? stuJoinDay : floorDay;
@@ -166,17 +173,15 @@ export function buildMissingEndOfDayAbsentRows(params: {
       if (excludedStudentDates?.has(`${stu.id}::${d}`)) continue;
       if (markedStudentDates.has(`${stu.id}::${d}`)) continue;
 
-      for (const sessionName of regularSessions) {
-        inserts.push({
-          tuition_id: tuition.id,
-          student_id: stu.id,
-          attendance_date: d,
-          session: sessionName,
-          status: 'absent',
-          marked_at: nowIso,
-          notes: AUTO_ABSENT_NOTE,
-        });
-      }
+      inserts.push({
+        tuition_id: tuition.id,
+        student_id: stu.id,
+        attendance_date: d,
+        session: primarySlot,
+        status: 'absent',
+        marked_at: nowIso,
+        notes: AUTO_ABSENT_NOTE,
+      });
     }
   }
 
