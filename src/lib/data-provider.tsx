@@ -64,7 +64,11 @@ import {
   hashPinSHA256,
   slugify,
 } from './utils';
-import { compressImageToDataUrl, normalizeMediaUrls } from './media';
+import {
+  compressImageFile,
+  compressImageToDataUrl,
+  normalizeMediaUrls,
+} from './media';
 
 export type WorkspaceMode = 'local' | 'supabase';
 
@@ -338,7 +342,8 @@ function isMissingHomeworkMultiColError(
     msg.includes('attachment_urls') ||
     msg.includes('submission_photo_urls') ||
     msg.includes('star_awarded') ||
-    msg.includes('last_streak_date')
+    msg.includes('last_streak_date') ||
+    msg.includes('student_note')
   );
 }
 
@@ -502,6 +507,7 @@ interface DataContextValue {
     status: HomeworkStatusType;
     submissionPhotoUrl?: string | null;
     submissionPhotoUrls?: string[] | null;
+    studentNote?: string | null;
     tutorFeedback?: string | null;
     tuitionIdOverride?: string;
   }) => Promise<void>;
@@ -3881,6 +3887,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       status: HomeworkStatusType;
       submissionPhotoUrl?: string | null;
       submissionPhotoUrls?: string[] | null;
+      studentNote?: string | null;
       tutorFeedback?: string | null;
       tuitionIdOverride?: string;
     }) => {
@@ -3917,6 +3924,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         params.tutorFeedback !== undefined
           ? params.tutorFeedback
           : currentExisting?.tutor_feedback ?? null;
+      const resolvedStudentNote =
+        params.studentNote !== undefined
+          ? params.studentNote?.trim() || null
+          : currentExisting?.student_note ?? null;
 
       const todayIst = getTodayISO();
       const yesterdayIst = addDaysISO(todayIst, -1);
@@ -3971,6 +3982,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
               status: params.status,
               submission_photo_url: resolvedPrimaryUrl,
               submission_photo_urls: resolvedUrls,
+              student_note: resolvedStudentNote,
               tutor_feedback: resolvedFeedback,
               star_awarded:
                 params.status === 'checked'
@@ -3986,10 +3998,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
               const {
                 submission_photo_urls: _dropUrls,
                 star_awarded: _dropStar,
+                student_note: _dropNote,
                 ...legacyPayload
               } = payload;
               void _dropUrls;
               void _dropStar;
+              void _dropNote;
               await supabase
                 .from('homework_status')
                 .upsert(legacyPayload, { onConflict: 'homework_id,student_id' });
@@ -4053,6 +4067,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           status: params.status,
           submission_photo_url: rowUrls[0] ?? null,
           submission_photo_urls: rowUrls,
+          student_note:
+            params.studentNote !== undefined
+              ? params.studentNote?.trim() || null
+              : existing?.student_note ?? null,
           tutor_feedback:
             params.tutorFeedback !== undefined
               ? params.tutorFeedback
@@ -5174,12 +5192,21 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const uploadMediaFile = useCallback(
     async (file: File, bucket: 'tuition-assets' | 'homework-media'): Promise<string | null> => {
+      const prepared = await compressImageFile(
+        file,
+        bucket === 'tuition-assets' ? 1400 : 1280,
+        bucket === 'tuition-assets' ? 0.84 : 0.72
+      );
+
       if (session.mode === 'supabase' && supabaseEnabled && activeTuition) {
         const supabase = getSupabaseBrowserClient();
         if (supabase) {
-          const ext = file.name.split('.').pop() || 'png';
+          const ext = prepared.name.split('.').pop() || 'jpg';
           const path = `${activeTuition.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-          const { error } = await supabase.storage.from(bucket).upload(path, file, { upsert: true });
+          const { error } = await supabase.storage.from(bucket).upload(path, prepared, {
+            contentType: prepared.type || 'image/jpeg',
+            upsert: true,
+          });
           if (!error) {
             const { data } = supabase.storage.from(bucket).getPublicUrl(path);
             return data.publicUrl;
@@ -5188,7 +5215,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }
 
       // Local fallback compressed data-URL conversion
-      return compressImageToDataUrl(file);
+      return compressImageToDataUrl(prepared, 1280, 0.72);
     },
     [session.mode, supabaseEnabled, activeTuition]
   );

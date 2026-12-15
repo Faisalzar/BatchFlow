@@ -60,6 +60,7 @@ export default function ParentDailyFeedPage() {
 
   const [uploadingHwId, setUploadingHwId] = useState<string | null>(null);
   const [hwFilter, setHwFilter] = useState<'all' | 'done' | 'not_done'>('all');
+  const [noteDraftByHw, setNoteDraftByHw] = useState<Record<string, string>>({});
   const [editingHwId, setEditingHwId] = useState<string | null>(null);
   const [editDraftUrls, setEditDraftUrls] = useState<string[]>([]);
   const [lightbox, setLightbox] = useState<{
@@ -158,7 +159,11 @@ export default function ParentDailyFeedPage() {
       .reduce((s, f) => s + Math.max(0, Number(f.amount_due) - Number(f.amount_paid)), 0);
   }, [activeChild, fees]);
 
-  const handleMarkHwDone = async (homeworkId: string, photoUrls?: string[]) => {
+  const handleMarkHwDone = async (
+    homeworkId: string,
+    photoUrls?: string[],
+    noteOverride?: string
+  ) => {
     if (!activeChild) return;
     const st = homeworkStatus.find(
       (hs) => hs.homework_id === homeworkId && hs.student_id === activeChild.id
@@ -166,6 +171,10 @@ export default function ParentDailyFeedPage() {
     const resolvedUrls =
       photoUrls ??
       normalizeMediaUrls(st?.submission_photo_urls, st?.submission_photo_url);
+    const noteText =
+      noteOverride !== undefined
+        ? noteOverride.trim()
+        : (noteDraftByHw[homeworkId] ?? st?.student_note ?? '').trim();
 
     await updateHomeworkStatus({
       homeworkId,
@@ -173,6 +182,7 @@ export default function ParentDailyFeedPage() {
       status: 'submitted',
       submissionPhotoUrl: resolvedUrls[0] ?? null,
       submissionPhotoUrls: resolvedUrls,
+      studentNote: noteText,
     });
     toast.success(`Submitted homework for ${activeChild.full_name}!`);
   };
@@ -186,11 +196,10 @@ export default function ParentDailyFeedPage() {
     e.target.value = '';
     if (!files.length || !activeChild) return;
     setUploadingHwId(homeworkId);
-    const urls: string[] = [];
-    for (const file of files) {
-      const url = await uploadMediaFile(file, 'homework-media');
-      if (url) urls.push(url);
-    }
+    const uploaded = await Promise.all(
+      files.map((file) => uploadMediaFile(file, 'homework-media'))
+    );
+    const urls = uploaded.filter((u): u is string => Boolean(u));
     setUploadingHwId(null);
     if (urls.length === 0) {
       toast.error('Could not upload selected image(s).');
@@ -744,6 +753,30 @@ export default function ParentDailyFeedPage() {
                                 </div>
                               </div>
                             )}
+                            {st?.student_note && !isEditingThis && (
+                              <p className="text-xs text-[#09090B] dark:text-zinc-200 pt-1">
+                                <span className="font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">
+                                  Note to Tutor:
+                                </span>{' '}
+                                &ldquo;{st.student_note}&rdquo;
+                              </p>
+                            )}
+                            {!done && !isTuitionPaused && (
+                              <div className="pt-2">
+                                <input
+                                  type="text"
+                                  value={noteDraftByHw[hw.id] ?? st?.student_note ?? ''}
+                                  onChange={(e) =>
+                                    setNoteDraftByHw((prev) => ({
+                                      ...prev,
+                                      [hw.id]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="Optional note to tutor (e.g., Please check Q3)"
+                                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs outline-none focus:border-[#1D4ED8]"
+                                />
+                              </div>
+                            )}
                             {st?.tutor_feedback && (
                               <p
                                 className={`text-xs font-medium pt-1 ${
@@ -879,6 +912,20 @@ export default function ParentDailyFeedPage() {
                                 </div>
                               ))}
                             </div>
+                            <div className="space-y-2">
+                              <input
+                                type="text"
+                                value={noteDraftByHw[hw.id] ?? st?.student_note ?? ''}
+                                onChange={(e) =>
+                                  setNoteDraftByHw((prev) => ({
+                                    ...prev,
+                                    [hw.id]: e.target.value,
+                                  }))
+                                }
+                                placeholder="Optional note to tutor (e.g., Please check Q3)"
+                                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-2 text-xs outline-none focus:border-[#1D4ED8]"
+                              />
+                            </div>
                             <div className="flex justify-end gap-2">
                               <button
                                 type="button"
@@ -890,7 +937,11 @@ export default function ParentDailyFeedPage() {
                               <button
                                 type="button"
                                 onClick={async () => {
-                                  await handleMarkHwDone(hw.id, editDraftUrls);
+                                  await handleMarkHwDone(
+                                    hw.id,
+                                    editDraftUrls,
+                                    noteDraftByHw[hw.id] ?? st?.student_note ?? ''
+                                  );
                                   setEditingHwId(null);
                                 }}
                                 className="rounded-lg bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"

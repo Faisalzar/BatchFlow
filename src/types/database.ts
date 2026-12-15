@@ -121,6 +121,7 @@ export interface HomeworkStatus {
   status: HomeworkStatusType;
   submission_photo_url: string | null;
   submission_photo_urls?: string[] | null;
+  student_note?: string | null;
   tutor_feedback: string | null;
   star_awarded?: boolean;
   updated_at: string;

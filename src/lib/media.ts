@@ -137,3 +137,90 @@ export async function compressImageToDataUrl(
     img.src = rawDataUrl;
   });
 }
+
+/**
+ * Compresses large camera/phone images in the browser to a compact JPEG File (~120–250 KB)
+ * before uploading over mobile networks to Vercel/Supabase Storage.
+ */
+export async function compressImageFile(
+  file: File,
+  maxDim = 1280,
+  quality = 0.72
+): Promise<File> {
+  if (
+    typeof window === 'undefined' ||
+    !file.type.startsWith('image/') ||
+    file.type === 'image/svg+xml' ||
+    file.size <= 140 * 1024
+  ) {
+    return file;
+  }
+
+  try {
+    let width = 0;
+    let height = 0;
+    let source: CanvasImageSource | null = null;
+    let bitmapToClose: ImageBitmap | null = null;
+
+    if (typeof createImageBitmap === 'function') {
+      const bitmap = await createImageBitmap(file);
+      width = bitmap.width;
+      height = bitmap.height;
+      source = bitmap;
+      bitmapToClose = bitmap;
+    } else {
+      const dataUrl = await new Promise<string | null>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () =>
+          resolve(typeof reader.result === 'string' ? reader.result : null);
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+      });
+      if (!dataUrl) return file;
+      const img = await new Promise<HTMLImageElement | null>((resolve) => {
+        const el = new window.Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => resolve(null);
+        el.src = dataUrl;
+      });
+      if (!img) return file;
+      width = img.naturalWidth;
+      height = img.naturalHeight;
+      source = img;
+    }
+
+    if (!source || !width || !height) {
+      bitmapToClose?.close();
+      return file;
+    }
+
+    const scale = Math.min(1, maxDim / Math.max(width, height));
+    const targetW = Math.max(1, Math.round(width * scale));
+    const targetH = Math.max(1, Math.round(height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      bitmapToClose?.close();
+      return file;
+    }
+    ctx.drawImage(source, 0, 0, targetW, targetH);
+    bitmapToClose?.close();
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/jpeg', quality)
+    );
+    if (!blob || blob.size >= file.size) {
+      return file;
+    }
+
+    const baseName = file.name.replace(/\.[^/.]+$/, '') || 'page';
+    return new File([blob], `${baseName}.jpg`, {
+      type: 'image/jpeg',
+      lastModified: Date.now(),
+    });
+  } catch {
+    return file;
+  }
+}

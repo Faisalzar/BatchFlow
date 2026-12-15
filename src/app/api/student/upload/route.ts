@@ -42,9 +42,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'No files provided' }, { status: 400 });
   }
 
-  const urls: string[] = [];
-
-  for (const file of files.slice(0, 15)) {
+  const selected = files.slice(0, 15);
+  for (const file of selected) {
     if (!file.type.startsWith('image/')) {
       return NextResponse.json(
         { error: 'Only image files are supported for notebook submissions.' },
@@ -57,26 +56,38 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-
-    const ext = file.name.split('.').pop()?.replace(/[^a-zA-Z0-9]/g, '') || 'jpg';
-    const path = `${session.tuitionId}/student-${session.studentId}-${Date.now()}-${Math.random()
-      .toString(36)
-      .slice(2)}.${ext}`;
-    const buffer = Buffer.from(await file.arrayBuffer());
-
-    const { error } = await admin.storage
-      .from('homework-media')
-      .upload(path, buffer, { contentType: file.type || 'image/jpeg', upsert: true });
-
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
-    }
-
-    const { data } = admin.storage.from('homework-media').getPublicUrl(path);
-    if (data?.publicUrl) {
-      urls.push(data.publicUrl);
-    }
   }
 
-  return NextResponse.json({ ok: true, urls });
+  const uploaded = await Promise.all(
+    selected.map(async (file, idx) => {
+      const ext = file.name.split('.').pop()?.replace(/[^a-zA-Z0-9]/g, '') || 'jpg';
+      const path = `${session.tuitionId}/student-${session.studentId}-${Date.now()}-${idx}-${Math.random()
+        .toString(36)
+        .slice(2)}.${ext}`;
+      const buffer = Buffer.from(await file.arrayBuffer());
+
+      const { error } = await admin.storage
+        .from('homework-media')
+        .upload(path, buffer, { contentType: file.type || 'image/jpeg', upsert: true });
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      const { data } = admin.storage.from('homework-media').getPublicUrl(path);
+      return data?.publicUrl ?? null;
+    })
+  ).catch((err: unknown) => {
+    const msg = err instanceof Error ? err.message : 'Upload failed';
+    return msg;
+  });
+
+  if (typeof uploaded === 'string') {
+    return NextResponse.json({ error: uploaded }, { status: 400 });
+  }
+
+  return NextResponse.json({
+    ok: true,
+    urls: uploaded.filter((u): u is string => Boolean(u)),
+  });
 }

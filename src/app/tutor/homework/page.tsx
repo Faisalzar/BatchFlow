@@ -140,11 +140,10 @@ export default function TutorHomeworkPage() {
     if (files.length === 0) return;
 
     setUploadingFiles(true);
-    const uploaded: string[] = [];
-    for (const file of files) {
-      const url = await uploadMediaFile(file, 'homework-media');
-      if (url) uploaded.push(url);
-    }
+    const results = await Promise.all(
+      files.map((file) => uploadMediaFile(file, 'homework-media'))
+    );
+    const uploaded = results.filter((u): u is string => Boolean(u));
     setUploadingFiles(false);
 
     if (uploaded.length > 0) {
@@ -661,7 +660,7 @@ export default function TutorHomeworkPage() {
         onClose={() => setInspectHwId(null)}
         title={inspectHw?.title}
         subtitle={`Due ${inspectHw?.due_date ?? ''} · Inspect uploaded pages & mark done`}
-        maxWidthClass="max-w-xl"
+        maxWidthClass="max-w-2xl"
       >
         {inspectHw && (
           <div className="space-y-3">
@@ -723,6 +722,15 @@ export default function TutorHomeworkPage() {
                     </span>
                   </div>
 
+                  {st?.student_note && (
+                    <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white/80 dark:bg-zinc-900/70 px-3 py-2 text-xs text-[#09090B] dark:text-zinc-200">
+                      <span className="font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">
+                        Student Note:
+                      </span>{' '}
+                      &ldquo;{st.student_note}&rdquo;
+                    </div>
+                  )}
+
                   {subImages.length > 0 && (
                     <div className="flex flex-wrap gap-2">
                       {subImages.map((src, sIdx) => (
@@ -758,7 +766,7 @@ export default function TutorHomeworkPage() {
                     </div>
                   )}
 
-                  <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="space-y-2 pt-1">
                     <input
                       type="text"
                       value={draft}
@@ -766,9 +774,9 @@ export default function TutorHomeworkPage() {
                         setFeedbackDraft((prev) => ({ ...prev, [draftKey]: e.target.value }))
                       }
                       placeholder="Remark / feedback (required if marking Wrong)"
-                      className="flex-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs outline-none focus:border-[#1D4ED8]"
+                      className="w-full min-w-0 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-2 text-xs outline-none focus:border-[#1D4ED8]"
                     />
-                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
                       <button
                         type="button"
                         onClick={async () => {
@@ -810,7 +818,7 @@ export default function TutorHomeworkPage() {
                               : `Approved ${stu.full_name}'s homework! +1 Star & XP awarded!`
                           );
                         }}
-                        className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-white cursor-pointer ${
+                        className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer ${
                           statusVal === 'checked'
                             ? 'bg-[#047857] hover:bg-emerald-800'
                             : 'bg-[#059669] hover:bg-emerald-700'

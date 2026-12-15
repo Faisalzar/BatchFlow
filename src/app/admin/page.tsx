@@ -7,14 +7,17 @@ import {
   BarChart3,
   Building2,
   CheckCircle2,
+  Cloud,
   Download,
   ExternalLink,
   Eye,
+  HardDrive,
   Inbox,
   IndianRupee,
   Lock,
   Mail,
   Phone,
+  RefreshCw,
   Search,
   Shield,
   ShieldAlert,
@@ -69,6 +72,7 @@ export default function SuperAdminPage() {
   const { theme } = useTheme();
   const {
     mode,
+    currentUser,
     allTuitions,
     allProfiles,
     allStudentsCountByTuition,
@@ -126,6 +130,52 @@ export default function SuperAdminPage() {
       active = false;
     };
   }, [mode]);
+
+  const [storageStats, setStorageStats] = useState<{
+    provider: string;
+    quotaBytes: number;
+    dbQuotaBytes: number;
+    egressQuotaBytes: number;
+    usedBytes: number;
+    totalFiles: number;
+    buckets: Array<{ bucketId: string; fileCount: number; bytes: number }>;
+  } | null>(null);
+  const [loadingStorage, setLoadingStorage] = useState(false);
+
+  const loadStorageStats = React.useCallback(async () => {
+    if (mode === 'supabase' && currentUser?.role !== 'super_admin') return;
+    setLoadingStorage(true);
+    try {
+      const res = await fetch('/api/admin/storage', { cache: 'no-store' });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        provider?: string;
+        quotaBytes?: number;
+        dbQuotaBytes?: number;
+        egressQuotaBytes?: number;
+        usedBytes?: number;
+        totalFiles?: number;
+        buckets?: Array<{ bucketId: string; fileCount: number; bytes: number }>;
+      } | null;
+      if (res.ok && data?.ok) {
+        setStorageStats({
+          provider: data.provider ?? 'Supabase Storage (Vercel Hosting)',
+          quotaBytes: data.quotaBytes ?? 1024 * 1024 * 1024,
+          dbQuotaBytes: data.dbQuotaBytes ?? 500 * 1024 * 1024,
+          egressQuotaBytes: data.egressQuotaBytes ?? 5 * 1024 * 1024 * 1024,
+          usedBytes: data.usedBytes ?? 0,
+          totalFiles: data.totalFiles ?? 0,
+          buckets: data.buckets ?? [],
+        });
+      }
+    } finally {
+      setLoadingStorage(false);
+    }
+  }, [mode, currentUser?.role]);
+
+  useEffect(() => {
+    loadStorageStats();
+  }, [loadStorageStats, mode]);
 
   const handleUpdateContactStatus = async (
     msgId: string,
@@ -535,6 +585,81 @@ export default function SuperAdminPage() {
               Fees tracked: {formatINR(metrics.totalPlatformFeeVolume)}
             </p>
           </SpotlightCard>
+        </div>
+
+        {/* Cloud Storage & Infrastructure Monitor */}
+        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold flex items-center gap-2 text-[#09090B] dark:text-white">
+                <Cloud className="h-4 w-4 text-[#1D4ED8]" />
+                Cloud Hosting &amp; Storage Usage
+              </h2>
+              <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5">
+                App hosted on <strong>Vercel (Free Tier)</strong> · Database &amp; Images stored on{' '}
+                <strong>Supabase Free Plan</strong> (1 GB File Storage · 500 MB Database · 5 GB Egress)
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={loadingStorage}
+              onClick={loadStorageStats}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer self-start sm:self-auto"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingStorage ? 'animate-spin' : ''}`} />
+              {loadingStorage ? 'Checking...' : 'Refresh Storage'}
+            </button>
+          </div>
+
+          {(() => {
+            const quotaBytes = storageStats?.quotaBytes ?? 1024 * 1024 * 1024;
+            const usedBytes = storageStats?.usedBytes ?? 0;
+            const usedMB = (usedBytes / (1024 * 1024)).toFixed(2);
+            const quotaMB = Math.round(quotaBytes / (1024 * 1024));
+            const remainingMB = Math.max(0, (quotaBytes - usedBytes) / (1024 * 1024)).toFixed(1);
+            const pct = Math.min(100, Math.round((usedBytes / quotaBytes) * 1000) / 10);
+            const isWarning = pct >= 75;
+            const isCritical = pct >= 90;
+
+            return (
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#09090B] dark:text-white">
+                    <HardDrive className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                    Used: {usedMB} MB / {quotaMB} MB (1 GB) — {pct}%
+                  </span>
+                  <span className="text-[#52525B] dark:text-zinc-400">
+                    Remaining: <strong className="text-[#059669] dark:text-emerald-400">{remainingMB} MB</strong> ·{' '}
+                    {storageStats?.totalFiles ?? 0} uploaded files
+                  </span>
+                </div>
+                <div className="h-2.5 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      isCritical
+                        ? 'bg-[#BE123C]'
+                        : isWarning
+                          ? 'bg-[#F59E0B]'
+                          : 'bg-[#1D4ED8] dark:bg-[#3B82F6]'
+                    }`}
+                    style={{ width: `${Math.max(usedBytes > 0 ? 2 : 0, pct)}%` }}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#52525B] dark:text-zinc-400">
+                  <div className="flex flex-wrap gap-3 font-mono-num">
+                    {(storageStats?.buckets ?? []).map((b) => (
+                      <span key={b.bucketId}>
+                        <strong>{b.bucketId}:</strong> {b.fileCount} files ({(b.bytes / (1024 * 1024)).toFixed(2)} MB)
+                      </span>
+                    ))}
+                  </div>
+                  <span>
+                    Images auto-compress to ~150 KB (~6,500+ homework photos fit in 1 GB). If full, old photos can be deleted or upgraded to Supabase Pro (100 GB).
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Feature 2: Analytics Charts */}

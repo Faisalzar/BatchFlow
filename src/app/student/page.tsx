@@ -34,6 +34,7 @@ import { useClassora } from '@/lib/data-provider';
 import { computeStudentAttendanceStats } from '@/lib/alphabet';
 import { AUTO_ABSENT_NOTE } from '@/lib/attendance-eod';
 import {
+  compressImageFile,
   compressImageToDataUrl,
   getStudentXpSummary,
   isHomeworkOverdue,
@@ -77,6 +78,7 @@ export default function StudentPortalPage() {
 
   const [uploadingHwId, setUploadingHwId] = useState<string | null>(null);
   const [hwFilter, setHwFilter] = useState<'all' | 'done' | 'not_done'>('all');
+  const [noteDraftByHw, setNoteDraftByHw] = useState<Record<string, string>>({});
   const [editingSubHwId, setEditingSubHwId] = useState<string | null>(null);
   const [editDraftUrls, setEditDraftUrls] = useState<string[]>([]);
   const [lightbox, setLightbox] = useState<{
@@ -198,10 +200,14 @@ export default function StudentPortalPage() {
 
   const uploadStudentHwFiles = async (files: File[]): Promise<string[]> => {
     if (!sessionMeta || files.length === 0) return [];
+    const preparedFiles = await Promise.all(
+      files.map((f) => compressImageFile(f, 1280, 0.72))
+    );
+
     if (sessionMeta.mode === 'supabase') {
       try {
         const fd = new FormData();
-        files.forEach((f) => fd.append('files', f));
+        preparedFiles.forEach((f) => fd.append('files', f));
         const res = await fetch('/api/student/upload', {
           method: 'POST',
           body: fd,
@@ -218,13 +224,13 @@ export default function StudentPortalPage() {
         // Fallback below
       }
       const compressed = await Promise.all(
-        files.map((f) => compressImageToDataUrl(f))
+        preparedFiles.map((f) => compressImageToDataUrl(f, 1280, 0.72))
       );
       return compressed.filter((u): u is string => Boolean(u));
     }
 
     const uploaded = await Promise.all(
-      files.map((f) => uploadMediaFile(f, 'homework-media'))
+      preparedFiles.map((f) => uploadMediaFile(f, 'homework-media'))
     );
     return uploaded.filter((u): u is string => Boolean(u));
   };
@@ -232,7 +238,8 @@ export default function StudentPortalPage() {
   const persistStudentHwSubmission = async (
     homeworkId: string,
     nextUrls: string[] | null,
-    isEdit = false
+    isEdit = false,
+    noteOverride?: string
   ) => {
     if (!sessionMeta || !resolvedBundle) return;
     const prevSt = resolvedBundle.homework_status.find(
@@ -244,6 +251,10 @@ export default function StudentPortalPage() {
       prevSt?.submission_photo_url
     );
     const primaryUrl = cleanUrls[0] ?? null;
+    const noteText =
+      noteOverride !== undefined
+        ? noteOverride.trim()
+        : (noteDraftByHw[homeworkId] ?? prevSt?.student_note ?? '').trim();
 
     const res = await fetch('/api/student/action', {
       method: 'POST',
@@ -253,6 +264,7 @@ export default function StudentPortalPage() {
         homeworkId,
         photoUrl: primaryUrl,
         photoUrls: nextUrls !== null ? cleanUrls : undefined,
+        studentNote: noteText,
       }),
     });
 
@@ -269,6 +281,7 @@ export default function StudentPortalPage() {
         status: 'submitted',
         submissionPhotoUrl: primaryUrl,
         submissionPhotoUrls: cleanUrls,
+        studentNote: noteText,
         tuitionIdOverride: resolvedBundle.student.tuition_id,
       });
     } else {
@@ -1141,6 +1154,32 @@ export default function StudentPortalPage() {
                           </div>
                         )}
 
+                        {st?.student_note && !isEditingThis && (
+                          <div className="mt-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-zinc-50/80 dark:bg-zinc-900/60 px-3 py-2 text-xs text-[#09090B] dark:text-zinc-200">
+                            <span className="font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">
+                              Your Note:
+                            </span>{' '}
+                            &ldquo;{st.student_note}&rdquo;
+                          </div>
+                        )}
+
+                        {!isSubmittedOrChecked && (
+                          <div className="pt-2">
+                            <input
+                              type="text"
+                              value={noteDraftByHw[hw.id] ?? st?.student_note ?? ''}
+                              onChange={(e) =>
+                                setNoteDraftByHw((prev) => ({
+                                  ...prev,
+                                  [hw.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="Write a note or doubt for your tutor (optional — e.g., Please check Q3)"
+                              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs outline-none focus:border-[#1D4ED8]"
+                            />
+                          </div>
+                        )}
+
                         {st?.tutor_feedback && (
                           <div
                             className={`mt-2 rounded-xl px-3 py-2 text-xs font-medium ${
@@ -1281,6 +1320,24 @@ export default function StudentPortalPage() {
                           </div>
                         )}
 
+                        <div className="space-y-2">
+                          <label className="block text-[11px] font-semibold text-[#52525B] dark:text-zinc-300">
+                            Your Note for Tutor (Optional)
+                          </label>
+                          <input
+                            type="text"
+                            value={noteDraftByHw[hw.id] ?? st?.student_note ?? ''}
+                            onChange={(e) =>
+                              setNoteDraftByHw((prev) => ({
+                                ...prev,
+                                [hw.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="Write anything for your tutor — e.g. Please check Q3"
+                            className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-2 text-xs outline-none focus:border-[#1D4ED8]"
+                          />
+                        </div>
+
                         <div className="flex justify-end gap-2">
                           <button
                             type="button"
@@ -1293,7 +1350,12 @@ export default function StudentPortalPage() {
                             type="button"
                             disabled={uploadingHwId === hw.id}
                             onClick={async () => {
-                              await persistStudentHwSubmission(hw.id, editDraftUrls, true);
+                              await persistStudentHwSubmission(
+                                hw.id,
+                                editDraftUrls,
+                                true,
+                                noteDraftByHw[hw.id] ?? st?.student_note ?? ''
+                              );
                               setEditingSubHwId(null);
                             }}
                             className="rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-60"

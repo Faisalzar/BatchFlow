@@ -14,6 +14,7 @@ type StudentActionBody = {
   homeworkId?: string;
   photoUrl?: string | null;
   photoUrls?: string[];
+  studentNote?: string | null;
   quizId?: string;
   attemptId?: string;
   questionIndex?: number;
@@ -72,6 +73,8 @@ export async function POST(req: NextRequest) {
         body.photoUrl ?? null
       );
       const primaryUrl = urls[0] ?? null;
+      const cleanNote =
+        body.studentNote !== undefined ? (body.studentNote ?? '').trim() : null;
 
       let { data, error } = await supabase.rpc('submit_student_homework', {
         p_student_id: session.studentId,
@@ -79,7 +82,20 @@ export async function POST(req: NextRequest) {
         p_homework_id: body.homeworkId,
         p_photo_url: primaryUrl,
         p_photo_urls: hasArrayPayload ? urls : null,
+        p_student_note: cleanNote,
       });
+
+      if (error && isMissingRpcError(error)) {
+        const prev5 = await supabase.rpc('submit_student_homework', {
+          p_student_id: session.studentId,
+          p_tuition_id: session.tuitionId,
+          p_homework_id: body.homeworkId,
+          p_photo_url: primaryUrl,
+          p_photo_urls: hasArrayPayload ? urls : null,
+        });
+        data = prev5.data;
+        error = prev5.error;
+      }
 
       if (error && isMissingRpcError(error)) {
         const legacy = await supabase.rpc('submit_student_homework', {
