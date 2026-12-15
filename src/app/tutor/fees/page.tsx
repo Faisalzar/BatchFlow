@@ -23,7 +23,10 @@ import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
 import { formatJoinDateShort, isStudentEligibleForBillingMonth } from '@/lib/alphabet';
-import { downloadFeeReceiptPDF } from '@/lib/pdf-generator';
+import {
+  downloadFeeCollectionStatementPDF,
+  downloadFeeReceiptPDF,
+} from '@/lib/pdf-generator';
 import {
   formatBillingMonthLabel,
   formatINR,
@@ -300,6 +303,61 @@ function TutorFeesContent() {
                 className="bg-transparent text-xs sm:text-sm font-semibold outline-none"
               />
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (!activeTuition) return;
+                const studentMap = new Map(students.map((s) => [s.id, s]));
+                const rows = filteredFees.map((f) => {
+                  const stu = studentMap.get(f.student_id);
+                  const arrears = getStudentArrearsBreakdown(f.student_id, selectedMonth);
+                  const cycleBal = Math.max(0, Number(f.amount_due) - Number(f.amount_paid));
+                  const modeStr =
+                    f.payment_mode === 'upi'
+                      ? `UPI${f.utr_last4 ? ` (${f.utr_last4})` : ''}`
+                      : f.payment_mode === 'cash'
+                        ? 'Cash'
+                        : '-';
+                  const statusStr =
+                    f.status === 'paid'
+                      ? 'PAID'
+                      : f.status === 'partial'
+                        ? 'PARTIAL'
+                        : f.status === 'verification_pending'
+                          ? 'VERIFY'
+                          : 'UNPAID';
+                  return {
+                    studentName: stu?.full_name ?? 'Student',
+                    studentCode: stu?.student_code ?? '-',
+                    level: stu?.level ?? '-',
+                    cycleAndArrearsDue: Number(f.amount_due) + arrears.previousArrears,
+                    amountPaid: Number(f.amount_paid || 0),
+                    balanceTotal: cycleBal + arrears.previousArrears,
+                    modeLabel: modeStr,
+                    statusLabel: statusStr,
+                    receiptNumber: f.receipt_number || '-',
+                  };
+                });
+                const filterParts = [
+                  statusFilter === 'all' ? 'All Statuses' : statusFilter.replace('_', ' '),
+                  modeFilter === 'all' ? 'All Modes' : modeFilter.toUpperCase(),
+                ];
+                if (searchQuery.trim()) filterParts.push(`Search: "${searchQuery.trim()}"`);
+                const file = downloadFeeCollectionStatementPDF({
+                  tuition: activeTuition,
+                  billingMonth: selectedMonth,
+                  filterSummary: filterParts.join(' · '),
+                  summary,
+                  rows,
+                });
+                toast.success(`Downloaded ${file}`);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/50 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[#1D4ED8] dark:text-sky-300 hover:bg-sky-100 cursor-pointer"
+            >
+              <FileDown className="h-4 w-4" />
+              Statement PDF
+            </button>
 
             <button
               type="button"

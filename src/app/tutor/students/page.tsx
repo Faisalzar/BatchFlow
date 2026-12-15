@@ -57,7 +57,11 @@ import {
 import { AUTO_ABSENT_NOTE } from '@/lib/attendance-eod';
 import { useClassora } from '@/lib/data-provider';
 import { getStudentXpSummary, isHomeworkOverdue } from '@/lib/media';
-import { downloadFeeReceiptPDF, downloadProgressReportPDF } from '@/lib/pdf-generator';
+import {
+  buildStudentProgressPayload,
+  downloadFeeReceiptPDF,
+  downloadProgressReportPDF,
+} from '@/lib/pdf-generator';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 import { computeNetMonthlyFee, formatBillingMonthLabel, formatINR, getTodayISO } from '@/lib/upi';
 import { generateRandomPin } from '@/lib/utils';
@@ -75,6 +79,8 @@ export default function TutorStudentsPage() {
     fees,
     tests,
     testScores,
+    quizzes,
+    quizAttempts,
     tuitionParents,
     addStudent,
     updateStudent,
@@ -1675,16 +1681,21 @@ export default function TutorStudentsPage() {
                 <button
                   type="button"
                   onClick={() => {
+                    const payload = buildStudentProgressPayload({
+                      student: drawerStudent,
+                      attendance,
+                      homework,
+                      homeworkStatus,
+                      tests,
+                      testScores,
+                      quizzes,
+                      quizAttempts,
+                      todayISO: getTodayISO(),
+                    });
                     downloadProgressReportPDF({
                       tuition: activeTuition,
                       student: drawerStudent,
-                      attendancePercent: drawerStats.attPct,
-                      attendanceStats: {
-                        presentCount: drawerStats.attPresent,
-                        totalCount: drawerStats.attTotal,
-                      },
-                      tests,
-                      testScores: drawerStats.stuScores,
+                      ...payload,
                     });
                     toast.success('Progress Report Card PDF downloaded!');
                   }}

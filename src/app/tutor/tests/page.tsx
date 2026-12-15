@@ -23,8 +23,12 @@ import { DashboardShell } from '@/components/layout/DashboardShell';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
-import { computeStudentAttendanceStats, isStudentJoinedOnDate } from '@/lib/alphabet';
-import { downloadProgressReportPDF } from '@/lib/pdf-generator';
+import { computeStudentAttendanceStats } from '@/lib/alphabet';
+import {
+  buildStudentProgressPayload,
+  downloadProgressReportPDF,
+  downloadTestMarksheetPDF,
+} from '@/lib/pdf-generator';
 import { getTodayISO } from '@/lib/upi';
 import { sendWhatsAppNotification } from '@/lib/whatsapp';
 import { Quiz, QuizAttempt, QuizQuestion, Test } from '@/types/database';
@@ -38,6 +42,8 @@ export default function TutorTestsPage() {
     activeTuition,
     students,
     attendance,
+    homework,
+    homeworkStatus,
     tests,
     testScores,
     quizzes,
@@ -460,13 +466,41 @@ export default function TutorTestsPage() {
                           <span className="font-mono-num">{activeTest.test_date}</span>
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => openEditTestModal(activeTest)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-[#09090B] dark:text-zinc-200 hover:border-[#1D4ED8] hover:text-[#1D4ED8] cursor-pointer"
-                      >
-                        <Pencil className="h-3.5 w-3.5" /> Edit Test
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const marksheetRows = testTargetStudents.map((stu) => {
+                              const existing = testScores.find(
+                                (ts) => ts.test_id === activeTest.id && ts.student_id === stu.id
+                              );
+                              return {
+                                studentName: stu.full_name,
+                                studentCode: stu.student_code,
+                                marksObtained: existing ? Number(existing.marks_obtained) : null,
+                                maxMarks: activeTest.max_marks,
+                                remarks: existing?.remarks ?? null,
+                              };
+                            });
+                            const fileName = downloadTestMarksheetPDF({
+                              tuition: activeTuition,
+                              test: activeTest,
+                              rows: marksheetRows,
+                            });
+                            toast.success(`Downloaded ${fileName}`);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-3 py-1.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300 hover:bg-sky-100 cursor-pointer"
+                        >
+                          <FileDown className="h-3.5 w-3.5" /> Marksheet PDF
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditTestModal(activeTest)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-[#09090B] dark:text-zinc-200 hover:border-[#1D4ED8] hover:text-[#1D4ED8] cursor-pointer"
+                        >
+                          <Pencil className="h-3.5 w-3.5" /> Edit Test
+                        </button>
+                      </div>
                     </div>
 
                     {testTargetStudents.length === 0 ? (
@@ -509,20 +543,24 @@ export default function TutorTestsPage() {
                                   <button
                                     type="button"
                                     onClick={() => {
+                                      const payload = buildStudentProgressPayload({
+                                        student: stu,
+                                        attendance,
+                                        homework,
+                                        homeworkStatus,
+                                        tests,
+                                        testScores,
+                                        quizzes,
+                                        quizAttempts,
+                                        todayISO: getTodayISO(),
+                                      });
                                       downloadProgressReportPDF({
                                         tuition: activeTuition,
                                         student: stu,
-                                        attendancePercent: attStats.percent,
-                                        attendanceStats: {
-                                          presentCount: attStats.presentCount,
-                                          totalCount: attStats.totalCount,
-                                        },
-                                        tests,
-                                        testScores: testScores.filter((ts) => {
-                                          if (ts.student_id !== stu.id) return false;
-                                          const t = tests.find((tst) => tst.id === ts.test_id);
-                                          return !t?.test_date || isStudentJoinedOnDate(stu, t.test_date);
-                                        }),
+                                        ...payload,
+                                        attendancePercent: payload.attendanceStats.totalCount
+                                          ? payload.attendancePercent
+                                          : attStats.percent,
                                       });
                                       toast.success(`Report card PDF downloaded for ${stu.full_name}`);
                                     }}

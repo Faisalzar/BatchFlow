@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Clock,
   Edit2,
+  FileDown,
   Flame,
   GraduationCap,
   Lock,
@@ -41,6 +42,10 @@ import {
   normalizeMediaUrls,
   sortHomeworkNewestFirst,
 } from '@/lib/media';
+import {
+  buildStudentProgressPayload,
+  downloadProgressReportPDF,
+} from '@/lib/pdf-generator';
 import { getTodayISO } from '@/lib/upi';
 import { Quiz, QuizAttempt, StudentPortalBundle } from '@/types/database';
 
@@ -1676,6 +1681,42 @@ export default function StudentPortalPage() {
 
         {tab === 'scores' && (
           <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] px-4 py-3 shadow-editorial">
+              <div>
+                <p className="text-sm font-semibold text-[#09090B] dark:text-white">
+                  Academic Report Card
+                </p>
+                <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                  Attendance, homework discipline, quiz mastery &amp; graded test scores
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const payload = buildStudentProgressPayload({
+                    student,
+                    attendance,
+                    homework,
+                    homeworkStatus: homework_status,
+                    tests,
+                    testScores: test_scores,
+                    quizzes,
+                    quizAttempts: quiz_attempts,
+                    todayISO: today,
+                  });
+                  const file = downloadProgressReportPDF({
+                    tuition,
+                    student,
+                    ...payload,
+                  });
+                  toast.success(`Downloaded ${file}`);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-3.5 py-2 text-xs font-semibold text-white shadow-sm cursor-pointer"
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                Download Report Card PDF
+              </button>
+            </div>
             {test_scores.length === 0 ? (
               <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-8 text-center text-sm text-[#52525B]">
                 No graded test results posted yet.

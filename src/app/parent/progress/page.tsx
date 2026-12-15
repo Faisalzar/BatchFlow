@@ -68,6 +68,8 @@ export default function ParentProgressPage() {
     homeworkStatus,
     tests,
     testScores,
+    quizzes,
+    quizAttempts,
   } = useClassora();
 
   const currMonth = getCurrentBillingMonth();
@@ -114,9 +116,10 @@ export default function ParentProgressPage() {
       const ym = a.attendance_date.slice(0, 7);
       return ym >= normalizedFrom && ym <= normalizedTo;
     });
-    const presentCount = filteredAtt.filter(
-      (a) => a.status === 'present' || a.status === 'late'
-    ).length;
+    const presentOnly = filteredAtt.filter((a) => a.status === 'present').length;
+    const lateCount = filteredAtt.filter((a) => a.status === 'late').length;
+    const absentCount = filteredAtt.filter((a) => a.status === 'absent').length;
+    const presentCount = presentOnly + lateCount;
     const totalAttCount = filteredAtt.length;
     const attPct = totalAttCount > 0 ? Math.round((presentCount / totalAttCount) * 100) : 0;
 
@@ -217,11 +220,31 @@ export default function ParentProgressPage() {
       };
     });
 
+    const completedQuizzes = quizAttempts.filter((qa) => {
+      if (qa.student_id !== activeChild.id) return false;
+      if (qa.status && qa.status === 'in_progress') return false;
+      const ym = (qa.completed_at || qa.started_at || '').slice(0, 7);
+      return !/^\d{4}-\d{2}$/.test(ym) || (ym >= normalizedFrom && ym <= normalizedTo);
+    });
+    const avgQuizPct =
+      completedQuizzes.length > 0
+        ? Math.round(
+            completedQuizzes.reduce(
+              (acc, qa) =>
+                acc + (qa.total_questions > 0 ? (qa.score / qa.total_questions) * 100 : 0),
+              0
+            ) / completedQuizzes.length
+          )
+        : null;
+    const totalQuizzesAvailable = quizzes.filter((q) => q.level === activeChild.level).length;
+
     const xp = getStudentXpSummary(activeChild.stars_count);
 
     return {
       attPct,
       attPresent: presentCount,
+      attLate: lateCount,
+      attAbsent: absentCount,
       attTotal: totalAttCount,
       hwDoneCount,
       hwTotalCount: filteredHw.length,
@@ -230,6 +253,11 @@ export default function ParentProgressPage() {
       filteredTests,
       chartData,
       monthlyBreakdown,
+      quizSummary: {
+        completedAttempts: completedQuizzes.length,
+        avgQuizPct,
+        totalQuizzesAvailable,
+      },
       xp,
     };
   }, [
@@ -239,6 +267,8 @@ export default function ParentProgressPage() {
     homeworkStatus,
     tests,
     testScores,
+    quizzes,
+    quizAttempts,
     normalizedFrom,
     normalizedTo,
     today,
@@ -275,6 +305,8 @@ export default function ParentProgressPage() {
                       attendancePercent: stats.attPct,
                       attendanceStats: {
                         presentCount: stats.attPresent,
+                        lateCount: stats.attLate,
+                        absentCount: stats.attAbsent,
                         totalCount: stats.attTotal,
                       },
                       tests: stats.filteredTests,
@@ -288,6 +320,7 @@ export default function ParentProgressPage() {
                         overdueCount: stats.hwOverdueCount,
                       },
                       monthlyBreakdown: stats.monthlyBreakdown,
+                      quizSummary: stats.quizSummary,
                     });
                     toast.success(`Downloaded ${file} (${periodLabel})`);
                   }}

@@ -11,6 +11,7 @@ import {
   Download,
   ExternalLink,
   Eye,
+  FileDown,
   HardDrive,
   Inbox,
   IndianRupee,
@@ -42,6 +43,10 @@ import { Counter, SpotlightCard } from '@/components/reactbits';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
+import {
+  downloadAdminPlatformReportPDF,
+  downloadAdminTenantAuditPDF,
+} from '@/lib/pdf-generator';
 import { sanitizePhoneInput } from '@/lib/phone';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { formatINR, getTodayISO } from '@/lib/upi';
@@ -497,14 +502,104 @@ export default function SuperAdminPage() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#09090B] dark:text-white hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800 shadow-xs cursor-pointer shrink-0"
-          >
-            <Download className="h-4 w-4 text-[#1D4ED8]" />
-            Export Tenants CSV
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const filterParts = [
+                  planFilter === 'all' ? 'All Plans' : `${planFilter.toUpperCase()} Plan`,
+                  statusFilter === 'all' ? 'All Statuses' : statusFilter,
+                  focusFilter === 'near_limit'
+                    ? 'Near Capacity (>=80%)'
+                    : focusFilter === 'missing_upi'
+                      ? 'Missing UPI'
+                      : 'All Health',
+                ];
+                if (searchQuery.trim()) filterParts.push(`Search: "${searchQuery.trim()}"`);
+
+                const planDist = [
+                  {
+                    label: 'Free Plan (Rs. 0/mo)',
+                    count: allTuitions.filter((t) => t.plan_tier === 'free').length,
+                    tone: 'neutral' as const,
+                  },
+                  {
+                    label: 'Pro Plan (Rs. 399/mo)',
+                    count: allTuitions.filter((t) => t.plan_tier === 'pro').length,
+                    tone: 'sky' as const,
+                  },
+                  {
+                    label: 'Center Plan (Rs. 999/mo)',
+                    count: allTuitions.filter((t) => t.plan_tier === 'center').length,
+                    tone: 'cobalt' as const,
+                  },
+                ];
+
+                const storageSummary = storageStats
+                  ? {
+                      provider: storageStats.provider,
+                      usedLabel: `${(storageStats.usedBytes / (1024 * 1024)).toFixed(2)} MB`,
+                      totalFiles: storageStats.totalFiles,
+                      quotaLabel: `${Math.round(storageStats.quotaBytes / (1024 * 1024))} MB`,
+                    }
+                  : null;
+
+                const file = downloadAdminPlatformReportPDF({
+                  filterLabel: filterParts.join(' · '),
+                  summary: {
+                    totalClasses: allTuitions.length,
+                    activeCount: metrics.activeCount,
+                    suspendedCount: metrics.suspendedCount,
+                    totalStudents: metrics.totalStudents,
+                    nearLimitCount: metrics.nearLimitCount,
+                    estimatedMrr: metrics.estimatedMrr,
+                    upiConfiguredCount: metrics.upiConfiguredCount,
+                    totalPlatformFeeVolume: metrics.totalPlatformFeeVolume,
+                  },
+                  planDistribution: planDist,
+                  categoryDistribution: metrics.categoryChartData.map((c) => ({
+                    label: c.name,
+                    count: c.count,
+                  })),
+                  storageSummary,
+                  rows: filteredTuitions.map((t) => {
+                    const owner = ownerByTuition[t.id];
+                    const feeSum = allFeesSummaryByTuition[t.id];
+                    const leadsSum = allInquiriesCountByTuition[t.id];
+                    return {
+                      name: t.name,
+                      slug: t.slug,
+                      ownerName: owner?.full_name || 'Registered Tutor',
+                      ownerPhone: owner?.phone || t.phone || '-',
+                      planTier: t.plan_tier,
+                      studentCount: allStudentsCountByTuition[t.id] ?? 0,
+                      maxStudents: t.max_students,
+                      isActive: t.is_active,
+                      suspendedStrict: Boolean(t.suspended_strict),
+                      upiReady: Boolean(t.upi_id?.trim()),
+                      leadsTotal: leadsSum?.total ?? 0,
+                      feesCollected: (feeSum?.collectedUpi ?? 0) + (feeSum?.collectedCash ?? 0),
+                      feesPending: feeSum?.pending ?? 0,
+                    };
+                  }),
+                });
+                toast.success(`Downloaded ${file}`);
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
+            >
+              <FileDown className="h-4 w-4" />
+              Platform PDF Report
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#09090B] dark:text-white hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800 shadow-xs cursor-pointer"
+            >
+              <Download className="h-4 w-4 text-[#1D4ED8]" />
+              Export Tenants CSV
+            </button>
+          </div>
         </div>
 
         {/* 4 Founder KPI Cards */}
@@ -1101,6 +1196,35 @@ export default function SuperAdminPage() {
       >
         {inspectTuition && (
           <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-[#52525B] dark:text-zinc-400">
+                Download complete compliance, fee &amp; seat audit
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  const file = downloadAdminTenantAuditPDF({
+                    tuition: inspectTuition,
+                    owner: ownerByTuition[inspectTuition.id] ?? null,
+                    studentCount: allStudentsCountByTuition[inspectTuition.id] ?? 0,
+                    leadsCount: allInquiriesCountByTuition[inspectTuition.id]?.total ?? 0,
+                    enrolledLeadsCount:
+                      allInquiriesCountByTuition[inspectTuition.id]?.enrolledCount ?? 0,
+                    feesSummary: allFeesSummaryByTuition[inspectTuition.id] ?? {
+                      collectedUpi: 0,
+                      collectedCash: 0,
+                      pending: 0,
+                    },
+                  });
+                  toast.success(`Downloaded ${file}`);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-3 py-1.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300 hover:bg-sky-100 cursor-pointer"
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                Download Audit PDF
+              </button>
+            </div>
+
             <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/70 p-4 space-y-2 text-xs">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#52525B]">
                 Owner &amp; Contact
