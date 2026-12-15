@@ -17,8 +17,20 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   return outputArray;
 }
 
+function detectMobileBrowser(): boolean {
+  if (typeof window === 'undefined') return false;
+  const ua = window.navigator.userAgent || '';
+  const uaMobile =
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(ua);
+  const iPadOS = window.navigator.maxTouchPoints > 1 && /Macintosh/i.test(ua);
+  const coarseSmallViewport =
+    Boolean(window.matchMedia?.('(pointer: coarse)').matches) && window.innerWidth <= 1024;
+  return uaMobile || iPadOS || coarseSmallViewport;
+}
+
 export function PushNotificationBanner() {
   const { currentUser, activeTuition } = useClassora();
+  const [isMobileDevice, setIsMobileDevice] = useState(false);
   const [supported, setSupported] = useState(false);
   const [vapidConfigured, setVapidConfigured] = useState<boolean | null>(null);
   const [publicKey, setPublicKey] = useState<string | null>(null);
@@ -30,6 +42,12 @@ export function PushNotificationBanner() {
   useEffect(() => {
     let active = true;
     async function init() {
+      const mobile = detectMobileBrowser();
+      if (active) setIsMobileDevice(mobile);
+      if (!mobile) {
+        return;
+      }
+
       const hasPush =
         typeof window !== 'undefined' &&
         'serviceWorker' in navigator &&
@@ -134,6 +152,10 @@ export function PushNotificationBanner() {
     }
     setBusy(false);
   };
+
+  if (!isMobileDevice) {
+    return null;
+  }
 
   if (isIosUninstalled) {
     return (

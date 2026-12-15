@@ -26,6 +26,7 @@ import { UnlinkedParentConnectCard } from '@/components/parent/UnlinkedParentCon
 import { PushNotificationBanner } from '@/components/pwa/PushNotificationBanner';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { AnimatedList, BlurText, Magnet, SpotlightCard } from '@/components/reactbits';
+import { computeStudentAttendanceStats } from '@/lib/alphabet';
 import { useClassora } from '@/lib/data-provider';
 import { formatINR, getTodayISO } from '@/lib/upi';
 
@@ -86,6 +87,11 @@ export default function ParentDailyFeedPage() {
       return { slot, status: rec?.status ?? null };
     });
   }, [activeChild, sessions, attendance, today]);
+
+  const childAttendanceStats = useMemo(() => {
+    if (!activeChild) return null;
+    return computeStudentAttendanceStats(activeChild, attendance);
+  }, [activeChild, attendance]);
 
   const childHomework = useMemo(() => {
     if (!activeChild) return [];
@@ -210,11 +216,18 @@ export default function ParentDailyFeedPage() {
                 spotlightColor="rgba(5, 150, 105, 0.1)"
                 className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] space-y-3"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <h2 className="text-base font-semibold flex items-center gap-2">
                     <CalendarCheck2 className="h-4 w-4 text-[#059669]" />
                     Today&apos;s Attendance (<span className="font-mono-num">{today}</span>)
                   </h2>
+                  {childAttendanceStats && (
+                    <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2.5 py-0.5 text-[11px] font-mono-num font-semibold text-[#09090B] dark:text-zinc-200">
+                      {childAttendanceStats.totalCount === 0
+                        ? 'Rate: 0% (0 marked)'
+                        : `Rate: ${childAttendanceStats.percent}% (${childAttendanceStats.presentCount}/${childAttendanceStats.totalCount})`}
+                    </span>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2.5">
                   {todaySessionStatus.map((s) => (

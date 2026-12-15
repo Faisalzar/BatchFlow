@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Fee, Student, Test, TestScore, Tuition } from '@/types/database';
+import { formatJoinDateShort, isStudentJoinedOnDate } from './alphabet';
 import { formatBillingMonthLabel } from './upi';
 
 function pdfINR(amount: number | string | null | undefined): string {
@@ -183,10 +184,11 @@ export function downloadProgressReportPDF(params: {
   tuition: Tuition;
   student: Student;
   attendancePercent: number;
+  attendanceStats?: { presentCount: number; totalCount: number };
   tests: Test[];
   testScores: TestScore[];
 }): string {
-  const { tuition, student, attendancePercent, tests, testScores } = params;
+  const { tuition, student, attendancePercent, attendanceStats, tests, testScores } = params;
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
 
@@ -205,7 +207,7 @@ export function downloadProgressReportPDF(params: {
   let y = 110;
   doc.setDrawColor(226, 232, 240);
   doc.setFillColor(248, 250, 252);
-  doc.roundedRect(40, y, pageWidth - 80, 82, 8, 8, 'FD');
+  doc.roundedRect(40, y, pageWidth - 80, 98, 8, 8, 'FD');
 
   doc.setFontSize(10);
   doc.setTextColor(100, 116, 139);
@@ -213,6 +215,7 @@ export function downloadProgressReportPDF(params: {
   doc.text('Student Name:', 56, y + 24);
   doc.text('Student ID:', 56, y + 44);
   doc.text('Level / Course:', 56, y + 64);
+  doc.text('Joined Date:', 56, y + 84);
 
   doc.text('Attendance Rate:', pageWidth / 2 + 12, y + 24);
   doc.text('Homework Streak:', pageWidth / 2 + 12, y + 44);
@@ -227,16 +230,27 @@ export function downloadProgressReportPDF(params: {
     150,
     y + 64
   );
+  doc.text(formatJoinDateShort(student.joined_at), 150, y + 84);
 
-  doc.text(`${attendancePercent}%`, pageWidth / 2 + 115, y + 24);
+  const attLabel = attendanceStats
+    ? attendanceStats.totalCount === 0
+      ? '0% (0 marked yet)'
+      : `${attendancePercent}% (${attendanceStats.presentCount}/${attendanceStats.totalCount})`
+    : `${attendancePercent}%`;
+
+  doc.text(attLabel, pageWidth / 2 + 115, y + 24);
   doc.text(`${student.streak_days} Days`, pageWidth / 2 + 115, y + 44);
   doc.text(`${student.stars_count} Stars`, pageWidth / 2 + 115, y + 64);
 
-  y += 108;
+  y += 118;
 
   const scoreMap = new Map(testScores.map((ts) => [ts.test_id, ts]));
   const rows = tests
-    .filter((t) => t.level === student.level || scoreMap.has(t.id))
+    .filter(
+      (t) =>
+        (t.level === student.level && isStudentJoinedOnDate(student, t.test_date)) ||
+        scoreMap.has(t.id)
+    )
     .map((t) => {
       const sc = scoreMap.get(t.id);
       const obtained = sc ? Number(sc.marks_obtained) : null;

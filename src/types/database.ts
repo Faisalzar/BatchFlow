@@ -212,6 +212,7 @@ export interface StudentPortalIdentity {
   stars_count: number;
   tuition_name: string;
   tuition_slug: string;
+  joined_at?: string | null;
 }
 
 export interface StudentPortalBundle {

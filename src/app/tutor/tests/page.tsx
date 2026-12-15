@@ -8,6 +8,7 @@ import { DashboardShell } from '@/components/layout/DashboardShell';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
+import { computeStudentAttendanceStats, isStudentJoinedOnDate } from '@/lib/alphabet';
 import { downloadProgressReportPDF } from '@/lib/pdf-generator';
 import { getTodayISO } from '@/lib/upi';
 import { sendWhatsAppNotification } from '@/lib/whatsapp';
@@ -251,13 +252,7 @@ export default function TutorTestsPage() {
                             draftMarks[stu.id] ?? (existing ? String(existing.marks_obtained) : '');
                           const remarksVal = draftRemarks[stu.id] ?? existing?.remarks ?? '';
 
-                          const stuAtt = attendance.filter((a) => a.student_id === stu.id);
-                          const presentCount = stuAtt.filter(
-                            (a) => a.status === 'present' || a.status === 'late'
-                          ).length;
-                          const attPct = stuAtt.length
-                            ? Math.round((presentCount / stuAtt.length) * 100)
-                            : 100;
+                          const attStats = computeStudentAttendanceStats(stu, attendance);
 
                           return (
                             <div
@@ -278,9 +273,17 @@ export default function TutorTestsPage() {
                                       downloadProgressReportPDF({
                                         tuition: activeTuition,
                                         student: stu,
-                                        attendancePercent: attPct,
+                                        attendancePercent: attStats.percent,
+                                        attendanceStats: {
+                                          presentCount: attStats.presentCount,
+                                          totalCount: attStats.totalCount,
+                                        },
                                         tests,
-                                        testScores: testScores.filter((ts) => ts.student_id === stu.id),
+                                        testScores: testScores.filter((ts) => {
+                                          if (ts.student_id !== stu.id) return false;
+                                          const t = tests.find((tst) => tst.id === ts.test_id);
+                                          return !t?.test_date || isStudentJoinedOnDate(stu, t.test_date);
+                                        }),
                                       });
                                       toast.success(`Report card PDF downloaded for ${stu.full_name}`);
                                     }}

@@ -18,7 +18,9 @@ import {
   buildUpiPayLink,
   formatBillingMonthLabel,
   formatINR,
+  formatUnpaidMonthsFormula,
   getCurrentBillingMonth,
+  UnpaidMonthItem,
 } from '@/lib/upi';
 import { Fee } from '@/types/database';
 
@@ -53,6 +55,19 @@ export default function ParentFeesPage() {
     if (!activeChild) return null;
     return getStudentArrearsBreakdown(activeChild.id, currentMonth);
   }, [activeChild, getStudentArrearsBreakdown, currentMonth]);
+
+  const allChildUnpaidItems: UnpaidMonthItem[] = useMemo(() => {
+    return childFees
+      .filter((f) => f.status !== 'paid')
+      .map((f) => ({
+        feeId: f.id,
+        billingMonth: f.billing_month,
+        monthLabel: formatBillingMonthLabel(f.billing_month),
+        balance: Math.max(0, Number(f.amount_due || 0) - Number(f.amount_paid || 0)),
+      }))
+      .filter((item) => item.balance > 0)
+      .sort((a, b) => a.billingMonth.localeCompare(b.billingMonth));
+  }, [childFees]);
 
   const openPayModal = (fee: Fee) => {
     if (isTuitionPaused) {
@@ -124,18 +139,16 @@ export default function ParentFeesPage() {
           </p>
         </div>
 
-        {activeChild && childArrearsBreakdown && childArrearsBreakdown.totalDueWithArrears > 0 && (
+        {activeChild && (allChildUnpaidItems.length > 0 || (childArrearsBreakdown && childArrearsBreakdown.totalDueWithArrears > 0)) && (
           <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800/60 bg-[#F0F9FF]/70 dark:bg-sky-950/35 p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-[#1D4ED8] dark:text-sky-300">
-                Total Outstanding Summary ({formatBillingMonthLabel(currentMonth)})
+                Pending Months Summary
               </p>
-              <p className="text-sm text-[#09090B] dark:text-white font-mono-num mt-0.5">
-                Previous Arrears <strong>{formatINR(childArrearsBreakdown.previousArrears)}</strong> + Current Month{' '}
-                <strong>{formatINR(childArrearsBreakdown.currentMonthBalance)}</strong> ={' '}
-                <strong className="text-[#1D4ED8] dark:text-[#3B82F6]">
-                  Total Due {formatINR(childArrearsBreakdown.totalDueWithArrears)}
-                </strong>
+              <p className="text-sm font-semibold text-[#09090B] dark:text-white font-mono-num mt-0.5">
+                {allChildUnpaidItems.length > 0
+                  ? formatUnpaidMonthsFormula(allChildUnpaidItems)
+                  : `Total Due ${formatINR(childArrearsBreakdown?.totalDueWithArrears ?? 0)}`}
               </p>
             </div>
           </div>
@@ -162,6 +175,11 @@ export default function ParentFeesPage() {
                       <h3 className="text-lg font-semibold text-[#09090B] dark:text-white">
                         {formatBillingMonthLabel(fee.billing_month)}
                       </h3>
+                      {fee.status === 'paid' && (
+                        <span className="rounded-lg bg-[#ECFDF5] dark:bg-emerald-950/50 border border-[#A7F3D0] dark:border-emerald-800 px-2 py-0.5 text-[11px] font-semibold text-[#059669] dark:text-emerald-300">
+                          Paid for {formatBillingMonthLabel(fee.billing_month)}
+                        </span>
+                      )}
                       <FeeStatusBadge status={fee.status} paymentMode={fee.payment_mode} />
                       {fee.payment_mode && (
                         <PaymentModeBadge mode={fee.payment_mode} utrLast4={fee.utr_last4} />
@@ -180,8 +198,10 @@ export default function ParentFeesPage() {
                       {balance > 0 && (
                         <span className="font-mono-num text-[#BE123C] font-semibold">
                           Balance: {formatINR(balance)}
-                          {breakdown.previousArrears > 0
-                            ? ` (+ ${formatINR(breakdown.previousArrears)} prev arrears)`
+                          {breakdown.previousUnpaidItems.length > 0
+                            ? ` (Also pending: ${breakdown.previousUnpaidItems
+                                .map((u) => `${u.monthLabel} ${formatINR(u.balance)}`)
+                                .join(', ')})`
                             : ''}
                         </span>
                       )}

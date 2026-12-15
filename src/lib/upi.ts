@@ -73,3 +73,24 @@ export function detectActiveSession(sessionsOffered: string[]): string {
 export function computeNetMonthlyFee(monthlyFee: number, siblingDiscount: number): number {
   return Math.max(0, Number(monthlyFee || 0) - Number(siblingDiscount || 0));
 }
+
+export interface UnpaidMonthItem {
+  feeId: string;
+  billingMonth: string;
+  monthLabel: string;
+  balance: number;
+}
+
+/**
+ * Builds an itemized breakdown string showing exact pending months & amounts, e.g.:
+ * "July 2026 (₹1,200) + August 2026 (₹1,200) = Total Due ₹2,400"
+ */
+export function formatUnpaidMonthsFormula(items: UnpaidMonthItem[]): string {
+  if (!items.length) return '';
+  const total = items.reduce((sum, item) => sum + Math.max(0, Number(item.balance || 0)), 0);
+  if (items.length === 1) {
+    return `${items[0].monthLabel} (${formatINR(items[0].balance)}) = Total Due ${formatINR(total)}`;
+  }
+  const parts = items.map((item) => `${item.monthLabel} (${formatINR(item.balance)})`);
+  return `${parts.join(' + ')} = Total Due ${formatINR(total)}`;
+}

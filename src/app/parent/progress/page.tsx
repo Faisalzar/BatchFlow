@@ -17,6 +17,7 @@ import { SiblingSwitcher } from '@/components/parent/SiblingSwitcher';
 import { UnlinkedParentConnectCard } from '@/components/parent/UnlinkedParentConnectCard';
 import { BlurText, Counter, Magnet, SpotlightCard } from '@/components/reactbits';
 import { useTheme } from '@/components/providers/ThemeProvider';
+import { computeStudentAttendanceStats, isStudentJoinedOnDate } from '@/lib/alphabet';
 import { useClassora } from '@/lib/data-provider';
 import { downloadProgressReportPDF } from '@/lib/pdf-generator';
 
@@ -26,11 +27,13 @@ export default function ParentProgressPage() {
 
   const stats = useMemo(() => {
     if (!activeChild) return null;
-    const stuAtt = attendance.filter((a) => a.student_id === activeChild.id);
-    const present = stuAtt.filter((a) => a.status === 'present' || a.status === 'late').length;
-    const attPct = stuAtt.length ? Math.round((present / stuAtt.length) * 100) : 100;
+    const attStats = computeStudentAttendanceStats(activeChild, attendance);
 
-    const scores = testScores.filter((ts) => ts.student_id === activeChild.id);
+    const scores = testScores.filter((ts) => {
+      if (ts.student_id !== activeChild.id) return false;
+      const t = tests.find((tst) => tst.id === ts.test_id);
+      return !t?.test_date || isStudentJoinedOnDate(activeChild, t.test_date);
+    });
     const chartData = scores.map((sc) => {
       const t = tests.find((tst) => tst.id === sc.test_id);
       const pct = t && t.max_marks > 0 ? Math.round((sc.marks_obtained / t.max_marks) * 100) : 0;
@@ -45,7 +48,13 @@ export default function ParentProgressPage() {
       };
     });
 
-    return { attPct, scores, chartData };
+    return {
+      attPct: attStats.percent,
+      attPresent: attStats.presentCount,
+      attTotal: attStats.totalCount,
+      scores,
+      chartData,
+    };
   }, [activeChild, attendance, tests, testScores]);
 
   return (
@@ -76,6 +85,10 @@ export default function ParentProgressPage() {
                       tuition: activeTuition,
                       student: activeChild,
                       attendancePercent: stats.attPct,
+                      attendanceStats: {
+                        presentCount: stats.attPresent,
+                        totalCount: stats.attTotal,
+                      },
                       tests,
                       testScores: stats.scores,
                     });
@@ -104,6 +117,11 @@ export default function ParentProgressPage() {
                 <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white">
                   <Counter value={stats.attPct} suffix="%" locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
                 </div>
+                <p className="text-[11px] text-[#52525B] dark:text-zinc-400 mt-1 font-mono-num">
+                  {stats.attTotal === 0
+                    ? '0 sessions marked since joining'
+                    : `${stats.attPresent} / ${stats.attTotal} sessions attended`}
+                </p>
               </SpotlightCard>
 
               <SpotlightCard

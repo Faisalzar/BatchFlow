@@ -40,10 +40,13 @@ import { getFirstPasswordError } from './password';
 import { getMobilePhoneError, sanitizePhoneInput } from './phone';
 import {
   computeNetMonthlyFee,
+  formatBillingMonthLabel,
   generateReceiptNumber,
   getTodayISO,
+  UnpaidMonthItem,
 } from './upi';
-import { isStudentEligibleForBillingMonth } from './alphabet';
+import { isStudentEligibleForBillingMonth, isStudentJoinedOnDate } from './alphabet';
+import { buildMissingEndOfDayAbsentRows } from './attendance-eod';
 import {
   createUuid,
   generateInviteCode,
@@ -321,6 +324,8 @@ interface DataContextValue {
   ) => {
     previousArrears: number;
     unpaidMonthsCount: number;
+    previousUnpaidItems: UnpaidMonthItem[];
+    unpaidItems: UnpaidMonthItem[];
     currentMonthDue: number;
     currentMonthPaid: number;
     currentMonthBalance: number;
@@ -1016,22 +1021,44 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const getStudentArrearsBreakdown = useCallback(
     (studentId: string, billingMonth: string) => {
       const stuFees = fees.filter((f) => f.student_id === studentId);
-      const prevPendingRows = stuFees.filter(
-        (f) => f.billing_month < billingMonth && f.status !== 'paid'
-      );
-      const previousArrears = prevPendingRows.reduce(
-        (sum, f) => sum + Math.max(0, Number(f.amount_due || 0) - Number(f.amount_paid || 0)),
+      const previousUnpaidItems: UnpaidMonthItem[] = stuFees
+        .filter((f) => f.billing_month < billingMonth && f.status !== 'paid')
+        .map((f) => ({
+          feeId: f.id,
+          billingMonth: f.billing_month,
+          monthLabel: formatBillingMonthLabel(f.billing_month),
+          balance: Math.max(0, Number(f.amount_due || 0) - Number(f.amount_paid || 0)),
+        }))
+        .filter((item) => item.balance > 0)
+        .sort((a, b) => a.billingMonth.localeCompare(b.billingMonth));
+
+      const previousArrears = previousUnpaidItems.reduce(
+        (sum, item) => sum + item.balance,
         0
       );
       const currRow = stuFees.find((f) => f.billing_month === billingMonth);
       const currentMonthDue = currRow ? Number(currRow.amount_due || 0) : 0;
       const currentMonthPaid = currRow ? Number(currRow.amount_paid || 0) : 0;
       const currentMonthBalance = Math.max(0, currentMonthDue - currentMonthPaid);
+      const unpaidItems: UnpaidMonthItem[] = [
+        ...previousUnpaidItems,
+        ...(currRow && currRow.status !== 'paid' && currentMonthBalance > 0
+          ? [
+              {
+                feeId: currRow.id,
+                billingMonth: currRow.billing_month,
+                monthLabel: formatBillingMonthLabel(currRow.billing_month),
+                balance: currentMonthBalance,
+              },
+            ]
+          : []),
+      ];
+
       return {
         previousArrears,
-        unpaidMonthsCount: prevPendingRows.filter(
-          (f) => Math.max(0, Number(f.amount_due || 0) - Number(f.amount_paid || 0)) > 0
-        ).length,
+        unpaidMonthsCount: previousUnpaidItems.length,
+        previousUnpaidItems,
+        unpaidItems,
         currentMonthDue,
         currentMonthPaid,
         currentMonthBalance,
@@ -1040,6 +1067,106 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     },
     [fees]
   );
+
+  // Automatic End-of-Day Absent Finalizer (only marks completed days or today >= 23:55 IST, never overwrites marked rows)
+  const eodSweepInFlightRef = useRef(false);
+  const runEndOfDayAttendanceSweep = useCallback(async () => {
+    if (!ready || !activeTuition || !activeTuition.is_active) return;
+    if (eodSweepInFlightRef.current) return;
+    const tidLocal = activeTuition.id;
+    const dataset = session.mode === 'supabase' ? supabaseDb : localDb;
+    const tuitionStudents = dataset.students.filter((s) => s.tuition_id === tidLocal);
+    const tuitionAtt = dataset.attendance.filter((a) => a.tuition_id === tidLocal);
+    const clientTz =
+      typeof Intl !== 'undefined'
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata'
+        : 'Asia/Kolkata';
+
+    const missing = buildMissingEndOfDayAbsentRows({
+      tuition: activeTuition,
+      students: tuitionStudents,
+      attendance: tuitionAtt,
+      timeZone: clientTz,
+    });
+    if (!missing.length) return;
+
+    eodSweepInFlightRef.current = true;
+    try {
+      if (session.mode === 'local') {
+        const createdRows: Attendance[] = missing.map((row) => ({
+          id: createUuid(),
+          ...row,
+        }));
+        persistLocalDb((prev) => {
+          const existingKeys = new Set(
+            prev.attendance.map(
+              (a) => `${a.student_id}::${a.attendance_date}::${a.session}`
+            )
+          );
+          const uniqueAdditions = createdRows.filter(
+            (r) => !existingKeys.has(`${r.student_id}::${r.attendance_date}::${r.session}`)
+          );
+          if (!uniqueAdditions.length) return prev;
+          return {
+            ...prev,
+            attendance: [...uniqueAdditions, ...prev.attendance],
+          };
+        });
+      } else if (session.mode === 'supabase' && supabaseEnabled) {
+        let insertedRows: Attendance[] = [];
+        const res = await fetch('/api/attendance/auto-absent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ timeZone: clientTz }),
+        }).catch(() => null);
+        if (res?.ok) {
+          const json = (await res.json().catch(() => null)) as {
+            inserted?: Attendance[];
+          } | null;
+          insertedRows = json?.inserted ?? [];
+        } else if (currentUser?.role === 'tutor') {
+          const supabase = getSupabaseBrowserClient();
+          const { data } =
+            (await supabase
+              ?.from('attendance')
+              .upsert(missing, {
+                onConflict: 'student_id,attendance_date,session',
+                ignoreDuplicates: true,
+              })
+              .select('*')) ?? { data: [] };
+          insertedRows = (data as Attendance[]) ?? [];
+        }
+
+        if (insertedRows.length > 0) {
+          setSupabaseDb((prev) => {
+            const existingKeys = new Set(
+              prev.attendance.map(
+                (a) => `${a.student_id}::${a.attendance_date}::${a.session}`
+              )
+            );
+            const additions = insertedRows.filter(
+              (r) => !existingKeys.has(`${r.student_id}::${r.attendance_date}::${r.session}`)
+            );
+            if (!additions.length) return prev;
+            return {
+              ...prev,
+              attendance: [...additions, ...prev.attendance],
+            };
+          });
+        }
+      }
+    } finally {
+      eodSweepInFlightRef.current = false;
+    }
+  }, [ready, activeTuition, session.mode, supabaseDb, localDb, supabaseEnabled, currentUser?.role, persistLocalDb]);
+
+  useEffect(() => {
+    runEndOfDayAttendanceSweep();
+    const timer = window.setInterval(() => {
+      runEndOfDayAttendanceSweep();
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [runEndOfDayAttendanceSweep]);
 
   // Parent multi-child matching
   const parentChildren = useMemo(() => {
@@ -2483,6 +2610,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const regulars = students.filter(
         (s) =>
           s.is_active &&
+          isStudentJoinedOnDate(s, date) &&
           (s.usual_slot.toLowerCase() === slot.toLowerCase() || s.usual_slot.toLowerCase() === 'both')
       );
       const nowIso = new Date().toISOString();

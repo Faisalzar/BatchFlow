@@ -20,10 +20,13 @@ import {
 import { ClickSpark } from '@/components/reactbits';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import {
+  formatJoinDateShort,
   getStudentAlphabetLetter,
   groupStudentsByAlphabet,
+  isStudentJoinedOnDate,
   sortStudentsAlphabetically,
 } from '@/lib/alphabet';
+import { AUTO_ABSENT_NOTE } from '@/lib/attendance-eod';
 import { useClassora } from '@/lib/data-provider';
 import { detectActiveSession, getTodayISO } from '@/lib/upi';
 import { sendWhatsAppNotification } from '@/lib/whatsapp';
@@ -69,7 +72,14 @@ export default function TutorAttendancePage() {
     ? activeSession
     : sessions[0] ?? 'Morning';
 
-  const activeStudents = useMemo(() => students.filter((s) => s.is_active), [students]);
+  const allActiveStudents = useMemo(() => students.filter((s) => s.is_active), [students]);
+
+  const activeStudents = useMemo(
+    () => allActiveStudents.filter((s) => isStudentJoinedOnDate(s, selectedDate)),
+    [allActiveStudents, selectedDate]
+  );
+
+  const hiddenFutureJoinCount = allActiveStudents.length - activeStudents.length;
 
   const baseFilteredStudents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -99,14 +109,16 @@ export default function TutorAttendancePage() {
     [sortedAndFiltered]
   );
 
-  const getStatusFor = (studentId: string, sessionName: string): AttendanceStatus | null => {
-    const found = attendance.find(
+  const getRecordFor = (studentId: string, sessionName: string) =>
+    attendance.find(
       (a) =>
         a.student_id === studentId &&
         a.attendance_date === selectedDate &&
         a.session === sessionName
     );
-    return found?.status ?? null;
+
+  const getStatusFor = (studentId: string, sessionName: string): AttendanceStatus | null => {
+    return getRecordFor(studentId, sessionName)?.status ?? null;
   };
 
   const handleMark = async (studentId: string, status: AttendanceStatus) => {
@@ -158,15 +170,19 @@ export default function TutorAttendancePage() {
   };
 
   const sessionCounts = useMemo(() => {
+    const eligibleIds = new Set(activeStudents.map((s) => s.id));
     const dayRows = attendance.filter(
-      (a) => a.attendance_date === selectedDate && a.session === effectiveSession
+      (a) =>
+        a.attendance_date === selectedDate &&
+        a.session === effectiveSession &&
+        eligibleIds.has(a.student_id)
     );
     return {
       present: dayRows.filter((r) => r.status === 'present').length,
       late: dayRows.filter((r) => r.status === 'late').length,
       absent: dayRows.filter((r) => r.status === 'absent').length,
     };
-  }, [attendance, selectedDate, effectiveSession]);
+  }, [attendance, activeStudents, selectedDate, effectiveSession]);
 
   return (
     <DashboardShell
@@ -284,6 +300,14 @@ export default function TutorAttendancePage() {
         </div>
 
         {/* Students List */}
+        {hiddenFutureJoinCount > 0 && (
+          <div className="rounded-xl border border-[#BAE6FD] dark:border-sky-800/60 bg-[#F0F9FF]/70 dark:bg-sky-950/30 px-3.5 py-2 text-xs text-[#0369A1] dark:text-sky-300">
+            {hiddenFutureJoinCount} student{hiddenFutureJoinCount === 1 ? '' : 's'} joined after{' '}
+            <strong>{formatJoinDateShort(selectedDate)}</strong> and{' '}
+            {hiddenFutureJoinCount === 1 ? 'is' : 'are'} excluded for this date.
+          </div>
+        )}
+
         {activeStudents.length > 0 && (
           <AlphabetJumpBar
             students={baseFilteredStudents}
@@ -295,14 +319,18 @@ export default function TutorAttendancePage() {
         {activeStudents.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 p-10 text-center space-y-3 bg-white dark:bg-[#121215]">
             <p className="text-sm font-semibold text-[#09090B] dark:text-zinc-200">
-              No students enrolled yet.
+              {allActiveStudents.length > 0
+                ? `No enrolled students had joined on or before ${formatJoinDateShort(selectedDate)}.`
+                : 'No students enrolled yet.'}
             </p>
-            <Link
-              href="/tutor/students"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] dark:bg-[#3B82F6] px-4 py-2 text-xs font-semibold text-white"
-            >
-              <UserPlus className="h-4 w-4" /> Add Your First Student
-            </Link>
+            {allActiveStudents.length === 0 && (
+              <Link
+                href="/tutor/students"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] dark:bg-[#3B82F6] px-4 py-2 text-xs font-semibold text-white"
+              >
+                <UserPlus className="h-4 w-4" /> Add Your First Student
+              </Link>
+            )}
           </div>
         ) : sortedAndFiltered.length === 0 ? (
           <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-8 text-center text-sm text-[#52525B] space-y-2.5">
@@ -323,7 +351,10 @@ export default function TutorAttendancePage() {
               <div key={`att-grp-${group.letter}`} className="space-y-2.5">
                 <AlphabetSectionHeader letter={group.letter} count={group.items.length} />
                 {group.items.map((stu, idx) => {
-                  const currentStatus = getStatusFor(stu.id, effectiveSession);
+                  const activeRecord = getRecordFor(stu.id, effectiveSession);
+                  const currentStatus = activeRecord?.status ?? null;
+                  const isAutoEodAbsent =
+                    currentStatus === 'absent' && activeRecord?.notes === AUTO_ABSENT_NOTE;
                   const isRegular =
                     stu.usual_slot.toLowerCase() === effectiveSession.toLowerCase() ||
                     stu.usual_slot.toLowerCase() === 'both';
@@ -347,6 +378,14 @@ export default function TutorAttendancePage() {
                           {!isRegular && (
                             <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-[#52525B] dark:text-zinc-300">
                               Drop-In ({stu.usual_slot})
+                            </span>
+                          )}
+                          {isAutoEodAbsent && (
+                            <span
+                              title="Automatically marked absent at end of day"
+                              className="rounded-lg bg-[#FFF1F2] dark:bg-rose-950/50 border border-[#FECDD3] dark:border-rose-800 px-2 py-0.5 text-[10px] font-semibold text-[#BE123C] dark:text-rose-300"
+                            >
+                              Auto-Absent (EOD)
                             </span>
                           )}
                         </div>

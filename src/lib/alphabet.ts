@@ -1,18 +1,82 @@
-import type { Student } from '@/types/database';
+import type { Attendance, Student } from '@/types/database';
 
 export const ALPHABET_LETTERS: readonly string[] = Array.from({ length: 26 }, (_, idx) =>
   String.fromCharCode(65 + idx)
 );
 
 /**
+ * Extracts normalized `YYYY-MM-DD` enrollment date from a student's `joined_at` or `created_at`.
+ */
+export function getStudentJoinDate(
+  student: { joined_at?: string | null; created_at?: string | null }
+): string {
+  const raw = (student.joined_at || student.created_at || '').trim();
+  const ymd = raw.slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(ymd) ? ymd : '';
+}
+
+/**
  * Extracts normalized `YYYY-MM` enrollment month from a student's `joined_at` or `created_at`.
  */
 export function getStudentJoinMonth(
-  student: Pick<Student, 'joined_at' | 'created_at'>
+  student: { joined_at?: string | null; created_at?: string | null }
 ): string {
-  const raw = (student.joined_at || student.created_at || '').trim();
-  const ym = raw.slice(0, 7);
-  return /^\d{4}-\d{2}$/.test(ym) ? ym : '';
+  const joinDate = getStudentJoinDate(student);
+  return joinDate ? joinDate.slice(0, 7) : '';
+}
+
+/**
+ * Returns true if the student had already joined on or before `dateStr` (`YYYY-MM-DD`).
+ */
+export function isStudentJoinedOnDate(
+  student: { joined_at?: string | null; created_at?: string | null },
+  dateStr: string
+): boolean {
+  const ymd = dateStr.trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return true;
+  const joinDate = getStudentJoinDate(student);
+  if (!joinDate) return true;
+  return ymd >= joinDate;
+}
+
+export interface StudentAttendanceStats {
+  records: Attendance[];
+  presentCount: number;
+  lateCount: number;
+  absentCount: number;
+  totalCount: number;
+  percent: number;
+}
+
+/**
+ * Computes attendance logs and rate strictly from the student's `joined_at` date onward.
+ * Returns `0%` (never a misleading `100%`) when zero sessions have been marked yet.
+ */
+export function computeStudentAttendanceStats(
+  student: { id: string; joined_at?: string | null; created_at?: string | null },
+  attendanceRecords: Attendance[]
+): StudentAttendanceStats {
+  const records = attendanceRecords
+    .filter(
+      (a) => a.student_id === student.id && isStudentJoinedOnDate(student, a.attendance_date)
+    )
+    .sort((a, b) => b.attendance_date.localeCompare(a.attendance_date));
+
+  const presentOnly = records.filter((a) => a.status === 'present').length;
+  const lateCount = records.filter((a) => a.status === 'late').length;
+  const presentCount = presentOnly + lateCount;
+  const absentCount = records.filter((a) => a.status === 'absent').length;
+  const totalCount = records.length;
+  const percent = totalCount > 0 ? Math.round((presentCount / totalCount) * 100) : 0;
+
+  return {
+    records,
+    presentCount,
+    lateCount,
+    absentCount,
+    totalCount,
+    percent,
+  };
 }
 
 /**

@@ -46,11 +46,14 @@ import { FeeStatusBadge, PaymentModeBadge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import {
+  computeStudentAttendanceStats,
   formatJoinDateShort,
   getStudentAlphabetLetter,
   groupStudentsByAlphabet,
+  isStudentJoinedOnDate,
   sortStudentsAlphabetically,
 } from '@/lib/alphabet';
+import { AUTO_ABSENT_NOTE } from '@/lib/attendance-eod';
 import { useClassora } from '@/lib/data-provider';
 import { downloadFeeReceiptPDF, downloadProgressReportPDF } from '@/lib/pdf-generator';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
@@ -509,11 +512,13 @@ export default function TutorStudentsPage() {
 
   const drawerStats = useMemo(() => {
     if (!drawerStudent) return null;
-    const stuAtt = attendance.filter((a) => a.student_id === drawerStudent.id);
-    const presentCount = stuAtt.filter((a) => a.status === 'present' || a.status === 'late').length;
-    const attPct = stuAtt.length ? Math.round((presentCount / stuAtt.length) * 100) : 100;
+    const attStats = computeStudentAttendanceStats(drawerStudent, attendance);
     const stuFees = fees.filter((f) => f.student_id === drawerStudent.id);
-    const stuScores = testScores.filter((ts) => ts.student_id === drawerStudent.id);
+    const stuScores = testScores.filter((ts) => {
+      if (ts.student_id !== drawerStudent.id) return false;
+      const t = tests.find((test) => test.id === ts.test_id);
+      return !t?.test_date || isStudentJoinedOnDate(drawerStudent, t.test_date);
+    });
     const chartData = stuScores.map((sc) => {
       const t = tests.find((test) => test.id === sc.test_id);
       const pct = t && t.max_marks > 0 ? Math.round((sc.marks_obtained / t.max_marks) * 100) : 0;
@@ -524,7 +529,16 @@ export default function TutorStudentsPage() {
         (h.target_type === 'level' && h.target_level === drawerStudent.level) ||
         (h.target_type === 'specific_students' && h.target_student_ids?.includes(drawerStudent.id))
     );
-    return { stuAtt, attPct, stuFees, stuScores, chartData, stuHw };
+    return {
+      stuAtt: attStats.records,
+      attPct: attStats.percent,
+      attPresent: attStats.presentCount,
+      attTotal: attStats.totalCount,
+      stuFees,
+      stuScores,
+      chartData,
+      stuHw,
+    };
   }, [drawerStudent, attendance, fees, testScores, tests, homework]);
 
   return (
@@ -1546,7 +1560,7 @@ export default function TutorStudentsPage() {
                       <p className="text-sky-200 text-[10px] uppercase">Attendance Summary</p>
                       <p className="font-mono-num text-lg font-bold mt-0.5">{drawerStats.attPct}%</p>
                       <p className="text-sky-100 text-[11px]">
-                        {drawerStats.stuAtt.length} recorded sessions
+                        {drawerStats.attPresent}/{drawerStats.attTotal} sessions
                       </p>
                     </div>
                   </div>
@@ -1615,6 +1629,10 @@ export default function TutorStudentsPage() {
                     tuition: activeTuition,
                     student: drawerStudent,
                     attendancePercent: drawerStats.attPct,
+                    attendanceStats: {
+                      presentCount: drawerStats.attPresent,
+                      totalCount: drawerStats.attTotal,
+                    },
                     tests,
                     testScores: drawerStats.stuScores,
                   });
@@ -1805,6 +1823,11 @@ export default function TutorStudentsPage() {
                     >
                       <span className="font-mono-num font-medium">
                         {a.attendance_date} · {a.session}
+                        {a.notes === AUTO_ABSENT_NOTE && (
+                          <span className="ml-1.5 font-sans text-[10px] text-[#BE123C]">
+                            (Auto EOD)
+                          </span>
+                        )}
                       </span>
                       <span
                         className={`rounded-full px-2 py-0.5 font-semibold capitalize ${

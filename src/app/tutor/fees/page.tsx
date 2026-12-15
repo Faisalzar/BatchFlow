@@ -27,6 +27,7 @@ import { downloadFeeReceiptPDF } from '@/lib/pdf-generator';
 import {
   formatBillingMonthLabel,
   formatINR,
+  formatUnpaidMonthsFormula,
   getCurrentBillingMonth,
   getTodayISO,
 } from '@/lib/upi';
@@ -160,6 +161,26 @@ function TutorFeesContent() {
     setModalNote(fee.payment_note ?? '');
   };
 
+  const modalStudentFees = useMemo(() => {
+    if (!paymentModalFee) return [];
+    return fees
+      .filter((f) => f.student_id === paymentModalFee.student_id)
+      .sort((a, b) => a.billing_month.localeCompare(b.billing_month));
+  }, [fees, paymentModalFee]);
+
+  const handleModalMonthChange = (nextFeeId: string) => {
+    const nextFee = fees.find((f) => f.id === nextFeeId);
+    if (!nextFee) return;
+    const stu = students.find((s) => s.id === nextFee.student_id);
+    const nextMode: PaymentMode =
+      nextFee.payment_mode ?? (stu?.preferred_payment_mode === 'cash' ? 'cash' : 'upi');
+    setPaymentModalFee(nextFee);
+    setModalMode(nextMode);
+    setModalAmount(String(nextFee.amount_due));
+    setModalUtr(nextFee.utr_last4 ?? '');
+    setModalNote(nextFee.payment_note ?? '');
+  };
+
   const handleConfirmPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!paymentModalFee) return;
@@ -180,8 +201,12 @@ function TutorFeesContent() {
         }
       }
       const stu = students.find((s) => s.id === paid.student_id);
+      const monthLabel = formatBillingMonthLabel(paid.billing_month);
+      if (paid.billing_month !== selectedMonth) {
+        setSelectedMonth(paid.billing_month);
+      }
       toast.success(
-        `Recorded ${formatINR(paid.amount_paid)} via ${modalMode.toUpperCase()} for ${stu?.full_name ?? 'Student'} (${paid.receipt_number})`
+        `Recorded ${formatINR(paid.amount_paid)} via ${modalMode.toUpperCase()} for ${stu?.full_name ?? 'Student'} — ${monthLabel} (${paid.receipt_number})`
       );
     }
     setPaymentModalFee(null);
@@ -462,6 +487,23 @@ function TutorFeesContent() {
                       <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800/60 px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8] dark:text-sky-300">
                         {stu.level}
                       </span>
+                      <span
+                        className={`rounded-lg border px-2 py-0.5 text-[11px] font-semibold ${
+                          fee.status === 'paid'
+                            ? 'bg-[#ECFDF5] dark:bg-emerald-950/50 border-[#A7F3D0] dark:border-emerald-800 text-[#059669] dark:text-emerald-300'
+                            : fee.status === 'verification_pending'
+                              ? 'bg-[#FFFBEB] dark:bg-amber-950/50 border-[#FDE68A] dark:border-amber-800 text-[#B45309] dark:text-amber-300'
+                              : 'bg-zinc-100 dark:bg-zinc-800/80 border-[#E4E4E7] dark:border-white/10 text-zinc-700 dark:text-zinc-200'
+                        }`}
+                      >
+                        {fee.status === 'paid'
+                          ? `Paid for ${formatBillingMonthLabel(fee.billing_month)}`
+                          : fee.status === 'verification_pending'
+                            ? `Submitted for ${formatBillingMonthLabel(fee.billing_month)}`
+                            : fee.status === 'partial'
+                              ? `Partial · ${formatBillingMonthLabel(fee.billing_month)}`
+                              : `Month: ${formatBillingMonthLabel(fee.billing_month)}`}
+                      </span>
                       <FeeStatusBadge status={fee.status} paymentMode={fee.payment_mode} />
                       {fee.payment_mode && (
                         <PaymentModeBadge mode={fee.payment_mode} utrLast4={fee.utr_last4} />
@@ -486,11 +528,14 @@ function TutorFeesContent() {
                       <span className="font-mono-num">
                         Paid: <strong className="text-[#059669]">{formatINR(fee.amount_paid)}</strong>
                       </span>
-                      {breakdown.previousArrears > 0 && (
-                        <span className="rounded-md bg-[#FFF1F2] dark:bg-rose-950/50 border border-[#FECDD3] dark:border-rose-800 px-2 py-0.5 text-[11px] font-semibold text-[#BE123C] dark:text-rose-300 font-mono-num">
-                          Prev Arrears {formatINR(breakdown.previousArrears)} + Current {formatINR(breakdown.currentMonthBalance)} = Total Due {formatINR(breakdown.totalDueWithArrears)}
-                        </span>
-                      )}
+                      {breakdown.unpaidItems.length > 0 &&
+                        (breakdown.previousArrears > 0 ||
+                          breakdown.unpaidItems.length > 1 ||
+                          breakdown.unpaidItems[0]?.billingMonth !== fee.billing_month) && (
+                          <span className="rounded-md bg-[#FFF1F2] dark:bg-rose-950/50 border border-[#FECDD3] dark:border-rose-800 px-2 py-0.5 text-[11px] font-semibold text-[#BE123C] dark:text-rose-300 font-mono-num">
+                            Pending: {formatUnpaidMonthsFormula(breakdown.unpaidItems)}
+                          </span>
+                        )}
                       {fee.receipt_number && (
                         <span className="font-mono-num">Receipt: {fee.receipt_number}</span>
                       )}
@@ -585,6 +630,7 @@ function TutorFeesContent() {
                               billingMonth: fee.billing_month,
                               amountDue: breakdown.totalDueWithArrears,
                               previousArrears: breakdown.previousArrears,
+                              unpaidBreakdownText: formatUnpaidMonthsFormula(breakdown.unpaidItems),
                             },
                           });
                           markFeeReminded(fee.id);
@@ -617,6 +663,37 @@ function TutorFeesContent() {
       >
         {paymentModalFee && (
           <form onSubmit={handleConfirmPayment} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                Payment Applied To Month *
+              </label>
+              <select
+                value={paymentModalFee.id}
+                onChange={(e) => handleModalMonthChange(e.target.value)}
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs sm:text-sm font-semibold outline-none focus:border-[#1D4ED8]"
+              >
+                {modalStudentFees.map((f) => {
+                  const bal = Math.max(0, Number(f.amount_due) - Number(f.amount_paid));
+                  const statusLabel =
+                    f.status === 'paid'
+                      ? 'Already Paid'
+                      : f.status === 'verification_pending'
+                        ? `Verification Pending · ${formatINR(bal)} due`
+                        : f.status === 'partial'
+                          ? `Partial · ${formatINR(bal)} left`
+                          : `Unpaid · ${formatINR(bal)} due`;
+                  return (
+                    <option key={f.id} value={f.id}>
+                      {formatBillingMonthLabel(f.billing_month)} ({statusLabel})
+                    </option>
+                  );
+                })}
+              </select>
+              <p className="mt-1 text-[11px] text-[#52525B] dark:text-zinc-400">
+                Select which billing month&apos;s fee this payment settles.
+              </p>
+            </div>
+
             <div>
               <label className="block text-xs font-semibold mb-2">Select Payment Mode *</label>
               <div className="grid grid-cols-2 gap-3">
@@ -779,8 +856,8 @@ function TutorFeesContent() {
                       )}
                     </div>
                     <p className="text-xs text-[#52525B] dark:text-zinc-400 font-mono-num">
-                      {breakdown.previousArrears > 0
-                        ? `Prev ${formatINR(breakdown.previousArrears)} + Current ${formatINR(breakdown.currentMonthBalance)} = Total ${formatINR(breakdown.totalDueWithArrears)}`
+                      {breakdown.unpaidItems.length > 0
+                        ? formatUnpaidMonthsFormula(breakdown.unpaidItems)
                         : `Total Due: ${formatINR(breakdown.totalDueWithArrears)}`}
                     </p>
                   </div>
@@ -800,6 +877,7 @@ function TutorFeesContent() {
                           billingMonth: fee.billing_month,
                           amountDue: breakdown.totalDueWithArrears,
                           previousArrears: breakdown.previousArrears,
+                          unpaidBreakdownText: formatUnpaidMonthsFormula(breakdown.unpaidItems),
                         },
                       });
                       markFeeReminded(fee.id);

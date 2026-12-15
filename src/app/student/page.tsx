@@ -23,6 +23,8 @@ import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { BlurText, GlareHover, SpotlightCard, TiltedCard } from '@/components/reactbits';
 import { useClassora } from '@/lib/data-provider';
+import { computeStudentAttendanceStats } from '@/lib/alphabet';
+import { AUTO_ABSENT_NOTE } from '@/lib/attendance-eod';
 import { Quiz, StudentPortalBundle } from '@/types/database';
 
 export default function StudentPortalPage() {
@@ -119,6 +121,7 @@ export default function StudentPortalPage() {
         stars_count: stu.stars_count,
         tuition_name: t.name,
         tuition_slug: t.slug,
+        joined_at: stu.joined_at,
       },
       tuition: {
         id: t.id,
@@ -311,8 +314,9 @@ export default function StudentPortalPage() {
   } = resolvedBundle;
   const xpPercent = Math.min(100, ((student.stars_count % 25) / 25) * 100);
   const scholarLevel = Math.floor(student.stars_count / 25) + 1;
-  const attPresentCount = attendance.filter((a) => a.status === 'present' || a.status === 'late').length;
-  const attPct = attendance.length ? Math.round((attPresentCount / attendance.length) * 100) : 100;
+  const attStats = computeStudentAttendanceStats(student, attendance);
+  const attPresentCount = attStats.presentCount;
+  const attPct = attStats.percent;
 
   return (
     <div className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] text-[#09090B] dark:text-zinc-50">
@@ -368,7 +372,7 @@ export default function StudentPortalPage() {
                 <div className="rounded-2xl bg-white/10 p-3">
                   <p className="text-[10px] uppercase text-sky-200">Attendance</p>
                   <p className="font-mono-num text-xl font-bold mt-1">{attPct}%</p>
-                  <p className="text-[10px] text-sky-200">{attPresentCount}/{attendance.length || 0} days</p>
+                  <p className="text-[10px] text-sky-200">{attPresentCount}/{attStats.totalCount} sessions</p>
                 </div>
                 <div className="rounded-2xl bg-white/10 p-3">
                   <p className="text-[10px] uppercase text-sky-200">Tests</p>
@@ -715,18 +719,23 @@ export default function StudentPortalPage() {
 
         {tab === 'attendance' && (
           <div className="space-y-2.5">
-            {attendance.length === 0 ? (
+            {attStats.records.length === 0 ? (
               <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-8 text-center text-sm text-[#52525B]">
-                No attendance logs recorded yet.
+                No attendance logs recorded since joining yet.
               </div>
             ) : (
-              attendance.map((a) => (
+              attStats.records.map((a) => (
                 <div
                   key={a.id}
                   className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] px-4 py-3 flex items-center justify-between text-xs sm:text-sm shadow-editorial"
                 >
                   <span className="font-mono-num font-semibold">
                     {a.attendance_date} · {a.session}
+                    {a.notes === AUTO_ABSENT_NOTE && (
+                      <span className="ml-2 font-sans text-[10px] font-medium text-[#BE123C]">
+                        (Auto EOD)
+                      </span>
+                    )}
                   </span>
                   <span
                     className={`rounded-full px-3 py-0.5 text-xs font-semibold capitalize ${
