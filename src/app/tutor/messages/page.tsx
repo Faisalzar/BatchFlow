@@ -40,6 +40,8 @@ export default function TutorMessagesPage() {
   const [broadcastBody, setBroadcastBody] = useState('');
   const [broadcastImportant, setBroadcastImportant] = useState(false);
   const chatScrollRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef(true);
+  const lastScrolledThreadRef = useRef<string | null>(null);
 
   const systemMessages = useMemo(
     () =>
@@ -96,10 +98,22 @@ export default function TutorMessagesPage() {
     [parentThreads, selectedThreadKey]
   );
 
+  const handleChatScroll = () => {
+    const box = chatScrollRef.current;
+    if (!box) return;
+    isNearBottomRef.current = box.scrollHeight - box.scrollTop - box.clientHeight < 72;
+  };
+
   const activeThreadMsgCount = activeParentThread?.msgs.length ?? 0;
   useEffect(() => {
+    const threadChanged = lastScrolledThreadRef.current !== selectedThreadKey;
+    if (threadChanged) {
+      lastScrolledThreadRef.current = selectedThreadKey;
+      isNearBottomRef.current = true;
+    }
     const box = chatScrollRef.current;
-    if (box) {
+    if (!box) return;
+    if (threadChanged || isNearBottomRef.current) {
       box.scrollTop = box.scrollHeight;
     }
   }, [selectedThreadKey, activeThreadMsgCount]);
@@ -356,6 +370,7 @@ export default function TutorMessagesPage() {
 
                 <div
                   ref={chatScrollRef}
+                  onScroll={handleChatScroll}
                   className="flex-1 py-4 space-y-3 overflow-y-auto max-h-[380px]"
                 >
                   {activeParentThread.msgs.length === 0 ? (

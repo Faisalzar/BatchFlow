@@ -96,10 +96,15 @@ export function isStudentEligibleForBillingMonth(
 }
 
 /**
- * Extracts the uppercase A–Z initial letter for a student's name (or `#` for non-alpha).
+ * Extracts the uppercase A–Z initial letter for a student's name (or `#` for non-alpha),
+ * folding Latin diacritics so names like Ábel stay grouped cleanly under A.
  */
 export function getStudentAlphabetLetter(fullName: string): string {
-  const first = fullName.trim().charAt(0).toUpperCase();
+  const folded = fullName
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const first = folded.charAt(0).toUpperCase();
   return /^[A-Z]$/.test(first) ? first : '#';
 }
 
@@ -124,15 +129,24 @@ export function groupStudentsByAlphabet<T extends { full_name: string }>(
   items: T[]
 ): AlphabetStudentGroup<T>[] {
   const sorted = sortStudentsAlphabetically(items);
-  const groups: AlphabetStudentGroup<T>[] = [];
+  const buckets = new Map<string, T[]>();
 
   for (const item of sorted) {
     const letter = getStudentAlphabetLetter(item.full_name);
-    const last = groups[groups.length - 1];
-    if (last && last.letter === letter) {
-      last.items.push(item);
+    const arr = buckets.get(letter);
+    if (arr) {
+      arr.push(item);
     } else {
-      groups.push({ letter, items: [item] });
+      buckets.set(letter, [item]);
+    }
+  }
+
+  const orderedKeys = [...ALPHABET_LETTERS, '#'];
+  const groups: AlphabetStudentGroup<T>[] = [];
+  for (const key of orderedKeys) {
+    const arr = buckets.get(key);
+    if (arr && arr.length > 0) {
+      groups.push({ letter: key, items: arr });
     }
   }
 

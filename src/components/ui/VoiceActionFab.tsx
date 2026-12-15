@@ -81,15 +81,17 @@ export function VoiceActionFab() {
       });
       if (matchedStudent && activeTuition) {
         const slot = detectActiveSession(activeTuition.sessions_offered);
-        await markAttendance({
+        const ok = await markAttendance({
           studentId: matchedStudent.id,
           date: getTodayISO(),
           session: slot,
           status,
         });
-        toast.success(
-          `Voice Command Executed: Marked ${matchedStudent.full_name} as ${status.toUpperCase()} (${slot})`
-        );
+        if (ok) {
+          toast.success(
+            `Voice Command Executed: Marked ${matchedStudent.full_name} as ${status.toUpperCase()} (${slot})`
+          );
+        }
         return;
       }
     }

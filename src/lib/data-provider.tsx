@@ -15,6 +15,7 @@ import {
   AttendanceStatus,
   ClassoraDataset,
   Fee,
+  FeeStatus,
   Homework,
   HomeworkStatus,
   HomeworkStatusType,
@@ -46,7 +47,14 @@ import {
   UnpaidMonthItem,
 } from './upi';
 import { isStudentEligibleForBillingMonth, isStudentJoinedOnDate } from './alphabet';
-import { buildMissingEndOfDayAbsentRows } from './attendance-eod';
+import {
+  addDaysISO,
+  AUTO_ABSENT_NOTE,
+  buildMissingEndOfDayAbsentRows,
+  getLocalISODate,
+  pruneEodExclusionKeys,
+  WORKSPACE_TIMEZONE,
+} from './attendance-eod';
 import {
   createUuid,
   generateInviteCode,
@@ -143,12 +151,109 @@ function emptyDataset(): ClassoraDataset {
     quiz_attempts: [],
     inquiries: [],
     portal_messages: [],
+    eod_exclusions: [],
   };
 }
 
 function normalizePhone10(phone?: string | null): string {
   const digits = (phone ?? '').replace(/\D/g, '');
   return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
+type PendingAttIntent =
+  | {
+      opId: number;
+      type: 'mark';
+      session: string;
+      status: AttendanceStatus;
+      markedAt: string;
+      notes?: string;
+      rowId: string;
+      tuitionId: string;
+      studentId: string;
+      date: string;
+    }
+  | {
+      opId: number;
+      type: 'clear';
+      session: string;
+    };
+
+function isAutoEodAttendanceRow(row: Attendance): boolean {
+  return Boolean(
+    row.is_auto_eod === true ||
+      (row.is_auto_eod === undefined &&
+        row.status === 'absent' &&
+        row.notes === AUTO_ABSENT_NOTE)
+  );
+}
+
+function resolveManualAttendanceNotes(
+  existing: Attendance | undefined,
+  requestedNotes: string | undefined
+): string {
+  if (requestedNotes !== undefined) return requestedNotes;
+  if (!existing) return '';
+  return existing.notes === AUTO_ABSENT_NOTE ? '' : existing.notes;
+}
+
+function applySingleAttendanceIntent(
+  rows: Attendance[],
+  intent: PendingAttIntent,
+  removeCrossSessionAuto = true
+): Attendance[] {
+  if (intent.type === 'clear') {
+    return rows.filter((a) => a.session !== intent.session);
+  }
+  const existing = rows.find((a) => a.session === intent.session);
+  const resolvedNotes = resolveManualAttendanceNotes(existing, intent.notes);
+  const nextRow: Attendance = existing
+    ? {
+        ...existing,
+        status: intent.status,
+        marked_at: intent.markedAt,
+        notes: resolvedNotes,
+        is_auto_eod: false,
+      }
+    : {
+        id: intent.rowId,
+        tuition_id: intent.tuitionId,
+        student_id: intent.studentId,
+        attendance_date: intent.date,
+        session: intent.session,
+        status: intent.status,
+        marked_at: intent.markedAt,
+        notes: resolvedNotes,
+        is_auto_eod: false,
+      };
+  const filtered = rows.filter((a) => {
+    if (a.session === intent.session) return false;
+    if (removeCrossSessionAuto && isAutoEodAttendanceRow(a)) return false;
+    return true;
+  });
+  return [nextRow, ...filtered];
+}
+
+function replayStudentDayIntents(
+  confirmedRows: Attendance[],
+  intents: PendingAttIntent[]
+): Attendance[] {
+  let acc = confirmedRows;
+  for (const intent of intents) {
+    acc = applySingleAttendanceIntent(acc, intent, true);
+  }
+  return acc;
+}
+
+function replayStudentDayExclusion(
+  confirmedExcl: boolean,
+  intents: PendingAttIntent[]
+): boolean {
+  let acc = confirmedExcl;
+  for (const intent of intents) {
+    acc = intent.type === 'clear';
+  }
+  return acc;
 }
 
 function readLocalStorage<T>(key: string, fallback: T): T {
@@ -309,12 +414,12 @@ interface DataContextValue {
     session: string;
     status: AttendanceStatus;
     notes?: string;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
   clearAttendance: (params: {
     studentId: string;
     date: string;
     session: string;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
   markAllRegularsPresent: (params: { date: string; session: string }) => Promise<number>;
   remindedFeeIdsToday: string[];
   markFeeReminded: (feeId: string) => void;
@@ -357,6 +462,8 @@ interface DataContextValue {
     utrLast4?: string;
     paymentNote?: string;
     paidAt?: string;
+    expectedStatus?: FeeStatus;
+    expectedAmountPaid?: number;
   }) => Promise<Fee | null>;
   switchFeePaymentMode: (feeId: string, mode: PaymentMode) => Promise<void>;
   submitParentFeeReport: (params: {
@@ -717,6 +824,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   // Live Real-Time Sync (Supabase Realtime WebSocket + lightweight visible-tab fallback + SW Push wake + Local cross-tab sync)
+  const portalMessagesLatestRef = useRef<PortalMessage[]>(supabaseDb.portal_messages);
+  useEffect(() => {
+    portalMessagesLatestRef.current = supabaseDb.portal_messages;
+  }, [supabaseDb.portal_messages]);
+
   useEffect(() => {
     if (!ready || !session.currentUserId || !session.activeTuitionId) return;
     const activeTid = session.activeTuitionId;
@@ -774,11 +886,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (disposed) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
 
+      const pollStartedAt = Date.now();
       const { data: latestMsgs, error } = await supabase
         .from('portal_messages')
         .select('*')
         .eq('tuition_id', activeTid)
         .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
         .limit(100);
 
       if (!error && Array.isArray(latestMsgs) && !disposed) {
@@ -786,10 +900,48 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         for (const m of incoming) {
           notifyIncomingLiveMessage(m, activeUid, userRole);
         }
-        setSupabaseDb((prev) => ({
-          ...prev,
-          portal_messages: incoming,
-        }));
+        setSupabaseDb((prev) => {
+          const prevList = prev.portal_messages ?? [];
+          const incomingIds = new Set(incoming.map((m) => m.id));
+          const oldestBoundary =
+            incoming.length >= 100 ? incoming[incoming.length - 1] : null;
+          const byId = new Map<string, PortalMessage>();
+
+          // Preserve older loaded history outside the 100-row poll window AND newer Realtime mutations
+          for (const existing of prevList) {
+            const mutatedAt = realtimeMsgTouchRef.current.get(existing.id) ?? 0;
+            const deletedAt = realtimeMsgDeleteRef.current.get(existing.id) ?? 0;
+            if (deletedAt >= mutatedAt && deletedAt > 0) continue;
+
+            const isOlderHistory =
+              oldestBoundary !== null &&
+              !incomingIds.has(existing.id) &&
+              (existing.created_at < oldestBoundary.created_at ||
+                (existing.created_at === oldestBoundary.created_at &&
+                  existing.id < oldestBoundary.id));
+            const isNewerLocalOrRealtime = mutatedAt >= pollStartedAt;
+            if (isOlderHistory || isNewerLocalOrRealtime) {
+              byId.set(existing.id, existing);
+            }
+          }
+
+          for (const row of incoming) {
+            const mutatedAt = realtimeMsgTouchRef.current.get(row.id) ?? 0;
+            const deletedAt = realtimeMsgDeleteRef.current.get(row.id) ?? 0;
+            if (deletedAt >= pollStartedAt) continue;
+            if (mutatedAt >= pollStartedAt && byId.has(row.id)) continue;
+            byId.set(row.id, row);
+          }
+
+          return {
+            ...prev,
+            portal_messages: Array.from(byId.values()).sort(
+              (a, b) =>
+                b.created_at.localeCompare(a.created_at) ||
+                b.id.localeCompare(a.id)
+            ),
+          };
+        });
       }
     };
 
@@ -797,6 +949,49 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (disposed) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       await syncLiveMessages();
+
+      // [7] Refresh retained messages older than the 100-item poll window so deletes AND read flags sync
+      const currentMsgs = portalMessagesLatestRef.current ?? [];
+      if (currentMsgs.length > 100 && !disposed) {
+        const olderMsgs = currentMsgs.slice(100);
+        const olderSyncStartedAt = Date.now();
+        const refreshedOlderMap = new Map<string, PortalMessage>();
+        let olderCheckOk = true;
+        for (let i = 0; i < olderMsgs.length; i += 150) {
+          const chunk = olderMsgs.slice(i, i + 150).map((m) => m.id);
+          const { data: foundRows, error: checkErr } = await supabase
+            .from('portal_messages')
+            .select('*')
+            .eq('tuition_id', activeTid)
+            .in('id', chunk);
+          if (checkErr) {
+            olderCheckOk = false;
+            break;
+          }
+          for (const row of (foundRows as PortalMessage[]) ?? []) {
+            refreshedOlderMap.set(row.id, row);
+          }
+        }
+        if (olderCheckOk && !disposed) {
+          const checkedSet = new Set(olderMsgs.map((m) => m.id));
+          setSupabaseDb((prev) => ({
+            ...prev,
+            portal_messages: (prev.portal_messages ?? [])
+              .filter((m) => {
+                if (!checkedSet.has(m.id)) return true;
+                const deletedAt = realtimeMsgDeleteRef.current.get(m.id) ?? 0;
+                if (deletedAt >= olderSyncStartedAt) return false;
+                return refreshedOlderMap.has(m.id);
+              })
+              .map((m) => {
+                const fresh = refreshedOlderMap.get(m.id);
+                if (!fresh) return m;
+                const mutatedAt = realtimeMsgTouchRef.current.get(m.id) ?? 0;
+                return mutatedAt >= olderSyncStartedAt ? m : fresh;
+              }),
+          }));
+        }
+      }
 
       const [studentsRes, profilesRes] = await Promise.all([
         supabase
@@ -839,22 +1034,26 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
             const row = payload.new as PortalMessage;
             if (userRole === 'parent' && row.parent_id !== activeUid) return;
+            realtimeMsgTouchRef.current.set(row.id, Date.now());
+            realtimeMsgDeleteRef.current.delete(row.id);
             if (payload.eventType === 'INSERT') {
               notifyIncomingLiveMessage(row, activeUid, userRole);
             }
             setSupabaseDb((prev) => {
               const existingList = prev.portal_messages ?? [];
               const exists = existingList.some((m) => m.id === row.id);
+              const next = exists
+                ? existingList.map((m) => (m.id === row.id ? row : m))
+                : [row, ...existingList];
               return {
                 ...prev,
-                portal_messages: exists
-                  ? existingList.map((m) => (m.id === row.id ? row : m))
-                  : [row, ...existingList],
+                portal_messages: next.sort((a, b) => b.created_at.localeCompare(a.created_at)),
               };
             });
           } else if (payload.eventType === 'DELETE') {
             const oldId = (payload.old as { id?: string } | null)?.id;
             if (oldId) {
+              realtimeMsgDeleteRef.current.set(oldId, Date.now());
               setSupabaseDb((prev) => ({
                 ...prev,
                 portal_messages: (prev.portal_messages ?? []).filter((m) => m.id !== oldId),
@@ -1068,31 +1267,68 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [fees]
   );
 
-  // Automatic End-of-Day Absent Finalizer (only marks completed days or today >= 23:55 IST, never overwrites marked rows)
+  // Automatic End-of-Day Absent Finalizer (fixed IST calendar, serialized per-student-day queue & baseline replay)
+  const realtimeMsgTouchRef = useRef<Map<string, number>>(new Map());
+  const realtimeMsgDeleteRef = useRef<Map<string, number>>(new Map());
+  const latestActiveDbRef = useRef<ClassoraDataset>(activeDb);
+  useEffect(() => {
+    latestActiveDbRef.current = activeDb;
+  }, [activeDb]);
+  const attSdQueueRef = useRef<Map<string, Promise<void>>>(new Map());
+  const attSdConfirmedRef = useRef<Map<string, Attendance[]>>(new Map());
+  const attSdConfirmedExclRef = useRef<Map<string, boolean>>(new Map());
+  const attSdPendingRef = useRef<Map<string, PendingAttIntent[]>>(new Map());
+  const attNextOpIdRef = useRef<number>(1);
+  const sdTouchTimeRef = useRef<Map<string, number>>(new Map());
+  const sessionClearedExclRef = useRef<Set<string>>(new Set());
+  const workspaceGenRef = useRef(0);
   const eodSweepInFlightRef = useRef(false);
-  const runEndOfDayAttendanceSweep = useCallback(async () => {
-    if (!ready || !activeTuition || !activeTuition.is_active) return;
-    if (eodSweepInFlightRef.current) return;
-    const tidLocal = activeTuition.id;
-    const dataset = session.mode === 'supabase' ? supabaseDb : localDb;
-    const tuitionStudents = dataset.students.filter((s) => s.tuition_id === tidLocal);
-    const tuitionAtt = dataset.attendance.filter((a) => a.tuition_id === tidLocal);
-    const clientTz =
-      typeof Intl !== 'undefined'
-        ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata'
-        : 'Asia/Kolkata';
+  const lastRemoteAttemptAtRef = useRef<number>(0);
+  const lastAttemptedMissingKeySetRef = useRef<string>('');
 
-    const missing = buildMissingEndOfDayAbsentRows({
-      tuition: activeTuition,
-      students: tuitionStudents,
-      attendance: tuitionAtt,
-      timeZone: clientTz,
-    });
-    if (!missing.length) return;
+  useEffect(() => {
+    workspaceGenRef.current += 1;
+    attSdQueueRef.current.clear();
+    attSdConfirmedRef.current.clear();
+    attSdConfirmedExclRef.current.clear();
+    attSdPendingRef.current.clear();
+    sdTouchTimeRef.current.clear();
+    sessionClearedExclRef.current.clear();
+    eodSweepInFlightRef.current = false;
+    lastRemoteAttemptAtRef.current = 0;
+    lastAttemptedMissingKeySetRef.current = '';
+  }, [session.currentUserId, session.activeTuitionId, session.mode]);
 
-    eodSweepInFlightRef.current = true;
-    try {
+  const runEndOfDayAttendanceSweep = useCallback(
+    async (opts?: { forceRemoteSync?: boolean }) => {
+      if (!ready || !activeTuition || !activeTuition.is_active) return;
+      if (eodSweepInFlightRef.current) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+
+      const sweepGen = workspaceGenRef.current;
+      const tidLocal = activeTuition.id;
+      const dataset = session.mode === 'supabase' ? supabaseDb : localDb;
+      const tuitionStudents = dataset.students.filter((s) => s.tuition_id === tidLocal);
+      const tuitionAtt = dataset.attendance.filter((a) => a.tuition_id === tidLocal);
+
+      const excludedForTuition = new Set<string>(
+        session.mode === 'local'
+          ? (localDb.eod_exclusions ?? [])
+          : Array.from(sessionClearedExclRef.current)
+              .filter((k) => k.startsWith(`${tidLocal}::`))
+              .map((k) => k.slice(`${tidLocal}::`.length))
+      );
+
+      const missing = buildMissingEndOfDayAbsentRows({
+        tuition: activeTuition,
+        students: tuitionStudents,
+        attendance: tuitionAtt,
+        excludedStudentDates: excludedForTuition,
+        timeZone: WORKSPACE_TIMEZONE,
+      });
+
       if (session.mode === 'local') {
+        if (!missing.length) return;
         const createdRows: Attendance[] = missing.map((row) => ({
           id: createUuid(),
           ...row,
@@ -1112,61 +1348,147 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             attendance: [...uniqueAdditions, ...prev.attendance],
           };
         });
-      } else if (session.mode === 'supabase' && supabaseEnabled) {
-        let insertedRows: Attendance[] = [];
+        return;
+      }
+
+      if (session.mode !== 'supabase' || !supabaseEnabled) return;
+
+      const missingCandidatePairs = Array.from(
+        new Set(missing.map((m) => `${m.student_id}::${m.attendance_date}`))
+      ).sort();
+      const missingCandidateSig = missingCandidatePairs.join('|');
+      const nowMs = Date.now();
+      const cooldownElapsed = nowMs - lastRemoteAttemptAtRef.current >= 45_000;
+      const prevAttemptedSet = new Set(
+        lastAttemptedMissingKeySetRef.current
+          ? lastAttemptedMissingKeySetRef.current.split('|')
+          : []
+      );
+      const hasNewCandidates =
+        missingCandidatePairs.length > 0 &&
+        missingCandidatePairs.some((pair) => !prevAttemptedSet.has(pair));
+
+      if (!cooldownElapsed && !hasNewCandidates) {
+        return;
+      }
+      if (!missing.length && !opts?.forceRemoteSync) {
+        return;
+      }
+
+      lastRemoteAttemptAtRef.current = nowMs;
+      if (missingCandidateSig) {
+        lastAttemptedMissingKeySetRef.current = missingCandidateSig;
+      }
+
+      eodSweepInFlightRef.current = true;
+      const sweepStartedAt = Date.now();
+      const abortController = new AbortController();
+      const abortTimer = window.setTimeout(() => abortController.abort(), 25_000);
+      try {
         const res = await fetch('/api/attendance/auto-absent', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ timeZone: clientTz }),
+          signal: abortController.signal,
         }).catch(() => null);
-        if (res?.ok) {
-          const json = (await res.json().catch(() => null)) as {
-            inserted?: Attendance[];
-          } | null;
-          insertedRows = json?.inserted ?? [];
-        } else if (currentUser?.role === 'tutor') {
-          const supabase = getSupabaseBrowserClient();
-          const { data } =
-            (await supabase
-              ?.from('attendance')
-              .upsert(missing, {
-                onConflict: 'student_id,attendance_date,session',
-                ignoreDuplicates: true,
-              })
-              .select('*')) ?? { data: [] };
-          insertedRows = (data as Attendance[]) ?? [];
-        }
+        if (workspaceGenRef.current !== sweepGen) return;
 
-        if (insertedRows.length > 0) {
+        const json = res?.ok
+          ? ((await res.json().catch(() => null)) as {
+              ok?: boolean;
+              windowStart?: string;
+              inserted?: Attendance[];
+              recentAttendance?: Attendance[];
+            } | null)
+          : null;
+        if (workspaceGenRef.current !== sweepGen) return;
+
+        if (res?.ok && json?.ok && Array.isArray(json.recentAttendance)) {
+          const todayStr = getLocalISODate(new Date(), WORKSPACE_TIMEZONE);
+          const floorDay = json.windowStart || addDaysISO(todayStr, -31);
+          const authoritativeWindow = json.recentAttendance;
+
           setSupabaseDb((prev) => {
-            const existingKeys = new Set(
-              prev.attendance.map(
-                (a) => `${a.student_id}::${a.attendance_date}::${a.session}`
-              )
-            );
-            const additions = insertedRows.filter(
-              (r) => !existingKeys.has(`${r.student_id}::${r.attendance_date}::${r.session}`)
-            );
-            if (!additions.length) return prev;
+            const bySdKey = new Map<string, Attendance[]>();
+            const authBySdKey = new Map<string, Attendance[]>();
+            const olderRows: Attendance[] = [];
+
+            for (const row of prev.attendance) {
+              if (row.attendance_date < floorDay) {
+                olderRows.push(row);
+                continue;
+              }
+              const sdKey = `${tidLocal}::${row.student_id}::${row.attendance_date}`;
+              const list = bySdKey.get(sdKey) ?? [];
+              list.push(row);
+              bySdKey.set(sdKey, list);
+            }
+
+            for (const row of authoritativeWindow) {
+              const sdKey = `${tidLocal}::${row.student_id}::${row.attendance_date}`;
+              const list = authBySdKey.get(sdKey) ?? [];
+              list.push(row);
+              authBySdKey.set(sdKey, list);
+            }
+
+            const mergedWindow: Attendance[] = [];
+            const allSdKeys = new Set<string>([
+              ...Array.from(bySdKey.keys()),
+              ...Array.from(authBySdKey.keys()),
+            ]);
+
+            for (const sdKey of allSdKeys) {
+              const hasPending = (attSdPendingRef.current.get(sdKey)?.length ?? 0) > 0;
+              const touchedAt = sdTouchTimeRef.current.get(sdKey) ?? 0;
+              if (hasPending || touchedAt >= sweepStartedAt) {
+                const kept = bySdKey.get(sdKey);
+                if (kept) mergedWindow.push(...kept);
+              } else {
+                const auth = authBySdKey.get(sdKey);
+                if (auth) mergedWindow.push(...auth);
+              }
+            }
+
             return {
               ...prev,
-              attendance: [...additions, ...prev.attendance],
+              attendance: [...olderRows, ...mergedWindow].sort((a, b) =>
+                b.attendance_date.localeCompare(a.attendance_date)
+              ),
             };
           });
         }
+      } finally {
+        window.clearTimeout(abortTimer);
+        if (workspaceGenRef.current === sweepGen) {
+          eodSweepInFlightRef.current = false;
+        }
       }
-    } finally {
-      eodSweepInFlightRef.current = false;
-    }
-  }, [ready, activeTuition, session.mode, supabaseDb, localDb, supabaseEnabled, currentUser?.role, persistLocalDb]);
+    },
+    [
+      ready,
+      activeTuition,
+      session.mode,
+      supabaseDb,
+      localDb,
+      supabaseEnabled,
+      persistLocalDb,
+    ]
+  );
+
+  const eodSweepRef = useRef(runEndOfDayAttendanceSweep);
+  useEffect(() => {
+    eodSweepRef.current = runEndOfDayAttendanceSweep;
+    void runEndOfDayAttendanceSweep();
+  }, [runEndOfDayAttendanceSweep]);
 
   useEffect(() => {
-    runEndOfDayAttendanceSweep();
+    if (!ready || !activeTuition?.id) return;
+    lastRemoteAttemptAtRef.current = 0;
+    lastAttemptedMissingKeySetRef.current = '';
+    void eodSweepRef.current({ forceRemoteSync: true });
     const timer = window.setInterval(() => {
-      runEndOfDayAttendanceSweep();
+      void eodSweepRef.current({ forceRemoteSync: true });
     }, 60_000);
     return () => window.clearInterval(timer);
-  }, [runEndOfDayAttendanceSweep]);
+  }, [ready, activeTuition?.id]);
 
   // Parent multi-child matching
   const parentChildren = useMemo(() => {
@@ -2447,10 +2769,27 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      updateActiveDb((prev) => ({
-        ...prev,
-        portal_messages: [...newRows, ...(prev.portal_messages ?? [])],
-      }));
+      const nowTs = Date.now();
+      for (const r of newRows) {
+        if (!realtimeMsgTouchRef.current.has(r.id)) {
+          realtimeMsgTouchRef.current.set(r.id, nowTs);
+        }
+      }
+      updateActiveDb((prev) => {
+        const byId = new Map<string, PortalMessage>();
+        for (const m of prev.portal_messages ?? []) byId.set(m.id, m);
+        for (const r of newRows) {
+          if (!byId.has(r.id)) {
+            byId.set(r.id, r);
+          }
+        }
+        return {
+          ...prev,
+          portal_messages: Array.from(byId.values()).sort(
+            (a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id)
+          ),
+        };
+      });
 
       return { ok: true, sentCount: newRows.length };
     },
@@ -2510,6 +2849,94 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [activeTuition, currentUser, session.mode, supabaseEnabled, updateActiveDb]
   );
 
+  const ensureStudentDayBaseline = useCallback(
+    (tuitionId: string, studentId: string, date: string) => {
+      const sdKey = `${tuitionId}::${studentId}::${date}`;
+      const exclKey = `${studentId}::${date}`;
+      if (!attSdConfirmedRef.current.has(sdKey)) {
+        const snapshot = latestActiveDbRef.current;
+        const confirmedRows = snapshot.attendance.filter(
+          (a) =>
+            a.tuition_id === tuitionId &&
+            a.student_id === studentId &&
+            a.attendance_date === date
+        );
+        attSdConfirmedRef.current.set(sdKey, confirmedRows);
+        const confirmedExcl =
+          sessionClearedExclRef.current.has(sdKey) ||
+          (snapshot.eod_exclusions ?? []).includes(exclKey);
+        attSdConfirmedExclRef.current.set(sdKey, confirmedExcl);
+      }
+      return sdKey;
+    },
+    []
+  );
+
+  const syncStudentDayState = useCallback(
+    (
+      tuitionId: string,
+      entries: Array<{ studentId: string; date: string }>,
+      floorDay: string
+    ) => {
+      if (!entries.length) return;
+      const bySd = new Map<
+        string,
+        { studentId: string; date: string; exclKey: string; rows: Attendance[]; excl: boolean }
+      >();
+
+      for (const { studentId, date } of entries) {
+        const sdKey = `${tuitionId}::${studentId}::${date}`;
+        const exclKey = `${studentId}::${date}`;
+        const confirmed = attSdConfirmedRef.current.get(sdKey) ?? [];
+        const pending = attSdPendingRef.current.get(sdKey) ?? [];
+        const confirmedExcl = attSdConfirmedExclRef.current.get(sdKey) ?? false;
+        const rows = replayStudentDayIntents(confirmed, pending);
+        const excl = replayStudentDayExclusion(confirmedExcl, pending);
+
+        if (excl) {
+          sessionClearedExclRef.current.add(sdKey);
+        } else {
+          sessionClearedExclRef.current.delete(sdKey);
+        }
+        if (pending.length === 0) {
+          attSdPendingRef.current.delete(sdKey);
+          attSdConfirmedRef.current.delete(sdKey);
+          attSdConfirmedExclRef.current.delete(sdKey);
+        }
+        bySd.set(`${studentId}::${date}`, { studentId, date, exclKey, rows, excl });
+      }
+
+      updateActiveDb((prev) => {
+        const kept = prev.attendance.filter(
+          (a) => !(a.tuition_id === tuitionId && bySd.has(`${a.student_id}::${a.attendance_date}`))
+        );
+        const replacedRows: Attendance[] = [];
+        const addExcl: string[] = [];
+        const removeExcl = new Set<string>();
+        for (const item of bySd.values()) {
+          replacedRows.push(...item.rows);
+          if (item.excl) addExcl.push(item.exclKey);
+          else removeExcl.add(item.exclKey);
+        }
+        const mergedExcl = pruneEodExclusionKeys(
+          Array.from(
+            new Set([
+              ...(prev.eod_exclusions ?? []).filter((ek) => !removeExcl.has(ek)),
+              ...addExcl,
+            ])
+          ),
+          floorDay
+        );
+        return {
+          ...prev,
+          attendance: [...replacedRows, ...kept],
+          eod_exclusions: mergedExcl,
+        };
+      });
+    },
+    [updateActiveDb]
+  );
+
   const markAttendance = useCallback(
     async (params: {
       studentId: string;
@@ -2517,91 +2944,272 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       session: string;
       status: AttendanceStatus;
       notes?: string;
-    }) => {
-      if (!activeTuition) return;
+    }): Promise<boolean> => {
+      if (!activeTuition) return false;
+      const opGen = workspaceGenRef.current;
+      const tidNow = activeTuition.id;
       const nowIso = new Date().toISOString();
-      const existing = attendance.find(
-        (a) =>
-          a.student_id === params.studentId &&
-          a.attendance_date === params.date &&
-          a.session === params.session
-      );
+      const opId = attNextOpIdRef.current++;
+      const floorDay = addDaysISO(getLocalISODate(new Date(), WORKSPACE_TIMEZONE), -31);
+      const sdKey = ensureStudentDayBaseline(tidNow, params.studentId, params.date);
 
-      const record: Attendance = existing
-        ? { ...existing, status: params.status, marked_at: nowIso, notes: params.notes ?? existing.notes }
-        : {
-            id: createUuid(),
-            tuition_id: activeTuition.id,
-            student_id: params.studentId,
-            attendance_date: params.date,
-            session: params.session,
-            status: params.status,
-            marked_at: nowIso,
-            notes: params.notes ?? '',
-          };
+      const intent: PendingAttIntent = {
+        opId,
+        type: 'mark',
+        session: params.session,
+        status: params.status,
+        markedAt: nowIso,
+        notes: params.notes,
+        rowId: createUuid(),
+        tuitionId: tidNow,
+        studentId: params.studentId,
+        date: params.date,
+      };
 
-      // Optimistic local state update first for instant tactile feedback
-      updateActiveDb((prev) => {
-        const filtered = prev.attendance.filter(
-          (a) =>
-            !(
-              a.tuition_id === activeTuition.id &&
-              a.student_id === params.studentId &&
-              a.attendance_date === params.date &&
-              a.session === params.session
-            )
-        );
-        return { ...prev, attendance: [record, ...filtered] };
-      });
+      const currPending = attSdPendingRef.current.get(sdKey) ?? [];
+      attSdPendingRef.current.set(sdKey, [...currPending, intent]);
+      sdTouchTimeRef.current.set(sdKey, Date.now());
+      syncStudentDayState(tidNow, [{ studentId: params.studentId, date: params.date }], floorDay);
 
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        await supabase?.from('attendance').upsert(
-          {
-            tuition_id: activeTuition.id,
-            student_id: params.studentId,
-            attendance_date: params.date,
-            session: params.session,
-            status: params.status,
-            marked_at: nowIso,
-            notes: params.notes ?? '',
-          },
-          { onConflict: 'student_id,attendance_date,session' }
-        );
+      const prevTail = attSdQueueRef.current.get(sdKey) ?? Promise.resolve();
+      let succeeded = false;
+
+      const taskPromise = prevTail
+        .catch(() => undefined)
+        .then(async () => {
+          if (workspaceGenRef.current !== opGen) return;
+
+          const confirmedBefore = attSdConfirmedRef.current.get(sdKey) ?? [];
+          const existingConfirmed = confirmedBefore.find((a) => a.session === params.session);
+          const resolvedNotes = resolveManualAttendanceNotes(existingConfirmed, params.notes);
+
+          let commitSuccess = false;
+          let cleanCrossSession = true;
+          let freshConfirmedFromServer: Attendance[] | null = null;
+
+          if (session.mode === 'supabase' && supabaseEnabled) {
+            const supabase = getSupabaseBrowserClient();
+            if (!supabase) {
+              toast.error('Supabase client is unavailable. Please retry.');
+            } else {
+              const rpcPayload = [
+                {
+                  student_id: params.studentId,
+                  attendance_date: params.date,
+                  session: params.session,
+                  status: params.status,
+                  marked_at: nowIso,
+                  notes: resolvedNotes,
+                },
+              ];
+              const rpcRes = await supabase.rpc('tutor_mark_attendance_batch', {
+                p_tuition_id: tidNow,
+                p_rows: rpcPayload,
+              });
+              if (
+                rpcRes.error &&
+                (rpcRes.error.code === '42883' || rpcRes.error.code === 'PGRST202')
+              ) {
+                const { error: upsertErr } = await supabase.from('attendance').upsert(
+                  {
+                    tuition_id: tidNow,
+                    ...rpcPayload[0],
+                  },
+                  { onConflict: 'student_id,attendance_date,session' }
+                );
+                if (upsertErr) {
+                  toast.error(upsertErr.message || 'Could not update attendance. Please retry.');
+                } else {
+                  commitSuccess = true;
+                  const runCleanup = async () =>
+                    supabase
+                      .from('attendance')
+                      .delete()
+                      .eq('tuition_id', tidNow)
+                      .eq('student_id', params.studentId)
+                      .eq('attendance_date', params.date)
+                      .neq('session', params.session)
+                      .eq('status', 'absent')
+                      .eq('notes', AUTO_ABSENT_NOTE);
+
+                  let { error: cleanupErr } = await runCleanup();
+                  if (cleanupErr) {
+                    ({ error: cleanupErr } = await runCleanup());
+                  }
+                  if (cleanupErr) {
+                    cleanCrossSession = false;
+                    toast.error(
+                      'Marked attendance, but failed to remove an earlier auto-absence on another session. Please refresh or clear it.'
+                    );
+                  }
+                }
+              } else if (rpcRes.error) {
+                toast.error(rpcRes.error.message || 'Could not update attendance. Please retry.');
+              } else {
+                commitSuccess = true;
+              }
+
+              if (commitSuccess) {
+                const { data: sdRows, error: sdReadErr } = await supabase
+                  .from('attendance')
+                  .select('*')
+                  .eq('tuition_id', tidNow)
+                  .eq('student_id', params.studentId)
+                  .eq('attendance_date', params.date);
+                if (!sdReadErr && Array.isArray(sdRows)) {
+                  freshConfirmedFromServer = sdRows as Attendance[];
+                }
+              }
+            }
+          } else {
+            commitSuccess = true;
+          }
+
+          if (workspaceGenRef.current !== opGen) return;
+          sdTouchTimeRef.current.set(sdKey, Date.now());
+
+          if (commitSuccess) {
+            const nextConfirmed =
+              freshConfirmedFromServer ??
+              applySingleAttendanceIntent(confirmedBefore, intent, cleanCrossSession);
+            attSdConfirmedRef.current.set(sdKey, nextConfirmed);
+            attSdConfirmedExclRef.current.set(sdKey, false);
+          }
+
+          const remaining = (attSdPendingRef.current.get(sdKey) ?? []).filter(
+            (it) => it.opId !== opId
+          );
+          if (remaining.length) {
+            attSdPendingRef.current.set(sdKey, remaining);
+          } else {
+            attSdPendingRef.current.delete(sdKey);
+          }
+          syncStudentDayState(tidNow, [{ studentId: params.studentId, date: params.date }], floorDay);
+          succeeded = commitSuccess;
+        });
+
+      attSdQueueRef.current.set(sdKey, taskPromise);
+      await taskPromise;
+      if (attSdQueueRef.current.get(sdKey) === taskPromise) {
+        attSdQueueRef.current.delete(sdKey);
       }
+      return succeeded;
     },
-    [activeTuition, attendance, session.mode, supabaseEnabled, updateActiveDb]
+    [
+      activeTuition,
+      session.mode,
+      supabaseEnabled,
+      ensureStudentDayBaseline,
+      syncStudentDayState,
+    ]
   );
 
   const clearAttendance = useCallback(
-    async (params: { studentId: string; date: string; session: string }) => {
-      if (!activeTuition) return;
+    async (params: { studentId: string; date: string; session: string }): Promise<boolean> => {
+      if (!activeTuition) return false;
+      const opGen = workspaceGenRef.current;
+      const tidNow = activeTuition.id;
+      const opId = attNextOpIdRef.current++;
+      const floorDay = addDaysISO(getLocalISODate(new Date(), WORKSPACE_TIMEZONE), -31);
+      const sdKey = ensureStudentDayBaseline(tidNow, params.studentId, params.date);
 
-      updateActiveDb((prev) => ({
-        ...prev,
-        attendance: prev.attendance.filter(
-          (a) =>
-            !(
-              a.tuition_id === activeTuition.id &&
-              a.student_id === params.studentId &&
-              a.attendance_date === params.date &&
-              a.session === params.session
-            )
-        ),
-      }));
+      const intent: PendingAttIntent = {
+        opId,
+        type: 'clear',
+        session: params.session,
+      };
 
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        await supabase
-          ?.from('attendance')
-          .delete()
-          .eq('tuition_id', activeTuition.id)
-          .eq('student_id', params.studentId)
-          .eq('attendance_date', params.date)
-          .eq('session', params.session);
+      const currPending = attSdPendingRef.current.get(sdKey) ?? [];
+      attSdPendingRef.current.set(sdKey, [...currPending, intent]);
+      sdTouchTimeRef.current.set(sdKey, Date.now());
+      syncStudentDayState(tidNow, [{ studentId: params.studentId, date: params.date }], floorDay);
+
+      const prevTail = attSdQueueRef.current.get(sdKey) ?? Promise.resolve();
+      let succeeded = false;
+
+      const taskPromise = prevTail
+        .catch(() => undefined)
+        .then(async () => {
+          if (workspaceGenRef.current !== opGen) return;
+
+          const confirmedBefore = attSdConfirmedRef.current.get(sdKey) ?? [];
+          let commitSuccess = false;
+          let freshConfirmedFromServer: Attendance[] | null = null;
+
+          if (session.mode === 'supabase' && supabaseEnabled) {
+            const supabase = getSupabaseBrowserClient();
+            if (!supabase) {
+              toast.error('Supabase client is unavailable. Please retry.');
+            } else {
+              const rpcRes = await supabase.rpc('tutor_clear_attendance_with_exclusion', {
+                p_tuition_id: tidNow,
+                p_student_id: params.studentId,
+                p_date: params.date,
+                p_session: params.session,
+              });
+              if (
+                rpcRes.error &&
+                (rpcRes.error.code === '42883' || rpcRes.error.code === 'PGRST202')
+              ) {
+                toast.error(
+                  'Database migration 006_attendance_eod_exclusions.sql is required before clearing attendance.'
+                );
+              } else if (rpcRes.error) {
+                toast.error(rpcRes.error.message || 'Could not clear attendance. Please retry.');
+              } else {
+                commitSuccess = true;
+                const { data: sdRows, error: sdReadErr } = await supabase
+                  .from('attendance')
+                  .select('*')
+                  .eq('tuition_id', tidNow)
+                  .eq('student_id', params.studentId)
+                  .eq('attendance_date', params.date);
+                if (!sdReadErr && Array.isArray(sdRows)) {
+                  freshConfirmedFromServer = sdRows as Attendance[];
+                }
+              }
+            }
+          } else {
+            commitSuccess = true;
+          }
+
+          if (workspaceGenRef.current !== opGen) return;
+          sdTouchTimeRef.current.set(sdKey, Date.now());
+
+          if (commitSuccess) {
+            const nextConfirmed =
+              freshConfirmedFromServer ??
+              applySingleAttendanceIntent(confirmedBefore, intent, true);
+            attSdConfirmedRef.current.set(sdKey, nextConfirmed);
+            attSdConfirmedExclRef.current.set(sdKey, true);
+          }
+
+          const remaining = (attSdPendingRef.current.get(sdKey) ?? []).filter(
+            (it) => it.opId !== opId
+          );
+          if (remaining.length) {
+            attSdPendingRef.current.set(sdKey, remaining);
+          } else {
+            attSdPendingRef.current.delete(sdKey);
+          }
+          syncStudentDayState(tidNow, [{ studentId: params.studentId, date: params.date }], floorDay);
+          succeeded = commitSuccess;
+        });
+
+      attSdQueueRef.current.set(sdKey, taskPromise);
+      await taskPromise;
+      if (attSdQueueRef.current.get(sdKey) === taskPromise) {
+        attSdQueueRef.current.delete(sdKey);
       }
+      return succeeded;
     },
-    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+    [
+      activeTuition,
+      session.mode,
+      supabaseEnabled,
+      ensureStudentDayBaseline,
+      syncStudentDayState,
+    ]
   );
 
   const markAllRegularsPresent = useCallback(
@@ -2613,45 +3221,204 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           isStudentJoinedOnDate(s, date) &&
           (s.usual_slot.toLowerCase() === slot.toLowerCase() || s.usual_slot.toLowerCase() === 'both')
       );
+      if (!regulars.length) return 0;
+
+      const opGen = workspaceGenRef.current;
+      const tidNow = activeTuition.id;
+      const floorDay = addDaysISO(getLocalISODate(new Date(), WORKSPACE_TIMEZONE), -31);
       const nowIso = new Date().toISOString();
-      const upserts: Attendance[] = regulars.map((s) => ({
-        id: createUuid(),
-        tuition_id: activeTuition.id,
-        student_id: s.id,
-        attendance_date: date,
-        session: slot,
-        status: 'present',
-        marked_at: nowIso,
-        notes: '',
-      }));
+      const nowMarkTs = Date.now();
 
-      if (session.mode === 'supabase' && supabaseEnabled && upserts.length) {
-        const supabase = getSupabaseBrowserClient();
-        await supabase?.from('attendance').upsert(
-          upserts.map(({ id: _id, ...rest }) => {
-            void _id;
-            return rest;
-          }),
-          { onConflict: 'student_id,attendance_date,session' }
-        );
-      }
-
-      updateActiveDb((prev) => {
-        const regularIds = new Set(regulars.map((r) => r.id));
-        const kept = prev.attendance.filter(
-          (a) =>
-            !(
-              a.tuition_id === activeTuition.id &&
-              a.attendance_date === date &&
-              a.session === slot &&
-              regularIds.has(a.student_id)
-            )
-        );
-        return { ...prev, attendance: [...upserts, ...kept] };
+      const entries = regulars.map((s) => {
+        const sdKey = ensureStudentDayBaseline(tidNow, s.id, date);
+        const opId = attNextOpIdRef.current++;
+        const intent: PendingAttIntent = {
+          opId,
+          type: 'mark',
+          session: slot,
+          status: 'present',
+          markedAt: nowIso,
+          rowId: createUuid(),
+          tuitionId: tidNow,
+          studentId: s.id,
+          date,
+        };
+        const currPending = attSdPendingRef.current.get(sdKey) ?? [];
+        attSdPendingRef.current.set(sdKey, [...currPending, intent]);
+        sdTouchTimeRef.current.set(sdKey, nowMarkTs);
+        return { student: s, sdKey, opId, intent };
       });
-      return regulars.length;
+
+      syncStudentDayState(
+        tidNow,
+        entries.map((e) => ({ studentId: e.student.id, date })),
+        floorDay
+      );
+
+      const prevBarrier = Promise.all(
+        entries.map((e) => (attSdQueueRef.current.get(e.sdKey) ?? Promise.resolve()).catch(() => undefined))
+      ).then(() => undefined);
+
+      let committedCount = 0;
+
+      const batchPromise = prevBarrier.then(async () => {
+        if (workspaceGenRef.current !== opGen) return;
+
+        const batchRows = entries.map((e) => {
+          const confirmedBefore = attSdConfirmedRef.current.get(e.sdKey) ?? [];
+          const existingConfirmed = confirmedBefore.find((a) => a.session === slot);
+          const resolvedNotes = resolveManualAttendanceNotes(existingConfirmed, undefined);
+          const hasAutoToClean = confirmedBefore.some(
+            (a) => a.session !== slot && isAutoEodAttendanceRow(a)
+          );
+          return {
+            ...e,
+            confirmedBefore,
+            hasAutoToClean,
+            rpcRow: {
+              student_id: e.student.id,
+              attendance_date: date,
+              session: slot,
+              status: 'present' as AttendanceStatus,
+              marked_at: nowIso,
+              notes: resolvedNotes,
+            },
+          };
+        });
+
+        let commitSuccess = false;
+        let cleanCrossSession = true;
+        let freshConfirmedByStudent: Map<string, Attendance[]> | null = null;
+
+        if (session.mode === 'supabase' && supabaseEnabled) {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) {
+            toast.error('Supabase client is unavailable. Please retry.');
+          } else {
+            const rpcRes = await supabase.rpc('tutor_mark_attendance_batch', {
+              p_tuition_id: tidNow,
+              p_rows: batchRows.map((b) => b.rpcRow),
+            });
+            if (
+              rpcRes.error &&
+              (rpcRes.error.code === '42883' || rpcRes.error.code === 'PGRST202')
+            ) {
+              const { error: upsertErr } = await supabase.from('attendance').upsert(
+                batchRows.map((b) => ({
+                  tuition_id: tidNow,
+                  ...b.rpcRow,
+                })),
+                { onConflict: 'student_id,attendance_date,session' }
+              );
+              if (upsertErr) {
+                toast.error(upsertErr.message || 'Could not mark regulars present. Please retry.');
+              } else {
+                commitSuccess = true;
+                const targetStudentIds = batchRows.map((b) => b.student.id);
+                const runCleanup = async () =>
+                  supabase
+                    .from('attendance')
+                    .delete()
+                    .eq('tuition_id', tidNow)
+                    .in('student_id', targetStudentIds)
+                    .eq('attendance_date', date)
+                    .neq('session', slot)
+                    .eq('status', 'absent')
+                    .eq('notes', AUTO_ABSENT_NOTE);
+
+                let { error: cleanupErr } = await runCleanup();
+                if (cleanupErr) {
+                  ({ error: cleanupErr } = await runCleanup());
+                }
+                if (cleanupErr) {
+                  cleanCrossSession = false;
+                  toast.error(
+                    'Marked regulars present, but failed to remove earlier cross-session auto-absences. Please refresh or clear them.'
+                  );
+                }
+              }
+            } else if (rpcRes.error) {
+              toast.error(rpcRes.error.message || 'Could not mark regulars present. Please retry.');
+            } else {
+              commitSuccess = true;
+            }
+
+            if (commitSuccess) {
+              const targetIds = batchRows.map((b) => b.student.id);
+              const { data: sdRows, error: sdReadErr } = await supabase
+                .from('attendance')
+                .select('*')
+                .eq('tuition_id', tidNow)
+                .in('student_id', targetIds)
+                .eq('attendance_date', date);
+              if (!sdReadErr && Array.isArray(sdRows)) {
+                freshConfirmedByStudent = new Map<string, Attendance[]>();
+                for (const id of targetIds) freshConfirmedByStudent.set(id, []);
+                for (const row of sdRows as Attendance[]) {
+                  const list = freshConfirmedByStudent.get(row.student_id) ?? [];
+                  list.push(row);
+                  freshConfirmedByStudent.set(row.student_id, list);
+                }
+              }
+            }
+          }
+        } else {
+          commitSuccess = true;
+        }
+
+        if (workspaceGenRef.current !== opGen) return;
+        const settleTs = Date.now();
+
+        for (const item of batchRows) {
+          sdTouchTimeRef.current.set(item.sdKey, settleTs);
+          if (commitSuccess) {
+            const nextConfirmed =
+              freshConfirmedByStudent?.get(item.student.id) ??
+              applySingleAttendanceIntent(
+                item.confirmedBefore,
+                item.intent,
+                cleanCrossSession
+              );
+            attSdConfirmedRef.current.set(item.sdKey, nextConfirmed);
+            attSdConfirmedExclRef.current.set(item.sdKey, false);
+          }
+          const remaining = (attSdPendingRef.current.get(item.sdKey) ?? []).filter(
+            (it) => it.opId !== item.opId
+          );
+          if (remaining.length) {
+            attSdPendingRef.current.set(item.sdKey, remaining);
+          } else {
+            attSdPendingRef.current.delete(item.sdKey);
+          }
+        }
+
+        syncStudentDayState(
+          tidNow,
+          batchRows.map((b) => ({ studentId: b.student.id, date })),
+          floorDay
+        );
+        committedCount = commitSuccess ? regulars.length : 0;
+      });
+
+      for (const e of entries) {
+        attSdQueueRef.current.set(e.sdKey, batchPromise);
+      }
+      await batchPromise;
+      for (const e of entries) {
+        if (attSdQueueRef.current.get(e.sdKey) === batchPromise) {
+          attSdQueueRef.current.delete(e.sdKey);
+        }
+      }
+      return committedCount;
     },
-    [activeTuition, students, session.mode, supabaseEnabled, updateActiveDb]
+    [
+      activeTuition,
+      students,
+      session.mode,
+      supabaseEnabled,
+      ensureStudentDayBaseline,
+      syncStudentDayState,
+    ]
   );
 
   const createHomework = useCallback(
@@ -2848,11 +3615,22 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       utrLast4?: string;
       paymentNote?: string;
       paidAt?: string;
+      expectedStatus?: FeeStatus;
+      expectedAmountPaid?: number;
     }): Promise<Fee | null> => {
       if (!activeTuition) return null;
       const existing = fees.find((f) => f.id === params.feeId);
-      if (!existing) return null;
+      if (!existing) {
+        toast.error('This fee record is no longer available.');
+        return null;
+      }
+      if (existing.status === 'paid') {
+        toast.error('This billing month is already marked Paid.');
+        return null;
+      }
 
+      const expectedStatus = params.expectedStatus ?? existing.status;
+      const expectedAmountPaid = params.expectedAmountPaid ?? existing.amount_paid;
       const totalPaid = Math.max(0, Number(params.amountPaid));
       const newStatus = totalPaid >= existing.amount_due ? 'paid' : 'partial';
       const receiptNumber =
@@ -2872,30 +3650,63 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         paid_at: paidIso,
       };
 
+      let committed = updated;
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
-        await supabase
-          ?.from('fees')
-          .update({
-            amount_paid: updated.amount_paid,
-            status: updated.status,
-            payment_mode: updated.payment_mode,
-            utr_last4: updated.utr_last4,
-            payment_note: updated.payment_note,
-            receipt_number: updated.receipt_number,
-            paid_at: updated.paid_at,
-          })
-          .eq('id', existing.id)
-          .eq('tuition_id', activeTuition.id);
+        if (supabase) {
+          const { data: savedRow, error: updateErr } = await supabase
+            .from('fees')
+            .update({
+              amount_paid: updated.amount_paid,
+              status: updated.status,
+              payment_mode: updated.payment_mode,
+              utr_last4: updated.utr_last4,
+              payment_note: updated.payment_note,
+              receipt_number: updated.receipt_number,
+              paid_at: updated.paid_at,
+            })
+            .eq('id', existing.id)
+            .eq('tuition_id', activeTuition.id)
+            .eq('status', expectedStatus)
+            .eq('amount_paid', expectedAmountPaid)
+            .select('*')
+            .maybeSingle();
+
+          if (updateErr) {
+            toast.error(updateErr.message || 'Could not record payment. Please retry.');
+            return null;
+          }
+          if (!savedRow) {
+            const { data: liveFee } = await supabase
+              .from('fees')
+              .select('id, status, amount_paid')
+              .eq('id', existing.id)
+              .eq('tuition_id', activeTuition.id)
+              .maybeSingle();
+
+            if (!liveFee) {
+              toast.error('This fee record was deleted or is no longer available.');
+            } else if (liveFee.status === 'paid') {
+              toast.error('This billing month was already marked Paid in another session.');
+            } else {
+              toast.error(
+                'This fee was updated in another session. Reloaded the latest balance — please review and retry.'
+              );
+            }
+            await loadSupabaseSession();
+            return null;
+          }
+          committed = savedRow as Fee;
+        }
       }
 
       updateActiveDb((prev) => ({
         ...prev,
-        fees: prev.fees.map((f) => (f.id === existing.id ? updated : f)),
+        fees: prev.fees.map((f) => (f.id === existing.id ? committed : f)),
       }));
-      return updated;
+      return committed;
     },
-    [activeTuition, fees, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, fees, session.mode, supabaseEnabled, updateActiveDb, loadSupabaseSession]
   );
 
   const switchFeePaymentMode = useCallback(

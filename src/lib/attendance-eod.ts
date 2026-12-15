@@ -3,23 +3,39 @@ import type { Attendance, Student, Tuition } from '@/types/database';
 
 export const AUTO_ABSENT_NOTE = 'Auto-marked Absent (end of day)';
 
-/**
- * Returns `YYYY-MM-DD` in the target IANA time zone (defaults to IST `Asia/Kolkata`).
- */
-export function getLocalISODate(date: Date = new Date(), timeZone = 'Asia/Kolkata'): string {
+export const WORKSPACE_TIMEZONE = 'Asia/Kolkata';
+
+function extractDateParts(date: Date, timeZone: string): { year: string; month: string; day: string } | null {
   try {
-    return new Intl.DateTimeFormat('en-CA', {
+    const parts = new Intl.DateTimeFormat('en-US', {
       timeZone,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
-    }).format(date);
+    }).formatToParts(date);
+    const year = parts.find((p) => p.type === 'year')?.value;
+    const month = parts.find((p) => p.type === 'month')?.value;
+    const day = parts.find((p) => p.type === 'day')?.value;
+    if (year && month && day) return { year, month, day };
   } catch {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, '0');
-    const d = String(date.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
+    // Fallback below
   }
+  return null;
+}
+
+/**
+ * Returns `YYYY-MM-DD` in the target IANA time zone (defaults to IST `Asia/Kolkata`)
+ * built strictly from numeric parts (independent of runtime locale patterns).
+ */
+export function getLocalISODate(date: Date = new Date(), timeZone = WORKSPACE_TIMEZONE): string {
+  const parts = extractDateParts(date, timeZone);
+  if (parts) {
+    return `${parts.year}-${parts.month}-${parts.day}`;
+  }
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 /**
@@ -48,6 +64,16 @@ export function addDaysISO(ymd: string, deltaDays: number): string {
   return `${yy}-${mm}-${dd}`;
 }
 
+/**
+ * Prunes local `${studentId}::${YYYY-MM-DD}` exclusion keys older than the 31-day EOD lookback.
+ */
+export function pruneEodExclusionKeys(keys: string[], floorDay: string): string[] {
+  return keys.filter((k) => {
+    const datePart = k.split('::').pop() ?? '';
+    return /^\d{4}-\d{2}-\d{2}$/.test(datePart) && datePart >= floorDay;
+  });
+}
+
 export interface AutoAbsentInsertRow {
   tuition_id: string;
   student_id: string;
@@ -67,6 +93,7 @@ export function buildMissingEndOfDayAbsentRows(params: {
   tuition: Pick<Tuition, 'id' | 'sessions_offered' | 'created_at' | 'is_active'>;
   students: Array<Pick<Student, 'id' | 'is_active' | 'joined_at' | 'created_at' | 'usual_slot'>>;
   attendance: Array<Pick<Attendance, 'student_id' | 'attendance_date' | 'session' | 'status'>>;
+  excludedStudentDates?: Set<string>;
   now?: Date;
   timeZone?: string;
   maxLookbackDays?: number;
@@ -75,8 +102,9 @@ export function buildMissingEndOfDayAbsentRows(params: {
     tuition,
     students,
     attendance,
+    excludedStudentDates,
     now = new Date(),
-    timeZone = 'Asia/Kolkata',
+    timeZone = WORKSPACE_TIMEZONE,
     maxLookbackDays = 30,
   } = params;
 
@@ -90,7 +118,11 @@ export function buildMissingEndOfDayAbsentRows(params: {
 
   if (endDay < floorDay) return [];
 
-  const tuitionCreatedDay = (tuition.created_at || todayStr).slice(0, 10);
+  const createdParsed = tuition.created_at ? new Date(tuition.created_at) : null;
+  const tuitionCreatedDay =
+    createdParsed && !Number.isNaN(createdParsed.getTime())
+      ? getLocalISODate(createdParsed, timeZone)
+      : todayStr;
   const trackingStart =
     tuitionCreatedDay > floorDay ? tuitionCreatedDay : floorDay;
 
@@ -131,6 +163,7 @@ export function buildMissingEndOfDayAbsentRows(params: {
     for (let d = scanFrom; d <= endDay; d = addDaysISO(d, 1)) {
       const shouldCheckDay = d >= trackingStart || activeDatesWithAnyMark.has(d);
       if (!shouldCheckDay) continue;
+      if (excludedStudentDates?.has(`${stu.id}::${d}`)) continue;
       if (markedStudentDates.has(`${stu.id}::${d}`)) continue;
 
       for (const sessionName of regularSessions) {

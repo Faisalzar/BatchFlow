@@ -74,6 +74,23 @@ function TutorFeesContent() {
   const [modalDate, setModalDate] = useState(getTodayISO());
   const [modalUtr, setModalUtr] = useState('');
   const [modalNote, setModalNote] = useState('');
+  const [savingPayment, setSavingPayment] = useState(false);
+
+  // Sync or close the open modal automatically if concurrent session reload updates or removes the fee
+  useEffect(() => {
+    if (!paymentModalFee) return;
+    const latest = fees.find((f) => f.id === paymentModalFee.id);
+    if (!latest || (latest.status === 'paid' && paymentModalFee.status !== 'paid')) {
+      setPaymentModalFee(null);
+      return;
+    }
+    if (
+      latest.status !== paymentModalFee.status ||
+      latest.amount_paid !== paymentModalFee.amount_paid
+    ) {
+      setPaymentModalFee(latest);
+    }
+  }, [fees, paymentModalFee]);
 
   const monthFees = useMemo(
     () => fees.filter((f) => f.billing_month === selectedMonth),
@@ -169,8 +186,9 @@ function TutorFeesContent() {
   }, [fees, paymentModalFee]);
 
   const handleModalMonthChange = (nextFeeId: string) => {
+    if (savingPayment) return;
     const nextFee = fees.find((f) => f.id === nextFeeId);
-    if (!nextFee) return;
+    if (!nextFee || nextFee.status === 'paid') return;
     const stu = students.find((s) => s.id === nextFee.student_id);
     const nextMode: PaymentMode =
       nextFee.payment_mode ?? (stu?.preferred_payment_mode === 'cash' ? 'cash' : 'upi');
@@ -183,33 +201,45 @@ function TutorFeesContent() {
 
   const handleConfirmPayment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!paymentModalFee) return;
-    const paid = await recordFeePayment({
-      feeId: paymentModalFee.id,
-      amountPaid: Number(modalAmount) || 0,
-      paymentMode: modalMode,
-      utrLast4: modalMode === 'upi' ? modalUtr : undefined,
-      paymentNote: modalNote,
-      paidAt: modalDate,
-    });
-    if (paid) {
-      if (paid.status === 'paid') {
-        try {
-          confetti({ particleCount: 55, spread: 55, origin: { y: 0.7 } });
-        } catch {
-          // Ignore
-        }
-      }
-      const stu = students.find((s) => s.id === paid.student_id);
-      const monthLabel = formatBillingMonthLabel(paid.billing_month);
-      if (paid.billing_month !== selectedMonth) {
-        setSelectedMonth(paid.billing_month);
-      }
-      toast.success(
-        `Recorded ${formatINR(paid.amount_paid)} via ${modalMode.toUpperCase()} for ${stu?.full_name ?? 'Student'} — ${monthLabel} (${paid.receipt_number})`
-      );
+    if (!paymentModalFee || savingPayment) return;
+    const submittedFee = paymentModalFee;
+    if (submittedFee.status === 'paid') {
+      toast.error('This billing month is already settled.');
+      return;
     }
-    setPaymentModalFee(null);
+    setSavingPayment(true);
+    try {
+      const paid = await recordFeePayment({
+        feeId: submittedFee.id,
+        amountPaid: Number(modalAmount) || 0,
+        paymentMode: modalMode,
+        utrLast4: modalMode === 'upi' ? modalUtr : undefined,
+        paymentNote: modalNote,
+        paidAt: modalDate,
+        expectedStatus: submittedFee.status,
+        expectedAmountPaid: submittedFee.amount_paid,
+      });
+      if (paid) {
+        if (paid.status === 'paid') {
+          try {
+            confetti({ particleCount: 55, spread: 55, origin: { y: 0.7 } });
+          } catch {
+            // Ignore
+          }
+        }
+        const stu = students.find((s) => s.id === paid.student_id);
+        const monthLabel = formatBillingMonthLabel(paid.billing_month);
+        if (paid.billing_month !== selectedMonth) {
+          setSelectedMonth(paid.billing_month);
+        }
+        toast.success(
+          `Recorded ${formatINR(paid.amount_paid)} via ${modalMode.toUpperCase()} for ${stu?.full_name ?? 'Student'} — ${monthLabel} (${paid.receipt_number})`
+        );
+        setPaymentModalFee((curr) => (curr?.id === submittedFee.id ? null : curr));
+      }
+    } finally {
+      setSavingPayment(false);
+    }
   };
 
   const handleGenerateMonth = async () => {
@@ -652,7 +682,9 @@ function TutorFeesContent() {
       {/* Explicit Record Payment / Mark Paid Modal */}
       <Modal
         open={Boolean(paymentModalFee)}
-        onClose={() => setPaymentModalFee(null)}
+        onClose={() => {
+          if (!savingPayment) setPaymentModalFee(null);
+        }}
         title={`Record Payment — ${modalStudent?.full_name ?? ''}`}
         subtitle={
           paymentModalFee
@@ -669,8 +701,9 @@ function TutorFeesContent() {
               </label>
               <select
                 value={paymentModalFee.id}
+                disabled={savingPayment}
                 onChange={(e) => handleModalMonthChange(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs sm:text-sm font-semibold outline-none focus:border-[#1D4ED8]"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs sm:text-sm font-semibold outline-none focus:border-[#1D4ED8] disabled:opacity-60"
               >
                 {modalStudentFees.map((f) => {
                   const bal = Math.max(0, Number(f.amount_due) - Number(f.amount_paid));
@@ -683,7 +716,7 @@ function TutorFeesContent() {
                           ? `Partial · ${formatINR(bal)} left`
                           : `Unpaid · ${formatINR(bal)} due`;
                   return (
-                    <option key={f.id} value={f.id}>
+                    <option key={f.id} value={f.id} disabled={f.status === 'paid'}>
                       {formatBillingMonthLabel(f.billing_month)} ({statusLabel})
                     </option>
                   );
@@ -796,8 +829,9 @@ function TutorFeesContent() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
+                disabled={savingPayment}
                 onClick={() => setPaymentModalFee(null)}
-                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-sm font-semibold cursor-pointer"
+                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-sm font-semibold cursor-pointer disabled:opacity-60"
               >
                 Cancel
               </button>
@@ -805,10 +839,13 @@ function TutorFeesContent() {
                 <ClickSpark shape="star" sparkColor={['#059669', '#34D399', '#10B981']} sparkCount={10}>
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#059669] hover:bg-emerald-700 px-5 py-2 text-sm font-semibold text-white shadow cursor-pointer"
+                    disabled={savingPayment}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#059669] hover:bg-emerald-700 disabled:opacity-60 px-5 py-2 text-sm font-semibold text-white shadow cursor-pointer"
                   >
                     <CheckCircle2 className="h-4 w-4" />
-                    Confirm &amp; Mark Paid ({modalMode.toUpperCase()})
+                    {savingPayment
+                      ? 'Saving...'
+                      : `Confirm & Mark Paid (${modalMode.toUpperCase()})`}
                   </button>
                 </ClickSpark>
               </Magnet>

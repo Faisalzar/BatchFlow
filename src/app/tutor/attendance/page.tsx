@@ -125,13 +125,14 @@ export default function TutorAttendancePage() {
     const previousStatus = getStatusFor(studentId, effectiveSession);
     const stu = students.find((s) => s.id === studentId);
 
-    // Optimistic UI mark + 5-second Undo toast
-    await markAttendance({
+    // Optimistic UI mark + 5-second Undo toast only if save committed
+    const ok = await markAttendance({
       studentId,
       date: selectedDate,
       session: effectiveSession,
       status,
     });
+    if (!ok) return;
 
     toast.success(
       `${stu?.full_name ?? 'Student'} marked ${status.toUpperCase()} (${effectiveSession})`,
@@ -140,21 +141,21 @@ export default function TutorAttendancePage() {
         action: {
           label: 'Undo',
           onClick: async () => {
-            if (previousStatus) {
-              await markAttendance({
-                studentId,
-                date: selectedDate,
-                session: effectiveSession,
-                status: previousStatus,
-              });
-            } else {
-              await clearAttendance({
-                studentId,
-                date: selectedDate,
-                session: effectiveSession,
-              });
+            const reverted = previousStatus
+              ? await markAttendance({
+                  studentId,
+                  date: selectedDate,
+                  session: effectiveSession,
+                  status: previousStatus,
+                })
+              : await clearAttendance({
+                  studentId,
+                  date: selectedDate,
+                  session: effectiveSession,
+                });
+            if (reverted) {
+              toast.info(`Reverted attendance for ${stu?.full_name ?? 'Student'}`);
             }
-            toast.info(`Reverted attendance for ${stu?.full_name ?? 'Student'}`);
           },
         },
       }
@@ -166,7 +167,9 @@ export default function TutorAttendancePage() {
       date: selectedDate,
       session: effectiveSession,
     });
-    toast.success(`Marked ${count} ${effectiveSession} regular students Present!`);
+    if (count > 0) {
+      toast.success(`Marked ${count} ${effectiveSession} regular students Present!`);
+    }
   };
 
   const sessionCounts = useMemo(() => {

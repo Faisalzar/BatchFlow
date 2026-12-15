@@ -23,6 +23,8 @@ export default function ParentMessagesPage() {
   const [isImportant, setIsImportant] = useState(false);
   const [sending, setSending] = useState(false);
   const chatScrollRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef(true);
+  const hasInitialScrolledRef = useRef(false);
 
   const myMessages = useMemo(() => {
     if (!currentUser) return [];
@@ -42,10 +44,18 @@ export default function ParentMessagesPage() {
     }
   }, [unreadCount, markPortalMessagesRead]);
 
+  const handleChatScroll = () => {
+    const box = chatScrollRef.current;
+    if (!box) return;
+    isNearBottomRef.current = box.scrollHeight - box.scrollTop - box.clientHeight < 72;
+  };
+
   useEffect(() => {
     const box = chatScrollRef.current;
-    if (box) {
+    if (!box || myMessages.length === 0) return;
+    if (!hasInitialScrolledRef.current || isNearBottomRef.current) {
       box.scrollTop = box.scrollHeight;
+      hasInitialScrolledRef.current = true;
     }
   }, [myMessages.length]);
 
@@ -105,7 +115,11 @@ export default function ParentMessagesPage() {
               </p>
             </div>
           ) : (
-            <div ref={chatScrollRef} className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+            <div
+              ref={chatScrollRef}
+              onScroll={handleChatScroll}
+              className="space-y-3 max-h-[420px] overflow-y-auto pr-1"
+            >
               {myMessages.map((msg) => {
                 const isParentSender = msg.sender_role === 'parent';
                 return (

@@ -94,6 +94,7 @@ export interface Attendance {
   status: AttendanceStatus;
   marked_at: string;
   notes: string;
+  is_auto_eod?: boolean;
 }
 
 export interface Homework {
@@ -280,4 +281,5 @@ export interface ClassoraDataset {
   quiz_attempts: QuizAttempt[];
   inquiries: Inquiry[];
   portal_messages: PortalMessage[];
+  eod_exclusions?: string[];
 }
