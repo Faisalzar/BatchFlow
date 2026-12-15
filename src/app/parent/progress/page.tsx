@@ -1,7 +1,15 @@
 'use client';
 
-import React, { useMemo } from 'react';
-import { Award, CalendarCheck2, FileDown, Flame, Star } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Award,
+  BookOpen,
+  Calendar,
+  CalendarCheck2,
+  FileDown,
+  Flame,
+  Star,
+} from 'lucide-react';
 import {
   CartesianGrid,
   Line,
@@ -17,23 +25,145 @@ import { SiblingSwitcher } from '@/components/parent/SiblingSwitcher';
 import { UnlinkedParentConnectCard } from '@/components/parent/UnlinkedParentConnectCard';
 import { BlurText, Counter, Magnet, SpotlightCard } from '@/components/reactbits';
 import { useTheme } from '@/components/providers/ThemeProvider';
-import { computeStudentAttendanceStats, isStudentJoinedOnDate } from '@/lib/alphabet';
+import {
+  computeStudentAttendanceStats,
+  getStudentJoinMonth,
+  isStudentJoinedOnDate,
+} from '@/lib/alphabet';
 import { useClassora } from '@/lib/data-provider';
-import { downloadProgressReportPDF } from '@/lib/pdf-generator';
+import { getStudentXpSummary, isHomeworkOverdue } from '@/lib/media';
+import {
+  downloadProgressReportPDF,
+  ProgressReportMonthRow,
+} from '@/lib/pdf-generator';
+import { formatBillingMonthLabel, getCurrentBillingMonth, getTodayISO } from '@/lib/upi';
+
+function shiftYearMonth(ym: string, deltaMonths: number): string {
+  const [yStr, mStr] = ym.split('-');
+  const y = Number(yStr);
+  const m = Number(mStr);
+  if (!y || !m) return ym;
+  const d = new Date(y, m - 1 + deltaMonths, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function buildMonthList(startYm: string, endYm: string): string[] {
+  const safeStart = startYm <= endYm ? startYm : endYm;
+  const out: string[] = [];
+  let cursor = safeStart;
+  for (let i = 0; i < 48 && cursor <= endYm; i++) {
+    out.push(cursor);
+    cursor = shiftYearMonth(cursor, 1);
+  }
+  return out.length ? out : [endYm];
+}
 
 export default function ParentProgressPage() {
   const { theme } = useTheme();
-  const { activeTuition, activeChild, attendance, tests, testScores } = useClassora();
+  const {
+    activeTuition,
+    activeChild,
+    attendance,
+    homework,
+    homeworkStatus,
+    tests,
+    testScores,
+  } = useClassora();
+
+  const currMonth = getCurrentBillingMonth();
+  const today = getTodayISO();
+
+  const availableMonths = useMemo(() => {
+    if (!activeChild) return [currMonth];
+    const joinYm = getStudentJoinMonth(activeChild) || currMonth;
+    let earliest = joinYm <= currMonth ? joinYm : currMonth;
+    for (const a of attendance) {
+      if (a.student_id === activeChild.id) {
+        const ym = a.attendance_date.slice(0, 7);
+        if (/^\d{4}-\d{2}$/.test(ym) && ym < earliest && ym >= joinYm) {
+          earliest = ym;
+        }
+      }
+    }
+    return buildMonthList(earliest, currMonth);
+  }, [activeChild, attendance, currMonth]);
+
+  const [fromMonth, setFromMonth] = useState(currMonth);
+  const [toMonth, setToMonth] = useState(currMonth);
+
+  useEffect(() => {
+    const earliest = availableMonths[0] ?? currMonth;
+    setFromMonth((prev) => (prev < earliest ? earliest : prev > currMonth ? currMonth : prev));
+    setToMonth((prev) => (prev < earliest ? currMonth : prev > currMonth ? currMonth : prev));
+  }, [activeChild?.id, availableMonths, currMonth]);
+
+  const normalizedFrom = fromMonth <= toMonth ? fromMonth : toMonth;
+  const normalizedTo = toMonth >= fromMonth ? toMonth : fromMonth;
+
+  const periodLabel = useMemo(() => {
+    return normalizedFrom === normalizedTo
+      ? formatBillingMonthLabel(normalizedFrom)
+      : `${formatBillingMonthLabel(normalizedFrom)} – ${formatBillingMonthLabel(normalizedTo)}`;
+  }, [normalizedFrom, normalizedTo]);
 
   const stats = useMemo(() => {
     if (!activeChild) return null;
-    const attStats = computeStudentAttendanceStats(activeChild, attendance);
+
+    const allAttStats = computeStudentAttendanceStats(activeChild, attendance);
+    const filteredAtt = allAttStats.records.filter((a) => {
+      const ym = a.attendance_date.slice(0, 7);
+      return ym >= normalizedFrom && ym <= normalizedTo;
+    });
+    const presentCount = filteredAtt.filter(
+      (a) => a.status === 'present' || a.status === 'late'
+    ).length;
+    const totalAttCount = filteredAtt.length;
+    const attPct = totalAttCount > 0 ? Math.round((presentCount / totalAttCount) * 100) : 0;
+
+    const childHw = homework.filter(
+      (h) =>
+        (h.target_type === 'level' && h.target_level === activeChild.level) ||
+        (h.target_type === 'specific_students' && h.target_student_ids?.includes(activeChild.id))
+    );
+    const filteredHw = childHw.filter((h) => {
+      const ym = (h.due_date || h.created_at || '').slice(0, 7);
+      return !/^\d{4}-\d{2}$/.test(ym) || (ym >= normalizedFrom && ym <= normalizedTo);
+    });
+    const hwDoneCount = filteredHw.filter((h) => {
+      const st = homeworkStatus.find(
+        (hs) => hs.homework_id === h.id && hs.student_id === activeChild.id
+      );
+      return st?.status === 'checked';
+    }).length;
+    const hwOverdueCount = filteredHw.filter((h) => {
+      const st = homeworkStatus.find(
+        (hs) => hs.homework_id === h.id && hs.student_id === activeChild.id
+      );
+      return isHomeworkOverdue(h.due_date, st?.status ?? 'pending', today);
+    }).length;
 
     const scores = testScores.filter((ts) => {
       if (ts.student_id !== activeChild.id) return false;
       const t = tests.find((tst) => tst.id === ts.test_id);
-      return !t?.test_date || isStudentJoinedOnDate(activeChild, t.test_date);
+      if (!t) return false;
+      if (t.test_date && !isStudentJoinedOnDate(activeChild, t.test_date)) return false;
+      const ym = (t.test_date || '').slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(ym)) {
+        return ym >= normalizedFrom && ym <= normalizedTo;
+      }
+      return true;
     });
+
+    const filteredTests = tests.filter((t) => {
+      if (t.level !== activeChild.level) return false;
+      if (t.test_date && !isStudentJoinedOnDate(activeChild, t.test_date)) return false;
+      const ym = (t.test_date || '').slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(ym)) {
+        return ym >= normalizedFrom && ym <= normalizedTo;
+      }
+      return true;
+    });
+
     const chartData = scores.map((sc) => {
       const t = tests.find((tst) => tst.id === sc.test_id);
       const pct = t && t.max_marks > 0 ? Math.round((sc.marks_obtained / t.max_marks) * 100) : 0;
@@ -48,14 +178,71 @@ export default function ParentProgressPage() {
       };
     });
 
+    const selectedMonths = buildMonthList(normalizedFrom, normalizedTo);
+    const monthlyBreakdown: ProgressReportMonthRow[] = selectedMonths.map((ym) => {
+      const mAtt = allAttStats.records.filter((a) => a.attendance_date.slice(0, 7) === ym);
+      const mPresent = mAtt.filter((a) => a.status === 'present' || a.status === 'late').length;
+      const mAttPct = mAtt.length > 0 ? Math.round((mPresent / mAtt.length) * 100) : 0;
+
+      const mHw = childHw.filter((h) => (h.due_date || h.created_at).slice(0, 7) === ym);
+      const mHwDone = mHw.filter((h) => {
+        const st = homeworkStatus.find(
+          (hs) => hs.homework_id === h.id && hs.student_id === activeChild.id
+        );
+        return st?.status === 'checked';
+      }).length;
+
+      const mScores = scores.filter((sc) => {
+        const t = tests.find((tst) => tst.id === sc.test_id);
+        return (t?.test_date || '').slice(0, 7) === ym;
+      });
+      const mAvgTestPct = mScores.length
+        ? Math.round(
+            mScores.reduce((acc, sc) => {
+              const t = tests.find((tst) => tst.id === sc.test_id);
+              return acc + (t && t.max_marks > 0 ? (sc.marks_obtained / t.max_marks) * 100 : 0);
+            }, 0) / mScores.length
+          )
+        : null;
+
+      return {
+        monthLabel: formatBillingMonthLabel(ym),
+        presentCount: mPresent,
+        totalAttCount: mAtt.length,
+        attendancePct: mAttPct,
+        hwDoneCount: mHwDone,
+        hwTotalCount: mHw.length,
+        testsCount: mScores.length,
+        avgTestPct: mAvgTestPct,
+      };
+    });
+
+    const xp = getStudentXpSummary(activeChild.stars_count);
+
     return {
-      attPct: attStats.percent,
-      attPresent: attStats.presentCount,
-      attTotal: attStats.totalCount,
+      attPct,
+      attPresent: presentCount,
+      attTotal: totalAttCount,
+      hwDoneCount,
+      hwTotalCount: filteredHw.length,
+      hwOverdueCount,
       scores,
+      filteredTests,
       chartData,
+      monthlyBreakdown,
+      xp,
     };
-  }, [activeChild, attendance, tests, testScores]);
+  }, [
+    activeChild,
+    attendance,
+    homework,
+    homeworkStatus,
+    tests,
+    testScores,
+    normalizedFrom,
+    normalizedTo,
+    today,
+  ]);
 
   return (
     <DashboardShell role="parent">
@@ -74,7 +261,8 @@ export default function ParentProgressPage() {
                   className="text-2xl font-bold text-[#09090B] dark:text-white"
                 />
                 <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
-                  {activeChild.level} · {activeTuition.name}
+                  {activeChild.level} · {activeTuition.name} ·{' '}
+                  <strong className="text-[#1D4ED8] dark:text-[#3B82F6]">{periodLabel}</strong>
                 </p>
               </div>
               <Magnet>
@@ -89,17 +277,133 @@ export default function ParentProgressPage() {
                         presentCount: stats.attPresent,
                         totalCount: stats.attTotal,
                       },
-                      tests,
+                      tests: stats.filteredTests,
                       testScores: stats.scores,
+                      fromMonth: normalizedFrom,
+                      toMonth: normalizedTo,
+                      periodLabel,
+                      homeworkSummary: {
+                        doneCount: stats.hwDoneCount,
+                        totalCount: stats.hwTotalCount,
+                        overdueCount: stats.hwOverdueCount,
+                      },
+                      monthlyBreakdown: stats.monthlyBreakdown,
                     });
-                    toast.success(`Downloaded ${file}`);
+                    toast.success(`Downloaded ${file} (${periodLabel})`);
                   }}
                   className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer"
                 >
                   <FileDown className="h-4 w-4" />
-                  Download PDF Report Card
+                  Download PDF Report ({normalizedFrom === normalizedTo ? formatBillingMonthLabel(normalizedFrom) : 'Range'})
                 </button>
               </Magnet>
+            </div>
+
+            {/* Month-Range Filter Controls */}
+            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 shadow-editorial space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#09090B] dark:text-white">
+                  <Calendar className="h-4 w-4 text-[#1D4ED8]" />
+                  Report Month Filter
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFromMonth(currMonth);
+                      setToMonth(currMonth);
+                    }}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold border cursor-pointer ${
+                      normalizedFrom === currMonth && normalizedTo === currMonth
+                        ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
+                        : 'border-[#E4E4E7] dark:border-white/10 text-[#52525B] dark:text-zinc-300'
+                    }`}
+                  >
+                    This Month
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const earliest = availableMonths[0] ?? currMonth;
+                      const threeBack = shiftYearMonth(currMonth, -2);
+                      setFromMonth(threeBack < earliest ? earliest : threeBack);
+                      setToMonth(currMonth);
+                    }}
+                    className="rounded-lg border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1 text-xs font-semibold text-[#52525B] dark:text-zinc-300 hover:border-[#1D4ED8] cursor-pointer"
+                  >
+                    Last 3 Months
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFromMonth(availableMonths[0] ?? currMonth);
+                      setToMonth(currMonth);
+                    }}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold border cursor-pointer ${
+                      normalizedFrom === (availableMonths[0] ?? currMonth) &&
+                      normalizedTo === currMonth &&
+                      availableMonths.length > 1
+                        ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
+                        : 'border-[#E4E4E7] dark:border-white/10 text-[#52525B] dark:text-zinc-300'
+                    }`}
+                  >
+                    Since Joining
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="progress-from-month"
+                    className="block text-[11px] font-semibold text-[#52525B] dark:text-zinc-400 mb-1"
+                  >
+                    From Month
+                  </label>
+                  <select
+                    id="progress-from-month"
+                    value={normalizedFrom}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setFromMonth(val);
+                      if (val > normalizedTo) setToMonth(val);
+                    }}
+                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-medium outline-none focus:border-[#1D4ED8]"
+                  >
+                    {availableMonths.map((ym) => (
+                      <option key={`from-${ym}`} value={ym}>
+                        {formatBillingMonthLabel(ym)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label
+                    htmlFor="progress-to-month"
+                    className="block text-[11px] font-semibold text-[#52525B] dark:text-zinc-400 mb-1"
+                  >
+                    To Month
+                  </label>
+                  <select
+                    id="progress-to-month"
+                    value={normalizedTo}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setToMonth(val);
+                      if (val < normalizedFrom) setFromMonth(val);
+                    }}
+                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-medium outline-none focus:border-[#1D4ED8]"
+                  >
+                    {availableMonths
+                      .filter((ym) => ym >= normalizedFrom)
+                      .map((ym) => (
+                        <option key={`to-${ym}`} value={ym}>
+                          {formatBillingMonthLabel(ym)}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3">
@@ -111,15 +415,22 @@ export default function ParentProgressPage() {
                 className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
               >
                 <div className="flex items-center justify-between text-xs font-medium text-[#52525B] dark:text-zinc-400">
-                  <span>Attendance Rate</span>
+                  <span>Attendance ({normalizedFrom === normalizedTo ? 'Month' : 'Range'})</span>
                   <CalendarCheck2 className="h-4 w-4 text-[#059669]" />
                 </div>
                 <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white">
-                  <Counter value={stats.attPct} suffix="%" locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
+                  <Counter
+                    value={stats.attPct}
+                    suffix="%"
+                    locale="en-IN"
+                    motionBlur={true}
+                    fontSize={30}
+                    fontWeight={700}
+                  />
                 </div>
                 <p className="text-[11px] text-[#52525B] dark:text-zinc-400 mt-1 font-mono-num">
                   {stats.attTotal === 0
-                    ? '0 sessions marked since joining'
+                    ? '0 sessions marked in this period'
                     : `${stats.attPresent} / ${stats.attTotal} sessions attended`}
                 </p>
               </SpotlightCard>
@@ -132,12 +443,16 @@ export default function ParentProgressPage() {
                 className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
               >
                 <div className="flex items-center justify-between text-xs font-medium text-[#52525B] dark:text-zinc-400">
-                  <span>Homework Streak</span>
+                  <span>Homework Approved &amp; Streak</span>
                   <Flame className="h-4 w-4 text-[#B45309]" />
                 </div>
                 <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white">
-                  <Counter value={activeChild.streak_days} suffix="d" locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
+                  {stats.hwDoneCount} / {stats.hwTotalCount}
                 </div>
+                <p className="text-[11px] text-[#52525B] dark:text-zinc-400 mt-1 font-mono-num">
+                  {activeChild.streak_days} Day{activeChild.streak_days === 1 ? '' : 's'} Streak ·{' '}
+                  {stats.hwOverdueCount} Overdue
+                </p>
               </SpotlightCard>
 
               <SpotlightCard
@@ -148,21 +463,78 @@ export default function ParentProgressPage() {
                 className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
               >
                 <div className="flex items-center justify-between text-xs font-medium text-[#52525B] dark:text-zinc-400">
-                  <span>Stars Earned</span>
+                  <span>Stars &amp; XP Level</span>
                   <Star className="h-4 w-4 text-[#1D4ED8]" />
                 </div>
-                <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white">
-                  <Counter value={activeChild.stars_count} locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
+                <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white flex items-baseline gap-2">
+                  <Counter
+                    value={stats.xp.stars}
+                    locale="en-IN"
+                    motionBlur={true}
+                    fontSize={30}
+                    fontWeight={700}
+                  />
+                  <span className="text-sm font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">
+                    Lv {stats.xp.level} ({stats.xp.totalXp} XP)
+                  </span>
+                </div>
+                <div className="mt-2 h-1.5 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#1D4ED8] dark:bg-[#3B82F6] transition-all"
+                    style={{ width: `${stats.xp.xpPercent}%` }}
+                  />
                 </div>
               </SpotlightCard>
             </div>
 
+            {/* Monthly Breakdown Table */}
+            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-3">
+              <h2 className="text-base font-semibold flex items-center gap-2">
+                <BookOpen className="h-5 w-5 text-[#1D4ED8]" />
+                Monthly Report Breakdown ({periodLabel})
+              </h2>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs sm:text-sm">
+                  <thead className="border-b border-[#E4E4E7] dark:border-white/10 text-[11px] uppercase text-[#52525B] dark:text-zinc-400">
+                    <tr>
+                      <th className="py-2 pr-4 font-semibold">Month</th>
+                      <th className="py-2 pr-4 font-semibold">Attendance</th>
+                      <th className="py-2 pr-4 font-semibold">Homework Approved</th>
+                      <th className="py-2 font-semibold">Test Average</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06] font-mono-num">
+                    {stats.monthlyBreakdown.map((m) => (
+                      <tr key={m.monthLabel}>
+                        <td className="py-2.5 pr-4 font-sans font-semibold text-[#09090B] dark:text-white">
+                          {m.monthLabel}
+                        </td>
+                        <td className="py-2.5 pr-4 text-[#52525B] dark:text-zinc-300">
+                          {m.totalAttCount > 0
+                            ? `${m.attendancePct}% (${m.presentCount}/${m.totalAttCount})`
+                            : '0 marked'}
+                        </td>
+                        <td className="py-2.5 pr-4 text-[#52525B] dark:text-zinc-300">
+                          {m.hwTotalCount > 0 ? `${m.hwDoneCount} / ${m.hwTotalCount}` : 'None'}
+                        </td>
+                        <td className="py-2.5 text-[#059669] dark:text-emerald-400 font-semibold">
+                          {m.avgTestPct !== null ? `${m.avgTestPct}% (${m.testsCount})` : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
             <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial">
               <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
-                <Award className="h-5 w-5 text-[#1D4ED8]" /> Assessment Score Trend (%)
+                <Award className="h-5 w-5 text-[#1D4ED8]" /> Assessment Score Trend ({periodLabel})
               </h2>
               {stats.chartData.length === 0 ? (
-                <p className="text-xs text-[#52525B] py-6">No graded assessments yet.</p>
+                <p className="text-xs text-[#52525B] py-6">
+                  No graded assessments recorded in {periodLabel}.
+                </p>
               ) : (
                 <div className="h-60">
                   <ResponsiveContainer width="100%" height="100%">
@@ -180,7 +552,7 @@ export default function ParentProgressPage() {
 
             {stats.chartData.length > 0 && (
               <div className="space-y-2.5">
-                <h3 className="text-base font-semibold">Detailed Test Scores</h3>
+                <h3 className="text-base font-semibold">Detailed Test Scores ({stats.chartData.length})</h3>
                 {stats.chartData.map((row, idx) => (
                   <div
                     key={idx}

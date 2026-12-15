@@ -24,25 +24,41 @@ export function AuthRedirectGuard({
   children,
 }: AuthRedirectGuardProps) {
   const router = useRouter();
-  const { ready, currentUser } = useClassora();
+  const { ready, currentUser, getDatasetForStudentPortal } = useClassora();
   const [studentRedirecting, setStudentRedirecting] = useState(false);
 
   const isStaffOrParentAuthenticated = !studentOnly && ready && Boolean(currentUser);
 
   const checkStudentSession = useCallback(async () => {
     if (!checkStudent) return;
+    if (typeof window !== 'undefined' && !ready) return;
     try {
       const res = await fetch('/api/student/me', { cache: 'no-store' });
       if (!res.ok) return;
-      const data = (await res.json()) as { authenticated?: boolean };
+      const data = (await res.json()) as {
+        authenticated?: boolean;
+        mode?: 'supabase' | 'local';
+        session?: { studentId?: string; tuitionId?: string };
+      };
       if (data.authenticated) {
+        if (data.mode === 'local') {
+          const tid = data.session?.tuitionId ?? '';
+          const sid = data.session?.studentId ?? '';
+          const ds = getDatasetForStudentPortal(tid);
+          const stu = ds.students.find((s) => s.id === sid);
+          const t = ds.tuitions.find((x) => x.id === tid);
+          if (!stu || !stu.is_active || !stu.student_portal_enabled || !t || !t.is_active) {
+            await fetch('/api/student/logout', { method: 'POST' }).catch(() => {});
+            return;
+          }
+        }
         setStudentRedirecting(true);
         router.replace('/student');
       }
     } catch {
       // Ignore network errors
     }
-  }, [checkStudent, router]);
+  }, [checkStudent, ready, getDatasetForStudentPortal, router]);
 
   useEffect(() => {
     if (isStaffOrParentAuthenticated && currentUser) {

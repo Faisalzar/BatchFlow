@@ -2,6 +2,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Fee, Student, Test, TestScore, Tuition } from '@/types/database';
 import { formatJoinDateShort, isStudentJoinedOnDate } from './alphabet';
+import { getStudentXpSummary } from './media';
 import { formatBillingMonthLabel } from './upi';
 
 function pdfINR(amount: number | string | null | undefined): string {
@@ -180,6 +181,17 @@ export function downloadFeeReceiptPDF(params: {
   return fileName;
 }
 
+export interface ProgressReportMonthRow {
+  monthLabel: string;
+  presentCount: number;
+  totalAttCount: number;
+  attendancePct: number;
+  hwDoneCount: number;
+  hwTotalCount: number;
+  testsCount: number;
+  avgTestPct: number | null;
+}
+
 export function downloadProgressReportPDF(params: {
   tuition: Tuition;
   student: Student;
@@ -187,29 +199,58 @@ export function downloadProgressReportPDF(params: {
   attendanceStats?: { presentCount: number; totalCount: number };
   tests: Test[];
   testScores: TestScore[];
+  fromMonth?: string;
+  toMonth?: string;
+  periodLabel?: string;
+  homeworkSummary?: { doneCount: number; totalCount: number; overdueCount?: number };
+  monthlyBreakdown?: ProgressReportMonthRow[];
 }): string {
-  const { tuition, student, attendancePercent, attendanceStats, tests, testScores } = params;
+  const {
+    tuition,
+    student,
+    attendancePercent,
+    attendanceStats,
+    tests,
+    testScores,
+    fromMonth,
+    toMonth,
+    periodLabel,
+    homeworkSummary,
+    monthlyBreakdown,
+  } = params;
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
+  const xp = getStudentXpSummary(student.stars_count);
+
+  const resolvedPeriodLabel =
+    periodLabel ||
+    (fromMonth && toMonth
+      ? fromMonth === toMonth
+        ? formatBillingMonthLabel(fromMonth)
+        : `${formatBillingMonthLabel(fromMonth)} - ${formatBillingMonthLabel(toMonth)}`
+      : 'All Months Since Joining');
 
   // Header
   doc.setFillColor(29, 78, 216); // Electric Cobalt #1D4ED8
-  doc.rect(0, 0, pageWidth, 84, 'F');
+  doc.rect(0, 0, pageWidth, 88, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(19);
-  doc.text(tuition.name, 40, 36);
+  doc.text(tuition.name, 40, 34);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10.5);
-  doc.text('Student Academic Progress & Performance Report', 40, 56);
+  doc.text('Student Academic Progress & Performance Report', 40, 54);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.text(`Report Period: ${resolvedPeriodLabel}`, 40, 72);
 
   // Student info card
   let y = 110;
   doc.setDrawColor(226, 232, 240);
   doc.setFillColor(248, 250, 252);
-  doc.roundedRect(40, y, pageWidth - 80, 98, 8, 8, 'FD');
+  doc.roundedRect(40, y, pageWidth - 80, 108, 8, 8, 'FD');
 
-  doc.setFontSize(10);
+  doc.setFontSize(9.5);
   doc.setTextColor(100, 116, 139);
   doc.setFont('helvetica', 'bold');
   doc.text('Student Name:', 56, y + 24);
@@ -217,44 +258,94 @@ export function downloadProgressReportPDF(params: {
   doc.text('Level / Course:', 56, y + 64);
   doc.text('Joined Date:', 56, y + 84);
 
-  doc.text('Attendance Rate:', pageWidth / 2 + 12, y + 24);
-  doc.text('Homework Streak:', pageWidth / 2 + 12, y + 44);
-  doc.text('Stars Earned:', pageWidth / 2 + 12, y + 64);
+  doc.text('Attendance:', pageWidth / 2 + 12, y + 24);
+  doc.text('Homework Done:', pageWidth / 2 + 12, y + 44);
+  doc.text('Daily Streak:', pageWidth / 2 + 12, y + 64);
+  doc.text('Stars & XP:', pageWidth / 2 + 12, y + 84);
 
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(15, 23, 42);
-  doc.text(student.full_name, 150, y + 24);
-  doc.text(student.student_code, 150, y + 44);
+  doc.text(student.full_name, 146, y + 24);
+  doc.text(student.student_code, 146, y + 44);
   doc.text(
     `${student.level}${student.stream_or_board ? ` (${student.stream_or_board})` : ''}`,
-    150,
+    146,
     y + 64
   );
-  doc.text(formatJoinDateShort(student.joined_at), 150, y + 84);
+  doc.text(formatJoinDateShort(student.joined_at), 146, y + 84);
 
   const attLabel = attendanceStats
     ? attendanceStats.totalCount === 0
-      ? '0% (0 marked yet)'
+      ? '0% (0 marked)'
       : `${attendancePercent}% (${attendanceStats.presentCount}/${attendanceStats.totalCount})`
     : `${attendancePercent}%`;
 
-  doc.text(attLabel, pageWidth / 2 + 115, y + 24);
-  doc.text(`${student.streak_days} Days`, pageWidth / 2 + 115, y + 44);
-  doc.text(`${student.stars_count} Stars`, pageWidth / 2 + 115, y + 64);
+  const hwLabel = homeworkSummary
+    ? `${homeworkSummary.doneCount} / ${homeworkSummary.totalCount} Approved`
+    : 'Tracked in Homework';
 
-  y += 118;
+  doc.text(attLabel, pageWidth / 2 + 108, y + 24);
+  doc.text(hwLabel, pageWidth / 2 + 108, y + 44);
+  doc.text(
+    `${student.streak_days} Day${student.streak_days === 1 ? '' : 's'}`,
+    pageWidth / 2 + 108,
+    y + 64
+  );
+  doc.text(
+    `${xp.stars} Stars | Lv ${xp.level} (${xp.totalXp} XP)`,
+    pageWidth / 2 + 108,
+    y + 84
+  );
+
+  y += 128;
+
+  if (monthlyBreakdown && monthlyBreakdown.length > 0) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Monthly Breakdown (Selected Range)', 40, y);
+    y += 8;
+
+    autoTable(doc, {
+      startY: y,
+      margin: { left: 40, right: 40 },
+      head: [['Month', 'Attendance', 'Homework Approved', 'Tests Avg']],
+      body: monthlyBreakdown.map((m) => [
+        m.monthLabel,
+        m.totalAttCount > 0
+          ? `${m.attendancePct}% (${m.presentCount}/${m.totalAttCount})`
+          : 'No sessions',
+        m.hwTotalCount > 0 ? `${m.hwDoneCount} / ${m.hwTotalCount}` : 'None assigned',
+        m.avgTestPct !== null ? `${m.avgTestPct}% (${m.testsCount})` : '-',
+      ]),
+      theme: 'grid',
+      headStyles: { fillColor: [29, 78, 216], textColor: 255, fontStyle: 'bold' },
+      styles: { fontSize: 9, cellPadding: 6 },
+    });
+
+    y =
+      ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y + 90) +
+      20;
+  }
 
   const scoreMap = new Map(testScores.map((ts) => [ts.test_id, ts]));
   const rows = tests
-    .filter(
-      (t) =>
+    .filter((t) => {
+      const ym = (t.test_date || '').slice(0, 7);
+      if (fromMonth && /^\d{4}-\d{2}$/.test(ym) && ym < fromMonth) return false;
+      if (toMonth && /^\d{4}-\d{2}$/.test(ym) && ym > toMonth) return false;
+      return (
         (t.level === student.level && isStudentJoinedOnDate(student, t.test_date)) ||
         scoreMap.has(t.id)
-    )
+      );
+    })
     .map((t) => {
       const sc = scoreMap.get(t.id);
       const obtained = sc ? Number(sc.marks_obtained) : null;
-      const pct = obtained !== null && t.max_marks > 0 ? `${Math.round((obtained / t.max_marks) * 100)}%` : '-';
+      const pct =
+        obtained !== null && t.max_marks > 0
+          ? `${Math.round((obtained / t.max_marks) * 100)}%`
+          : '-';
       return [
         t.test_date,
         t.title,
@@ -265,16 +356,26 @@ export function downloadProgressReportPDF(params: {
       ];
     });
 
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Assessment & Test Scores', 40, y);
+  y += 8;
+
   autoTable(doc, {
     startY: y,
     margin: { left: 40, right: 40 },
     head: [['Date', 'Assessment', 'Subject', 'Score', '%', 'Remarks']],
-    body: rows.length ? rows : [['-', 'No tests recorded yet for this level', '-', '-', '-', '-']],
+    body: rows.length
+      ? rows
+      : [['-', 'No tests recorded in selected period', '-', '-', '-', '-']],
     theme: 'striped',
     headStyles: { fillColor: [9, 9, 11], textColor: 255, fontStyle: 'bold' },
     styles: { fontSize: 9.5, cellPadding: 7 },
   });
 
+  const pageCount = doc.getNumberOfPages();
+  doc.setPage(pageCount);
   const pageHeight = doc.internal.pageSize.getHeight();
   doc.setDrawColor(226, 232, 240);
   doc.line(40, pageHeight - 54, pageWidth - 40, pageHeight - 54);
@@ -289,7 +390,13 @@ export function downloadProgressReportPDF(params: {
   doc.setTextColor(29, 78, 216);
   doc.text('Powered by BatchFlow', pageWidth - 40, pageHeight - 36, { align: 'right' });
 
-  const fileName = `BatchFlow_ReportCard_${student.student_code}.pdf`;
+  const suffix =
+    fromMonth && toMonth
+      ? fromMonth === toMonth
+        ? `_${fromMonth}`
+        : `_${fromMonth}_to_${toMonth}`
+      : '';
+  const fileName = `BatchFlow_ReportCard_${student.student_code}${suffix}.pdf`;
   doc.save(fileName);
   return fileName;
 }

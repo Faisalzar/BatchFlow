@@ -17,6 +17,7 @@ import {
   IndianRupee,
   KeyRound,
   MessageSquare,
+  RotateCcw,
   Star,
   Unlink,
   Upload,
@@ -33,7 +34,12 @@ import { AnimatedList, BlurText, Magnet, SpotlightCard } from '@/components/reac
 import { ImageLightboxModal } from '@/components/ui/ImageLightboxModal';
 import { computeStudentAttendanceStats } from '@/lib/alphabet';
 import { useClassora } from '@/lib/data-provider';
-import { isHomeworkOverdue, normalizeMediaUrls } from '@/lib/media';
+import {
+  getStudentXpSummary,
+  isHomeworkOverdue,
+  normalizeMediaUrls,
+  sortHomeworkNewestFirst,
+} from '@/lib/media';
 import { formatINR, getTodayISO } from '@/lib/upi';
 
 export default function ParentDailyFeedPage() {
@@ -53,6 +59,7 @@ export default function ParentDailyFeedPage() {
   } = useClassora();
 
   const [uploadingHwId, setUploadingHwId] = useState<string | null>(null);
+  const [hwFilter, setHwFilter] = useState<'all' | 'done' | 'not_done'>('all');
   const [editingHwId, setEditingHwId] = useState<string | null>(null);
   const [editDraftUrls, setEditDraftUrls] = useState<string[]>([]);
   const [lightbox, setLightbox] = useState<{
@@ -108,13 +115,41 @@ export default function ParentDailyFeedPage() {
 
   const childHomework = useMemo(() => {
     if (!activeChild) return [];
-    return homework.filter(
+    const matching = homework.filter(
       (h) =>
         (h.target_type === 'level' && h.target_level === activeChild.level) ||
         (h.target_type === 'specific_students' &&
           h.target_student_ids?.includes(activeChild.id))
     );
+    return sortHomeworkNewestFirst(matching);
   }, [activeChild, homework]);
+
+  const parentDoneHwList = useMemo(() => {
+    if (!activeChild) return [];
+    return childHomework.filter(
+      (hw) =>
+        homeworkStatus.find(
+          (hs) => hs.homework_id === hw.id && hs.student_id === activeChild.id
+        )?.status === 'checked'
+    );
+  }, [childHomework, homeworkStatus, activeChild]);
+
+  const parentNotDoneHwList = useMemo(() => {
+    if (!activeChild) return [];
+    return childHomework.filter(
+      (hw) =>
+        homeworkStatus.find(
+          (hs) => hs.homework_id === hw.id && hs.student_id === activeChild.id
+        )?.status !== 'checked'
+    );
+  }, [childHomework, homeworkStatus, activeChild]);
+
+  const visibleParentHomework =
+    hwFilter === 'done'
+      ? parentDoneHwList
+      : hwFilter === 'not_done'
+        ? parentNotDoneHwList
+        : childHomework;
 
   const childPendingFeeAmount = useMemo(() => {
     if (!activeChild) return 0;
@@ -234,14 +269,22 @@ export default function ParentDailyFeedPage() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-xl bg-[#FFFBEB] dark:bg-amber-950/60 border border-[#FDE68A] dark:border-amber-800 px-3 py-1.5 text-xs font-semibold text-[#B45309] dark:text-amber-300 font-mono-num">
-                  <Flame className="h-3.5 w-3.5" /> {activeChild.streak_days}d Streak
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-xl bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300 font-mono-num">
-                  <Star className="h-3.5 w-3.5" /> {activeChild.stars_count} Stars
-                </span>
-              </div>
+              {(() => {
+                const xp = getStudentXpSummary(activeChild.stars_count);
+                return (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-xl bg-[#FFFBEB] dark:bg-amber-950/60 border border-[#FDE68A] dark:border-amber-800 px-3 py-1.5 text-xs font-semibold text-[#B45309] dark:text-amber-300 font-mono-num">
+                      <Flame className="h-3.5 w-3.5" /> {activeChild.streak_days} Day Streak
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-3 py-1.5 text-xs font-semibold text-[#059669] dark:text-emerald-300 font-mono-num">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> {parentDoneHwList.length} HW Done
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-xl bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300 font-mono-num">
+                      <Star className="h-3.5 w-3.5" /> {xp.stars} Stars · Lv {xp.level} ({xp.totalXp} XP)
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
@@ -519,14 +562,45 @@ export default function ParentDailyFeedPage() {
             })()}
 
             <div className="space-y-3">
-              <h2 className="text-lg font-bold flex items-center gap-2">
-                <BookOpen className="h-5 w-5 text-[#1D4ED8] dark:text-[#3B82F6]" />
-                Homework &amp; Notebook Tasks ({childHomework.length})
-              </h2>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <h2 className="text-lg font-bold flex items-center gap-2">
+                  <BookOpen className="h-5 w-5 text-[#1D4ED8] dark:text-[#3B82F6]" />
+                  Homework &amp; Notebook Tasks ({childHomework.length})
+                </h2>
 
-              {childHomework.length === 0 ? (
+                {childHomework.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        { id: 'all', label: `All (${childHomework.length})` },
+                        { id: 'not_done', label: `Not Done (${parentNotDoneHwList.length})` },
+                        { id: 'done', label: `Done (${parentDoneHwList.length})` },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setHwFilter(f.id)}
+                        className={`rounded-xl px-3 py-1 text-xs font-semibold border transition-colors cursor-pointer ${
+                          hwFilter === f.id
+                            ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white dark:border-[#3B82F6] dark:bg-[#3B82F6]'
+                            : 'border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] text-[#52525B] dark:text-zinc-300'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {visibleParentHomework.length === 0 ? (
                 <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-8 text-center text-sm text-[#52525B]">
-                  No homework posted for {activeChild.level} yet!
+                  {childHomework.length === 0
+                    ? `No homework posted for ${activeChild.level} yet!`
+                    : hwFilter === 'done'
+                      ? 'No tutor-approved homework yet.'
+                      : 'All homework approved & done!'}
                 </div>
               ) : (
                 <AnimatedList
@@ -540,9 +614,9 @@ export default function ParentDailyFeedPage() {
                   accentColor="#1D4ED8"
                   gap={12}
                   itemClassName="!p-0 !bg-transparent !shadow-none !cursor-default"
-                  items={childHomework.map((h) => ({ id: h.id, title: h.title }))}
+                  items={visibleParentHomework.map((h) => ({ id: h.id, title: h.title }))}
                   renderItem={(_, idx) => {
-                    const hw = childHomework[idx];
+                    const hw = visibleParentHomework[idx];
                     if (!hw) return null;
                     const st = homeworkStatus.find(
                       (hs) => hs.homework_id === hw.id && hs.student_id === activeChild.id
@@ -550,6 +624,7 @@ export default function ParentDailyFeedPage() {
                     const statusVal = st?.status ?? 'pending';
                     const done = statusVal === 'submitted' || statusVal === 'checked';
                     const isChecked = statusVal === 'checked';
+                    const needsRevision = statusVal === 'needs_revision';
                     const isOverdue = isHomeworkOverdue(hw.due_date, statusVal, today);
                     const hwImages = normalizeMediaUrls(hw.attachment_urls, hw.attachment_url);
                     const subImages = normalizeMediaUrls(
@@ -563,9 +638,11 @@ export default function ParentDailyFeedPage() {
                         className={`w-full rounded-2xl border p-5 space-y-3 shadow-editorial transition-colors ${
                           isChecked
                             ? 'border-[#6EE7B7] bg-[#ECFDF5]/85 dark:border-emerald-700/70 dark:bg-emerald-950/30'
-                            : isOverdue
-                              ? 'border-[#FDA4AF] bg-[#FFF1F2]/85 dark:border-rose-800/80 dark:bg-rose-950/30'
-                              : 'border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215]'
+                            : needsRevision
+                              ? 'border-[#FDBA74] bg-[#FFFBEB]/90 dark:border-amber-700/80 dark:bg-amber-950/30'
+                              : isOverdue
+                                ? 'border-[#FDA4AF] bg-[#FFF1F2]/85 dark:border-rose-800/80 dark:bg-rose-950/30'
+                                : 'border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215]'
                         }`}
                       >
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -579,10 +656,15 @@ export default function ParentDailyFeedPage() {
                               </span>
                               {isChecked && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-[#D1FAE5] text-[#047857] px-2.5 py-0.5 text-xs font-bold">
-                                  <CheckCircle2 className="h-3 w-3" /> Done ✓
+                                  <CheckCircle2 className="h-3 w-3" /> Done ✓ (+1 ⭐)
                                 </span>
                               )}
-                              {isOverdue && (
+                              {needsRevision && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] text-[#B45309] px-2.5 py-0.5 text-xs font-bold">
+                                  <RotateCcw className="h-3 w-3" /> Wrong · Resubmit ❌
+                                </span>
+                              )}
+                              {!needsRevision && isOverdue && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-[#FFE4E6] text-[#BE123C] px-2.5 py-0.5 text-xs font-bold">
                                   <AlertTriangle className="h-3 w-3" /> Overdue ❌
                                 </span>
@@ -663,8 +745,15 @@ export default function ParentDailyFeedPage() {
                               </div>
                             )}
                             {st?.tutor_feedback && (
-                              <p className="text-xs text-[#059669] dark:text-emerald-300 font-medium pt-1">
-                                Tutor Feedback: &ldquo;{st.tutor_feedback}&rdquo;
+                              <p
+                                className={`text-xs font-medium pt-1 ${
+                                  needsRevision
+                                    ? 'text-[#BE123C] dark:text-rose-300'
+                                    : 'text-[#059669] dark:text-emerald-300'
+                                }`}
+                              >
+                                {needsRevision ? 'Tutor Remark (Fix Required): ' : 'Tutor Feedback: '}
+                                &ldquo;{st.tutor_feedback}&rdquo;
                               </p>
                             )}
                           </div>
@@ -682,49 +771,48 @@ export default function ParentDailyFeedPage() {
                                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#059669] hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white shadow cursor-pointer"
                                 >
                                   <CheckCircle2 className="h-4 w-4" />
-                                  Mark Homework Done
+                                  {needsRevision ? 'Re-Submit Homework' : 'Submit Homework'}
                                 </button>
-                                <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800">
-                                  <Upload className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                                  <span>
-                                    {uploadingHwId === hw.id ? 'Uploading...' : 'Upload Notebook Pages'}
-                                  </span>
-                                  <input
-                                    type="file"
-                                    accept="image/*"
-                                    multiple
-                                    onChange={(e) => handleNotebookUpload(hw.id, e)}
-                                    className="hidden"
-                                  />
-                                </label>
+                                {needsRevision && subImages.length > 0 ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingHwId(isEditingThis ? null : hw.id);
+                                      setEditDraftUrls(subImages);
+                                    }}
+                                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                                  >
+                                    <Edit2 className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                                    {isEditingThis ? 'Close Edit' : 'Edit Pages'}
+                                  </button>
+                                ) : (
+                                  <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                                    <Upload className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                                    <span>
+                                      {uploadingHwId === hw.id ? 'Uploading...' : 'Upload Notebook Pages'}
+                                    </span>
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      multiple
+                                      onChange={(e) => handleNotebookUpload(hw.id, e)}
+                                      className="hidden"
+                                    />
+                                  </label>
+                                )}
                               </>
                             ) : (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingHwId(isEditingThis ? null : hw.id);
-                                    setEditDraftUrls(subImages);
-                                  }}
-                                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800"
-                                >
-                                  <Edit2 className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                                  {isEditingThis ? 'Close Edit' : 'Edit Pages'}
-                                </button>
-                                <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800">
-                                  <Upload className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                                  <span>
-                                    {uploadingHwId === hw.id ? 'Uploading...' : 'Add More Pages'}
-                                  </span>
-                                  <input
-                                    type="file"
-                                    accept="image/*"
-                                    multiple
-                                    onChange={(e) => handleNotebookUpload(hw.id, e)}
-                                    className="hidden"
-                                  />
-                                </label>
-                              </>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingHwId(isEditingThis ? null : hw.id);
+                                  setEditDraftUrls(subImages);
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                              >
+                                <Edit2 className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                                {isEditingThis ? 'Close Edit' : 'Edit Pages'}
+                              </button>
                             )}
                           </div>
                         </div>

@@ -4,7 +4,7 @@ export type PaymentPref = 'upi' | 'cash' | 'any';
 export type PaymentMode = 'upi' | 'cash';
 export type AttendanceStatus = 'present' | 'absent' | 'late';
 export type HomeworkTargetType = 'level' | 'specific_students';
-export type HomeworkStatusType = 'pending' | 'submitted' | 'checked';
+export type HomeworkStatusType = 'pending' | 'submitted' | 'checked' | 'needs_revision';
 export type FeeStatus = 'unpaid' | 'verification_pending' | 'partial' | 'paid';
 export type InquiryStatus = 'new' | 'contacted' | 'enrolled';
 export type TuitionCategory =
@@ -77,6 +77,7 @@ export interface Student {
   unlinked_by_parent_name?: string | null;
   unlinked_phone_snapshot?: string | null;
   streak_days: number;
+  last_streak_date?: string | null;
   stars_count: number;
   is_active: boolean;
   joined_at: string;
@@ -121,6 +122,7 @@ export interface HomeworkStatus {
   submission_photo_url: string | null;
   submission_photo_urls?: string[] | null;
   tutor_feedback: string | null;
+  star_awarded?: boolean;
   updated_at: string;
 }
 
@@ -228,6 +230,7 @@ export interface StudentPortalIdentity {
   usual_slot: string;
   student_code: string;
   streak_days: number;
+  last_streak_date?: string | null;
   stars_count: number;
   tuition_name: string;
   tuition_slug: string;

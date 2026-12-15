@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
@@ -19,6 +18,7 @@ import {
   LogOut,
   Play,
   Repeat,
+  RotateCcw,
   ShieldCheck,
   Star,
   Upload,
@@ -35,8 +35,10 @@ import { computeStudentAttendanceStats } from '@/lib/alphabet';
 import { AUTO_ABSENT_NOTE } from '@/lib/attendance-eod';
 import {
   compressImageToDataUrl,
+  getStudentXpSummary,
   isHomeworkOverdue,
   normalizeMediaUrls,
+  sortHomeworkNewestFirst,
 } from '@/lib/media';
 import { getTodayISO } from '@/lib/upi';
 import { Quiz, QuizAttempt, StudentPortalBundle } from '@/types/database';
@@ -74,6 +76,7 @@ export default function StudentPortalPage() {
   const today = getTodayISO();
 
   const [uploadingHwId, setUploadingHwId] = useState<string | null>(null);
+  const [hwFilter, setHwFilter] = useState<'all' | 'done' | 'not_done'>('all');
   const [editingSubHwId, setEditingSubHwId] = useState<string | null>(null);
   const [editDraftUrls, setEditDraftUrls] = useState<string[]>([]);
   const [lightbox, setLightbox] = useState<{
@@ -275,14 +278,9 @@ export default function StudentPortalPage() {
     }
 
     if (!isEdit && !wasAlreadySubmitted) {
-      try {
-        confetti({ particleCount: 45, spread: 55, origin: { y: 0.7 } });
-      } catch {
-        // Ignore
-      }
-      toast.success('Homework submitted for tutor review! +1 Star earned!');
+      toast.success('Homework submitted! Your tutor will review it to award +1 Star & XP.');
     } else {
-      toast.success('Homework submission updated and sent for tutor review!');
+      toast.success('Homework updated and sent for tutor review!');
     }
   };
 
@@ -717,12 +715,13 @@ export default function StudentPortalPage() {
         <p className="text-sm text-[#52525B] max-w-sm">
           Sign in with your Student ID and 4-digit PIN provided by your tutor.
         </p>
-        <Link
-          href="/student-login"
-          className="rounded-xl bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white"
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="rounded-xl bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white cursor-pointer"
         >
           Go to Student Login
-        </Link>
+        </button>
       </div>
     );
   }
@@ -738,8 +737,22 @@ export default function StudentPortalPage() {
     tests,
     test_scores,
   } = resolvedBundle;
-  const xpPercent = Math.min(100, ((student.stars_count % 25) / 25) * 100);
-  const scholarLevel = Math.floor(student.stars_count / 25) + 1;
+  const xpSummary = getStudentXpSummary(student.stars_count);
+  const xpPercent = xpSummary.xpPercent;
+  const scholarLevel = xpSummary.level;
+  const sortedHomework = sortHomeworkNewestFirst(homework);
+  const doneHomeworkList = sortedHomework.filter(
+    (hw) => homework_status.find((hs) => hs.homework_id === hw.id)?.status === 'checked'
+  );
+  const notDoneHomeworkList = sortedHomework.filter(
+    (hw) => homework_status.find((hs) => hs.homework_id === hw.id)?.status !== 'checked'
+  );
+  const visibleHomework =
+    hwFilter === 'done'
+      ? doneHomeworkList
+      : hwFilter === 'not_done'
+        ? notDoneHomeworkList
+        : sortedHomework;
   const attStats = computeStudentAttendanceStats(student, attendance);
   const attPresentCount = attStats.presentCount;
   const attPct = attStats.percent;
@@ -844,16 +857,16 @@ export default function StudentPortalPage() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <GlareHover
                   variant="sheen"
                   glareOpacity={0.2}
                   borderRadius="16px"
                   className="bg-white/10 border-white/15"
                 >
-                  <div className="px-3.5 py-2.5 text-center">
+                  <div className="px-3 py-2 text-center">
                     <Flame className="h-4 w-4 text-amber-400 mx-auto" />
-                    <p className="font-mono-num text-lg font-bold mt-0.5">{student.streak_days}</p>
+                    <p className="font-mono-num text-base font-bold mt-0.5">{student.streak_days}</p>
                     <p className="text-[9px] uppercase tracking-wider text-sky-200">Day Streak</p>
                   </div>
                 </GlareHover>
@@ -863,10 +876,24 @@ export default function StudentPortalPage() {
                   borderRadius="16px"
                   className="bg-white/10 border-white/15"
                 >
-                  <div className="px-3.5 py-2.5 text-center">
+                  <div className="px-3 py-2 text-center">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400 mx-auto" />
+                    <p className="font-mono-num text-base font-bold mt-0.5">{doneHomeworkList.length}</p>
+                    <p className="text-[9px] uppercase tracking-wider text-sky-200">HW Done</p>
+                  </div>
+                </GlareHover>
+                <GlareHover
+                  variant="sheen"
+                  glareOpacity={0.2}
+                  borderRadius="16px"
+                  className="bg-white/10 border-white/15"
+                >
+                  <div className="px-3 py-2 text-center">
                     <Star className="h-4 w-4 text-sky-300 mx-auto" />
-                    <p className="font-mono-num text-lg font-bold mt-0.5">{student.stars_count}</p>
-                    <p className="text-[9px] uppercase tracking-wider text-sky-200">Stars</p>
+                    <p className="font-mono-num text-base font-bold mt-0.5">{student.stars_count}</p>
+                    <p className="text-[9px] uppercase tracking-wider text-sky-200">
+                      Lv {scholarLevel} · Stars
+                    </p>
                   </div>
                 </GlareHover>
               </div>
@@ -874,8 +901,12 @@ export default function StudentPortalPage() {
 
             <div>
               <div className="flex justify-between text-[11px] font-medium text-sky-200 mb-1 font-mono-num">
-                <span>XP to Level {scholarLevel + 1}</span>
-                <span>{student.stars_count % 25} / 25 Stars</span>
+                <span>
+                  Level {scholarLevel} · {xpSummary.totalXp} XP (Next Lv {scholarLevel + 1})
+                </span>
+                <span>
+                  {xpSummary.starsInLevel} / {xpSummary.starsPerLevel} Stars
+                </span>
               </div>
               <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
                 <div
@@ -924,16 +955,46 @@ export default function StudentPortalPage() {
         {/* Tab Views */}
         {tab === 'homework' && (
           <div className="space-y-3">
-            {homework.length === 0 ? (
+            {sortedHomework.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    { id: 'all', label: `All (${sortedHomework.length})` },
+                    { id: 'not_done', label: `Not Done (${notDoneHomeworkList.length})` },
+                    { id: 'done', label: `Done (${doneHomeworkList.length})` },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setHwFilter(f.id)}
+                    className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold border transition-colors cursor-pointer ${
+                      hwFilter === f.id
+                        ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white dark:border-[#3B82F6] dark:bg-[#3B82F6]'
+                        : 'border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] text-[#52525B] dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {visibleHomework.length === 0 ? (
               <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-8 text-center text-sm text-[#52525B]">
-                All caught up! No homework posted right now.
+                {sortedHomework.length === 0
+                  ? 'All caught up! No homework posted right now.'
+                  : hwFilter === 'done'
+                    ? 'No tutor-approved homework yet.'
+                    : 'Great job! All your homework is approved & done!'}
               </div>
             ) : (
-              homework.map((hw) => {
+              visibleHomework.map((hw) => {
                 const st = homework_status.find((hs) => hs.homework_id === hw.id);
                 const statusVal = st?.status ?? 'pending';
-                const done = statusVal === 'submitted' || statusVal === 'checked';
                 const isChecked = statusVal === 'checked';
+                const needsRevision = statusVal === 'needs_revision';
+                const isSubmittedOrChecked = statusVal === 'submitted' || isChecked;
                 const isOverdue = isHomeworkOverdue(hw.due_date, statusVal, today);
                 const hwImages = normalizeMediaUrls(hw.attachment_urls, hw.attachment_url);
                 const subImages = normalizeMediaUrls(
@@ -951,16 +1012,20 @@ export default function StudentPortalPage() {
                     spotlightColor={
                       isChecked
                         ? 'rgba(5, 150, 105, 0.14)'
-                        : isOverdue
-                          ? 'rgba(190, 18, 60, 0.14)'
-                          : 'rgba(29, 78, 216, 0.1)'
+                        : needsRevision
+                          ? 'rgba(180, 83, 9, 0.14)'
+                          : isOverdue
+                            ? 'rgba(190, 18, 60, 0.14)'
+                            : 'rgba(29, 78, 216, 0.1)'
                     }
                     className={`!p-5 !rounded-2xl border space-y-3 transition-colors ${
                       isChecked
                         ? '!border-[#6EE7B7] !bg-[#ECFDF5]/85 dark:!border-emerald-700/70 dark:!bg-emerald-950/30'
-                        : isOverdue
-                          ? '!border-[#FDA4AF] !bg-[#FFF1F2]/85 dark:!border-rose-800/80 dark:!bg-rose-950/30'
-                          : 'border-[#E4E4E7] dark:border-white/[0.08]'
+                        : needsRevision
+                          ? '!border-[#FDBA74] !bg-[#FFFBEB]/90 dark:!border-amber-700/80 dark:!bg-amber-950/30'
+                          : isOverdue
+                            ? '!border-[#FDA4AF] !bg-[#FFF1F2]/85 dark:!border-rose-800/80 dark:!bg-rose-950/30'
+                            : 'border-[#E4E4E7] dark:border-white/[0.08]'
                     }`}
                   >
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -974,17 +1039,22 @@ export default function StudentPortalPage() {
                           </span>
                           {isChecked && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-[#D1FAE5] text-[#047857] px-2.5 py-0.5 text-[11px] font-bold">
-                              <CheckCircle2 className="h-3 w-3" /> Done ✓
+                              <CheckCircle2 className="h-3 w-3" /> Done ✓ (+1 ⭐)
                             </span>
                           )}
-                          {isOverdue && (
+                          {needsRevision && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] text-[#B45309] px-2.5 py-0.5 text-[11px] font-bold">
+                              <RotateCcw className="h-3 w-3" /> Wrong · Resubmit ❌
+                            </span>
+                          )}
+                          {!needsRevision && isOverdue && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-[#FFE4E6] text-[#BE123C] px-2.5 py-0.5 text-[11px] font-bold">
                               <AlertTriangle className="h-3 w-3" /> Overdue ❌
                             </span>
                           )}
                           {statusVal === 'submitted' && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-[#E0F2FE] text-[#0369A1] px-2.5 py-0.5 text-[11px] font-semibold">
-                              Submitted · Awaiting Review
+                              Submitted · Awaiting Tutor Approval
                             </span>
                           )}
                         </div>
@@ -1072,22 +1142,62 @@ export default function StudentPortalPage() {
                         )}
 
                         {st?.tutor_feedback && (
-                          <p className="text-xs font-medium text-[#047857] dark:text-emerald-300 pt-1">
-                            Tutor Feedback: &ldquo;{st.tutor_feedback}&rdquo;
-                          </p>
+                          <div
+                            className={`mt-2 rounded-xl px-3 py-2 text-xs font-medium ${
+                              needsRevision
+                                ? 'bg-[#FFE4E6]/70 dark:bg-rose-950/50 border border-[#FECDD3] dark:border-rose-800 text-[#BE123C] dark:text-rose-200'
+                                : 'text-[#047857] dark:text-emerald-300'
+                            }`}
+                          >
+                            {needsRevision ? 'Tutor Correction Remark: ' : 'Tutor Feedback: '}
+                            &ldquo;{st.tutor_feedback}&rdquo;
+                          </div>
                         )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        {!done ? (
-                          <button
-                            type="button"
-                            disabled={uploadingHwId === hw.id}
-                            onClick={() => handleSubmitHw(hw.id)}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#059669] hover:bg-emerald-700 px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
-                          >
-                            <CheckCircle2 className="h-4 w-4" /> Submit Done (+1⭐)
-                          </button>
+                        {!isSubmittedOrChecked ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={uploadingHwId === hw.id}
+                              onClick={() => handleSubmitHw(hw.id)}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-[#059669] hover:bg-emerald-700 px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
+                            >
+                              <CheckCircle2 className="h-4 w-4" />
+                              {needsRevision ? 'Re-Submit Homework' : 'Submit Homework'}
+                            </button>
+                            {needsRevision && subImages.length > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingSubHwId(isEditingThis ? null : hw.id);
+                                  setEditDraftUrls(subImages);
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+                              >
+                                <Edit2 className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                                {isEditingThis ? 'Close Edit' : 'Edit & Add Pages'}
+                              </button>
+                            ) : (
+                              <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                                <Upload className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                                {uploadingHwId === hw.id ? 'Uploading...' : 'Upload Pages'}
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  multiple
+                                  disabled={uploadingHwId === hw.id}
+                                  onChange={(e) => {
+                                    const picked = Array.from(e.target.files ?? []);
+                                    e.target.value = '';
+                                    if (picked.length > 0) handleSubmitHw(hw.id, picked);
+                                  }}
+                                  className="hidden"
+                                />
+                              </label>
+                            )}
+                          </>
                         ) : (
                           <button
                             type="button"
@@ -1101,27 +1211,6 @@ export default function StudentPortalPage() {
                             {isEditingThis ? 'Close Edit' : 'Edit Submission'}
                           </button>
                         )}
-
-                        <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800">
-                          <Upload className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                          {uploadingHwId === hw.id
-                            ? 'Uploading...'
-                            : subImages.length > 0
-                              ? 'Add More Pages'
-                              : 'Upload Pages'}
-                          <input
-                            type="file"
-                            accept="image/*"
-                            multiple
-                            disabled={uploadingHwId === hw.id}
-                            onChange={(e) => {
-                              const picked = Array.from(e.target.files ?? []);
-                              e.target.value = '';
-                              if (picked.length > 0) handleSubmitHw(hw.id, picked);
-                            }}
-                            className="hidden"
-                          />
-                        </label>
                       </div>
                     </div>
 
@@ -1132,7 +1221,7 @@ export default function StudentPortalPage() {
                             Edit Submitted Pages ({editDraftUrls.length})
                           </p>
                           <label className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] bg-white dark:bg-zinc-900 px-2.5 py-1 text-xs font-semibold text-[#1D4ED8] cursor-pointer">
-                            <Upload className="h-3 w-3" /> Add Pages
+                            <Upload className="h-3 w-3" /> Add More Pages
                             <input
                               type="file"
                               accept="image/*"

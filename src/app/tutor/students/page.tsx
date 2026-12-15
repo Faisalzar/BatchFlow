@@ -56,7 +56,7 @@ import {
 } from '@/lib/alphabet';
 import { AUTO_ABSENT_NOTE } from '@/lib/attendance-eod';
 import { useClassora } from '@/lib/data-provider';
-import { isHomeworkOverdue } from '@/lib/media';
+import { getStudentXpSummary, isHomeworkOverdue } from '@/lib/media';
 import { downloadFeeReceiptPDF, downloadProgressReportPDF } from '@/lib/pdf-generator';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 import { computeNetMonthlyFee, formatBillingMonthLabel, formatINR, getTodayISO } from '@/lib/upi';
@@ -534,6 +534,12 @@ export default function TutorStudentsPage() {
         (h.target_type === 'level' && h.target_level === drawerStudent.level) ||
         (h.target_type === 'specific_students' && h.target_student_ids?.includes(drawerStudent.id))
     );
+    const hwDoneCount = stuHw.filter(
+      (h) =>
+        homeworkStatus.find(
+          (hs) => hs.homework_id === h.id && hs.student_id === drawerStudent.id
+        )?.status === 'checked'
+    ).length;
     return {
       stuAtt: attStats.records,
       attPct: attStats.percent,
@@ -543,8 +549,9 @@ export default function TutorStudentsPage() {
       stuScores,
       chartData,
       stuHw,
+      hwDoneCount,
     };
-  }, [drawerStudent, attendance, fees, testScores, tests, homework]);
+  }, [drawerStudent, attendance, fees, testScores, tests, homework, homeworkStatus]);
 
   return (
     <DashboardShell role="tutor" searchQuery={searchQuery} onSearchChange={setSearchQuery}>
@@ -818,6 +825,7 @@ export default function TutorStudentsPage() {
                       </tr>
                       {group.items.map((stu) => {
                         const netFee = computeNetMonthlyFee(stu.monthly_fee, stu.sibling_discount);
+                        const xp = getStudentXpSummary(stu.stars_count);
                         return (
                           <tr
                             key={stu.id}
@@ -833,6 +841,9 @@ export default function TutorStudentsPage() {
                                 <span>{stu.student_code}</span>
                                 <span className="text-[10px] font-sans text-zinc-400 dark:text-zinc-500">
                                   · Joined {formatJoinDateShort(stu.joined_at)}
+                                </span>
+                                <span className="rounded bg-[#FFFBEB] dark:bg-amber-950/50 border border-[#FDE68A] dark:border-amber-800 px-1.5 py-0.5 text-[10px] font-semibold text-[#B45309] dark:text-amber-300">
+                                  ⭐ {xp.stars} · Lv {xp.level} ({xp.totalXp} XP)
                                 </span>
                                 {stu.student_portal_enabled && (
                                   <span className="rounded bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-1.5 py-0.5 text-[10px] font-sans font-semibold text-[#0369A1] dark:text-sky-300">
@@ -960,6 +971,7 @@ export default function TutorStudentsPage() {
                   <AlphabetSectionHeader letter={group.letter} count={group.items.length} />
                   {group.items.map((stu) => {
                     const netFee = computeNetMonthlyFee(stu.monthly_fee, stu.sibling_discount);
+                    const xp = getStudentXpSummary(stu.stars_count);
                     return (
                       <div
                         key={stu.id}
@@ -983,6 +995,9 @@ export default function TutorStudentsPage() {
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
+                      <span className="rounded-full bg-[#FFFBEB] dark:bg-amber-950/60 border border-[#FDE68A] dark:border-amber-800 px-2 py-0.5 font-mono-num text-[#B45309] dark:text-amber-300">
+                        ⭐ {xp.stars} · Lv {xp.level} ({xp.totalXp} XP)
+                      </span>
                       <span
                         className={`rounded-full px-2 py-0.5 ${
                           stu.unlinked_by_parent_at
@@ -1612,17 +1627,25 @@ export default function TutorStudentsPage() {
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-4">
-                    <span className="inline-flex items-center gap-1 font-semibold">
-                      <Flame className="h-3.5 w-3.5 text-amber-400" /> {drawerStudent.streak_days}d Streak
-                    </span>
-                    <span className="inline-flex items-center gap-1 font-semibold">
-                      <Star className="h-3.5 w-3.5 text-yellow-300" /> {drawerStudent.stars_count} Stars
-                    </span>
-                    <span className="inline-flex items-center gap-1 font-semibold">
-                      <CalendarCheck2 className="h-3.5 w-3.5 text-emerald-400" /> {drawerStats.attPct}% Att.
-                    </span>
-                  </div>
+                  {(() => {
+                    const xp = getStudentXpSummary(drawerStudent.stars_count);
+                    return (
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="inline-flex items-center gap-1 font-semibold">
+                          <Flame className="h-3.5 w-3.5 text-amber-400" /> {drawerStudent.streak_days} Day Streak
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-semibold">
+                          <Star className="h-3.5 w-3.5 text-yellow-300" /> {xp.stars} Stars · Lv {xp.level} ({xp.totalXp} XP)
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-semibold">
+                          <BookOpen className="h-3.5 w-3.5 text-sky-300" /> {drawerStats.hwDoneCount} HW Done
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-semibold">
+                          <CalendarCheck2 className="h-3.5 w-3.5 text-emerald-400" /> {drawerStats.attPct}% Att.
+                        </span>
+                      </div>
+                    );
+                  })()}
                   <span className="text-[10px] text-sky-200 bg-white/10 px-2 py-0.5 rounded-full">
                     Tap card to flip ↻
                   </span>
@@ -1898,9 +1921,11 @@ export default function TutorStudentsPage() {
                         className={`rounded-xl border p-3 text-xs space-y-1 ${
                           statusVal === 'checked'
                             ? 'border-[#6EE7B7] bg-[#ECFDF5]/80 dark:border-emerald-800 dark:bg-emerald-950/30'
-                            : isOverdue
-                              ? 'border-[#FDA4AF] bg-[#FFF1F2]/85 dark:border-rose-800 dark:bg-rose-950/30'
-                              : 'border-[#E4E4E7] dark:border-white/10'
+                            : statusVal === 'needs_revision'
+                              ? 'border-[#FDBA74] bg-[#FFFBEB]/90 dark:border-amber-700 dark:bg-amber-950/30'
+                              : isOverdue
+                                ? 'border-[#FDA4AF] bg-[#FFF1F2]/85 dark:border-rose-800 dark:bg-rose-950/30'
+                                : 'border-[#E4E4E7] dark:border-white/10'
                         }`}
                       >
                         <div className="flex items-center justify-between">
@@ -1911,20 +1936,24 @@ export default function TutorStudentsPage() {
                             className={`rounded-full px-2 py-0.5 font-semibold ${
                               statusVal === 'checked'
                                 ? 'bg-[#D1FAE5] text-[#047857]'
-                                : isOverdue
-                                  ? 'bg-[#FFE4E6] text-[#BE123C]'
-                                  : statusVal === 'submitted'
-                                    ? 'bg-[#E0F2FE] text-[#0369A1]'
-                                    : 'bg-zinc-100 dark:bg-zinc-800 text-[#52525B] dark:text-zinc-300'
+                                : statusVal === 'needs_revision'
+                                  ? 'bg-[#FEF3C7] text-[#B45309]'
+                                  : isOverdue
+                                    ? 'bg-[#FFE4E6] text-[#BE123C]'
+                                    : statusVal === 'submitted'
+                                      ? 'bg-[#E0F2FE] text-[#0369A1]'
+                                      : 'bg-zinc-100 dark:bg-zinc-800 text-[#52525B] dark:text-zinc-300'
                             }`}
                           >
                             {statusVal === 'checked'
                               ? 'Done ✓'
-                              : isOverdue
-                                ? 'Overdue ❌'
-                                : statusVal === 'submitted'
-                                  ? 'Submitted'
-                                  : 'Pending'}
+                              : statusVal === 'needs_revision'
+                                ? 'Wrong · Resubmit ❌'
+                                : isOverdue
+                                  ? 'Overdue ❌'
+                                  : statusVal === 'submitted'
+                                    ? 'Submitted'
+                                    : 'Pending'}
                           </span>
                         </div>
                         <p className="text-[#52525B] dark:text-zinc-400">

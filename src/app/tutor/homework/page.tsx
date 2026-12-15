@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Edit2,
   Plus,
+  RotateCcw,
   Star,
   Upload,
   X,
@@ -20,7 +21,11 @@ import { ImageLightboxModal } from '@/components/ui/ImageLightboxModal';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
-import { isHomeworkOverdue, normalizeMediaUrls } from '@/lib/media';
+import {
+  isHomeworkOverdue,
+  normalizeMediaUrls,
+  sortHomeworkNewestFirst,
+} from '@/lib/media';
 import { getTodayISO } from '@/lib/upi';
 import { sendWhatsAppNotification } from '@/lib/whatsapp';
 import { Homework, HomeworkTargetType } from '@/types/database';
@@ -57,6 +62,7 @@ export default function TutorHomeworkPage() {
 
   const [inspectHwId, setInspectHwId] = useState<string | null>(null);
   const [feedbackDraft, setFeedbackDraft] = useState<Record<string, string>>({});
+  const [hwFilter, setHwFilter] = useState<'all' | 'done' | 'not_done'>('all');
 
   const [lightbox, setLightbox] = useState<{
     images: string[];
@@ -70,6 +76,37 @@ export default function TutorHomeworkPage() {
   );
 
   const activeStudents = useMemo(() => students.filter((s) => s.is_active), [students]);
+
+  const sortedHomework = useMemo(() => sortHomeworkNewestFirst(homework), [homework]);
+
+  const isHwAllDone = (hw: Homework) => {
+    const targets =
+      hw.target_type === 'level'
+        ? activeStudents.filter((s) => s.level === hw.target_level)
+        : activeStudents.filter((s) => hw.target_student_ids?.includes(s.id));
+    if (targets.length === 0) return false;
+    return targets.every((stu) => {
+      const st = homeworkStatus.find(
+        (x) => x.homework_id === hw.id && x.student_id === stu.id
+      );
+      return st?.status === 'checked';
+    });
+  };
+
+  const doneHwCount = useMemo(
+    () => sortedHomework.filter((hw) => isHwAllDone(hw)).length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sortedHomework, activeStudents, homeworkStatus]
+  );
+
+  const notDoneHwCount = sortedHomework.length - doneHwCount;
+
+  const filteredHomework = useMemo(() => {
+    if (hwFilter === 'done') return sortedHomework.filter((hw) => isHwAllDone(hw));
+    if (hwFilter === 'not_done') return sortedHomework.filter((hw) => !isHwAllDone(hw));
+    return sortedHomework;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hwFilter, sortedHomework, activeStudents, homeworkStatus]);
 
   const openCreateDrawer = () => {
     setEditingHomework(null);
@@ -217,12 +254,45 @@ export default function TutorHomeworkPage() {
           </button>
         </div>
 
-        {homework.length === 0 ? (
+        {sortedHomework.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: 'all', label: `All (${sortedHomework.length})` },
+                { id: 'not_done', label: `Not Done (${notDoneHwCount})` },
+                { id: 'done', label: `Done (${doneHwCount})` },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setHwFilter(f.id)}
+                className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold border transition-colors cursor-pointer ${
+                  hwFilter === f.id
+                    ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white dark:border-[#3B82F6] dark:bg-[#3B82F6]'
+                    : 'border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] text-[#52525B] dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {filteredHomework.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-3">
             <BookOpen className="h-9 w-9 text-[#1D4ED8] mx-auto" />
-            <p className="text-lg font-bold">No Homework Assigned Yet</p>
+            <p className="text-lg font-bold">
+              {sortedHomework.length === 0
+                ? 'No Homework Assigned Yet'
+                : hwFilter === 'done'
+                  ? 'No Completed Homework Yet'
+                  : 'All Homework Approved & Done!'}
+            </p>
             <p className="text-xs text-[#52525B] dark:text-zinc-400">
-              Tap &ldquo;Assign Homework / Notes&rdquo; to post daily notebook practice or worksheets.
+              {sortedHomework.length === 0
+                ? 'Tap “Assign Homework / Notes” to post daily notebook practice or worksheets.'
+                : 'Switch filter above to view all homework assignments.'}
             </p>
           </div>
         ) : (
@@ -237,9 +307,9 @@ export default function TutorHomeworkPage() {
             accentColor="#1D4ED8"
             gap={12}
             itemClassName="!p-0 !bg-transparent !shadow-none !cursor-default"
-            items={homework.map((h) => ({ id: h.id, title: h.title }))}
+            items={filteredHomework.map((h) => ({ id: h.id, title: h.title }))}
             renderItem={(_, idx) => {
-              const hw = homework[idx];
+              const hw = filteredHomework[idx];
               if (!hw) return null;
               const targets = getTargetedStudents(hw);
               const statuses = targets.map((stu) =>
@@ -248,6 +318,9 @@ export default function TutorHomeworkPage() {
               const checkedCount = statuses.filter((st) => st?.status === 'checked').length;
               const submittedPendingReview = statuses.filter(
                 (st) => st?.status === 'submitted'
+              ).length;
+              const revisionNeededCount = statuses.filter(
+                (st) => st?.status === 'needs_revision'
               ).length;
               const submittedOrCheckedCount = checkedCount + submittedPendingReview;
               const overduePendingCount = statuses.filter((st) =>
@@ -295,6 +368,11 @@ export default function TutorHomeworkPage() {
                         {submittedPendingReview > 0 && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-[#E0F2FE] dark:bg-sky-900/60 px-2.5 py-0.5 text-[11px] font-semibold text-[#0369A1] dark:text-sky-300">
                             {submittedPendingReview} For Review
+                          </span>
+                        )}
+                        {revisionNeededCount > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#FFFBEB] dark:bg-amber-900/50 border border-[#FDE68A] px-2.5 py-0.5 text-[11px] font-semibold text-[#B45309] dark:text-amber-300">
+                            <RotateCcw className="h-3 w-3" /> {revisionNeededCount} Needs Revision
                           </span>
                         )}
                       </div>
@@ -606,11 +684,13 @@ export default function TutorHomeworkPage() {
                   className={`rounded-2xl border p-3.5 space-y-2.5 ${
                     statusVal === 'checked'
                       ? 'border-[#6EE7B7] bg-[#ECFDF5]/80 dark:border-emerald-800 dark:bg-emerald-950/30'
-                      : isOverdue
-                        ? 'border-[#FDA4AF] bg-[#FFF1F2]/85 dark:border-rose-800 dark:bg-rose-950/30'
-                        : statusVal === 'submitted'
-                          ? 'border-[#BAE6FD] bg-[#F0F9FF]/60 dark:border-sky-800 dark:bg-sky-950/25'
-                          : 'border-[#E4E4E7] dark:border-white/10'
+                      : statusVal === 'needs_revision'
+                        ? 'border-[#FDBA74] bg-[#FFFBEB]/90 dark:border-amber-700 dark:bg-amber-950/30'
+                        : isOverdue
+                          ? 'border-[#FDA4AF] bg-[#FFF1F2]/85 dark:border-rose-800 dark:bg-rose-950/30'
+                          : statusVal === 'submitted'
+                            ? 'border-[#BAE6FD] bg-[#F0F9FF]/60 dark:border-sky-800 dark:bg-sky-950/25'
+                            : 'border-[#E4E4E7] dark:border-white/10'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -622,20 +702,24 @@ export default function TutorHomeworkPage() {
                       className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                         statusVal === 'checked'
                           ? 'bg-[#D1FAE5] text-[#047857]'
-                          : isOverdue
-                            ? 'bg-[#FFE4E6] text-[#BE123C]'
-                            : statusVal === 'submitted'
-                              ? 'bg-[#E0F2FE] text-[#0369A1]'
-                              : 'bg-zinc-100 text-[#52525B] dark:bg-zinc-800 dark:text-zinc-300'
+                          : statusVal === 'needs_revision'
+                            ? 'bg-[#FEF3C7] text-[#B45309]'
+                            : isOverdue
+                              ? 'bg-[#FFE4E6] text-[#BE123C]'
+                              : statusVal === 'submitted'
+                                ? 'bg-[#E0F2FE] text-[#0369A1]'
+                                : 'bg-zinc-100 text-[#52525B] dark:bg-zinc-800 dark:text-zinc-300'
                       }`}
                     >
                       {statusVal === 'checked'
-                        ? 'Done ✓'
-                        : isOverdue
-                          ? 'Overdue ❌'
-                          : statusVal === 'submitted'
-                            ? 'Submitted · Review'
-                            : 'Pending'}
+                        ? 'Done ✓ (+1 ⭐)'
+                        : statusVal === 'needs_revision'
+                          ? 'Wrong · Resubmit ❌'
+                          : isOverdue
+                            ? 'Overdue ❌'
+                            : statusVal === 'submitted'
+                              ? 'Submitted · Review'
+                              : 'Pending'}
                     </span>
                   </div>
 
@@ -674,36 +758,69 @@ export default function TutorHomeworkPage() {
                     </div>
                   )}
 
-                  <div className="flex gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
                     <input
                       type="text"
                       value={draft}
                       onChange={(e) =>
                         setFeedbackDraft((prev) => ({ ...prev, [draftKey]: e.target.value }))
                       }
-                      placeholder="Quick feedback e.g. Great work!"
-                      className="flex-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs outline-none"
+                      placeholder="Remark / feedback (required if marking Wrong)"
+                      className="flex-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs outline-none focus:border-[#1D4ED8]"
                     />
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await updateHomeworkStatus({
-                          homeworkId: inspectHw.id,
-                          studentId: stu.id,
-                          status: 'checked',
-                          tutorFeedback: draft || 'Checked ⭐',
-                        });
-                        toast.success(`Marked ${stu.full_name}'s homework Done!`);
-                      }}
-                      className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-white cursor-pointer ${
-                        statusVal === 'checked'
-                          ? 'bg-[#047857] hover:bg-emerald-800'
-                          : 'bg-[#059669] hover:bg-emerald-700'
-                      }`}
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      <Star className="h-3 w-3" /> {statusVal === 'checked' ? 'Update Review' : 'Mark Done'}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!draft.trim()) {
+                            toast.error(
+                              'Please enter a remark explaining what is wrong so the student knows what to fix and resubmit.'
+                            );
+                            return;
+                          }
+                          await updateHomeworkStatus({
+                            homeworkId: inspectHw.id,
+                            studentId: stu.id,
+                            status: 'needs_revision',
+                            tutorFeedback: draft.trim(),
+                          });
+                          toast.warning(
+                            `Marked ${stu.full_name}'s homework Wrong — student can fix & resubmit!`
+                          );
+                        }}
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#FECDD3] dark:border-rose-800 bg-[#FFF1F2] dark:bg-rose-950/60 hover:bg-rose-100 px-3 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-rose-300 cursor-pointer"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" /> Wrong · Resubmit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const alreadyRewarded = Boolean(
+                            st?.star_awarded ?? st?.status === 'checked'
+                          );
+                          await updateHomeworkStatus({
+                            homeworkId: inspectHw.id,
+                            studentId: stu.id,
+                            status: 'checked',
+                            tutorFeedback: draft.trim() || 'Checked ⭐',
+                          });
+                          toast.success(
+                            alreadyRewarded
+                              ? `Updated review for ${stu.full_name}.`
+                              : `Approved ${stu.full_name}'s homework! +1 Star & XP awarded!`
+                          );
+                        }}
+                        className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-white cursor-pointer ${
+                          statusVal === 'checked'
+                            ? 'bg-[#047857] hover:bg-emerald-800'
+                            : 'bg-[#059669] hover:bg-emerald-700'
+                        }`}
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <Star className="h-3 w-3" />{' '}
+                        {statusVal === 'checked' ? 'Update Review' : 'Approve Done (+1⭐)'}
+                      </button>
+                    </div>
                   </div>
                 </div>
               );

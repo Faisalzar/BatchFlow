@@ -336,7 +336,9 @@ function isMissingHomeworkMultiColError(
     err?.code === '42703' ||
     err?.code === 'PGRST204' ||
     msg.includes('attachment_urls') ||
-    msg.includes('submission_photo_urls')
+    msg.includes('submission_photo_urls') ||
+    msg.includes('star_awarded') ||
+    msg.includes('last_streak_date')
   );
 }
 
@@ -3916,29 +3918,106 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           ? params.tutorFeedback
           : currentExisting?.tutor_feedback ?? null;
 
+      const todayIst = getTodayISO();
+      const yesterdayIst = addDaysISO(todayIst, -1);
+      const isTutorReviewAction =
+        currentUser?.role === 'tutor' &&
+        (params.status === 'checked' || params.status === 'needs_revision') &&
+        !params.tuitionIdOverride;
+
+      let supabaseReviewResult: {
+        star_awarded_now?: boolean;
+        stars_count?: number;
+        streak_days?: number;
+        last_streak_date?: string | null;
+      } | null = null;
+
       if (session.mode === 'supabase' && supabaseEnabled && activeTuition) {
         const supabase = getSupabaseBrowserClient();
         if (supabase) {
-          const payload = {
-            tuition_id: targetTuitionId,
-            homework_id: params.homeworkId,
-            student_id: params.studentId,
-            status: params.status,
-            submission_photo_url: resolvedPrimaryUrl,
-            submission_photo_urls: resolvedUrls,
-            tutor_feedback: resolvedFeedback,
-            updated_at: nowIso,
-          };
-          const { error } = await supabase
-            .from('homework_status')
-            .upsert(payload, { onConflict: 'homework_id,student_id' });
+          let handledByRpc = false;
+          if (isTutorReviewAction) {
+            const { data: rpcData, error: rpcErr } = await supabase.rpc(
+              'tutor_review_homework',
+              {
+                p_tuition_id: targetTuitionId,
+                p_homework_id: params.homeworkId,
+                p_student_id: params.studentId,
+                p_status: params.status,
+                p_tutor_feedback: resolvedFeedback,
+              }
+            );
+            if (!rpcErr && (rpcData as { ok?: boolean } | null)?.ok) {
+              handledByRpc = true;
+              supabaseReviewResult = rpcData as {
+                star_awarded_now?: boolean;
+                stars_count?: number;
+                streak_days?: number;
+                last_streak_date?: string | null;
+              };
+            } else if (rpcErr && !isMissingRpcFunctionError(rpcErr)) {
+              toast.error(rpcErr.message || 'Could not update homework review.');
+              return;
+            }
+          }
 
-          if (error && isMissingHomeworkMultiColError(error)) {
-            const { submission_photo_urls: _drop, ...legacyPayload } = payload;
-            void _drop;
-            await supabase
+          if (!handledByRpc) {
+            const shouldGrantFallback =
+              params.status === 'checked' && !currentExisting?.star_awarded;
+            const payload = {
+              tuition_id: targetTuitionId,
+              homework_id: params.homeworkId,
+              student_id: params.studentId,
+              status: params.status,
+              submission_photo_url: resolvedPrimaryUrl,
+              submission_photo_urls: resolvedUrls,
+              tutor_feedback: resolvedFeedback,
+              star_awarded:
+                params.status === 'checked'
+                  ? true
+                  : currentExisting?.star_awarded ?? false,
+              updated_at: nowIso,
+            };
+            const { error } = await supabase
               .from('homework_status')
-              .upsert(legacyPayload, { onConflict: 'homework_id,student_id' });
+              .upsert(payload, { onConflict: 'homework_id,student_id' });
+
+            if (error && isMissingHomeworkMultiColError(error)) {
+              const {
+                submission_photo_urls: _dropUrls,
+                star_awarded: _dropStar,
+                ...legacyPayload
+              } = payload;
+              void _dropUrls;
+              void _dropStar;
+              await supabase
+                .from('homework_status')
+                .upsert(legacyPayload, { onConflict: 'homework_id,student_id' });
+            } else if (error) {
+              toast.error(error.message || 'Could not update homework status.');
+              return;
+            }
+
+            if (shouldGrantFallback) {
+              const targetStu = students.find((s) => s.id === params.studentId);
+              if (targetStu) {
+                const nextStreak =
+                  targetStu.last_streak_date === todayIst
+                    ? Math.max(targetStu.streak_days, 1)
+                    : targetStu.last_streak_date === yesterdayIst
+                      ? targetStu.streak_days + 1
+                      : 1;
+                await supabase
+                  .from('students')
+                  .update({
+                    stars_count: targetStu.stars_count + 1,
+                    streak_days: nextStreak,
+                    last_streak_date: todayIst,
+                  })
+                  .eq('id', params.studentId)
+                  .eq('tuition_id', targetTuitionId);
+              }
+            }
           }
         }
       }
@@ -3960,6 +4039,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             existing?.submission_photo_url
           );
         }
+
+        // Only award star & daily streak when Tutor approves ('checked') for the first time
+        const grantStarNow =
+          params.status === 'checked' &&
+          !(existing?.star_awarded ?? existing?.status === 'checked');
+
         const nextRow: HomeworkStatus = {
           id: existing?.id ?? createUuid(),
           tuition_id: targetTuitionId,
@@ -3972,11 +4057,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             params.tutorFeedback !== undefined
               ? params.tutorFeedback
               : existing?.tutor_feedback ?? null,
+          star_awarded:
+            params.status === 'checked'
+              ? true
+              : existing?.star_awarded ?? false,
           updated_at: nowIso,
         };
-
-        const wasAlreadySubmitted = existing && existing.status !== 'pending';
-        const rewardBump = params.status !== 'pending' && !wasAlreadySubmitted ? 1 : 0;
 
         return {
           ...prev,
@@ -3991,17 +4077,36 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 )
             ),
           ],
-          students: rewardBump
-            ? prev.students.map((s) =>
-                s.id === params.studentId
-                  ? {
+          students:
+            supabaseReviewResult || grantStarNow
+              ? prev.students.map((s) => {
+                  if (s.id !== params.studentId) return s;
+                  if (supabaseReviewResult) {
+                    return {
                       ...s,
-                      streak_days: s.streak_days + 1,
-                      stars_count: s.stars_count + 1,
-                    }
-                  : s
-              )
-            : prev.students,
+                      stars_count:
+                        supabaseReviewResult.stars_count ?? s.stars_count,
+                      streak_days:
+                        supabaseReviewResult.streak_days ?? s.streak_days,
+                      last_streak_date:
+                        supabaseReviewResult.last_streak_date ??
+                        s.last_streak_date,
+                    };
+                  }
+                  const nextStreak =
+                    s.last_streak_date === todayIst
+                      ? Math.max(s.streak_days, 1)
+                      : s.last_streak_date === yesterdayIst
+                        ? s.streak_days + 1
+                        : 1;
+                  return {
+                    ...s,
+                    stars_count: s.stars_count + 1,
+                    streak_days: nextStreak,
+                    last_streak_date: todayIst,
+                  };
+                })
+              : prev.students,
         };
       };
 
@@ -4013,8 +4118,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     },
     [
       activeTuition,
+      currentUser?.role,
       homeworkStatus,
       session.mode,
+      students,
       supabaseEnabled,
       updateActiveDb,
       persistLocalDb,

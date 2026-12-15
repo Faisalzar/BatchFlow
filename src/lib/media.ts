@@ -1,6 +1,44 @@
 import { getTodayISO } from '@/lib/upi';
 import { HomeworkStatusType } from '@/types/database';
 
+export const STARS_PER_LEVEL = 25;
+export const XP_PER_STAR = 10;
+
+export interface StudentXpSummary {
+  stars: number;
+  totalXp: number;
+  level: number;
+  starsInLevel: number;
+  starsPerLevel: number;
+  xpPercent: number;
+}
+
+/**
+ * Computes consistent Student Stars, Total XP, and Scholar Level across all portals.
+ */
+export function getStudentXpSummary(starsCount: number): StudentXpSummary {
+  const stars = Math.max(0, Math.floor(Number(starsCount) || 0));
+  const totalXp = stars * XP_PER_STAR;
+  const level = Math.floor(stars / STARS_PER_LEVEL) + 1;
+  const starsInLevel = stars % STARS_PER_LEVEL;
+  const xpPercent = Math.min(100, Math.round((starsInLevel / STARS_PER_LEVEL) * 100));
+  return {
+    stars,
+    totalXp,
+    level,
+    starsInLevel,
+    starsPerLevel: STARS_PER_LEVEL,
+    xpPercent,
+  };
+}
+
+/**
+ * Sorts homework items newest-created first so new assignments always appear on top.
+ */
+export function sortHomeworkNewestFirst<T extends { created_at: string }>(items: T[]): T[] {
+  return [...items].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+}
+
 /**
  * Normalizes new multi-URL arrays alongside legacy single-URL columns
  * while preserving order and removing blanks/duplicates.
