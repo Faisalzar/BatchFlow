@@ -180,42 +180,103 @@ async function provisionSupabaseTutorWorkspace(
 ): Promise<{ ok: boolean; error?: string }> {
   const cleanSlug = slugify(setup.slug || setup.className) || `class-${Date.now()}`;
   const cleanInvite = (setup.inviteCode || generateInviteCode(setup.className)).toUpperCase();
+  const cleanLevels = setup.levelsOffered.length ? setup.levelsOffered : ['General Batch'];
+  const cleanSessions = setup.sessionsOffered.length
+    ? setup.sessionsOffered
+    : ['Morning', 'Evening'];
+  const cleanSubjects = setup.subjects.length
+    ? setup.subjects
+    : ['Mathematics', 'Science', 'English'];
+  const cleanTimings = setup.sessionsOffered.join(' & ') + ' Batches';
+  const cleanTagline = setup.tagline?.trim() || `Quality mentorship at ${setup.className.trim()}`;
+  const cleanPayee = setup.upiPayeeName?.trim() || setup.className.trim();
+
+  // Primary path: atomic Postgres RPC (Migration 014) retrying invite_code collisions inside one transaction
+  const { data: rpcRes, error: rpcErr } = await supabase.rpc('provision_tutor_workspace_atomic', {
+    p_user_id: user.id,
+    p_owner_name: setup.ownerName.trim(),
+    p_email: (setup.email || user.email || '').trim(),
+    p_phone: setup.phone.trim(),
+    p_class_name: setup.className.trim(),
+    p_slug: cleanSlug,
+    p_invite_code: cleanInvite,
+    p_category: setup.category,
+    p_levels_offered: cleanLevels,
+    p_sessions_offered: cleanSessions,
+    p_subjects: cleanSubjects,
+    p_accepts_cash: setup.acceptsCash,
+    p_accepts_upi: setup.acceptsUpi,
+    p_upi_id: setup.upiId?.trim() || '',
+    p_upi_qr_url: setup.upiQrUrl || '',
+    p_upi_payee_name: cleanPayee,
+    p_tagline: cleanTagline,
+    p_address: setup.address?.trim() || '',
+    p_timings_text: cleanTimings,
+  });
+
+  if (!rpcErr && rpcRes && typeof rpcRes === 'object') {
+    const resObj = rpcRes as { ok?: boolean; error?: string };
+    return { ok: Boolean(resObj.ok), error: resObj.error };
+  }
+
+  // Fallback path when Migration 014 hasn't been applied yet: retry invite_code collisions & rollback partial rows
   const nowIso = new Date().toISOString();
-  const tuitionId = createUuid();
+  let createdTuitionId: string | null = null;
+  let lastError: string | null = null;
 
-  const newTuition: Tuition = {
-    id: tuitionId,
-    name: setup.className.trim(),
-    slug: cleanSlug,
-    owner_id: user.id,
-    category: setup.category,
-    tagline: setup.tagline?.trim() || `Quality mentorship at ${setup.className.trim()}`,
-    address: setup.address?.trim() || '',
-    phone: setup.phone.trim(),
-    logo_url: '',
-    upi_id: setup.upiId?.trim() || '',
-    upi_qr_url: setup.upiQrUrl || '',
-    upi_payee_name: setup.upiPayeeName?.trim() || setup.className.trim(),
-    accepts_cash: setup.acceptsCash,
-    accepts_upi: setup.acceptsUpi,
-    levels_offered: setup.levelsOffered.length ? setup.levelsOffered : ['General Batch'],
-    sessions_offered: setup.sessionsOffered.length ? setup.sessionsOffered : ['Morning', 'Evening'],
-    subjects: setup.subjects.length ? setup.subjects : ['Mathematics', 'Science', 'English'],
-    timings_text: setup.sessionsOffered.join(' & ') + ' Batches',
-    invite_code: cleanInvite,
-    plan_tier: 'free',
-    max_students: 20,
-    whatsapp_mode: 'free_wame',
-    is_active: true,
-    created_at: nowIso,
-  };
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const tuitionId = createUuid();
+    const attemptInvite =
+      attempt === 0 ? cleanInvite : generateInviteCode(setup.className);
+    const newTuition: Tuition = {
+      id: tuitionId,
+      name: setup.className.trim(),
+      slug: cleanSlug,
+      owner_id: user.id,
+      category: setup.category,
+      tagline: cleanTagline,
+      address: setup.address?.trim() || '',
+      phone: setup.phone.trim(),
+      logo_url: '',
+      upi_id: setup.upiId?.trim() || '',
+      upi_qr_url: setup.upiQrUrl || '',
+      upi_payee_name: cleanPayee,
+      accepts_cash: setup.acceptsCash,
+      accepts_upi: setup.acceptsUpi,
+      levels_offered: cleanLevels,
+      sessions_offered: cleanSessions,
+      subjects: cleanSubjects,
+      timings_text: cleanTimings,
+      invite_code: attemptInvite,
+      plan_tier: 'free',
+      max_students: 20,
+      whatsapp_mode: 'free_wame',
+      is_active: true,
+      created_at: nowIso,
+    };
 
-  const { error: tErr } = await supabase.from('tuitions').insert(newTuition);
-  if (tErr) return { ok: false, error: tErr.message };
+    const { error: tErr } = await supabase.from('tuitions').insert(newTuition);
+    if (!tErr) {
+      createdTuitionId = tuitionId;
+      break;
+    }
+    if (tErr.code === '23505' && /invite_code/i.test(tErr.message)) {
+      lastError = tErr.message;
+      continue;
+    }
+    if (tErr.code === '23505' && /slug/i.test(tErr.message)) {
+      return { ok: false, error: 'This class website URL is already taken. Please try another.' };
+    }
+    return { ok: false, error: tErr.message };
+  }
+
+  if (!createdTuitionId) {
+    return { ok: false, error: lastError || 'Could not generate a unique class invite code.' };
+  }
 
   const newProfile: Profile = {
     id: user.id,
-    tuition_id: tuitionId,
+    tuition_id: createdTuitionId,
     role: 'tutor',
     full_name: setup.ownerName.trim(),
     phone: setup.phone.trim(),
@@ -225,7 +286,10 @@ async function provisionSupabaseTutorWorkspace(
   };
 
   const { error: pErr } = await supabase.from('profiles').insert(newProfile);
-  if (pErr) return { ok: false, error: pErr.message };
+  if (pErr) {
+    await supabase.from('tuitions').delete().eq('id', createdTuitionId);
+    return { ok: false, error: pErr.message };
+  }
 
   return { ok: true };
 }
@@ -2406,6 +2470,58 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         const supabase = getSupabaseBrowserClient();
         if (!supabase) return { ok: false, error: 'Supabase client unavailable.' };
 
+        const apiRes = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mode: 'tutor',
+            ...normalizedInput,
+            slug: cleanSlug,
+            inviteCode: cleanInvite,
+          }),
+        }).catch(() => null);
+
+        if (apiRes) {
+          const payload = (await apiRes.json().catch(() => null)) as {
+            ok?: boolean;
+            error?: string;
+            needsEmailConfirm?: boolean;
+            tuitionId?: string;
+            session?: { access_token: string; refresh_token: string } | null;
+          } | null;
+
+          if (!apiRes.ok || !payload?.ok) {
+            return {
+              ok: false,
+              error: payload?.error || 'Unable to register tuition workspace.',
+            };
+          }
+
+          if (payload.session?.access_token && payload.session?.refresh_token) {
+            await supabase.auth.setSession({
+              access_token: payload.session.access_token,
+              refresh_token: payload.session.refresh_token,
+            });
+            if (typeof window !== 'undefined') window.localStorage.removeItem(PENDING_TUTOR_SETUP_KEY);
+            await loadSupabaseSession();
+            return { ok: true };
+          }
+
+          const { password: _ignoredPwd, ...pendingSetup } = normalizedInput;
+          void _ignoredPwd;
+          writeLocalStorage(PENDING_TUTOR_SETUP_KEY, {
+            ...pendingSetup,
+            slug: cleanSlug,
+            inviteCode: cleanInvite,
+          });
+          return {
+            ok: true,
+            needsEmailConfirm: true,
+            error: 'Account created! Please confirm your email from your inbox and then sign in.',
+          };
+        }
+
+        // Network fallback to direct browser signup if route was temporarily unreachable
         const { password: rawPassword, ...pendingSetupWithoutPassword } = normalizedInput;
         const compactMetaSetup: PendingTutorSetup = {
           ...pendingSetupWithoutPassword,
@@ -2420,7 +2536,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           options: {
             data: {
               full_name: input.ownerName.trim(),
-              phone: input.phone.trim(),
+              phone: normalizedInput.phone,
               role: 'tutor',
               pending_tuition: compactMetaSetup,
             },
@@ -2474,6 +2590,31 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         };
       }
 
+      let resolvedInvite = cleanInvite;
+      const localRegRes = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'tutor',
+          ...normalizedInput,
+          slug: cleanSlug,
+          inviteCode: cleanInvite,
+        }),
+      }).catch(() => null);
+      if (localRegRes) {
+        const localRegJson = (await localRegRes.json().catch(() => null)) as {
+          ok?: boolean;
+          error?: string;
+          inviteCode?: string;
+        } | null;
+        if (!localRegRes.ok && localRegRes.status === 429) {
+          return { ok: false, error: localRegJson?.error || 'Too many signup requests.' };
+        }
+        if (localRegJson?.inviteCode) {
+          resolvedInvite = localRegJson.inviteCode;
+        }
+      }
+
       const ownerId = createUuid();
       const tuitionId = createUuid();
 
@@ -2496,7 +2637,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         sessions_offered: input.sessionsOffered.length ? input.sessionsOffered : ['Morning', 'Evening'],
         subjects: input.subjects.length ? input.subjects : ['Mathematics', 'Science'],
         timings_text: `${input.sessionsOffered.join(' & ')} Sessions`,
-        invite_code: cleanInvite,
+        invite_code: resolvedInvite,
         plan_tier: 'free',
         max_students: 20,
         whatsapp_mode: 'free_wame',
@@ -2744,7 +2885,53 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         const supabase = getSupabaseBrowserClient();
         if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
 
-        // Confirm tuition exists in live Postgres before creating auth user (prevents Demo/local IDs causing FK errors)
+        const apiRes = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mode: 'parent',
+            fullName: input.fullName,
+            phone: cleanPhoneDigits,
+            email: cleanEmail,
+            password: input.password,
+            inviteCode: input.inviteCode.trim().toUpperCase(),
+          }),
+        }).catch(() => null);
+
+        if (apiRes) {
+          const payload = (await apiRes.json().catch(() => null)) as {
+            ok?: boolean;
+            error?: string;
+            needsEmailConfirm?: boolean;
+            alreadyRegistered?: boolean;
+            session?: { access_token: string; refresh_token: string } | null;
+          } | null;
+
+          if (apiRes.ok && payload?.ok) {
+            if (payload.session?.access_token && payload.session?.refresh_token) {
+              await supabase.auth.setSession({
+                access_token: payload.session.access_token,
+                refresh_token: payload.session.refresh_token,
+              });
+              await loadSupabaseSession();
+              return { ok: true };
+            }
+            return {
+              ok: true,
+              needsEmailConfirm: Boolean(payload.needsEmailConfirm),
+              error: payload.needsEmailConfirm
+                ? 'Parent account created! Please confirm your email from your inbox and then sign in.'
+                : undefined,
+            };
+          }
+
+          // If not alreadyRegistered orphan-recovery candidate, return clean API error
+          if (!payload?.alreadyRegistered) {
+            return { ok: false, error: payload?.error || 'Unable to sign up.' };
+          }
+        }
+
+        // Confirm tuition exists in live Postgres before orphan recovery or fallback signup
         const { data: realTuitionRow } = await supabase
           .from('public_tuitions')
           .select('id')
@@ -3042,41 +3229,66 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
         if (supabase) {
-          const { portal_pin_display: _ignored, ...dbPayload } = newStudent;
-          void _ignored;
-          let { data, error } = await supabase
-            .from('students')
-            .insert(dbPayload)
-            .select('*')
-            .single();
+          let insertedData: Student | null = null;
+          let lastErr: { code?: string; message: string } | null = null;
 
-          if (error && isMissingPortalShareColumnError(error)) {
-            const {
-              student_portal_pin: _dropPin,
-              portal_shared_with_parent: _dropShared,
-              ...legacyPayload
-            } = dbPayload;
-            void _dropPin;
-            void _dropShared;
-            const retry = await supabase
+          // Retry cleanly on concurrent student_code collisions (23505)
+          for (let attempt = 0; attempt < 5; attempt++) {
+            const candidateCode =
+              attempt === 0
+                ? studentCode
+                : generateStudentCode(activeTuition.name, students.length + attempt, 4);
+            const attemptRow = { ...newStudent, student_code: candidateCode };
+            const { portal_pin_display: _ignored, ...dbPayload } = attemptRow;
+            void _ignored;
+
+            let { data, error } = await supabase
               .from('students')
-              .insert(legacyPayload)
+              .insert(dbPayload)
               .select('*')
               .single();
-            data = retry.data;
-            error = retry.error;
+
+            if (error && isMissingPortalShareColumnError(error)) {
+              const {
+                student_portal_pin: _dropPin,
+                portal_shared_with_parent: _dropShared,
+                ...legacyPayload
+              } = dbPayload;
+              void _dropPin;
+              void _dropShared;
+              const retry = await supabase
+                .from('students')
+                .insert(legacyPayload)
+                .select('*')
+                .single();
+              data = retry.data;
+              error = retry.error;
+            }
+
+            if (!error && data) {
+              insertedData = data as Student;
+              break;
+            }
+
+            if (error?.code === '23505' && /student_code/i.test(error.message)) {
+              lastErr = error;
+              continue;
+            }
+            lastErr = error;
+            break;
           }
 
-          if (error) {
-            toast.error(error.message);
+          if (!insertedData) {
+            toast.error(lastErr?.message || 'Unable to add student.');
             return null;
           }
+
           const created = {
-            ...(data as Student),
+            ...insertedData,
             student_portal_pin:
-              (data as Student).student_portal_pin ?? (input.student_portal_enabled ? rawPin : null),
+              insertedData.student_portal_pin ?? (input.student_portal_enabled ? rawPin : null),
             portal_shared_with_parent:
-              (data as Student).portal_shared_with_parent ?? shareWithParent,
+              insertedData.portal_shared_with_parent ?? shareWithParent,
             portal_pin_display: rawPin,
           };
           updateActiveDb((prev) => ({ ...prev, students: [...prev.students, created] }));
@@ -6141,8 +6353,46 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       };
 
       const inLocal = localDb.tuitions.find((t) => t.id === input.tuitionId);
+      if (inLocal && !inLocal.is_active) {
+        return { ok: false, error: 'Admissions are currently paused for this class.' };
+      }
+
+      // Route public inquiries through rate-limited API endpoint
+      const apiRes = await fetch('/api/inquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tuitionId: input.tuitionId,
+          contactName: input.contactName,
+          phone: cleanPhoneDigits,
+          studentName: input.studentName,
+          level: input.level,
+          preferredSlot: input.preferredSlot,
+          message: input.message,
+        }),
+      }).catch(() => null);
+
+      if (apiRes) {
+        const payload = (await apiRes.json().catch(() => null)) as {
+          ok?: boolean;
+          error?: string;
+          inquiry?: Inquiry;
+        } | null;
+
+        if (!apiRes.ok || !payload?.ok) {
+          return { ok: false, error: payload?.error || 'Could not submit inquiry.' };
+        }
+
+        if (inLocal) {
+          persistLocalDb((prev) => ({
+            ...prev,
+            inquiries: [payload.inquiry || newInquiry, ...prev.inquiries],
+          }));
+        }
+        return { ok: true };
+      }
+
       if (inLocal) {
-        if (!inLocal.is_active) return { ok: false, error: 'Admissions are currently paused for this class.' };
         persistLocalDb((prev) => ({
           ...prev,
           inquiries: [newInquiry, ...prev.inquiries],

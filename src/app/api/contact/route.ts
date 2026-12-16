@@ -1,9 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
-import nodemailer from 'nodemailer';
 import { z } from 'zod';
+import { reportSystemError } from '@/lib/error-monitor';
+import { getEmailProviderConfig, sendTransactionalEmail } from '@/lib/mailer';
+import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
+import {
+  attachRateLimitHeaders,
+  checkDistributedRateLimit,
+  createRateLimitResponse,
+  getClientIp,
+  RATE_LIMIT_POLICIES,
+} from '@/lib/rate-limit';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
-import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 
 export const runtime = 'nodejs';
 
@@ -29,28 +37,6 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function getEmailProviderConfig() {
-  const receiverEmail =
-    process.env.CONTACT_RECEIVER_EMAIL?.trim() || 'zariwalafaisal@gmail.com';
-  const smtpPass = (process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || '').trim();
-  const smtpUser = (
-    process.env.SMTP_USER ||
-    process.env.GMAIL_USER ||
-    receiverEmail
-  ).trim();
-  const resendKey = (process.env.RESEND_API_KEY || '').trim();
-  const web3formsKey = (process.env.WEB3FORMS_ACCESS_KEY || '').trim();
-
-  return {
-    receiverEmail,
-    smtpUser,
-    smtpPass,
-    resendKey,
-    web3formsKey,
-    emailConfigured: Boolean((smtpPass && smtpUser) || resendKey || web3formsKey),
-  };
-}
-
 export async function GET() {
   const cfg = getEmailProviderConfig();
   return NextResponse.json({
@@ -60,16 +46,31 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const rl = await checkDistributedRateLimit(
+    `api:contact:${ip}`,
+    RATE_LIMIT_POLICIES.contact
+  );
+  if (!rl.allowed) {
+    return createRateLimitResponse(
+      rl,
+      'Too many contact messages sent from your connection. Please wait a few minutes.'
+    );
+  }
+
   try {
     const raw = await req.json().catch(() => null);
     const parsed = ContactPayloadSchema.safeParse(raw);
     if (!parsed.success) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: parsed.error.issues[0]?.message || 'Invalid contact inquiry fields.',
-        },
-        { status: 400 }
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          {
+            ok: false,
+            error: parsed.error.issues[0]?.message || 'Invalid contact inquiry fields.',
+          },
+          { status: 400 }
+        ),
+        rl
       );
     }
 
@@ -80,15 +81,14 @@ export async function POST(req: NextRequest) {
       label: 'WhatsApp / Mobile number',
     });
     if (phoneErr) {
-      return NextResponse.json({ ok: false, error: phoneErr }, { status: 400 });
+      return attachRateLimitHeaders(
+        NextResponse.json({ ok: false, error: phoneErr }, { status: 400 }),
+        rl
+      );
     }
 
     const ticketId = `BF-MSG-${Math.floor(1000 + Math.random() * 9000)}`;
     const cfg = getEmailProviderConfig();
-
-    let emailDelivered = false;
-    let deliveryProvider: 'smtp' | 'resend' | 'web3forms' | 'none' = 'none';
-    let emailError: string | null = null;
 
     const subject = `[BatchFlow Contact ${ticketId}] ${topic} — ${name}`;
     const plainBody = [
@@ -134,94 +134,22 @@ export async function POST(req: NextRequest) {
       </div>
     `;
 
-    // 1. Gmail / SMTP via Nodemailer
-    if (cfg.smtpPass && cfg.smtpUser) {
-      try {
-        const port = Number(process.env.SMTP_PORT || 465);
-        const host = (process.env.SMTP_HOST || 'smtp.gmail.com').trim();
-        const transporter = nodemailer.createTransport({
-          host,
-          port,
-          secure: port === 465,
-          auth: {
-            user: cfg.smtpUser,
-            pass: cfg.smtpPass,
-          },
-        });
+    const mailRes = await sendTransactionalEmail({
+      to: cfg.receiverEmail,
+      fromName: 'BatchFlow Contact',
+      replyTo: `"${name}" <${email}>`,
+      subject,
+      text: plainBody,
+      html: htmlBody,
+      enableWeb3FormsFallback: true,
+      web3FormsFromName: `${name} via BatchFlow`,
+      web3FormsEmail: email,
+    });
+    const emailDelivered = mailRes.delivered;
+    const deliveryProvider = mailRes.provider;
+    const emailError = mailRes.error;
 
-        await transporter.sendMail({
-          from: `"BatchFlow Contact" <${cfg.smtpUser}>`,
-          to: cfg.receiverEmail,
-          replyTo: `"${name}" <${email}>`,
-          subject,
-          text: plainBody,
-          html: htmlBody,
-        });
-
-        emailDelivered = true;
-        deliveryProvider = 'smtp';
-      } catch (err) {
-        emailError = err instanceof Error ? err.message : 'SMTP delivery failed.';
-      }
-    }
-
-    // 2. Resend fallback (if configured and SMTP didn't deliver)
-    if (!emailDelivered && cfg.resendKey) {
-      try {
-        const res = await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${cfg.resendKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            from: process.env.RESEND_FROM_EMAIL?.trim() || 'BatchFlow Contact <onboarding@resend.dev>',
-            to: [cfg.receiverEmail],
-            reply_to: email,
-            subject,
-            text: plainBody,
-            html: htmlBody,
-          }),
-        });
-        if (res.ok) {
-          emailDelivered = true;
-          deliveryProvider = 'resend';
-        } else {
-          const errText = await res.text().catch(() => 'Resend API rejected request');
-          emailError = errText;
-        }
-      } catch (err) {
-        emailError = err instanceof Error ? err.message : 'Resend delivery failed.';
-      }
-    }
-
-    // 3. Web3Forms fallback (if configured)
-    if (!emailDelivered && cfg.web3formsKey) {
-      try {
-        const res = await fetch('https://api.web3forms.com/submit', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({
-            access_key: cfg.web3formsKey,
-            subject,
-            from_name: `${name} via BatchFlow`,
-            email,
-            message: plainBody,
-          }),
-        });
-        const json = (await res.json().catch(() => null)) as { success?: boolean } | null;
-        if (res.ok && json?.success) {
-          emailDelivered = true;
-          deliveryProvider = 'web3forms';
-        } else {
-          emailError = 'Web3Forms rejected request.';
-        }
-      } catch (err) {
-        emailError = err instanceof Error ? err.message : 'Web3Forms delivery failed.';
-      }
-    }
-
-    // 4. Persist inquiry cleanly in Supabase contact_messages table (viewable in /admin)
+    // Persist inquiry cleanly in Supabase contact_messages table (viewable in /admin)
     let savedToDb = false;
     if (isSupabaseConfigured()) {
       try {
@@ -247,17 +175,27 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({
-      ok: true,
-      ticketId,
-      emailDelivered,
-      savedToDb,
-      deliveryProvider,
-      recipientEmail: cfg.receiverEmail,
-      emailConfigured: cfg.emailConfigured,
-      ...(emailError ? { emailError } : {}),
+    return attachRateLimitHeaders(
+      NextResponse.json({
+        ok: true,
+        ticketId,
+        emailDelivered,
+        savedToDb,
+        deliveryProvider,
+        recipientEmail: cfg.receiverEmail,
+        emailConfigured: cfg.emailConfigured,
+        ...(emailError ? { emailError } : {}),
+      }),
+      rl
+    );
+  } catch (err) {
+    await reportSystemError({
+      severity: 'error',
+      source: 'api_route',
+      route: '/api/contact',
+      message: err instanceof Error ? err.message : 'Unable to process contact inquiry right now.',
+      stack: err instanceof Error ? err.stack : '',
     });
-  } catch {
     return NextResponse.json(
       { ok: false, error: 'Unable to process contact inquiry right now.' },
       { status: 500 }

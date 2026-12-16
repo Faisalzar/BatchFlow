@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { Toaster } from 'sonner';
+import { GlobalErrorReporter } from '@/components/providers/GlobalErrorReporter';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { DataProvider } from '@/lib/data-provider';
 import './globals.css';
@@ -73,6 +74,7 @@ export default function RootLayout({
       >
         <ThemeProvider>
           <DataProvider>
+            <GlobalErrorReporter />
             {children}
             <Toaster richColors position="top-center" closeButton />
           </DataProvider>

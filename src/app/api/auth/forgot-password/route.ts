@@ -1,9 +1,17 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import nodemailer from 'nodemailer';
+import { reportSystemError } from '@/lib/error-monitor';
+import { sendTransactionalEmail } from '@/lib/mailer';
 import { getFirstPasswordError } from '@/lib/password';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
+import {
+  attachRateLimitHeaders,
+  checkDistributedRateLimit,
+  createRateLimitResponse,
+  getClientIp,
+  RATE_LIMIT_POLICIES,
+} from '@/lib/rate-limit';
 import { getSupabaseEnv, isSupabaseConfigured } from '@/lib/supabase/config';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -54,15 +62,6 @@ function verifyResetToken(token?: string): { email: string } | null {
 }
 
 async function sendOtpEmail(toEmail: string, otpCode: string, roleLabel: string): Promise<boolean> {
-  const smtpPass = (process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || '').trim();
-  const smtpUser = (
-    process.env.SMTP_USER ||
-    process.env.GMAIL_USER ||
-    process.env.CONTACT_RECEIVER_EMAIL ||
-    ''
-  ).trim();
-  const resendKey = (process.env.RESEND_API_KEY || '').trim();
-
   const subject = `BatchFlow Password Reset OTP: ${otpCode}`;
   const textBody = [
     `Hello,`,
@@ -90,55 +89,29 @@ async function sendOtpEmail(toEmail: string, otpCode: string, roleLabel: string)
     </div>
   `;
 
-  if (smtpPass && smtpUser) {
-    try {
-      const port = Number(process.env.SMTP_PORT || 465);
-      const host = (process.env.SMTP_HOST || 'smtp.gmail.com').trim();
-      const transporter = nodemailer.createTransport({
-        host,
-        port,
-        secure: port === 465,
-        auth: { user: smtpUser, pass: smtpPass },
-      });
-      await transporter.sendMail({
-        from: `"BatchFlow Security" <${smtpUser}>`,
-        to: toEmail,
-        subject,
-        text: textBody,
-        html: htmlBody,
-      });
-      return true;
-    } catch {
-      // Fallback below
-    }
-  }
-
-  if (resendKey) {
-    try {
-      const res = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${resendKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: process.env.RESEND_FROM_EMAIL?.trim() || 'BatchFlow <onboarding@resend.dev>',
-          to: [toEmail],
-          subject,
-          text: textBody,
-          html: htmlBody,
-        }),
-      });
-      if (res.ok) return true;
-    } catch {
-      // Fall through
-    }
-  }
-
-  return false;
+  const res = await sendTransactionalEmail({
+    to: toEmail,
+    fromName: 'BatchFlow Security',
+    subject,
+    text: textBody,
+    html: htmlBody,
+  });
+  return res.delivered;
 }
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const rl = await checkDistributedRateLimit(
+    `api:forgot_password:${ip}`,
+    RATE_LIMIT_POLICIES.forgot_password
+  );
+  if (!rl.allowed) {
+    return createRateLimitResponse(
+      rl,
+      'Too many password reset requests. Please wait a few minutes before retrying.'
+    );
+  }
+
   try {
     const body = (await req.json().catch(() => null)) as {
       action?: 'request' | 'verify';
@@ -428,9 +401,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
-    return NextResponse.json({ ok: false, error: 'Unsupported action.' }, { status: 400 });
+    return attachRateLimitHeaders(
+      NextResponse.json({ ok: false, error: 'Unsupported action.' }, { status: 400 }),
+      rl
+    );
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Password reset failed.';
+    await reportSystemError({
+      severity: 'critical',
+      source: 'api_route',
+      route: '/api/auth/forgot-password',
+      message: msg,
+      stack: err instanceof Error ? err.stack : '',
+    });
     return NextResponse.json({ ok: false, error: msg }, { status: 500 });
   }
 }

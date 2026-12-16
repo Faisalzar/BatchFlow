@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Banknote,
@@ -46,6 +46,7 @@ export function MiniSiteClient({
   const [message, setMessage] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
 
   useEffect(() => {
     if (initialTuition) {
@@ -73,7 +74,7 @@ export function MiniSiteClient({
 
   const handleInquiry = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!tuition) return;
+    if (!tuition || submitLockRef.current) return;
     const phoneErr = getMobilePhoneError(phone, {
       required: true,
       label: 'WhatsApp / Phone number',
@@ -82,23 +83,28 @@ export function MiniSiteClient({
       toast.error(phoneErr);
       return;
     }
+    submitLockRef.current = true;
     setSubmitting(true);
-    const res = await submitPublicInquiry({
-      tuitionId: tuition.id,
-      contactName,
-      phone,
-      studentName,
-      level,
-      preferredSlot,
-      message,
-    });
-    setSubmitting(false);
-    if (!res.ok) {
-      toast.error(res.error || 'Could not submit inquiry.');
-      return;
+    try {
+      const res = await submitPublicInquiry({
+        tuitionId: tuition.id,
+        contactName,
+        phone,
+        studentName,
+        level,
+        preferredSlot,
+        message,
+      });
+      if (!res.ok) {
+        toast.error(res.error || 'Could not submit inquiry.');
+        return;
+      }
+      setSubmitted(true);
+      toast.success(`Inquiry sent to ${tuition.name}!`);
+    } finally {
+      submitLockRef.current = false;
+      setSubmitting(false);
     }
-    setSubmitted(true);
-    toast.success(`Inquiry sent to ${tuition.name}!`);
   };
 
   if (loading) {

@@ -1,4 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reportSystemError } from '@/lib/error-monitor';
+import {
+  attachRateLimitHeaders,
+  checkDistributedRateLimit,
+  createRateLimitResponse,
+  getClientIp,
+  RATE_LIMIT_POLICIES,
+} from '@/lib/rate-limit';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import {
@@ -9,6 +17,18 @@ import {
 import { StudentPortalIdentity } from '@/types/database';
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const ipLimit = await checkDistributedRateLimit(
+    `api:student_login:${ip}`,
+    RATE_LIMIT_POLICIES.student_login
+  );
+  if (!ipLimit.allowed) {
+    return createRateLimitResponse(
+      ipLimit,
+      'Too many Student Portal login attempts. Please wait a minute before trying again.'
+    );
+  }
+
   try {
     const body = (await req.json()) as {
       studentCode?: string;
@@ -35,9 +55,24 @@ export async function POST(req: NextRequest) {
     const pin = (body.pin ?? '').trim();
 
     if (!studentCode || !/^\d{4}$/.test(pin)) {
-      return NextResponse.json(
-        { error: 'Please enter a valid Student ID and 4-digit PIN.' },
-        { status: 400 }
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { error: 'Please enter a valid Student ID and 4-digit PIN.' },
+          { status: 400 }
+        ),
+        ipLimit
+      );
+    }
+
+    // Account-level PIN brute-force protection across all IPs (max 6 tries / 5 mins per Student ID)
+    const pinAccountLimit = await checkDistributedRateLimit(
+      `api:student_pin_acct:${studentCode}`,
+      RATE_LIMIT_POLICIES.student_pin_account
+    );
+    if (!pinAccountLimit.allowed) {
+      return createRateLimitResponse(
+        pinAccountLimit,
+        'Too many PIN attempts for this Student ID. Please wait 5 minutes or ask your tutor to reset your PIN.'
       );
     }
 
@@ -67,7 +102,7 @@ export async function POST(req: NextRequest) {
             path: '/',
             maxAge: 60 * 60 * 24 * 7,
           });
-          return res;
+          return attachRateLimitHeaders(res, ipLimit);
         }
       }
     }
@@ -112,15 +147,25 @@ export async function POST(req: NextRequest) {
           path: '/',
           maxAge: 60 * 60 * 24 * 7,
         });
-        return res;
+        return attachRateLimitHeaders(res, ipLimit);
       }
     }
 
-    return NextResponse.json(
-      { error: 'Invalid Student ID or 4-digit PIN, or Student Portal is disabled.' },
-      { status: 401 }
+    return attachRateLimitHeaders(
+      NextResponse.json(
+        { error: 'Invalid Student ID or 4-digit PIN, or Student Portal is disabled.' },
+        { status: 401 }
+      ),
+      ipLimit
     );
-  } catch {
+  } catch (err) {
+    await reportSystemError({
+      severity: 'critical',
+      source: 'api_route',
+      route: '/api/student/login',
+      message: err instanceof Error ? err.message : 'Student login failed unexpectedly',
+      stack: err instanceof Error ? err.stack : '',
+    });
     return NextResponse.json({ error: 'Unable to sign in right now.' }, { status: 500 });
   }
 }

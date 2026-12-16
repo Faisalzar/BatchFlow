@@ -45,6 +45,7 @@ export function JoinInviteClient({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
   const [alreadyRegisteredError, setAlreadyRegisteredError] = useState<string | null>(null);
   const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -99,6 +100,7 @@ export function JoinInviteClient({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current) return;
     const phoneErr = getMobilePhoneError(phone, {
       required: true,
       label: 'Registered parent mobile number',
@@ -112,36 +114,41 @@ export function JoinInviteClient({
       toast.error(pwdErr);
       return;
     }
+    submitLockRef.current = true;
     setAlreadyRegisteredError(null);
     setSubmitting(true);
-    const res = await registerParentAccount({
-      fullName,
-      phone,
-      email,
-      password,
-      inviteCode: activeCode,
-    });
-    setSubmitting(false);
-    if (!res.ok) {
-      const msg = res.error || 'Could not join class.';
-      toast.error(msg);
-      if (res.alreadyRegistered) {
-        setAlreadyRegisteredError(msg);
-        const loginUrl = `/login?portal=parent&email=${encodeURIComponent(email.trim().toLowerCase())}`;
-        if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
-        redirectTimerRef.current = setTimeout(() => {
-          router.replace(loginUrl);
-        }, 1600);
+    try {
+      const res = await registerParentAccount({
+        fullName,
+        phone,
+        email,
+        password,
+        inviteCode: activeCode,
+      });
+      if (!res.ok) {
+        const msg = res.error || 'Could not join class.';
+        toast.error(msg);
+        if (res.alreadyRegistered) {
+          setAlreadyRegisteredError(msg);
+          const loginUrl = `/login?portal=parent&email=${encodeURIComponent(email.trim().toLowerCase())}`;
+          if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+          redirectTimerRef.current = setTimeout(() => {
+            router.replace(loginUrl);
+          }, 1600);
+        }
+        return;
       }
-      return;
+      if (res.needsEmailConfirm) {
+        toast.success(res.error || 'Parent account created! Check your email to confirm and sign in.');
+        router.replace('/login?portal=parent');
+        return;
+      }
+      toast.success('Parent account connected! Any matching student profiles are auto-linked.');
+      router.replace('/parent');
+    } finally {
+      submitLockRef.current = false;
+      setSubmitting(false);
     }
-    if (res.needsEmailConfirm) {
-      toast.success(res.error || 'Parent account created! Check your email to confirm and sign in.');
-      router.replace('/login?portal=parent');
-      return;
-    }
-    toast.success('Parent account connected! Any matching student profiles are auto-linked.');
-    router.replace('/parent');
   };
 
   return (

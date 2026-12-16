@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reportSystemError } from '@/lib/error-monitor';
 import { getFirstPasswordError } from '@/lib/password';
 import { getMobilePhoneError } from '@/lib/phone';
+import {
+  attachRateLimitHeaders,
+  checkDistributedRateLimit,
+  createRateLimitResponse,
+  getClientIp,
+  RATE_LIMIT_POLICIES,
+} from '@/lib/rate-limit';
 import { getSupabaseAdminClient } from '@/lib/supabase/auto-absent-server';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
@@ -52,17 +60,33 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  if (!isSupabaseConfigured()) {
-    return NextResponse.json({ ok: false, error: 'Supabase not configured.' }, { status: 503 });
+  const ip = getClientIp(req);
+  const rl = await checkDistributedRateLimit(
+    `api:staff_invite:${ip}`,
+    RATE_LIMIT_POLICIES.staff_invite
+  );
+  if (!rl.allowed) {
+    return createRateLimitResponse(rl, 'Too many staff invite attempts. Please wait a minute.');
   }
 
-  const admin = getSupabaseAdminClient();
-  if (!admin) {
-    return NextResponse.json(
-      { ok: false, error: 'Server service role key unavailable for staff onboarding.' },
-      { status: 503 }
-    );
-  }
+  try {
+    if (!isSupabaseConfigured()) {
+      return attachRateLimitHeaders(
+        NextResponse.json({ ok: false, error: 'Supabase not configured.' }, { status: 503 }),
+        rl
+      );
+    }
+
+    const admin = getSupabaseAdminClient();
+    if (!admin) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { ok: false, error: 'Server service role key unavailable for staff onboarding.' },
+          { status: 503 }
+        ),
+        rl
+      );
+    }
 
   const body = (await req.json().catch(() => null)) as {
     token?: string;
@@ -132,6 +156,22 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const { data: claimedInvite } = await admin
+      .from('staff_invites')
+      .update({ accepted_by: user.id, accepted_at: new Date().toISOString() })
+      .eq('id', invite.id)
+      .is('accepted_at', null)
+      .eq('is_revoked', false)
+      .select('id')
+      .maybeSingle();
+
+    if (!claimedInvite) {
+      return NextResponse.json(
+        { ok: false, error: 'This staff invite was just claimed or revoked.' },
+        { status: 409 }
+      );
+    }
+
     const { error: upErr } = await admin.from('profiles').upsert(
       {
         id: user.id,
@@ -151,13 +191,12 @@ export async function POST(req: NextRequest) {
     );
 
     if (upErr) {
+      await admin
+        .from('staff_invites')
+        .update({ accepted_by: null, accepted_at: null })
+        .eq('id', invite.id);
       return NextResponse.json({ ok: false, error: upErr.message }, { status: 400 });
     }
-
-    await admin
-      .from('staff_invites')
-      .update({ accepted_by: user.id, accepted_at: new Date().toISOString() })
-      .eq('id', invite.id);
 
     return NextResponse.json({ ok: true });
   }
@@ -189,6 +228,23 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: pwErr }, { status: 400 });
   }
 
+  // Atomic invite lock before creating Auth user so concurrent requests cannot double-claim
+  const { data: claimedNewInvite } = await admin
+    .from('staff_invites')
+    .update({ accepted_at: new Date().toISOString() })
+    .eq('id', invite.id)
+    .is('accepted_at', null)
+    .eq('is_revoked', false)
+    .select('id')
+    .maybeSingle();
+
+  if (!claimedNewInvite) {
+    return NextResponse.json(
+      { ok: false, error: 'This staff invite has already been claimed or revoked.' },
+      { status: 409 }
+    );
+  }
+
   const { data: createdAuth, error: authErr } = await admin.auth.admin.createUser({
     email,
     password,
@@ -202,6 +258,10 @@ export async function POST(req: NextRequest) {
   });
 
   if (authErr || !createdAuth.user) {
+    await admin
+      .from('staff_invites')
+      .update({ accepted_by: null, accepted_at: null })
+      .eq('id', invite.id);
     const msg = authErr?.message ?? 'Could not create staff login.';
     if (/already|registered|exists/i.test(msg)) {
       return NextResponse.json(
@@ -236,13 +296,30 @@ export async function POST(req: NextRequest) {
 
   if (profErr) {
     await admin.auth.admin.deleteUser(createdAuth.user.id).catch(() => null);
+    await admin
+      .from('staff_invites')
+      .update({ accepted_by: null, accepted_at: null })
+      .eq('id', invite.id);
     return NextResponse.json({ ok: false, error: profErr.message }, { status: 400 });
   }
 
   await admin
     .from('staff_invites')
-    .update({ accepted_by: createdAuth.user.id, accepted_at: new Date().toISOString() })
+    .update({ accepted_by: createdAuth.user.id })
     .eq('id', invite.id);
 
-  return NextResponse.json({ ok: true });
+  return attachRateLimitHeaders(NextResponse.json({ ok: true }), rl);
+  } catch (err) {
+    await reportSystemError({
+      severity: 'critical',
+      source: 'api_route',
+      route: '/api/tutor/join-staff',
+      message: err instanceof Error ? err.message : 'Unexpected staff onboarding error',
+      stack: err instanceof Error ? err.stack : '',
+    });
+    return NextResponse.json(
+      { ok: false, error: 'Unable to complete staff onboarding right now.' },
+      { status: 500 }
+    );
+  }
 }

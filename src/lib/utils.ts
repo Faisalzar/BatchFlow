@@ -15,16 +15,38 @@ export function slugify(text: string): string {
     .replace(/^-|-$/g, '');
 }
 
+const UNORDERED_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+export function randomTokenSuffix(length = 6): string {
+  const bytes = new Uint8Array(length);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < length; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  let out = '';
+  for (let i = 0; i < length; i += 1) {
+    out += UNORDERED_ALPHABET[bytes[i] % UNORDERED_ALPHABET.length];
+  }
+  return out;
+}
+
 export function generateInviteCode(className: string): string {
   const prefix = className
     .replace(/[^a-zA-Z0-9]/g, '')
     .toUpperCase()
     .slice(0, 6) || 'CLASS';
-  const rand = Math.floor(100 + Math.random() * 900);
-  return `${prefix}${rand}`;
+  // 6 unambiguous crypto-random chars (~887M combinations/prefix) prevents collisions under concurrent signups
+  return `${prefix}${randomTokenSuffix(6)}`;
 }
 
-export function generateStudentCode(tuitionName: string, countHint = 100): string {
+export function generateStudentCode(
+  tuitionName: string,
+  countHint = 100,
+  collisionSuffixLength = 0
+): string {
   const words = tuitionName.trim().split(/\s+/).filter(Boolean);
   const initials =
     words.length >= 2
@@ -34,7 +56,9 @@ export function generateStudentCode(tuitionName: string, countHint = 100): strin
           .join('')
       : tuitionName.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 3) || 'CLS';
   const seq = countHint + 101;
-  return `${initials}-${seq}`;
+  return collisionSuffixLength > 0
+    ? `${initials}-${seq}-${randomTokenSuffix(collisionSuffixLength)}`
+    : `${initials}-${seq}`;
 }
 
 export async function hashPinSHA256(pin: string): Promise<string> {

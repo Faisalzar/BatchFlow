@@ -3,8 +3,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
+  Activity,
   AlertTriangle,
   BarChart3,
+  BellRing,
   Building2,
   CheckCircle2,
   Cloud,
@@ -147,6 +149,91 @@ export default function SuperAdminPage() {
   } | null>(null);
   const [loadingStorage, setLoadingStorage] = useState(false);
 
+  // Feature 8: Real-Time System Health & Incident Alerts
+  const [incidentAlerts, setIncidentAlerts] = useState<
+    Array<{
+      id: string;
+      severity: 'warning' | 'error' | 'critical';
+      source: string;
+      route: string;
+      message: string;
+      occurrences: number;
+      resolved: boolean;
+      last_seen_at: string;
+    }>
+  >([]);
+  const [alertChannels, setAlertChannels] = useState<{
+    emailConfigured: boolean;
+    receiverEmail: string;
+    pushConfigured: boolean;
+    webhookConfigured: boolean;
+    cronSecretConfigured: boolean;
+    serviceRoleConfigured: boolean;
+  } | null>(null);
+  const [loadingAlerts, setLoadingAlerts] = useState(false);
+  const [sendingTestAlert, setSendingTestAlert] = useState(false);
+
+  const loadIncidentAlerts = React.useCallback(async () => {
+    if (currentUser?.role !== 'super_admin') return;
+    setLoadingAlerts(true);
+    try {
+      const res = await fetch('/api/admin/alerts', { cache: 'no-store' });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        channels?: typeof alertChannels;
+        alerts?: typeof incidentAlerts;
+      } | null;
+      if (res.ok && data?.ok) {
+        if (data.channels) setAlertChannels(data.channels);
+        if (Array.isArray(data.alerts)) setIncidentAlerts(data.alerts);
+      }
+    } finally {
+      setLoadingAlerts(false);
+    }
+  }, [currentUser?.role]);
+
+  const handleResolveAlert = async (alertId: string) => {
+    setIncidentAlerts((prev) =>
+      prev.map((a) => (a.id === alertId ? { ...a, resolved: true } : a))
+    );
+    const res = await fetch('/api/admin/alerts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'resolve', alertId }),
+    }).catch(() => null);
+    if (res?.ok) {
+      toast.success('Incident marked resolved.');
+    }
+  };
+
+  const handleSendTestAlert = async () => {
+    setSendingTestAlert(true);
+    try {
+      const res = await fetch('/api/admin/alerts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'send_test_alert' }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        result?: {
+          channels?: { email?: boolean; push?: number; webhook?: boolean };
+        };
+      } | null;
+      if (res.ok && data?.ok) {
+        const ch = data.result?.channels;
+        toast.success(
+          `Test alert triggered (Email: ${ch?.email ? 'Sent' : 'Not configured'}, Push: ${ch?.push ?? 0})`
+        );
+        await loadIncidentAlerts();
+      } else {
+        toast.error('Could not trigger test alert.');
+      }
+    } finally {
+      setSendingTestAlert(false);
+    }
+  };
+
   const lastStorageFetchRef = React.useRef<number>(0);
 
   const loadStorageStats = React.useCallback(async (forceRefresh?: unknown) => {
@@ -191,7 +278,8 @@ export default function SuperAdminPage() {
 
   useEffect(() => {
     loadStorageStats();
-  }, [loadStorageStats, mode]);
+    loadIncidentAlerts();
+  }, [loadStorageStats, loadIncidentAlerts, mode]);
 
   const handleUpdateContactStatus = async (
     msgId: string,
@@ -778,6 +866,136 @@ export default function SuperAdminPage() {
               </div>
             );
           })()}
+        </div>
+
+        {/* Real-Time System Health & Incident Alerts */}
+        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold flex items-center gap-2 text-[#09090B] dark:text-white">
+                <Activity className="h-4 w-4 text-[#BE123C]" />
+                Real-Time System Health &amp; Incident Alerts
+              </h2>
+              <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5">
+                Catches server crashes, browser errors, failed cron jobs &amp; DB timeouts automatically before users report them.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={sendingTestAlert}
+                onClick={handleSendTestAlert}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#09090B] dark:bg-[#3B82F6] text-white px-3 py-1.5 text-xs font-semibold hover:opacity-90 cursor-pointer disabled:opacity-50"
+              >
+                <BellRing className="h-3.5 w-3.5" />
+                {sendingTestAlert ? 'Sending...' : 'Send Test Alert'}
+              </button>
+              <button
+                type="button"
+                disabled={loadingAlerts}
+                onClick={loadIncidentAlerts}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loadingAlerts ? 'animate-spin' : ''}`} />
+                Refresh Alerts
+              </button>
+            </div>
+          </div>
+
+          {alertChannels && (
+            <div className="flex flex-wrap gap-2 text-[11px]">
+              <span
+                className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                  alertChannels.emailConfigured
+                    ? 'bg-[#ECFDF5] text-[#059669]'
+                    : 'bg-[#FFFBEB] text-[#B45309]'
+                }`}
+              >
+                Email Alerts: {alertChannels.emailConfigured ? `Active (${alertChannels.receiverEmail})` : 'SMTP/Resend Not Set'}
+              </span>
+              <span
+                className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                  alertChannels.pushConfigured
+                    ? 'bg-[#ECFDF5] text-[#059669]'
+                    : 'bg-zinc-100 text-[#52525B]'
+                }`}
+              >
+                Web Push: {alertChannels.pushConfigured ? 'Active' : 'Disabled'}
+              </span>
+              <span
+                className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                  alertChannels.webhookConfigured
+                    ? 'bg-[#ECFDF5] text-[#059669]'
+                    : 'bg-zinc-100 text-[#52525B]'
+                }`}
+              >
+                Webhook: {alertChannels.webhookConfigured ? 'Connected' : 'Optional'}
+              </span>
+              <span
+                className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                  alertChannels.cronSecretConfigured
+                    ? 'bg-[#ECFDF5] text-[#059669]'
+                    : 'bg-[#FFF1F2] text-[#BE123C]'
+                }`}
+              >
+                Cron Guard: {alertChannels.cronSecretConfigured ? 'Armed' : 'Missing CRON_SECRET'}
+              </span>
+            </div>
+          )}
+
+          {incidentAlerts.filter((a) => !a.resolved).length === 0 ? (
+            <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/50 p-3.5 text-xs text-[#059669] flex items-center gap-2 font-medium">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              All systems operational — zero unresolved breakage incidents right now.
+            </div>
+          ) : (
+            <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+              {incidentAlerts.slice(0, 15).map((alert) => (
+                <div
+                  key={alert.id}
+                  className={`rounded-xl border p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                    alert.resolved
+                      ? 'border-[#E4E4E7] dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/30 opacity-65'
+                      : 'border-[#FECDD3] bg-[#FFF1F2]/60 dark:border-rose-500/30 dark:bg-rose-950/20'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          alert.severity === 'critical'
+                            ? 'bg-[#BE123C] text-white'
+                            : alert.severity === 'error'
+                              ? 'bg-[#FFF1F2] text-[#BE123C]'
+                              : 'bg-[#FFFBEB] text-[#B45309]'
+                        }`}
+                      >
+                        {alert.severity}
+                      </span>
+                      <span className="font-mono-num font-semibold text-[#09090B] dark:text-white">
+                        {alert.route || '/'}
+                      </span>
+                      <span className="text-[11px] text-[#52525B] dark:text-zinc-400">
+                        {alert.source} · {alert.occurrences}x · {new Date(alert.last_seen_at).toLocaleString()}
+                      </span>
+                    </div>
+                    <p className="mt-1 font-medium text-[#09090B] dark:text-zinc-100 break-words">
+                      {alert.message}
+                    </p>
+                  </div>
+                  {!alert.resolved && (
+                    <button
+                      type="button"
+                      onClick={() => handleResolveAlert(alert.id)}
+                      className="shrink-0 rounded-lg border border-[#E4E4E7] dark:border-white/15 bg-white dark:bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-[#09090B] dark:text-white hover:bg-zinc-100 cursor-pointer self-start sm:self-center"
+                    >
+                      Mark Resolved
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Feature 2: Analytics Charts */}

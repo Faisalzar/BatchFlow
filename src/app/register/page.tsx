@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import confetti from 'canvas-confetti';
@@ -84,6 +84,7 @@ export default function RegisterPage() {
   const [step1Error, setStep1Error] = useState<string | null>(null);
   const [step2Error, setStep2Error] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
 
   const [ownerName, setOwnerName] = useState('');
   const [email, setEmail] = useState('');
@@ -276,6 +277,7 @@ export default function RegisterPage() {
 
   const handleFinish = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current) return;
     if (!validateStep1()) {
       setStep(1);
       return;
@@ -289,46 +291,51 @@ export default function RegisterPage() {
       return;
     }
 
+    submitLockRef.current = true;
     setSubmitting(true);
-    const res = await registerTutorWorkspace({
-      ownerName,
-      email,
-      password,
-      phone,
-      className,
-      slug: slug || slugify(className),
-      inviteCode: inviteCode || generateInviteCode(className),
-      category,
-      levelsOffered,
-      sessionsOffered,
-      subjects,
-      acceptsCash,
-      acceptsUpi,
-      upiId,
-      upiPayeeName: upiPayeeName || className,
-      upiQrUrl,
-      tagline,
-      address,
-    });
-    setSubmitting(false);
-
-    if (!res.ok) {
-      toast.error(res.error || 'Registration failed.');
-      return;
-    }
-    if (res.needsEmailConfirm) {
-      toast.success(res.error || 'Check your email to confirm and sign in!');
-      router.replace('/login');
-      return;
-    }
-
     try {
-      confetti({ particleCount: 70, spread: 60, origin: { y: 0.7 } });
-    } catch {
-      // Ignore
+      const res = await registerTutorWorkspace({
+        ownerName,
+        email,
+        password,
+        phone,
+        className,
+        slug: slug || slugify(className),
+        inviteCode: inviteCode || generateInviteCode(className),
+        category,
+        levelsOffered,
+        sessionsOffered,
+        subjects,
+        acceptsCash,
+        acceptsUpi,
+        upiId,
+        upiPayeeName: upiPayeeName || className,
+        upiQrUrl,
+        tagline,
+        address,
+      });
+
+      if (!res.ok) {
+        toast.error(res.error || 'Registration failed.');
+        return;
+      }
+      if (res.needsEmailConfirm) {
+        toast.success(res.error || 'Check your email to confirm and sign in!');
+        router.replace('/login');
+        return;
+      }
+
+      try {
+        confetti({ particleCount: 70, spread: 60, origin: { y: 0.7 } });
+      } catch {
+        // Ignore
+      }
+      toast.success(`Welcome to BatchFlow! ${className} workspace is ready.`);
+      router.replace('/tutor');
+    } finally {
+      submitLockRef.current = false;
+      setSubmitting(false);
     }
-    toast.success(`Welcome to BatchFlow! ${className} workspace is ready.`);
-    router.replace('/tutor');
   };
 
   const previewUpiUri = upiId.trim()
