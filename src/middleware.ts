@@ -43,6 +43,21 @@ function isLocalHostname(hostHeader: string): boolean {
   return host === 'localhost' || host === '127.0.0.1' || host === '::1';
 }
 
+function applyEdgeSecurityHeaders(res: NextResponse): NextResponse {
+  res.headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
+  res.headers.set('X-Content-Type-Options', 'nosniff');
+  res.headers.set('X-Frame-Options', 'DENY');
+  res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.headers.set(
+    'Permissions-Policy',
+    'camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()'
+  );
+  res.headers.set('X-DNS-Prefetch-Control', 'off');
+  res.headers.set('X-Permitted-Cross-Domain-Policies', 'none');
+  res.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+  return res;
+}
+
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const host = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || req.headers.get('host') || '';
@@ -51,20 +66,22 @@ export function middleware(req: NextRequest) {
   // 1. Force HTTPS on all hosted traffic when behind reverse proxy (never break local localhost dev/tests)
   if (proto === 'http' && host && !isLocalHostname(host)) {
     const httpsUrl = new URL(`https://${host}${pathname}${search}`);
-    return NextResponse.redirect(httpsUrl, 308);
+    return applyEdgeSecurityHeaders(NextResponse.redirect(httpsUrl, 308));
   }
 
   // 2. Block common secret-file / CMS exploit scanners immediately
   if (BLOCKED_PROBE_PATH_RE.test(pathname)) {
-    return new NextResponse('Not Found', { status: 404 });
+    return applyEdgeSecurityHeaders(new NextResponse('Not Found', { status: 404 }));
   }
 
   // 3. Block known automated vulnerability scanner User-Agents
   const ua = req.headers.get('user-agent') || '';
   if (SCANNER_UA_RE.test(ua)) {
-    return NextResponse.json(
-      { ok: false, code: 'BOT_BLOCKED', error: 'Automated scanner requests are not permitted.' },
-      { status: 403 }
+    return applyEdgeSecurityHeaders(
+      NextResponse.json(
+        { ok: false, code: 'BOT_BLOCKED', error: 'Automated scanner requests are not permitted.' },
+        { status: 403 }
+      )
     );
   }
 
@@ -72,21 +89,21 @@ export function middleware(req: NextRequest) {
   if (pathname.startsWith('/api/')) {
     const policy = pickEdgePolicy(pathname);
     if (!policy) {
-      return NextResponse.next();
+      return applyEdgeSecurityHeaders(NextResponse.next());
     }
 
     const ip = getClientIp(req);
     const decision = checkMemoryRateLimit(`edge:${policy.name}:${ip}`, policy);
 
     if (!decision.allowed) {
-      return createRateLimitResponse(decision);
+      return applyEdgeSecurityHeaders(createRateLimitResponse(decision));
     }
 
     const res = NextResponse.next();
-    return attachRateLimitHeaders(res, decision);
+    return applyEdgeSecurityHeaders(attachRateLimitHeaders(res, decision));
   }
 
-  return NextResponse.next();
+  return applyEdgeSecurityHeaders(NextResponse.next());
 }
 
 export const config = {
