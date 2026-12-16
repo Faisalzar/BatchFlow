@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   addDaysISO,
   AUTO_ABSENT_NOTE,
@@ -6,24 +6,12 @@ import {
   getLocalISODate,
   WORKSPACE_TIMEZONE,
 } from '@/lib/attendance-eod';
-import { getSupabaseEnv, isSupabaseConfigured } from '@/lib/supabase/config';
+import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import type { Attendance, Student, Tuition, TuitionHoliday } from '@/types/database';
 
 const PAGE_SIZE = 1000;
 
-export function getSupabaseAdminClient(): SupabaseClient | null {
-  if (!isSupabaseConfigured()) return null;
-  const { url } = getSupabaseEnv();
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!url || !serviceKey) return null;
-
-  return createClient(url, serviceKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-    },
-  });
-}
+export { getSupabaseAdminClient };
 
 /**
  * Keyset cursor pagination ordered stably by `id`.

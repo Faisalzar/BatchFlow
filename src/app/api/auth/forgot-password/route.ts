@@ -16,7 +16,7 @@ import {
   RATE_LIMIT_POLICIES,
 } from '@/lib/rate-limit';
 import { getSupabaseEnv, isSupabaseConfigured } from '@/lib/supabase/config';
-import { getSupabaseServerClient } from '@/lib/supabase/server';
+import { getSupabaseAdminClient, getSupabaseServerClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
 
@@ -157,7 +157,7 @@ export async function POST(req: NextRequest) {
 
     const supabaseConfigured = isSupabaseConfigured();
     const { url, anonKey } = getSupabaseEnv();
-    const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim();
+    const adminClient = getSupabaseAdminClient();
 
     if (body.action === 'request') {
       const channel = body.channel === 'phone' ? 'phone' : 'email';
@@ -242,10 +242,7 @@ export async function POST(req: NextRequest) {
       const masked = maskEmail(targetEmail);
 
       // Path A: Instant 6-digit Email OTP via Nodemailer SMTP / Resend + Admin Update
-      if (serviceRoleKey) {
-        const adminClient = createClient(url, serviceRoleKey, {
-          auth: { autoRefreshToken: false, persistSession: false },
-        });
+      if (adminClient) {
         const otpCode = String(crypto.randomInt(100000, 999999));
         const otpHash = sha256(otpCode);
         const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
@@ -324,10 +321,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      if (serviceRoleKey) {
-        const adminClient = createClient(url, serviceRoleKey, {
-          auth: { autoRefreshToken: false, persistSession: false },
-        });
+      if (adminClient) {
         const { data: otpRows } = await adminClient
           .from('password_reset_otps')
           .select('*')
@@ -369,10 +363,20 @@ export async function POST(req: NextRequest) {
 
           let userId = profRow?.id as string | undefined;
           if (!userId) {
-            const { data: usersList } = await adminClient.auth.admin.listUsers({ perPage: 200 });
-            userId = usersList?.users.find(
-              (u) => (u.email ?? '').toLowerCase() === targetEmail
-            )?.id;
+            const perPage = 200;
+            for (let page = 1; page <= 50; page += 1) {
+              const { data: usersList } = await adminClient.auth.admin.listUsers({
+                page,
+                perPage,
+              });
+              const users = usersList?.users ?? [];
+              const found = users.find((u) => (u.email ?? '').toLowerCase() === targetEmail);
+              if (found) {
+                userId = found.id;
+                break;
+              }
+              if (users.length < perPage) break;
+            }
           }
 
           if (!userId) {

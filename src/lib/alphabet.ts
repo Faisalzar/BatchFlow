@@ -161,10 +161,11 @@ export function formatJoinDateShort(dateStr?: string | null): string {
   const normalized = dateStr.slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(normalized)) return dateStr;
   const [y, m, d] = normalized.split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
+  const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
   return dt.toLocaleDateString('en-IN', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
+    timeZone: 'Asia/Kolkata',
   });
 }

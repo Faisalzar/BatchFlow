@@ -3,8 +3,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
 import {
-  Camera,
   CheckCircle2,
+  Loader2,
   QrCode,
   RefreshCw,
   Volume2,
@@ -289,7 +289,7 @@ export function QrCheckInModal({
 
             {cameraState === 'starting' && (
               <div className="absolute inset-0 flex flex-col items-center justify-center text-white text-xs gap-2 p-4 text-center">
-                <Camera className="h-7 w-7 text-[#3B82F6] animate-pulse" />
+                <Loader2 className="h-7 w-7 text-[#3B82F6] animate-spin" />
                 <span>Starting classroom door camera...</span>
               </div>
             )}

@@ -506,7 +506,7 @@ export function DashboardShell({
         {/* Desktop Collapsible Editorial Sidebar with Shared-Element Spring Pill */}
         <aside
           className={cn(
-            'hidden md:flex flex-col shrink-0 border-r border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] transition-all duration-200 sticky top-0 h-screen',
+            'hidden md:flex flex-col shrink-0 border-r border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] transition-[width] duration-200 sticky top-0 h-screen',
             collapsed ? 'w-[78px]' : 'w-64'
           )}
         >
@@ -520,7 +520,7 @@ export function DashboardShell({
           >
             <Link
               href="/"
-              title="Classora Home"
+              title="BatchFlow Home"
               className={cn('overflow-hidden', collapsed && 'flex items-center justify-center')}
             >
               <ClassoraLogo

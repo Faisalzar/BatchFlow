@@ -44,7 +44,7 @@ import {
   SpotlightCard,
 } from '@/components/reactbits';
 import { VoiceActionFab } from '@/components/ui/VoiceActionFab';
-import { isHolidayOrWeeklyOffDate } from '@/lib/attendance-eod';
+import { addDaysISO, isHolidayOrWeeklyOffDate, WORKSPACE_TIMEZONE } from '@/lib/attendance-eod';
 import { useClassora } from '@/lib/data-provider';
 import { isPrimaryTuitionOwner } from '@/lib/staff-permissions';
 import { formatBillingMonthLabel, formatINR, getCurrentBillingMonth, getTodayISO } from '@/lib/upi';
@@ -187,20 +187,21 @@ export default function TutorOverviewPage() {
   const weeklyAttendanceData = useMemo(() => {
     const days: { label: string; present: number; absent: number }[] = [];
     for (let i = 4; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-        d.getDate()
-      ).padStart(2, '0')}`;
+      const iso = addDaysISO(today, -i);
+      const [y, m, day] = iso.split('-').map(Number);
+      const d = new Date(Date.UTC(y, (m || 1) - 1, day || 1, 12, 0, 0));
       const dayRecords = attendance.filter((a) => a.attendance_date === iso);
       days.push({
-        label: d.toLocaleDateString('en-IN', { weekday: 'short' }),
+        label: d.toLocaleDateString('en-IN', {
+          weekday: 'short',
+          timeZone: WORKSPACE_TIMEZONE,
+        }),
         present: dayRecords.filter((r) => r.status === 'present' || r.status === 'late').length,
         absent: dayRecords.filter((r) => r.status === 'absent').length,
       });
     }
     return days;
-  }, [attendance]);
+  }, [attendance, today]);
 
   const monthlyCollectionData = useMemo(() => {
     const months = Array.from(new Set(fees.map((f) => f.billing_month)))
@@ -226,7 +227,8 @@ export default function TutorOverviewPage() {
   const newInquiries = useMemo(() => inquiries.filter((i) => i.status === 'new'), [inquiries]);
 
   const copyShareUrl = (path: string, label: string) => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://batchflow.in';
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : 'https://batchflow-app.vercel.app';
     const full = `${origin}${path}`;
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(full).then(

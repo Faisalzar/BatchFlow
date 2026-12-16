@@ -9,12 +9,12 @@ import {
   FileDown,
   Flame,
   Info,
+  Loader2,
   Plus,
   Sparkles,
   Star,
   Trash2,
   Trophy,
-  Upload,
   X,
   ZoomIn,
 } from 'lucide-react';
@@ -661,7 +661,7 @@ export default function TutorAchievementsPage() {
             <label className="inline-flex items-center gap-2 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/50 px-3.5 py-2 text-xs font-semibold text-[#0369A1] dark:text-sky-300 cursor-pointer hover:bg-sky-100">
               {uploadingPhotos ? (
                 <>
-                  <Upload className="h-3.5 w-3.5 animate-pulse" /> Uploading compressed photo...
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Uploading compressed photo...
                 </>
               ) : (
                 <>

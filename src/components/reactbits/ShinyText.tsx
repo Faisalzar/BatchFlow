@@ -10,12 +10,7 @@ interface ShinyTextProps {
 
 export function ShinyText({ text, className }: ShinyTextProps) {
   return (
-    <span
-      className={cn(
-        'inline-block bg-gradient-to-r from-[#09090B] via-[#1D4ED8] to-[#09090B] dark:from-zinc-200 dark:via-[#60A5FA] dark:to-zinc-200 bg-clip-text text-transparent animate-shiny-text font-medium',
-        className
-      )}
-    >
+    <span className={cn('inline-block text-[#1D4ED8] dark:text-[#3B82F6] font-medium', className)}>
       {text}
     </span>
   );

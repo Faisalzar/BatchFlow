@@ -1586,7 +1586,7 @@ export default function StudentPortalPage() {
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold font-mono-num ${
                           remainingSec <= 30
-                            ? 'border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C] animate-pulse'
+                            ? 'border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C] dark:bg-rose-950/60 dark:border-rose-800 dark:text-rose-200'
                             : 'border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] dark:bg-sky-950/60 dark:border-sky-800 dark:text-sky-200'
                         }`}
                       >
@@ -1703,10 +1703,18 @@ export default function StudentPortalPage() {
                     {answered && (
                       <div className="rounded-xl bg-[#F0F9FF] dark:bg-sky-950/40 border border-[#BAE6FD] dark:border-sky-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="text-xs sm:text-sm">
-                          <p className="font-semibold text-[#0369A1] dark:text-sky-200">
-                            {lastReveal?.isCorrect
-                              ? '✅ Spot on!'
-                              : '💡 Concept Explanation:'}
+                          <p className="inline-flex items-center gap-1.5 font-semibold text-[#0369A1] dark:text-sky-200">
+                            {lastReveal?.isCorrect ? (
+                              <>
+                                <CheckCircle2 className="h-4 w-4 text-[#059669]" />
+                                Correct answer
+                              </>
+                            ) : (
+                              <>
+                                <BookOpen className="h-4 w-4 text-[#1D4ED8] dark:text-sky-300" />
+                                Concept explanation
+                              </>
+                            )}
                           </p>
                           <p className="text-[#52525B] dark:text-zinc-300 mt-0.5">
                             {lastReveal?.explanation ||

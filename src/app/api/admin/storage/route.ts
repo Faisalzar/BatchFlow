@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getSupabaseServerClient } from '@/lib/supabase/server';
+import { getSupabaseAdminClient, getSupabaseServerClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
-import { getSupabaseAdminClient } from '@/lib/supabase/auto-absent-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,22 +22,31 @@ async function listBucketStatsFallback(
   let bytes = 0;
 
   async function walk(prefix: string) {
-    const { data } = await admin.storage
-      .from(bucketId)
-      .list(prefix, { limit: 1000, sortBy: { column: 'name', order: 'asc' } });
-    if (!Array.isArray(data)) return;
-
+    const pageLimit = 1000;
+    let offset = 0;
     const subDirs: string[] = [];
-    for (const entry of data) {
-      const fullPath = prefix ? `${prefix}/${entry.name}` : entry.name;
-      if (entry.id === null) {
-        subDirs.push(fullPath);
-      } else {
-        fileCount += 1;
-        const sizeVal = (entry.metadata as { size?: number } | null)?.size;
-        bytes += typeof sizeVal === 'number' ? sizeVal : 0;
+
+    while (true) {
+      const { data } = await admin.storage
+        .from(bucketId)
+        .list(prefix, { limit: pageLimit, offset, sortBy: { column: 'name', order: 'asc' } });
+      if (!Array.isArray(data) || data.length === 0) break;
+
+      for (const entry of data) {
+        const fullPath = prefix ? `${prefix}/${entry.name}` : entry.name;
+        if (entry.id === null) {
+          subDirs.push(fullPath);
+        } else {
+          fileCount += 1;
+          const sizeVal = (entry.metadata as { size?: number } | null)?.size;
+          bytes += typeof sizeVal === 'number' ? sizeVal : 0;
+        }
       }
+
+      if (data.length < pageLimit) break;
+      offset += pageLimit;
     }
+
     if (subDirs.length > 0) {
       await Promise.all(subDirs.map((dir) => walk(dir)));
     }

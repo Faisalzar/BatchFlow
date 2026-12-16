@@ -1,3 +1,5 @@
+import { getLocalTimeHHMM, WORKSPACE_TIMEZONE } from '@/lib/attendance-eod';
+
 export function formatINR(amount: number | string | null | undefined): string {
   const num = Number(amount ?? 0);
   if (Number.isNaN(num)) return '₹0';
@@ -28,8 +30,8 @@ export function buildUpiPayLink(params: {
 
 export function generateReceiptNumber(prefix = 'CLS'): string {
   const cleanPrefix = prefix.replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 4) || 'CLS';
-  const now = new Date();
-  const ym = `${now.getFullYear().toString().slice(-2)}${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const today = getTodayISO();
+  const ym = `${today.slice(2, 4)}${today.slice(5, 7)}`;
   const rand = Math.floor(1000 + Math.random() * 9000);
   return `${cleanPrefix}-${ym}-${rand}`;
 }
@@ -41,7 +43,7 @@ export function getCurrentBillingMonth(): string {
 export function getTodayISO(): string {
   try {
     const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Kolkata',
+      timeZone: WORKSPACE_TIMEZONE,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -63,13 +65,19 @@ export function getTodayISO(): string {
 export function formatBillingMonthLabel(ym: string): string {
   if (!/^\d{4}-\d{2}$/.test(ym)) return ym;
   const [y, m] = ym.split('-').map(Number);
-  const date = new Date(y, m - 1, 1);
-  return date.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  const date = new Date(Date.UTC(y, m - 1, 15));
+  return date.toLocaleDateString('en-IN', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: WORKSPACE_TIMEZONE,
+  });
 }
 
 export function detectActiveSession(sessionsOffered: string[]): string {
   if (!sessionsOffered.length) return 'Morning';
-  const hour = new Date().getHours();
+  const hhmm = getLocalTimeHHMM(new Date(), WORKSPACE_TIMEZONE);
+  const parsedHour = Number.parseInt(hhmm.slice(0, 2), 10);
+  const hour = Number.isFinite(parsedHour) ? parsedHour : new Date().getHours();
   if (hour < 12) {
     return sessionsOffered.find((s) => s.toLowerCase().includes('morn')) ?? sessionsOffered[0];
   }

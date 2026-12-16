@@ -372,7 +372,7 @@ export default function LandingPage() {
     },
     {
       quote:
-        'The 1-tap WhatsApp reminders and dynamic UPI QR are a game-changer. Parents pay on time and stop calling for pending fee totals.',
+        'The 1-tap WhatsApp reminders and dynamic UPI QR cut our fee follow-ups down to minutes. Parents pay on time and stop calling for pending fee totals.',
       name: 'Amit Desai',
       role: 'Director, Apex Coaching (11th–12th)',
     },
@@ -431,7 +431,7 @@ export default function LandingPage() {
                 </span>
                 <Link
                   href={dashboardHref}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm transition-all whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm transition-colors whitespace-nowrap"
                 >
                   <span className="hidden xs:inline sm:inline">My Dashboard</span>
                   <span className="sm:hidden">Dashboard</span>
@@ -459,7 +459,7 @@ export default function LandingPage() {
                 </Link>
                 <Link
                   href="/register"
-                  className="inline-flex items-center gap-1 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm transition-all whitespace-nowrap"
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm transition-colors whitespace-nowrap"
                 >
                   <span>Start Free</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -663,7 +663,7 @@ export default function LandingPage() {
                   <ClickSpark sparkColor={['#1D4ED8', '#1D4ED8', '#93C5FD']} sparkCount={10}>
                     <Link
                       href={isAuthenticatedUser ? dashboardHref : '/register'}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition-all"
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition-colors"
                     >
                       {isAuthenticatedUser ? 'Open My Dashboard' : 'Start Free'} <ArrowRight className="h-4 w-4" />
                     </Link>
@@ -749,11 +749,7 @@ export default function LandingPage() {
               transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
               className="lg:col-span-6"
             >
-              <motion.div
-                animate={{ y: [-4, 4, -4] }}
-                transition={{ repeat: Infinity, duration: 6, ease: 'easeInOut' }}
-                className="rounded-3xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] shadow-editorial overflow-hidden"
-              >
+              <div className="rounded-3xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] shadow-editorial overflow-hidden">
                 <div className="grid grid-cols-12">
                   {/* Obsidian Left Sidebar Preview */}
                   <div className="col-span-4 sm:col-span-3 bg-[#09090B] text-zinc-200 p-3.5 flex flex-col justify-between min-h-[340px]">
@@ -910,7 +906,7 @@ export default function LandingPage() {
                     </div>
                   </div>
                 </div>
-              </motion.div>
+              </div>
             </motion.div>
           </div>
         </div>

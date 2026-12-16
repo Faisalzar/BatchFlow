@@ -1,0 +1,168 @@
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import ts from 'typescript';
+
+const requireFromHere = createRequire(import.meta.url);
+const ROOT = process.cwd();
+const moduleCache = new Map();
+
+function loadTsModule(relOrAbsPath) {
+  const resolved = path.isAbsolute(relOrAbsPath)
+    ? relOrAbsPath
+    : path.resolve(ROOT, relOrAbsPath);
+
+  if (moduleCache.has(resolved)) {
+    return moduleCache.get(resolved).exports;
+  }
+
+  const source = fs.readFileSync(resolved, 'utf8');
+  const compiled = ts.transpileModule(source, {
+    fileName: resolved,
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+    },
+  });
+
+  const mod = { exports: {} };
+  moduleCache.set(resolved, mod);
+
+  const customRequire = (specifier) => {
+    if (specifier.startsWith('@/')) {
+      const target = path.resolve(ROOT, 'src', `${specifier.slice(2)}.ts`);
+      return loadTsModule(target);
+    }
+    if (specifier.startsWith('.')) {
+      const candidate = path.resolve(path.dirname(resolved), `${specifier}.ts`);
+      if (fs.existsSync(candidate)) {
+        return loadTsModule(candidate);
+      }
+    }
+    return requireFromHere(specifier);
+  };
+
+  const fn = new Function('require', 'module', 'exports', '__filename', '__dirname', compiled.outputText);
+  fn(customRequire, mod, mod.exports, resolved, path.dirname(resolved));
+  return mod.exports;
+}
+
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(`CORE LOGIC ASSERTION FAILED: ${message}`);
+  }
+}
+
+const phone = loadTsModule('src/lib/phone.ts');
+const pwd = loadTsModule('src/lib/password.ts');
+const sanitize = loadTsModule('src/lib/sanitize.ts');
+const alphabet = loadTsModule('src/lib/alphabet.ts');
+const eod = loadTsModule('src/lib/attendance-eod.ts');
+const upi = loadTsModule('src/lib/upi.ts');
+
+console.log('===================================================================');
+console.log(' BATCHFLOW CORE BUSINESS LOGIC & TIMEZONE TEST SUITE');
+console.log('===================================================================');
+
+// 1. Phone normalization & 10-digit checks
+assert(phone.sanitizePhoneInput('+91 88796-06491') === '8879606491', 'Failed +91 strip');
+assert(phone.sanitizePhoneInput('08879606491') === '8879606491', 'Failed leading zero strip');
+assert(phone.getMobilePhoneError('8879', { required: true }) !== null, 'Rejected short 4-digit check failed');
+assert(phone.getMobilePhoneError('0000000000', { required: true }) !== null, 'Repeated digit check failed');
+assert(phone.getMobilePhoneError('8879606491', { required: true }) === null, 'Valid 10-digit rejected');
+console.log('  [PASS] 10-digit Indian mobile & WhatsApp normalization');
+
+// 2. Password strength + non-repeating generator
+assert(pwd.getFirstPasswordError('weak') !== null, 'Weak password accepted unexpectedly');
+assert(pwd.getFirstPasswordError('Sky@faisal 3') !== null, 'Space in password accepted unexpectedly');
+assert(pwd.getFirstPasswordError('Sky@faisal3') === null, 'Valid strong password rejected');
+const generated = new Set();
+for (let i = 0; i < 25; i += 1) {
+  const candidate = pwd.generateUniqueStrongPassword(12);
+  assert(pwd.evaluatePasswordStrength(candidate).isValid, `Generated invalid pwd: ${candidate}`);
+  assert(!generated.has(candidate), 'Generated duplicate password in same session');
+  generated.add(candidate);
+}
+console.log('  [PASS] Strong password enforcement & 25x unique generator');
+
+// 3. XSS, CSV injection, & URL sanitizer
+assert(sanitize.escapeHtml('<script>alert(1)</script>') === '&lt;script&gt;alert(1)&lt;/script&gt;', 'HTML escape failed');
+assert(sanitize.escapeCsvFormulaCell('=CMD("calc")') === '"\'=CMD(""calc"")"', 'CSV formula guard failed');
+assert(sanitize.sanitizeSafeUrl('javascript:alert(1)') === '', 'javascript: scheme allowed');
+assert(sanitize.sanitizeSafeUrl('data:image/svg+xml;base64,PHN2Zz4=') === '', 'SVG data URI allowed');
+assert(sanitize.sanitizeSafeUrl('//evil.example.com') === '', 'Protocol-relative redirect allowed');
+assert(sanitize.sanitizeSafeUrl('/tutor/fees') === '/tutor/fees', 'Safe relative URL rejected');
+console.log('  [PASS] HTML, CSV formula, and scheme URL sanitization');
+
+// 4. Alphabetical grouping, join-date billing eligibility, & attendance percentage
+assert(
+  alphabet.isStudentEligibleForBillingMonth({ joined_at: '2026-08-05' }, '2026-07') === false,
+  'August student should not be eligible for July billing'
+);
+assert(
+  alphabet.isStudentEligibleForBillingMonth({ joined_at: '2026-08-05' }, '2026-08') === true,
+  'August student should be eligible for August billing'
+);
+const stu = { id: 's1', full_name: 'Ábel Sharma', joined_at: '2026-08-10', created_at: '2026-08-10T05:00:00Z' };
+assert(alphabet.computeStudentAttendanceStats(stu, []).percent === 0, 'Unmarked attendance must be 0%');
+assert(
+  alphabet.computeStudentAttendanceStats(stu, [
+    { id: 'a1', student_id: 's1', attendance_date: '2026-08-10', status: 'present' },
+    { id: 'a2', student_id: 's1', attendance_date: '2026-08-09', status: 'absent' }, // before join_at -> ignored
+  ]).percent === 100,
+  'Post-join-date Present with ignored pre-join record must equal 100%'
+);
+const grouped = alphabet.groupStudentsByAlphabet([
+  { full_name: 'Zoya Khan' },
+  { full_name: 'Ábel Sharma' },
+  { full_name: 'ankit Patel' },
+]);
+assert(grouped.map((g) => g.letter).join(',') === 'A,Z', 'Alphabet diacritic grouping failed');
+console.log('  [PASS] Alphabet sorting, join-date billing exclusion & 0%/100% attendance rules');
+
+// 5. IST timezone & EOD auto-absent invariants
+const fixedUtc = new Date('2026-08-15T18:45:00.000Z'); // 2026-08-16 00:15 IST!
+assert(eod.getLocalISODate(fixedUtc, 'Asia/Kolkata') === '2026-08-16', 'IST date rollover failed');
+assert(eod.getLocalTimeHHMM(fixedUtc, 'Asia/Kolkata') === '00:15', 'IST HH:MM failed');
+const eodRows = eod.buildMissingEndOfDayAbsentRows({
+  tuition: {
+    id: 't1',
+    is_active: true,
+    created_at: '2026-08-01T00:00:00Z',
+    sessions_offered: ['Morning', 'Evening'],
+    weekly_off_days: [0], // Sunday off
+  },
+  students: [
+    { id: 's1', tuition_id: 't1', full_name: 'Farzeen', level: '4th Std', is_active: true, usual_slot: 'Both', joined_at: '2026-08-10' },
+  ],
+  attendance: [
+    { id: 'att1', tuition_id: 't1', student_id: 's1', attendance_date: '2026-08-10', session: 'Morning', status: 'present' },
+  ],
+  holidays: [{ id: 'h1', tuition_id: 't1', holiday_date: '2026-08-11', title: 'Holiday', target_levels: [] }],
+  excludedStudentDates: new Set(['s1::2026-08-12']),
+  now: new Date('2026-08-13T10:00:00+05:30'),
+  maxLookbackDays: 5,
+});
+assert(
+  eodRows.length === 0,
+  `Expected 0 auto-absent rows (Day10 marked, Day11 holiday, Day12 excluded, Day13 today), got ${JSON.stringify(eodRows)}`
+);
+console.log('  [PASS] IST rollover, single-mark daily protection, holidays & EOD undo exclusions');
+
+// 6. UPI, INR formatting & itemized arrears formula
+assert(upi.formatBillingMonthLabel('2026-07') === 'July 2026', 'Billing month label mismatch');
+assert(upi.formatINR(342000).includes('3,42,000'), 'INR Lakh grouping mismatch');
+assert(
+  ['Morning', 'Afternoon', 'Evening'].includes(upi.detectActiveSession(['Morning', 'Evening'])),
+  'Invalid active session detection'
+);
+assert(
+  upi.formatUnpaidMonthsFormula([
+    { feeId: 'f1', billingMonth: '2026-07', monthLabel: 'July 2026', balance: 1200 },
+    { feeId: 'f2', billingMonth: '2026-08', monthLabel: 'August 2026', balance: 1200 },
+  ]).includes('Total Due'),
+  'Unpaid months formula formatting mismatch'
+);
+console.log('  [PASS] IST session detection, INR formatting & itemized fee breakdown');
+console.log('ALL CORE BUSINESS LOGIC & TIMEZONE TESTS PASSED.');
