@@ -48,7 +48,7 @@ export default function TutorParentsDirectoryPage() {
     linkStudentToParentAccount,
     sendPortalMessage,
     removeParentFromClass,
-    removeStudentFromClass,
+    removeStudentsFromClass,
   } = useClassora();
 
   const currMonth = getCurrentBillingMonth();
@@ -653,15 +653,14 @@ export default function TutorParentsDirectoryPage() {
                         : `Removed ${removeTargetFamily.parentName} from class.`
                     );
                   } else {
-                    for (const child of removeTargetFamily.children) {
-                      const res = await removeStudentFromClass(child.id);
-                      if (!res.ok) {
-                        setRemovingFamily(false);
-                        toast.error(res.error || `Could not remove ${child.full_name}.`);
-                        return;
-                      }
-                    }
+                    const res = await removeStudentsFromClass(
+                      removeTargetFamily.children.map((c) => c.id)
+                    );
                     setRemovingFamily(false);
+                    if (!res.ok) {
+                      toast.error(res.error || 'Could not remove student record(s).');
+                      return;
+                    }
                     toast.success(`Removed ${removeTargetFamily.parentName}'s student record(s) from class.`);
                   }
                   setRemoveTargetFamily(null);

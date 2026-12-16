@@ -1,15 +1,10 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import { JoinInviteClient } from '@/components/auth/JoinInviteClient';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
+import type { Tuition } from '@/types/database';
 
-interface InviteTuitionMetaRow {
-  name: string;
-  tagline?: string | null;
-  invite_code: string;
-  levels_offered?: string[] | null;
-}
-
-async function fetchInviteTuitionMeta(inviteCode: string): Promise<InviteTuitionMetaRow | null> {
+const fetchInviteTuitionMeta = cache(async (inviteCode: string): Promise<Tuition | null> => {
   const clean = inviteCode.trim().toUpperCase();
   if (!clean) return null;
 
@@ -18,14 +13,14 @@ async function fetchInviteTuitionMeta(inviteCode: string): Promise<InviteTuition
     if (!supabase) return null;
     const { data } = await supabase
       .from('public_tuitions')
-      .select('name, tagline, invite_code, levels_offered')
+      .select('*')
       .ilike('invite_code', clean)
       .maybeSingle();
-    return data as InviteTuitionMetaRow | null;
+    return (data as Tuition | null) ?? null;
   } catch {
     return null;
   }
-}
+});
 
 export async function generateMetadata({
   params,
@@ -78,5 +73,6 @@ export default async function JoinByInvitePage({
 }) {
   const resolved = await params;
   const inviteCode = decodeURIComponent(resolved.inviteCode ?? '');
-  return <JoinInviteClient inviteCode={inviteCode} />;
+  const initialTuition = await fetchInviteTuitionMeta(inviteCode);
+  return <JoinInviteClient inviteCode={inviteCode} initialTuition={initialTuition} />;
 }

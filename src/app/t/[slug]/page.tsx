@@ -1,16 +1,10 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import { MiniSiteClient } from '@/components/public/MiniSiteClient';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
+import type { Tuition } from '@/types/database';
 
-interface PublicTuitionMetaRow {
-  name: string;
-  tagline?: string | null;
-  levels_offered?: string[] | null;
-  subjects?: string[] | null;
-  address?: string | null;
-}
-
-async function fetchPublicTuitionMeta(slug: string): Promise<PublicTuitionMetaRow | null> {
+const fetchPublicTuitionMeta = cache(async (slug: string): Promise<Tuition | null> => {
   const clean = slug.trim().toLowerCase();
   if (!clean) return null;
 
@@ -19,14 +13,14 @@ async function fetchPublicTuitionMeta(slug: string): Promise<PublicTuitionMetaRo
     if (!supabase) return null;
     const { data } = await supabase
       .from('public_tuitions')
-      .select('name, tagline, levels_offered, subjects, address')
+      .select('*')
       .eq('slug', clean)
       .maybeSingle();
-    return data as PublicTuitionMetaRow | null;
+    return (data as Tuition | null) ?? null;
   } catch {
     return null;
   }
-}
+});
 
 export async function generateMetadata({
   params,
@@ -87,5 +81,6 @@ export default async function PublicTuitionMiniSitePage({
 }) {
   const resolved = await params;
   const slug = decodeURIComponent(resolved.slug ?? '');
-  return <MiniSiteClient slug={slug} />;
+  const initialTuition = await fetchPublicTuitionMeta(slug);
+  return <MiniSiteClient slug={slug} initialTuition={initialTuition} />;
 }

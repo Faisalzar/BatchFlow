@@ -62,7 +62,13 @@ import {
 } from '@/lib/pdf-generator';
 import { buildDoorQrToken } from '@/lib/staff-permissions';
 import { getTodayISO } from '@/lib/upi';
-import { Quiz, QuizAttempt, StudentPortalBundle, StudyMaterialCategory } from '@/types/database';
+import {
+  HomeworkStatus,
+  Quiz,
+  QuizAttempt,
+  StudentPortalBundle,
+  StudyMaterialCategory,
+} from '@/types/database';
 
 function formatCountdownMMSS(totalSec: number): string {
   const s = Math.max(0, Math.floor(totalSec));
@@ -285,6 +291,7 @@ export default function StudentPortalPage() {
     const prevSt = resolvedBundle.homework_status.find(
       (hs) => hs.homework_id === homeworkId
     );
+    const prevBundleSnapshot = bundle;
     const wasAlreadySubmitted = Boolean(prevSt && prevSt.status !== 'pending');
     const cleanUrls = nextUrls ?? normalizeMediaUrls(
       prevSt?.submission_photo_urls,
@@ -295,6 +302,52 @@ export default function StudentPortalPage() {
       noteOverride !== undefined
         ? noteOverride.trim()
         : (noteDraftByHw[homeworkId] ?? prevSt?.student_note ?? '').trim();
+
+    if (sessionMeta.mode !== 'supabase') {
+      await updateHomeworkStatus({
+        homeworkId,
+        studentId: resolvedBundle.student.id,
+        status: 'submitted',
+        submissionPhotoUrl: primaryUrl,
+        submissionPhotoUrls: cleanUrls,
+        studentNote: noteText,
+        tuitionIdOverride: resolvedBundle.student.tuition_id,
+      });
+      if (!isEdit && !wasAlreadySubmitted) {
+        toast.success('Homework submitted! Your tutor will review it to award +1 Star & XP.');
+      } else {
+        toast.success('Homework updated and sent for tutor review!');
+      }
+      return;
+    }
+
+    // Optimistic UI update immediately before server round-trip
+    const optimisticRow: HomeworkStatus = {
+      id: prevSt?.id ?? `temp-${homeworkId}`,
+      tuition_id: resolvedBundle.student.tuition_id,
+      homework_id: homeworkId,
+      student_id: resolvedBundle.student.id,
+      status: 'submitted',
+      submission_photo_url: primaryUrl,
+      submission_photo_urls: cleanUrls,
+      student_note: noteText || null,
+      tutor_feedback: prevSt?.tutor_feedback ?? null,
+      star_awarded: prevSt?.star_awarded ?? false,
+      stars_awarded: prevSt?.stars_awarded ?? 0,
+      updated_at: new Date().toISOString(),
+    };
+
+    setBundle((curr) =>
+      curr
+        ? {
+            ...curr,
+            homework_status: [
+              optimisticRow,
+              ...curr.homework_status.filter((hs) => hs.homework_id !== homeworkId),
+            ],
+          }
+        : curr
+    );
 
     const res = await fetch('/api/student/action', {
       method: 'POST',
@@ -310,6 +363,7 @@ export default function StudentPortalPage() {
 
     let submitJson: {
       ok?: boolean;
+      data?: HomeworkStatus;
       error?: string;
       noteSaved?: boolean;
       needsMigration?: string | null;
@@ -317,6 +371,7 @@ export default function StudentPortalPage() {
     try {
       submitJson = (await res.json()) as {
         ok?: boolean;
+        data?: HomeworkStatus;
         error?: string;
         noteSaved?: boolean;
         needsMigration?: string | null;
@@ -325,25 +380,25 @@ export default function StudentPortalPage() {
       submitJson = null;
     }
 
-    if (sessionMeta.mode === 'supabase' && !res.ok) {
+    if (!res.ok) {
+      setBundle(prevBundleSnapshot);
       toast.error(submitJson?.error || 'Could not submit homework.');
       return;
     }
 
-    if (sessionMeta.mode !== 'supabase') {
-      await updateHomeworkStatus({
-        homeworkId,
-        studentId: resolvedBundle.student.id,
-        status: 'submitted',
-        submissionPhotoUrl: primaryUrl,
-        submissionPhotoUrls: cleanUrls,
-        studentNote: noteText,
-        tuitionIdOverride: resolvedBundle.student.tuition_id,
-      });
-    } else {
-      const meRes = await fetch('/api/student/me', { cache: 'no-store' });
-      const meJson = (await meRes.json()) as { bundle?: StudentPortalBundle };
-      if (meJson.bundle) setBundle(meJson.bundle);
+    if (submitJson?.data) {
+      const savedRow = submitJson.data;
+      setBundle((curr) =>
+        curr
+          ? {
+              ...curr,
+              homework_status: [
+                savedRow,
+                ...curr.homework_status.filter((hs) => hs.homework_id !== homeworkId),
+              ],
+            }
+          : curr
+      );
     }
 
     if (submitJson?.noteSaved === false) {
@@ -1228,6 +1283,8 @@ export default function StudentPortalPage() {
                                   <img
                                     src={src}
                                     alt={`${hw.title} attachment ${imgIdx + 1}`}
+                                    loading="lazy"
+                                    decoding="async"
                                     className="h-full w-full object-cover group-hover:scale-105 transition-transform"
                                   />
                                   <span className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/35 transition-colors">
@@ -1267,6 +1324,8 @@ export default function StudentPortalPage() {
                                   <img
                                     src={src}
                                     alt={`Submitted page ${sIdx + 1}`}
+                                    loading="lazy"
+                                    decoding="async"
                                     className="h-full w-full object-cover group-hover:scale-105 transition-transform"
                                   />
                                   <span className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/35 transition-colors">
@@ -1425,6 +1484,8 @@ export default function StudentPortalPage() {
                                 <img
                                   src={src}
                                   alt={`Page ${dIdx + 1}`}
+                                  loading="lazy"
+                                  decoding="async"
                                   onClick={() =>
                                     setLightbox({
                                       images: editDraftUrls,
@@ -2014,6 +2075,8 @@ export default function StudentPortalPage() {
                               <img
                                 src={photos[0]}
                                 alt={`${student.full_name} receiving ${cert.title}`}
+                                loading="lazy"
+                                decoding="async"
                                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                               />
                               <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white">
@@ -2161,7 +2224,7 @@ export default function StudentPortalPage() {
                                 className="group relative h-16 w-16 overflow-hidden rounded-xl border border-[#E4E4E7] cursor-pointer"
                               >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={u} alt="" className="h-full w-full object-cover" />
+                                <img src={u} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                                 <span className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white">
                                   <ZoomIn className="h-4 w-4" />
                                 </span>

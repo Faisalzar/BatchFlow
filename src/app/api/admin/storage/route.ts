@@ -28,15 +28,19 @@ async function listBucketStatsFallback(
       .list(prefix, { limit: 1000, sortBy: { column: 'name', order: 'asc' } });
     if (!Array.isArray(data)) return;
 
+    const subDirs: string[] = [];
     for (const entry of data) {
       const fullPath = prefix ? `${prefix}/${entry.name}` : entry.name;
       if (entry.id === null) {
-        await walk(fullPath);
+        subDirs.push(fullPath);
       } else {
         fileCount += 1;
         const sizeVal = (entry.metadata as { size?: number } | null)?.size;
         bytes += typeof sizeVal === 'number' ? sizeVal : 0;
       }
+    }
+    if (subDirs.length > 0) {
+      await Promise.all(subDirs.map((dir) => walk(dir)));
     }
   }
 

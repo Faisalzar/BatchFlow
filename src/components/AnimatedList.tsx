@@ -600,6 +600,8 @@ const AnimatedList = ({
                             className="block h-full w-full object-cover"
                             src={entry.image}
                             alt=""
+                            loading="lazy"
+                            decoding="async"
                             draggable={false}
                           />
                         ) : (

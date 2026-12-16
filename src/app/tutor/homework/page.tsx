@@ -495,6 +495,8 @@ NOTIFY pgrst, 'reload schema';`;
                               <img
                                 src={src}
                                 alt={`${hw.title} page ${imgIdx + 1}`}
+                                loading="lazy"
+                                decoding="async"
                                 className="h-full w-full object-cover group-hover:scale-105 transition-transform"
                               />
                               <span className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/35 transition-colors">
@@ -710,6 +712,8 @@ NOTIFY pgrst, 'reload schema';`;
                     <img
                       src={src}
                       alt={`Page ${i + 1}`}
+                      loading="lazy"
+                      decoding="async"
                       onClick={() =>
                         setLightbox({
                           images: attachmentUrls,
@@ -853,6 +857,8 @@ NOTIFY pgrst, 'reload schema';`;
                           <img
                             src={src}
                             alt={`${stu.full_name} page ${sIdx + 1}`}
+                            loading="lazy"
+                            decoding="async"
                             className="h-full w-full object-cover group-hover:scale-105 transition-transform"
                           />
                           <span className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/35 transition-colors">

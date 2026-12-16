@@ -125,6 +125,7 @@ export function ImageLightboxModal({
         <img
           src={currentUrl}
           alt={`${title || 'Attachment'} page ${safeIdx + 1}`}
+          decoding="async"
           onClick={(e) => {
             e.stopPropagation();
             setZoomed((z) => !z);
@@ -173,7 +174,7 @@ export function ImageLightboxModal({
               }`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt={`Page ${i + 1}`} className="h-full w-full object-cover" />
+              <img src={src} alt={`Page ${i + 1}`} loading="lazy" decoding="async" className="h-full w-full object-cover" />
               <span className="absolute bottom-0.5 right-0.5 rounded bg-black/75 px-1 text-[9px] font-mono-num">
                 {i + 1}
               </span>

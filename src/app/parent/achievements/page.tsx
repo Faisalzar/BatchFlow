@@ -299,6 +299,8 @@ export default function ParentAchievementsPage() {
                               <img
                                 src={photos[0]}
                                 alt={`${activeChild.full_name} receiving ${cert.title}`}
+                                loading="lazy"
+                                decoding="async"
                                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                               />
                               <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white">

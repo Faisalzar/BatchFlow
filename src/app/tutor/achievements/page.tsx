@@ -439,6 +439,8 @@ export default function TutorAchievementsPage() {
                         <img
                           src={photos[0]}
                           alt={`${stu?.full_name ?? 'Student'} receiving ${cert.title}`}
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                         />
                         <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white">
@@ -683,7 +685,7 @@ export default function TutorAchievementsPage() {
                     key={`${src}-${idx}`}
                     className="relative h-20 w-24 rounded-xl overflow-hidden border border-[#E4E4E7] dark:border-white/10"
                   >
-                    <img src={src} alt={`Ceremony ${idx + 1}`} className="h-full w-full object-cover" />
+                    <img src={src} alt={`Ceremony ${idx + 1}`} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     <button
                       type="button"
                       onClick={() => setFormPhotos((prev) => prev.filter((_, i) => i !== idx))}

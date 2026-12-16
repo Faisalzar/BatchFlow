@@ -104,6 +104,72 @@ interface SessionState {
 const SESSION_STORAGE_KEY = 'classora_session_state_v1';
 const LOCAL_DB_KEY = 'classora_local_db_v1';
 const PENDING_TUTOR_SETUP_KEY = 'batchflow_pending_tutor_setup_v1';
+const REF_SNAPSHOT_PREFIX = 'batchflow_ref_swr_v1_';
+const PUBLIC_CACHE_TTL_MS = 3 * 60 * 1000;
+const REF_CACHE_TTL_MS = 10 * 60 * 1000;
+
+interface WorkspaceRefSnapshot {
+  cachedAt: number;
+  tuition: Tuition | null;
+  holidays: TuitionHoliday[];
+  study_materials: StudyMaterial[];
+  timetable_slots: TimetableSlot[];
+  schedule_updates: ClassScheduleUpdate[];
+  quizzes: Quiz[];
+}
+
+function getRefSnapshotKey(userId: string, tuitionId: string, role: string): string {
+  return `${REF_SNAPSHOT_PREFIX}${userId}_${tuitionId}_${role}`;
+}
+
+function readWorkspaceRefSnapshot(
+  userId: string,
+  tuitionId: string,
+  role: string
+): WorkspaceRefSnapshot | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(getRefSnapshotKey(userId, tuitionId, role));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as WorkspaceRefSnapshot;
+    if (!parsed?.cachedAt || Date.now() - parsed.cachedAt > REF_CACHE_TTL_MS) {
+      window.sessionStorage.removeItem(getRefSnapshotKey(userId, tuitionId, role));
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeWorkspaceRefSnapshot(
+  userId: string,
+  tuitionId: string,
+  role: string,
+  snap: Omit<WorkspaceRefSnapshot, 'cachedAt'>
+) {
+  if (typeof window === 'undefined') return;
+  try {
+    const payload: WorkspaceRefSnapshot = { ...snap, cachedAt: Date.now() };
+    window.sessionStorage.setItem(getRefSnapshotKey(userId, tuitionId, role), JSON.stringify(payload));
+  } catch {
+    // Ignore sessionStorage quota or private mode errors
+  }
+}
+
+function clearWorkspaceRefSnapshots() {
+  if (typeof window === 'undefined') return;
+  try {
+    const toRemove: string[] = [];
+    for (let i = 0; i < window.sessionStorage.length; i++) {
+      const k = window.sessionStorage.key(i);
+      if (k && k.startsWith(REF_SNAPSHOT_PREFIX)) toRemove.push(k);
+    }
+    for (const k of toRemove) window.sessionStorage.removeItem(k);
+  } catch {
+    // Ignore storage access errors
+  }
+}
 
 type PendingTutorSetup = Omit<RegisterTutorInput, 'password'>;
 
@@ -548,6 +614,9 @@ interface DataContextValue {
   removeStudentFromClass: (
     studentId: string
   ) => Promise<{ ok: boolean; error?: string }>;
+  removeStudentsFromClass: (
+    studentIds: string[]
+  ) => Promise<{ ok: boolean; removedCount?: number; error?: string }>;
   removeParentFromClass: (
     parentId: string,
     options?: { removeStudents?: boolean }
@@ -932,6 +1001,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [localDb, setLocalDb] = useState<ClassoraDataset>(() => emptyDataset());
   const [supabaseDb, setSupabaseDb] = useState<ClassoraDataset>(() => emptyDataset());
   const [supabaseProfile, setSupabaseProfile] = useState<Profile | null>(null);
+  const publicSlugCacheRef = useRef<Map<string, { ts: number; data: Tuition | null }>>(new Map());
+  const publicInviteCacheRef = useRef<Map<string, { ts: number; data: Tuition | null }>>(new Map());
 
   const persistSession = useCallback((next: SessionState) => {
     setSession(next);
@@ -1074,6 +1145,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
     // Paused Co-Teacher / Assistant accounts get immediate lockout before loading tenant records
     if (profile.role === 'tutor' && profile.is_staff && profile.staff_active === false) {
+      clearWorkspaceRefSnapshots();
       const { data: minTuition } = await supabase
         .from('tuitions')
         .select('id, name, slug, is_active, suspension_reason, suspended_strict')
@@ -1091,6 +1163,31 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         activeChildId: null,
       });
       return true;
+    }
+
+    // Warm-start non-sensitive reference metadata immediately while fresh data resolves in parallel
+    const warmRef = readWorkspaceRefSnapshot(profile.id, tid, profile.role);
+    if (warmRef) {
+      setSupabaseDb((prev) => ({
+        ...prev,
+        tuitions: warmRef.tuition ? [warmRef.tuition] : prev.tuitions,
+        profiles: prev.profiles.length ? prev.profiles : [profile],
+        holidays: warmRef.holidays,
+        study_materials: warmRef.study_materials,
+        timetable_slots: warmRef.timetable_slots,
+        schedule_updates: warmRef.schedule_updates,
+        quizzes: warmRef.quizzes,
+      }));
+      setSession((prev) =>
+        prev.activeTuitionId === tid
+          ? prev
+          : {
+              mode: 'supabase',
+              currentUserId: profile.id,
+              activeTuitionId: tid,
+              activeChildId: prev.activeChildId,
+            }
+      );
     }
 
     const canViewFees =
@@ -1191,7 +1288,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         : Promise.resolve({ data: [], error: null }),
     ]);
 
-    setSupabaseDb({
+    const nextDataset: ClassoraDataset = {
       tuitions: tuitionRes.data ? [tuitionRes.data as Tuition] : [],
       profiles: loadedProfiles.length ? loadedProfiles : [profile],
       students: studentsList,
@@ -1226,7 +1323,21 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         !staffInvitesRes.error && Array.isArray(staffInvitesRes.data)
           ? (staffInvitesRes.data as StaffInvite[])
           : [],
-    });
+    };
+    setSupabaseDb(nextDataset);
+
+    if (nextDataset.tuitions[0]?.is_active !== false) {
+      writeWorkspaceRefSnapshot(profile.id, tid, profile.role, {
+        tuition: nextDataset.tuitions[0] ?? null,
+        holidays: nextDataset.holidays ?? [],
+        study_materials: nextDataset.study_materials ?? [],
+        timetable_slots: nextDataset.timetable_slots ?? [],
+        schedule_updates: nextDataset.schedule_updates ?? [],
+        quizzes: nextDataset.quizzes ?? [],
+      });
+    } else {
+      clearWorkspaceRefSnapshots();
+    }
 
     setSession({
       mode: 'supabase',
@@ -1443,20 +1554,27 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       await syncLiveMessages();
 
-      // [7] Refresh retained messages older than the 100-item poll window so deletes AND read flags sync
+      // [7] Refresh retained messages older than the 100-item poll window in parallel chunks
       const currentMsgs = portalMessagesLatestRef.current ?? [];
       if (currentMsgs.length > 100 && !disposed) {
         const olderMsgs = currentMsgs.slice(100);
         const olderSyncStartedAt = Date.now();
+        const chunks: string[][] = [];
+        for (let i = 0; i < olderMsgs.length; i += 150) {
+          chunks.push(olderMsgs.slice(i, i + 150).map((m) => m.id));
+        }
+        const chunkResults = await Promise.all(
+          chunks.map((chunk) =>
+            supabase
+              .from('portal_messages')
+              .select('*')
+              .eq('tuition_id', activeTid)
+              .in('id', chunk)
+          )
+        );
         const refreshedOlderMap = new Map<string, PortalMessage>();
         let olderCheckOk = true;
-        for (let i = 0; i < olderMsgs.length; i += 150) {
-          const chunk = olderMsgs.slice(i, i + 150).map((m) => m.id);
-          const { data: foundRows, error: checkErr } = await supabase
-            .from('portal_messages')
-            .select('*')
-            .eq('tuition_id', activeTid)
-            .in('id', chunk);
+        for (const { data: foundRows, error: checkErr } of chunkResults) {
           if (checkErr) {
             olderCheckOk = false;
             break;
@@ -1658,6 +1776,45 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [session.mode, persistLocalDb]
+  );
+
+  const runOptimisticSlice = useCallback(
+    async <K extends keyof ClassoraDataset>(
+      sliceKey: K,
+      optimisticUpdate: (list: NonNullable<ClassoraDataset[K]>) => NonNullable<ClassoraDataset[K]>,
+      rollbackUpdate: (list: NonNullable<ClassoraDataset[K]>) => NonNullable<ClassoraDataset[K]>,
+      remoteCall: () => Promise<{
+        ok: boolean;
+        error?: string;
+        needsMigration?: boolean;
+        reconcileList?: (list: NonNullable<ClassoraDataset[K]>) => NonNullable<ClassoraDataset[K]>;
+      }>
+    ): Promise<{ ok: boolean; error?: string; needsMigration?: boolean }> => {
+      updateActiveDb((prev) => ({
+        ...prev,
+        [sliceKey]: optimisticUpdate((prev[sliceKey] ?? []) as NonNullable<ClassoraDataset[K]>),
+      }));
+      if (session.mode !== 'supabase' || !supabaseEnabled) {
+        return { ok: true };
+      }
+      const res = await remoteCall();
+      if (!res.ok) {
+        updateActiveDb((prev) => ({
+          ...prev,
+          [sliceKey]: rollbackUpdate((prev[sliceKey] ?? []) as NonNullable<ClassoraDataset[K]>),
+        }));
+        return { ok: false, error: res.error, needsMigration: res.needsMigration };
+      }
+      if (res.reconcileList) {
+        const reconcile = res.reconcileList;
+        updateActiveDb((prev) => ({
+          ...prev,
+          [sliceKey]: reconcile((prev[sliceKey] ?? []) as NonNullable<ClassoraDataset[K]>),
+        }));
+      }
+      return { ok: true };
+    },
+    [session.mode, supabaseEnabled, updateActiveDb]
   );
 
   const currentUser = useMemo(() => {
@@ -2185,6 +2342,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [session.mode, supabaseDb.inquiries, localDb.inquiries]);
 
   const logout = useCallback(async () => {
+    clearWorkspaceRefSnapshots();
+    publicSlugCacheRef.current.clear();
+    publicInviteCacheRef.current.clear();
     if (supabaseEnabled) {
       const supabase = getSupabaseBrowserClient();
       await supabase?.auth.signOut();
@@ -2485,6 +2645,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const clean = code.trim().toUpperCase();
       if (!clean) return null;
 
+      const cached = publicInviteCacheRef.current.get(clean);
+      if (cached && Date.now() - cached.ts < PUBLIC_CACHE_TTL_MS) {
+        return cached.data;
+      }
+
       if (supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
         if (supabase) {
@@ -2493,7 +2658,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             .select('*')
             .ilike('invite_code', clean)
             .maybeSingle();
-          if (data) return data as Tuition;
+          const result = (data as Tuition) ?? null;
+          publicInviteCacheRef.current.set(clean, { ts: Date.now(), data: result });
+          if (result) return result;
         }
       }
 
@@ -2511,6 +2678,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const clean = slug.trim().toLowerCase();
       if (!clean) return null;
 
+      const cached = publicSlugCacheRef.current.get(clean);
+      if (cached && Date.now() - cached.ts < PUBLIC_CACHE_TTL_MS) {
+        return cached.data;
+      }
+
       if (supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
         if (supabase) {
@@ -2519,7 +2691,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             .select('*')
             .eq('slug', clean)
             .maybeSingle();
-          if (data) return data as Tuition;
+          const result = (data as Tuition) ?? null;
+          publicSlugCacheRef.current.set(clean, { ts: Date.now(), data: result });
+          if (result) return result;
         }
       }
 
@@ -2766,9 +2940,25 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   // ---------------- TUTOR / TENANT MUTATIONS ----------------
 
+  const invalidatePublicTuitionCaches = useCallback(() => {
+    publicSlugCacheRef.current.clear();
+    publicInviteCacheRef.current.clear();
+  }, []);
+
   const updateTuitionSettings = useCallback(
     async (patch: Partial<Tuition>) => {
       if (!activeTuition) return;
+      let prevTuitionSnapshot: Tuition | null = null;
+      invalidatePublicTuitionCaches();
+      updateActiveDb((prev) => {
+        prevTuitionSnapshot = prev.tuitions.find((t) => t.id === activeTuition.id) ?? null;
+        return {
+          ...prev,
+          tuitions: prev.tuitions.map((t) =>
+            t.id === activeTuition.id ? { ...t, ...patch } : t
+          ),
+        };
+      });
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
         if (supabase) {
@@ -2777,6 +2967,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             .update(patch)
             .eq('id', activeTuition.id);
           if (error) {
+            if (prevTuitionSnapshot) {
+              updateActiveDb((prev) => ({
+                ...prev,
+                tuitions: prev.tuitions.map((t) =>
+                  t.id === activeTuition.id ? prevTuitionSnapshot! : t
+                ),
+              }));
+            }
             if (isMissingRelationOrColumnError(error)) {
               toast.error('Please run SQL migration 012 in Supabase SQL Editor to save Weekly Offs.');
             } else {
@@ -2786,14 +2984,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           }
         }
       }
-      updateActiveDb((prev) => ({
-        ...prev,
-        tuitions: prev.tuitions.map((t) =>
-          t.id === activeTuition.id ? { ...t, ...patch } : t
-        ),
-      }));
     },
-    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, invalidatePublicTuitionCaches, session.mode, supabaseEnabled, updateActiveDb]
   );
 
   const addStudent = useCallback(
@@ -2934,6 +3126,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         finalPatch.unlinked_phone_snapshot = null;
       }
 
+      let prevStudentSnapshot: Student | null = null;
+      updateActiveDb((prev) => {
+        prevStudentSnapshot =
+          prev.students.find((s) => s.id === id && s.tuition_id === activeTuition.id) ?? null;
+        return {
+          ...prev,
+          students: prev.students.map((s) =>
+            s.id === id && s.tuition_id === activeTuition.id ? { ...s, ...finalPatch } : s
+          ),
+        };
+      });
+
       let needsSchemaMigration = false;
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
@@ -2962,21 +3166,33 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                   .update(legacyPatch)
                   .eq('id', id)
                   .eq('tuition_id', activeTuition.id);
-                if (retryErr) return { ok: false, error: retryErr.message };
+                if (retryErr) {
+                  if (prevStudentSnapshot) {
+                    updateActiveDb((prev) => ({
+                      ...prev,
+                      students: prev.students.map((s) =>
+                        s.id === id ? prevStudentSnapshot! : s
+                      ),
+                    }));
+                  }
+                  return { ok: false, error: retryErr.message };
+                }
               }
             } else {
+              if (prevStudentSnapshot) {
+                updateActiveDb((prev) => ({
+                  ...prev,
+                  students: prev.students.map((s) =>
+                    s.id === id ? prevStudentSnapshot! : s
+                  ),
+                }));
+              }
               return { ok: false, error: error.message };
             }
           }
         }
       }
 
-      updateActiveDb((prev) => ({
-        ...prev,
-        students: prev.students.map((s) =>
-          s.id === id && s.tuition_id === activeTuition.id ? { ...s, ...finalPatch } : s
-        ),
-      }));
       return { ok: true, needsSchemaMigration };
     },
     [activeTuition, activeDb.profiles, session.mode, supabaseEnabled, updateActiveDb]
@@ -3272,63 +3488,91 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [currentUser, session.mode, supabaseEnabled, loadSupabaseSession, students, updateActiveDb]
   );
 
-  const removeStudentFromClass = useCallback(
-    async (studentId: string): Promise<{ ok: boolean; error?: string }> => {
+  const removeStudentsFromClass = useCallback(
+    async (studentIds: string[]): Promise<{ ok: boolean; removedCount?: number; error?: string }> => {
       if (!activeTuition || currentUser?.role !== 'tutor') {
         return { ok: false, error: 'Tutor authorization required.' };
       }
+      const uniqueIds = Array.from(new Set(studentIds.filter(Boolean)));
+      if (!uniqueIds.length) return { ok: true, removedCount: 0 };
+      const idSet = new Set(uniqueIds);
+
+      // Optimistic removal with full snapshot rollback on failure
+      let snapshotDb: ClassoraDataset | null = null;
+      updateActiveDb((prev) => {
+        snapshotDb = prev;
+        return {
+          ...prev,
+          students: prev.students.filter(
+            (s) => !(s.tuition_id === activeTuition.id && idSet.has(s.id))
+          ),
+          attendance: prev.attendance.filter((a) => !idSet.has(a.student_id)),
+          homework: prev.homework.map((h) =>
+            h.target_student_ids?.some((id) => idSet.has(id))
+              ? {
+                  ...h,
+                  target_student_ids: h.target_student_ids.filter((id) => !idSet.has(id)),
+                }
+              : h
+          ),
+          homework_status: prev.homework_status.filter((hs) => !idSet.has(hs.student_id)),
+          fees: prev.fees.filter((f) => !idSet.has(f.student_id)),
+          fee_plans: (prev.fee_plans ?? []).filter((fp) => !idSet.has(fp.student_id)),
+          fee_installments: (prev.fee_installments ?? []).filter(
+            (fi) => !idSet.has(fi.student_id)
+          ),
+          certificates: (prev.certificates ?? []).filter((c) => !idSet.has(c.student_id)),
+          test_scores: prev.test_scores.filter((ts) => !idSet.has(ts.student_id)),
+          quiz_attempts: prev.quiz_attempts.filter((qa) => !idSet.has(qa.student_id)),
+        };
+      });
 
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
-        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        if (!supabase) {
+          if (snapshotDb) updateActiveDb(() => snapshotDb!);
+          return { ok: false, error: 'Supabase unavailable.' };
+        }
 
-        const { data, error } = await supabase.rpc('tutor_remove_student_from_class', {
+        const batchRes = await supabase.rpc('tutor_remove_students_batch', {
           p_tuition_id: activeTuition.id,
-          p_student_id: studentId,
+          p_student_ids: uniqueIds,
         });
 
-        if (error) {
-          if (isMissingRpcFunctionError(error)) {
-            const { error: delErr } = await supabase
-              .from('students')
-              .delete()
-              .eq('id', studentId)
-              .eq('tuition_id', activeTuition.id);
-            if (delErr) return { ok: false, error: delErr.message };
-          } else {
-            return { ok: false, error: error.message };
+        if (batchRes.error && isMissingRpcFunctionError(batchRes.error)) {
+          const { error: delErr } = await supabase
+            .from('students')
+            .delete()
+            .in('id', uniqueIds)
+            .eq('tuition_id', activeTuition.id);
+          if (delErr) {
+            if (snapshotDb) updateActiveDb(() => snapshotDb!);
+            return { ok: false, error: delErr.message };
           }
+        } else if (batchRes.error) {
+          if (snapshotDb) updateActiveDb(() => snapshotDb!);
+          return { ok: false, error: batchRes.error.message };
         } else {
-          const res = data as { ok?: boolean; error?: string } | null;
+          const res = batchRes.data as { ok?: boolean; removed_count?: number; error?: string } | null;
           if (res && res.ok === false) {
-            return { ok: false, error: res.error || 'Could not remove student.' };
+            if (snapshotDb) updateActiveDb(() => snapshotDb!);
+            return { ok: false, error: res.error || 'Could not remove student(s).' };
           }
+          return { ok: true, removedCount: res?.removed_count ?? uniqueIds.length };
         }
       }
 
-      updateActiveDb((prev) => ({
-        ...prev,
-        students: prev.students.filter(
-          (s) => !(s.id === studentId && s.tuition_id === activeTuition.id)
-        ),
-        attendance: prev.attendance.filter((a) => a.student_id !== studentId),
-        homework: prev.homework.map((h) =>
-          h.target_student_ids?.includes(studentId)
-            ? {
-                ...h,
-                target_student_ids: h.target_student_ids.filter((id) => id !== studentId),
-              }
-            : h
-        ),
-        homework_status: prev.homework_status.filter((hs) => hs.student_id !== studentId),
-        fees: prev.fees.filter((f) => f.student_id !== studentId),
-        test_scores: prev.test_scores.filter((ts) => ts.student_id !== studentId),
-        quiz_attempts: prev.quiz_attempts.filter((qa) => qa.student_id !== studentId),
-      }));
-
-      return { ok: true };
+      return { ok: true, removedCount: uniqueIds.length };
     },
     [activeTuition, currentUser, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const removeStudentFromClass = useCallback(
+    async (studentId: string): Promise<{ ok: boolean; error?: string }> => {
+      const res = await removeStudentsFromClass([studentId]);
+      return { ok: res.ok, error: res.error };
+    },
+    [removeStudentsFromClass]
   );
 
   const removeParentFromClass = useCallback(
@@ -3471,11 +3715,40 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         created_at: nowIso,
       }));
 
+      const newIds = new Set(newRows.map((r) => r.id));
+      const nowTs = Date.now();
+      for (const r of newRows) {
+        if (!realtimeMsgTouchRef.current.has(r.id)) {
+          realtimeMsgTouchRef.current.set(r.id, nowTs);
+        }
+      }
+
+      // Optimistic message insert so chat UI updates before server confirms
+      updateActiveDb((prev) => {
+        const byId = new Map<string, PortalMessage>();
+        for (const m of prev.portal_messages ?? []) byId.set(m.id, m);
+        for (const r of newRows) {
+          if (!byId.has(r.id)) {
+            byId.set(r.id, r);
+          }
+        }
+        return {
+          ...prev,
+          portal_messages: Array.from(byId.values()).sort(
+            (a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id)
+          ),
+        };
+      });
+
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
         if (supabase) {
           const { error } = await supabase.from('portal_messages').insert(newRows);
           if (error) {
+            updateActiveDb((prev) => ({
+              ...prev,
+              portal_messages: (prev.portal_messages ?? []).filter((m) => !newIds.has(m.id)),
+            }));
             const msg = error.message.toLowerCase();
             if (msg.includes('portal_messages') || error.code === '42P01') {
               return {
@@ -3535,28 +3808,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      const nowTs = Date.now();
-      for (const r of newRows) {
-        if (!realtimeMsgTouchRef.current.has(r.id)) {
-          realtimeMsgTouchRef.current.set(r.id, nowTs);
-        }
-      }
-      updateActiveDb((prev) => {
-        const byId = new Map<string, PortalMessage>();
-        for (const m of prev.portal_messages ?? []) byId.set(m.id, m);
-        for (const r of newRows) {
-          if (!byId.has(r.id)) {
-            byId.set(r.id, r);
-          }
-        }
-        return {
-          ...prev,
-          portal_messages: Array.from(byId.values()).sort(
-            (a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id)
-          ),
-        };
-      });
-
       return { ok: true, sentCount: newRows.length };
     },
     [activeTuition, currentUser, session.mode, supabaseEnabled, updateActiveDb]
@@ -3566,10 +3817,35 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     async (params?: { parentId?: string | null; includeSystem?: boolean }) => {
       if (!activeTuition || !currentUser) return;
       const isTutor = currentUser.role === 'tutor';
+      const touchedIds = new Set<string>();
 
-      if (session.mode === 'supabase' && supabaseEnabled) {
+      // Clear unread indicators immediately
+      updateActiveDb((prev) => ({
+        ...prev,
+        portal_messages: (prev.portal_messages ?? []).map((m) => {
+          if (m.tuition_id !== activeTuition.id) return m;
+          if (isTutor && !m.is_read_by_tutor) {
+            const matchThread =
+              (!params?.parentId && !params?.includeSystem) ||
+              (params?.parentId && m.parent_id === params.parentId) ||
+              (params?.includeSystem && m.parent_id === null);
+            if (matchThread) {
+              touchedIds.add(m.id);
+              return { ...m, is_read_by_tutor: true };
+            }
+          }
+          if (currentUser.role === 'parent' && m.parent_id === currentUser.id && !m.is_read_by_parent) {
+            touchedIds.add(m.id);
+            return { ...m, is_read_by_parent: true };
+          }
+          return m;
+        }),
+      }));
+
+      if (session.mode === 'supabase' && supabaseEnabled && touchedIds.size > 0) {
         const supabase = getSupabaseBrowserClient();
         if (supabase) {
+          let writeErr: { message?: string } | null = null;
           if (isTutor) {
             let query = supabase
               .from('portal_messages')
@@ -3582,35 +3858,31 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             } else if (params?.includeSystem) {
               query = query.is('parent_id', null);
             }
-            await query;
+            const res = await query;
+            writeErr = res.error;
           } else if (currentUser.role === 'parent') {
-            await supabase
+            const res = await supabase
               .from('portal_messages')
               .update({ is_read_by_parent: true })
               .eq('tuition_id', activeTuition.id)
               .eq('parent_id', currentUser.id)
               .eq('is_read_by_parent', false);
+            writeErr = res.error;
+          }
+          if (writeErr) {
+            updateActiveDb((prev) => ({
+              ...prev,
+              portal_messages: (prev.portal_messages ?? []).map((m) =>
+                touchedIds.has(m.id)
+                  ? isTutor
+                    ? { ...m, is_read_by_tutor: false }
+                    : { ...m, is_read_by_parent: false }
+                  : m
+              ),
+            }));
           }
         }
       }
-
-      updateActiveDb((prev) => ({
-        ...prev,
-        portal_messages: (prev.portal_messages ?? []).map((m) => {
-          if (m.tuition_id !== activeTuition.id) return m;
-          if (isTutor) {
-            const matchThread =
-              (!params?.parentId && !params?.includeSystem) ||
-              (params?.parentId && m.parent_id === params.parentId) ||
-              (params?.includeSystem && m.parent_id === null);
-            return matchThread ? { ...m, is_read_by_tutor: true } : m;
-          }
-          if (currentUser.role === 'parent' && m.parent_id === currentUser.id) {
-            return { ...m, is_read_by_parent: true };
-          }
-          return m;
-        }),
-      }));
     },
     [activeTuition, currentUser, session.mode, supabaseEnabled, updateActiveDb]
   );
@@ -3875,17 +4147,30 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 toast.error(rpcRes.error.message || 'Could not update attendance. Please retry.');
               } else {
                 commitSuccess = true;
+                const savedRpcRows = Array.isArray(rpcRes.data)
+                  ? (rpcRes.data as Attendance[])
+                  : [];
+                if (savedRpcRows.length > 0) {
+                  const baseRows = confirmedBefore.filter(
+                    (a) =>
+                      a.session !== params.session &&
+                      !isAutoEodAttendanceRow(a)
+                  );
+                  freshConfirmedFromServer = [...savedRpcRows, ...baseRows];
+                }
               }
 
               if (commitSuccess) {
-                const { data: sdRows, error: sdReadErr } = await supabase
-                  .from('attendance')
-                  .select('*')
-                  .eq('tuition_id', tidNow)
-                  .eq('student_id', params.studentId)
-                  .eq('attendance_date', params.date);
-                if (!sdReadErr && Array.isArray(sdRows)) {
-                  freshConfirmedFromServer = sdRows as Attendance[];
+                if (!freshConfirmedFromServer) {
+                  const { data: sdRows, error: sdReadErr } = await supabase
+                    .from('attendance')
+                    .select('*')
+                    .eq('tuition_id', tidNow)
+                    .eq('student_id', params.studentId)
+                    .eq('attendance_date', params.date);
+                  if (!sdReadErr && Array.isArray(sdRows)) {
+                    freshConfirmedFromServer = sdRows as Attendance[];
+                  }
                 }
                 await syncStudentStarsFromServer(tidNow, [params.studentId]);
               }
@@ -4173,23 +4458,44 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
               toast.error(rpcRes.error.message || 'Could not mark regulars present. Please retry.');
             } else {
               commitSuccess = true;
+              const savedRpcRows = Array.isArray(rpcRes.data)
+                ? (rpcRes.data as Attendance[])
+                : [];
+              if (savedRpcRows.length > 0) {
+                const rpcByStudent = new Map<string, Attendance[]>();
+                for (const r of savedRpcRows) {
+                  const arr = rpcByStudent.get(r.student_id) ?? [];
+                  arr.push(r);
+                  rpcByStudent.set(r.student_id, arr);
+                }
+                freshConfirmedByStudent = new Map<string, Attendance[]>();
+                for (const item of batchRows) {
+                  const savedForStu = rpcByStudent.get(item.student.id) ?? [];
+                  const baseRows = item.confirmedBefore.filter(
+                    (a) => a.session !== slot && !isAutoEodAttendanceRow(a)
+                  );
+                  freshConfirmedByStudent.set(item.student.id, [...savedForStu, ...baseRows]);
+                }
+              }
             }
 
             if (commitSuccess) {
               const targetIds = batchRows.map((b) => b.student.id);
-              const { data: sdRows, error: sdReadErr } = await supabase
-                .from('attendance')
-                .select('*')
-                .eq('tuition_id', tidNow)
-                .in('student_id', targetIds)
-                .eq('attendance_date', date);
-              if (!sdReadErr && Array.isArray(sdRows)) {
-                freshConfirmedByStudent = new Map<string, Attendance[]>();
-                for (const id of targetIds) freshConfirmedByStudent.set(id, []);
-                for (const row of sdRows as Attendance[]) {
-                  const list = freshConfirmedByStudent.get(row.student_id) ?? [];
-                  list.push(row);
-                  freshConfirmedByStudent.set(row.student_id, list);
+              if (!freshConfirmedByStudent) {
+                const { data: sdRows, error: sdReadErr } = await supabase
+                  .from('attendance')
+                  .select('*')
+                  .eq('tuition_id', tidNow)
+                  .in('student_id', targetIds)
+                  .eq('attendance_date', date);
+                if (!sdReadErr && Array.isArray(sdRows)) {
+                  freshConfirmedByStudent = new Map<string, Attendance[]>();
+                  for (const id of targetIds) freshConfirmedByStudent.set(id, []);
+                  for (const row of sdRows as Attendance[]) {
+                    const list = freshConfirmedByStudent.get(row.student_id) ?? [];
+                    list.push(row);
+                    freshConfirmedByStudent.set(row.student_id, list);
+                  }
                 }
               }
               await syncStudentStarsFromServer(tidNow, targetIds);
@@ -4285,48 +4591,55 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         created_at: new Date().toISOString(),
       };
 
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (supabase) {
-          const insertRes = await supabase
-            .from('homework')
-            .insert(newHw)
-            .select('*')
-            .single();
-          let data = insertRes.data;
-
-          if (insertRes.error && isMissingHomeworkMultiColError(insertRes.error)) {
-            const { attachment_urls: _drop, ...legacyHw } = newHw;
-            void _drop;
-            const retry = await supabase
-              .from('homework')
-              .insert(legacyHw)
-              .select('*')
-              .single();
-            data = retry.data;
-          }
-
-          if (data) {
-            const saved = data as Homework;
-            updateActiveDb((prev) => ({
-              ...prev,
-              homework: [
-                {
-                  ...saved,
-                  attachment_urls: normalizeMediaUrls(saved.attachment_urls, saved.attachment_url),
-                },
-                ...prev.homework,
-              ],
-            }));
-            return;
-          }
-        }
-      }
-
       updateActiveDb((prev) => ({
         ...prev,
         homework: [newHw, ...prev.homework],
       }));
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          let insertRes = await supabase
+            .from('homework')
+            .insert(newHw)
+            .select('*')
+            .single();
+
+          if (insertRes.error && isMissingHomeworkMultiColError(insertRes.error)) {
+            const { attachment_urls: _drop, ...legacyHw } = newHw;
+            void _drop;
+            insertRes = await supabase
+              .from('homework')
+              .insert(legacyHw)
+              .select('*')
+              .single();
+          }
+
+          if (insertRes.error) {
+            updateActiveDb((prev) => ({
+              ...prev,
+              homework: prev.homework.filter((h) => h.id !== newHw.id),
+            }));
+            toast.error(insertRes.error.message || 'Could not publish homework.');
+            return;
+          }
+
+          if (insertRes.data) {
+            const saved = insertRes.data as Homework;
+            updateActiveDb((prev) => ({
+              ...prev,
+              homework: prev.homework.map((h) =>
+                h.id === newHw.id
+                  ? {
+                      ...saved,
+                      attachment_urls: normalizeMediaUrls(saved.attachment_urls, saved.attachment_url),
+                    }
+                  : h
+              ),
+            }));
+          }
+        }
+      }
     },
     [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
   );
@@ -4363,6 +4676,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         due_date: input.due_date,
       };
 
+      let prevHwSnapshot: Homework | null = null;
+      updateActiveDb((prev) => {
+        prevHwSnapshot =
+          prev.homework.find((h) => h.id === homeworkId && h.tuition_id === activeTuition.id) ??
+          null;
+        return {
+          ...prev,
+          homework: prev.homework.map((h) =>
+            h.id === homeworkId && h.tuition_id === activeTuition.id ? { ...h, ...patch } : h
+          ),
+        };
+      });
+
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
         if (supabase) {
@@ -4384,19 +4710,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           }
 
           if (error) {
+            if (prevHwSnapshot) {
+              updateActiveDb((prev) => ({
+                ...prev,
+                homework: prev.homework.map((h) =>
+                  h.id === homeworkId ? prevHwSnapshot! : h
+                ),
+              }));
+            }
             return { ok: false, error: error.message };
           }
         }
       }
-
-      updateActiveDb((prev) => ({
-        ...prev,
-        homework: prev.homework.map((h) =>
-          h.id === homeworkId && h.tuition_id === activeTuition.id
-            ? { ...h, ...patch }
-            : h
-        ),
-      }));
 
       return { ok: true };
     },
@@ -4463,6 +4788,115 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         (params.status === 'checked' || params.status === 'needs_revision') &&
         !params.tuitionIdOverride;
 
+      const grantStarOpt =
+        params.status === 'checked' &&
+        !(currentExisting?.star_awarded ?? currentExisting?.status === 'checked');
+      const optStarsAmount = grantStarOpt ? computedHwStars : 0;
+
+      let prevHwStatusSnap: HomeworkStatus | undefined;
+      let prevStuSnap: Student | undefined;
+
+      const applyOpt = (prev: ClassoraDataset): ClassoraDataset => {
+        const existing = prev.homework_status.find(
+          (hs) =>
+            hs.tuition_id === targetTuitionId &&
+            hs.homework_id === params.homeworkId &&
+            hs.student_id === params.studentId
+        );
+        prevHwStatusSnap = existing;
+        let rowUrls = resolvedUrls;
+        if (
+          params.submissionPhotoUrls === undefined &&
+          params.submissionPhotoUrl === undefined
+        ) {
+          rowUrls = normalizeMediaUrls(
+            existing?.submission_photo_urls,
+            existing?.submission_photo_url
+          );
+        }
+        const optRow: HomeworkStatus = {
+          id: existing?.id ?? createUuid(),
+          tuition_id: targetTuitionId,
+          homework_id: params.homeworkId,
+          student_id: params.studentId,
+          status: params.status,
+          submission_photo_url: rowUrls[0] ?? null,
+          submission_photo_urls: rowUrls,
+          student_note: resolvedStudentNote,
+          tutor_feedback: resolvedFeedback,
+          star_awarded:
+            params.status === 'checked' ? true : existing?.star_awarded ?? false,
+          stars_awarded: grantStarOpt ? optStarsAmount : existing?.stars_awarded ?? 0,
+          updated_at: nowIso,
+        };
+        return {
+          ...prev,
+          homework_status: [
+            optRow,
+            ...prev.homework_status.filter(
+              (hs) =>
+                !(
+                  hs.tuition_id === targetTuitionId &&
+                  hs.homework_id === params.homeworkId &&
+                  hs.student_id === params.studentId
+                )
+            ),
+          ],
+          students: grantStarOpt
+            ? prev.students.map((s) => {
+                if (s.id !== params.studentId) return s;
+                prevStuSnap = s;
+                const nextStreak =
+                  s.last_streak_date === todayIst
+                    ? Math.max(s.streak_days, 1)
+                    : s.last_streak_date === yesterdayIst
+                      ? s.streak_days + 1
+                      : 1;
+                return {
+                  ...s,
+                  stars_count: s.stars_count + optStarsAmount,
+                  streak_days: nextStreak,
+                  last_streak_date: todayIst,
+                };
+              })
+            : prev.students,
+        };
+      };
+
+      const rollbackOpt = (prev: ClassoraDataset): ClassoraDataset => ({
+        ...prev,
+        homework_status: prevHwStatusSnap
+          ? [
+              prevHwStatusSnap,
+              ...prev.homework_status.filter(
+                (hs) =>
+                  !(
+                    hs.tuition_id === targetTuitionId &&
+                    hs.homework_id === params.homeworkId &&
+                    hs.student_id === params.studentId
+                  )
+              ),
+            ]
+          : prev.homework_status.filter(
+              (hs) =>
+                !(
+                  hs.tuition_id === targetTuitionId &&
+                  hs.homework_id === params.homeworkId &&
+                  hs.student_id === params.studentId
+                )
+            ),
+        students: prevStuSnap
+          ? prev.students.map((s) => (s.id === params.studentId ? prevStuSnap! : s))
+          : prev.students,
+      });
+
+      // Apply optimistic UI immediately before server round-trip
+      if (params.tuitionIdOverride) {
+        persistLocalDb(applyOpt);
+      } else {
+        updateActiveDb(applyOpt);
+      }
+
       let supabaseReviewResult: {
         star_awarded_now?: boolean;
         stars_awarded_now?: number;
@@ -4471,7 +4905,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         last_streak_date?: string | null;
       } | null = null;
 
-      let awardedStarsNow = 0;
+      let awardedStarsNow = grantStarOpt ? computedHwStars : 0;
 
       if (session.mode === 'supabase' && supabaseEnabled && activeTuition) {
         const supabase = getSupabaseBrowserClient();
@@ -4501,6 +4935,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 supabaseReviewResult.stars_awarded_now ??
                 (supabaseReviewResult.star_awarded_now ? computedHwStars : 0);
             } else if (rpcErr && !isMissingRpcFunctionError(rpcErr)) {
+              if (params.tuitionIdOverride) persistLocalDb(rollbackOpt);
+              else updateActiveDb(rollbackOpt);
               toast.error(rpcErr.message || 'Could not update homework review.');
               return { starsAwarded: 0 };
             }
@@ -4549,6 +4985,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 .from('homework_status')
                 .upsert(legacyPayload, { onConflict: 'homework_id,student_id' });
             } else if (error) {
+              if (params.tuitionIdOverride) persistLocalDb(rollbackOpt);
+              else updateActiveDb(rollbackOpt);
               toast.error(error.message || 'Could not update homework status.');
               return { starsAwarded: 0 };
             }
@@ -4575,114 +5013,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
               }
             }
           }
-        }
-      } else if (
-        params.status === 'checked' &&
-        !(currentExisting?.star_awarded ?? currentExisting?.status === 'checked')
-      ) {
-        awardedStarsNow = computedHwStars;
-      }
 
-      const updater = (prev: ClassoraDataset): ClassoraDataset => {
-        const existing = prev.homework_status.find(
-          (hs) =>
-            hs.tuition_id === targetTuitionId &&
-            hs.homework_id === params.homeworkId &&
-            hs.student_id === params.studentId
-        );
-        let rowUrls = resolvedUrls;
-        if (
-          params.submissionPhotoUrls === undefined &&
-          params.submissionPhotoUrl === undefined
-        ) {
-          rowUrls = normalizeMediaUrls(
-            existing?.submission_photo_urls,
-            existing?.submission_photo_url
-          );
-        }
-
-        // Only award stars & daily streak when Tutor approves ('checked') for the first time
-        const grantStarNow =
-          params.status === 'checked' &&
-          !(existing?.star_awarded ?? existing?.status === 'checked');
-        const hwStarsAmount = grantStarNow ? computedHwStars : 0;
-
-        const nextRow: HomeworkStatus = {
-          id: existing?.id ?? createUuid(),
-          tuition_id: targetTuitionId,
-          homework_id: params.homeworkId,
-          student_id: params.studentId,
-          status: params.status,
-          submission_photo_url: rowUrls[0] ?? null,
-          submission_photo_urls: rowUrls,
-          student_note:
-            params.studentNote !== undefined
-              ? params.studentNote?.trim() || null
-              : existing?.student_note ?? null,
-          tutor_feedback:
-            params.tutorFeedback !== undefined
-              ? params.tutorFeedback
-              : existing?.tutor_feedback ?? null,
-          star_awarded:
-            params.status === 'checked'
-              ? true
-              : existing?.star_awarded ?? false,
-          stars_awarded: grantStarNow
-            ? hwStarsAmount
-            : existing?.stars_awarded ?? 0,
-          updated_at: nowIso,
-        };
-
-        return {
-          ...prev,
-          homework_status: [
-            nextRow,
-            ...prev.homework_status.filter(
-              (hs) =>
-                !(
-                  hs.tuition_id === targetTuitionId &&
-                  hs.homework_id === params.homeworkId &&
-                  hs.student_id === params.studentId
-                )
-            ),
-          ],
-          students:
-            supabaseReviewResult || grantStarNow
-              ? prev.students.map((s) => {
-                  if (s.id !== params.studentId) return s;
-                  if (supabaseReviewResult) {
-                    return {
+          if (supabaseReviewResult) {
+            const sr = supabaseReviewResult;
+            updateActiveDb((prev) => ({
+              ...prev,
+              students: prev.students.map((s) =>
+                s.id === params.studentId
+                  ? {
                       ...s,
-                      stars_count:
-                        supabaseReviewResult.stars_count ?? s.stars_count,
-                      streak_days:
-                        supabaseReviewResult.streak_days ?? s.streak_days,
-                      last_streak_date:
-                        supabaseReviewResult.last_streak_date ??
-                        s.last_streak_date,
-                    };
-                  }
-                  const nextStreak =
-                    s.last_streak_date === todayIst
-                      ? Math.max(s.streak_days, 1)
-                      : s.last_streak_date === yesterdayIst
-                        ? s.streak_days + 1
-                        : 1;
-                  return {
-                    ...s,
-                    stars_count: s.stars_count + hwStarsAmount,
-                    streak_days: nextStreak,
-                    last_streak_date: todayIst,
-                  };
-                })
-              : prev.students,
-        };
-      };
-
-      if (params.tuitionIdOverride) {
-        persistLocalDb(updater);
-      } else {
-        updateActiveDb(updater);
+                      stars_count: sr.stars_count ?? s.stars_count,
+                      streak_days: sr.streak_days ?? s.streak_days,
+                      last_streak_date: sr.last_streak_date ?? s.last_streak_date,
+                    }
+                  : s
+              ),
+            }));
+          }
+        }
       }
       return { starsAwarded: awardedStarsNow };
     },
@@ -4734,12 +5082,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         };
       });
 
+      const generatedIds = new Set(newRows.map((r) => r.id));
+      updateActiveDb((prev) => ({ ...prev, fees: [...newRows, ...prev.fees] }));
+
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
-        await supabase?.from('fees').upsert(newRows, { onConflict: 'student_id,billing_month' });
+        const upsertRes = await supabase
+          ?.from('fees')
+          .upsert(newRows, { onConflict: 'student_id,billing_month' });
+        if (upsertRes?.error) {
+          updateActiveDb((prev) => ({
+            ...prev,
+            fees: prev.fees.filter((f) => !generatedIds.has(f.id)),
+          }));
+          toast.error(upsertRes.error.message || 'Could not generate monthly fees.');
+          return 0;
+        }
       }
 
-      updateActiveDb((prev) => ({ ...prev, fees: [...newRows, ...prev.fees] }));
       return newRows.length;
     },
     [activeTuition, fees, students, session.mode, supabaseEnabled, updateActiveDb]
@@ -4789,6 +5149,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       };
 
       let committed = updated;
+      // Show paid/partial badge immediately, rolling back cleanly if DB or concurrency check fails
+      updateActiveDb((prev) => ({
+        ...prev,
+        fees: prev.fees.map((f) => (f.id === existing.id ? updated : f)),
+      }));
+
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
         if (supabase) {
@@ -4811,10 +5177,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             .maybeSingle();
 
           if (updateErr) {
+            updateActiveDb((prev) => ({
+              ...prev,
+              fees: prev.fees.map((f) => (f.id === existing.id ? existing : f)),
+            }));
             toast.error(updateErr.message || 'Could not record payment. Please retry.');
             return null;
           }
           if (!savedRow) {
+            updateActiveDb((prev) => ({
+              ...prev,
+              fees: prev.fees.map((f) => (f.id === existing.id ? existing : f)),
+            }));
             const { data: liveFee } = await supabase
               .from('fees')
               .select('id, status, amount_paid')
@@ -4835,13 +5209,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             return null;
           }
           committed = savedRow as Fee;
+          updateActiveDb((prev) => ({
+            ...prev,
+            fees: prev.fees.map((f) => (f.id === existing.id ? committed : f)),
+          }));
         }
       }
 
-      updateActiveDb((prev) => ({
-        ...prev,
-        fees: prev.fees.map((f) => (f.id === existing.id ? committed : f)),
-      }));
       return committed;
     },
     [activeTuition, fees, session.mode, supabaseEnabled, updateActiveDb, loadSupabaseSession]
@@ -4850,9 +5224,25 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const switchFeePaymentMode = useCallback(
     async (feeId: string, newMode: PaymentMode) => {
       if (!activeTuition) return;
+      let prevFee: Fee | null = null;
+      updateActiveDb((prev) => {
+        prevFee = prev.fees.find((f) => f.id === feeId && f.tuition_id === activeTuition.id) ?? null;
+        return {
+          ...prev,
+          fees: prev.fees.map((f) =>
+            f.id === feeId && f.tuition_id === activeTuition.id
+              ? {
+                  ...f,
+                  payment_mode: newMode,
+                  utr_last4: newMode === 'cash' ? null : f.utr_last4,
+                }
+              : f
+          ),
+        };
+      });
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
-        await supabase
+        const res = await supabase
           ?.from('fees')
           .update({
             payment_mode: newMode,
@@ -4860,20 +5250,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           })
           .eq('id', feeId)
           .eq('tuition_id', activeTuition.id);
+        if (res?.error && prevFee) {
+          updateActiveDb((prev) => ({
+            ...prev,
+            fees: prev.fees.map((f) => (f.id === feeId ? prevFee! : f)),
+          }));
+          toast.error(res.error.message || 'Could not update payment mode.');
+        }
       }
-
-      updateActiveDb((prev) => ({
-        ...prev,
-        fees: prev.fees.map((f) =>
-          f.id === feeId && f.tuition_id === activeTuition.id
-            ? {
-                ...f,
-                payment_mode: newMode,
-                utr_last4: newMode === 'cash' ? null : f.utr_last4,
-              }
-            : f
-        ),
-      }));
     },
     [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
   );
@@ -4894,22 +5278,33 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         payment_note: params.paymentNote?.trim() || null,
         payment_proof_url: params.paymentProofUrl ?? null,
       };
+      let prevFee: Fee | null = null;
+      updateActiveDb((prev) => {
+        prevFee =
+          prev.fees.find((f) => f.id === params.feeId && f.tuition_id === activeTuition.id) ?? null;
+        return {
+          ...prev,
+          fees: prev.fees.map((f) =>
+            f.id === params.feeId && f.tuition_id === activeTuition.id ? { ...f, ...patch } : f
+          ),
+        };
+      });
 
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
-        await supabase
+        const res = await supabase
           ?.from('fees')
           .update(patch)
           .eq('id', params.feeId)
           .eq('tuition_id', activeTuition.id);
+        if (res?.error && prevFee) {
+          updateActiveDb((prev) => ({
+            ...prev,
+            fees: prev.fees.map((f) => (f.id === params.feeId ? prevFee! : f)),
+          }));
+          toast.error(res.error.message || 'Could not submit payment report.');
+        }
       }
-
-      updateActiveDb((prev) => ({
-        ...prev,
-        fees: prev.fees.map((f) =>
-          f.id === params.feeId && f.tuition_id === activeTuition.id ? { ...f, ...patch } : f
-        ),
-      }));
     },
     [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
   );
@@ -4934,9 +5329,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         created_at: new Date().toISOString(),
       };
 
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (supabase) {
+      let committed: Test = newTest;
+      const res = await runOptimisticSlice(
+        'tests',
+        (list) => [newTest, ...list],
+        (list) => list.filter((t) => t.id !== newTest.id),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
           const { data, error } = await supabase
             .from('tests')
             .insert(newTest)
@@ -4944,19 +5344,22 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             .single();
           if (error) {
             toast.error(error.message || 'Could not create test.');
-            return null;
+            return { ok: false, error: error.message };
           }
           if (data) {
-            updateActiveDb((prev) => ({ ...prev, tests: [data as Test, ...prev.tests] }));
-            return data as Test;
+            committed = data as Test;
+            return {
+              ok: true,
+              reconcileList: (list) => list.map((t) => (t.id === newTest.id ? committed : t)),
+            };
           }
+          return { ok: true };
         }
-      }
+      );
 
-      updateActiveDb((prev) => ({ ...prev, tests: [newTest, ...prev.tests] }));
-      return newTest;
+      return res.ok ? committed : null;
     },
-    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, runOptimisticSlice]
   );
 
   const updateTest = useCallback(
@@ -4983,9 +5386,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         test_date: input.test_date,
       };
 
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (supabase) {
+      let committed: Test = updated;
+      const res = await runOptimisticSlice(
+        'tests',
+        (list) => list.map((t) => (t.id === testId ? updated : t)),
+        (list) => list.map((t) => (t.id === testId ? existing : t)),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
           const { data, error } = await supabase
             .from('tests')
             .update({
@@ -5002,26 +5410,22 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
           if (error) {
             toast.error(error.message || 'Could not update test.');
-            return null;
+            return { ok: false, error: error.message };
           }
           if (data) {
-            const committed = data as Test;
-            updateActiveDb((prev) => ({
-              ...prev,
-              tests: prev.tests.map((t) => (t.id === testId ? committed : t)),
-            }));
-            return committed;
+            committed = data as Test;
+            return {
+              ok: true,
+              reconcileList: (list) => list.map((t) => (t.id === testId ? committed : t)),
+            };
           }
+          return { ok: true };
         }
-      }
+      );
 
-      updateActiveDb((prev) => ({
-        ...prev,
-        tests: prev.tests.map((t) => (t.id === testId ? updated : t)),
-      }));
-      return updated;
+      return res.ok ? committed : null;
     },
-    [activeTuition, tests, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, tests, runOptimisticSlice]
   );
 
   const upsertTestScore = useCallback(
@@ -5041,7 +5445,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const prevAwarded = existing?.stars_awarded ?? 0;
       const starDelta = computedStars - prevAwarded;
 
-      let row: TestScore = {
+      const optRow: TestScore = {
         id: existing?.id ?? createUuid(),
         tuition_id: activeTuition.id,
         test_id: params.testId,
@@ -5052,38 +5456,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         created_at: existing?.created_at ?? new Date().toISOString(),
       };
 
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        const { data: upsertedRow } = await (supabase
-          ?.from('test_scores')
-          .upsert(
-            {
-              tuition_id: activeTuition.id,
-              test_id: params.testId,
-              student_id: params.studentId,
-              marks_obtained: row.marks_obtained,
-              remarks: row.remarks,
-            },
-            { onConflict: 'test_id,student_id' }
-          )
-          .select('*')
-          .maybeSingle() ?? Promise.resolve({ data: null }));
-        if (upsertedRow) {
-          row = upsertedRow as TestScore;
-        }
-        await syncStudentStarsFromServer(activeTuition.id, [params.studentId]);
-      }
+      const isMatch = (ts: TestScore) =>
+        ts.test_id === params.testId && ts.student_id === params.studentId;
 
       updateActiveDb((prev) => ({
         ...prev,
-        test_scores: [
-          row,
-          ...prev.test_scores.filter(
-            (ts) => !(ts.test_id === params.testId && ts.student_id === params.studentId)
-          ),
-        ],
+        test_scores: [optRow, ...prev.test_scores.filter((ts) => !isMatch(ts))],
         students:
-          session.mode !== 'supabase' && starDelta !== 0
+          starDelta !== 0
             ? prev.students.map((s) =>
                 s.id === params.studentId
                   ? { ...s, stars_count: Math.max(0, s.stars_count + starDelta) }
@@ -5091,6 +5471,54 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
               )
             : prev.students,
       }));
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          const { data: upsertedRow, error } = await supabase
+            .from('test_scores')
+            .upsert(
+              {
+                tuition_id: activeTuition.id,
+                test_id: params.testId,
+                student_id: params.studentId,
+                marks_obtained: optRow.marks_obtained,
+                remarks: optRow.remarks,
+              },
+              { onConflict: 'test_id,student_id' }
+            )
+            .select('*')
+            .maybeSingle();
+
+          if (error) {
+            updateActiveDb((prev) => ({
+              ...prev,
+              test_scores: existing
+                ? [existing, ...prev.test_scores.filter((ts) => !isMatch(ts))]
+                : prev.test_scores.filter((ts) => !isMatch(ts)),
+              students:
+                starDelta !== 0
+                  ? prev.students.map((s) =>
+                      s.id === params.studentId
+                        ? { ...s, stars_count: Math.max(0, s.stars_count - starDelta) }
+                        : s
+                    )
+                  : prev.students,
+            }));
+            toast.error(error.message || 'Could not save test score.');
+            return;
+          }
+
+          if (upsertedRow) {
+            const committed = upsertedRow as TestScore;
+            updateActiveDb((prev) => ({
+              ...prev,
+              test_scores: [committed, ...prev.test_scores.filter((ts) => !isMatch(ts))],
+            }));
+          }
+          await syncStudentStarsFromServer(activeTuition.id, [params.studentId]);
+        }
+      }
     },
     [
       activeTuition,
@@ -5132,17 +5560,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         created_at: new Date().toISOString(),
       };
 
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (supabase) {
-          const res = await supabase
-            .from('quizzes')
-            .insert(newQuiz)
-            .select('*')
-            .maybeSingle();
+      let committed = newQuiz;
+      const res = await runOptimisticSlice(
+        'quizzes',
+        (list) => [newQuiz, ...list],
+        (list) => list.filter((q) => q.id !== newQuiz.id),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const ins = await supabase.from('quizzes').insert(newQuiz).select('*').maybeSingle();
 
-          if (res.error) {
-            if (res.error.code === '42703' || res.error.code === 'PGRST204') {
+          if (ins.error) {
+            if (ins.error.code === '42703' || ins.error.code === 'PGRST204') {
               const { max_attempts: _ma, time_limit_minutes: _tl, ...legacyQuiz } = newQuiz;
               void _ma;
               void _tl;
@@ -5153,28 +5582,31 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 .maybeSingle();
               if (fallback.error) {
                 toast.error(fallback.error.message || 'Could not publish quiz.');
-                return null;
+                return { ok: false, error: fallback.error.message };
               }
               toast.warning(
                 'Quiz saved, but run migration 007_quiz_attempts_timer_and_edit.sql to enable Attempts & Timer limits.'
               );
-              const saved = (fallback.data as Quiz) ?? newQuiz;
-              updateActiveDb((prev) => ({ ...prev, quizzes: [saved, ...prev.quizzes] }));
-              return saved;
+              committed = (fallback.data as Quiz) ?? newQuiz;
+              return {
+                ok: true,
+                reconcileList: (list) => list.map((q) => (q.id === newQuiz.id ? committed : q)),
+              };
             }
-            toast.error(res.error.message || 'Could not publish quiz.');
-            return null;
+            toast.error(ins.error.message || 'Could not publish quiz.');
+            return { ok: false, error: ins.error.message };
           }
-          const saved = (res.data as Quiz) ?? newQuiz;
-          updateActiveDb((prev) => ({ ...prev, quizzes: [saved, ...prev.quizzes] }));
-          return saved;
+          committed = (ins.data as Quiz) ?? newQuiz;
+          return {
+            ok: true,
+            reconcileList: (list) => list.map((q) => (q.id === newQuiz.id ? committed : q)),
+          };
         }
-      }
+      );
 
-      updateActiveDb((prev) => ({ ...prev, quizzes: [newQuiz, ...prev.quizzes] }));
-      return newQuiz;
+      return res.ok ? committed : null;
     },
-    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, runOptimisticSlice]
   );
 
   const updateQuiz = useCallback(
@@ -5209,10 +5641,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         time_limit_minutes: timeLimit,
       };
 
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (supabase) {
-          const res = await supabase
+      let committed = updated;
+      const res = await runOptimisticSlice(
+        'quizzes',
+        (list) => list.map((q) => (q.id === quizId ? updated : q)),
+        (list) => list.map((q) => (q.id === quizId ? existing : q)),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const upd = await supabase
             .from('quizzes')
             .update({
               title: updated.title,
@@ -5227,8 +5664,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             .select('*')
             .maybeSingle();
 
-          if (res.error) {
-            if (res.error.code === '42703' || res.error.code === 'PGRST204') {
+          if (upd.error) {
+            if (upd.error.code === '42703' || upd.error.code === 'PGRST204') {
               const fallback = await supabase
                 .from('quizzes')
                 .update({
@@ -5243,37 +5680,31 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 .maybeSingle();
               if (fallback.error) {
                 toast.error(fallback.error.message || 'Could not update quiz.');
-                return null;
+                return { ok: false, error: fallback.error.message };
               }
               toast.warning(
                 'Quiz updated, but run migration 007_quiz_attempts_timer_and_edit.sql to save Attempts & Timer limits.'
               );
-              const saved = (fallback.data as Quiz) ?? updated;
-              updateActiveDb((prev) => ({
-                ...prev,
-                quizzes: prev.quizzes.map((q) => (q.id === quizId ? saved : q)),
-              }));
-              return saved;
+              committed = (fallback.data as Quiz) ?? updated;
+              return {
+                ok: true,
+                reconcileList: (list) => list.map((q) => (q.id === quizId ? committed : q)),
+              };
             }
-            toast.error(res.error.message || 'Could not update quiz.');
-            return null;
+            toast.error(upd.error.message || 'Could not update quiz.');
+            return { ok: false, error: upd.error.message };
           }
-          const saved = (res.data as Quiz) ?? updated;
-          updateActiveDb((prev) => ({
-            ...prev,
-            quizzes: prev.quizzes.map((q) => (q.id === quizId ? saved : q)),
-          }));
-          return saved;
+          committed = (upd.data as Quiz) ?? updated;
+          return {
+            ok: true,
+            reconcileList: (list) => list.map((q) => (q.id === quizId ? committed : q)),
+          };
         }
-      }
+      );
 
-      updateActiveDb((prev) => ({
-        ...prev,
-        quizzes: prev.quizzes.map((q) => (q.id === quizId ? updated : q)),
-      }));
-      return updated;
+      return res.ok ? committed : null;
     },
-    [activeTuition, quizzes, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, quizzes, runOptimisticSlice]
   );
 
   const toggleQuizActive = useCallback(
@@ -5282,22 +5713,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const target = quizzes.find((q) => q.id === quizId);
       if (!target) return;
       const nextActive = !target.is_active;
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        await supabase
-          ?.from('quizzes')
-          .update({ is_active: nextActive })
-          .eq('id', quizId)
-          .eq('tuition_id', activeTuition.id);
-      }
-      updateActiveDb((prev) => ({
-        ...prev,
-        quizzes: prev.quizzes.map((q) =>
-          q.id === quizId ? { ...q, is_active: nextActive } : q
-        ),
-      }));
+      const res = await runOptimisticSlice(
+        'quizzes',
+        (list) => list.map((q) => (q.id === quizId ? { ...q, is_active: nextActive } : q)),
+        (list) => list.map((q) => (q.id === quizId ? target : q)),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { error } = await supabase
+            .from('quizzes')
+            .update({ is_active: nextActive })
+            .eq('id', quizId)
+            .eq('tuition_id', activeTuition.id);
+          return error ? { ok: false, error: error.message } : { ok: true };
+        }
+      );
+      if (!res.ok) toast.error(res.error || 'Could not toggle quiz visibility.');
     },
-    [activeTuition, quizzes, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, quizzes, runOptimisticSlice]
   );
 
   const startQuizAttemptLocal = useCallback(
@@ -5734,22 +6167,29 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const updateInquiryStatus = useCallback(
     async (inquiryId: string, status: InquiryStatus) => {
       if (!activeTuition) return;
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        await supabase
-          ?.from('inquiries')
-          .update({ status })
-          .eq('id', inquiryId)
-          .eq('tuition_id', activeTuition.id);
-      }
-      updateActiveDb((prev) => ({
-        ...prev,
-        inquiries: prev.inquiries.map((i) =>
-          i.id === inquiryId && i.tuition_id === activeTuition.id ? { ...i, status } : i
-        ),
-      }));
+      const prevInq = inquiries.find((i) => i.id === inquiryId && i.tuition_id === activeTuition.id);
+      if (!prevInq) return;
+      const res = await runOptimisticSlice(
+        'inquiries',
+        (list) =>
+          list.map((i) =>
+            i.id === inquiryId && i.tuition_id === activeTuition.id ? { ...i, status } : i
+          ),
+        (list) => list.map((i) => (i.id === inquiryId ? prevInq : i)),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { error } = await supabase
+            .from('inquiries')
+            .update({ status })
+            .eq('id', inquiryId)
+            .eq('tuition_id', activeTuition.id);
+          return error ? { ok: false, error: error.message } : { ok: true };
+        }
+      );
+      if (!res.ok) toast.error(res.error || 'Could not update inquiry status.');
     },
-    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, inquiries, runOptimisticSlice]
   );
 
   const convertInquiryToStudent = useCallback(
@@ -5774,11 +6214,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const adminUpdateTuition = useCallback(
     async (tuitionId: string, patch: Partial<Tuition>) => {
+      invalidatePublicTuitionCaches();
       if (session.mode === 'supabase' && supabaseEnabled) {
+        let prevTuitionSnap: Tuition | null = null;
+        setSupabaseDb((prev) => {
+          prevTuitionSnap = prev.tuitions.find((t) => t.id === tuitionId) ?? null;
+          return {
+            ...prev,
+            tuitions: prev.tuitions.map((t) => (t.id === tuitionId ? { ...t, ...patch } : t)),
+          };
+        });
         const supabase = getSupabaseBrowserClient();
         if (supabase) {
-          const { error } = await supabase.from('tuitions').update(patch).eq('id', tuitionId);
-          // Backward compatibility if optional 002 columns (suspension_reason/suspended_strict) are not in schema yet
+          let { error } = await supabase.from('tuitions').update(patch).eq('id', tuitionId);
           if (
             error &&
             (error.code === 'PGRST204' ||
@@ -5789,14 +6237,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             delete corePatch.suspension_reason;
             delete corePatch.suspended_strict;
             if (Object.keys(corePatch).length > 0) {
-              await supabase.from('tuitions').update(corePatch).eq('id', tuitionId);
+              const retry = await supabase.from('tuitions').update(corePatch).eq('id', tuitionId);
+              error = retry.error;
+            } else {
+              error = null;
             }
           }
+          if (error) {
+            if (prevTuitionSnap) {
+              setSupabaseDb((prev) => ({
+                ...prev,
+                tuitions: prev.tuitions.map((t) =>
+                  t.id === tuitionId ? prevTuitionSnap! : t
+                ),
+              }));
+            }
+            toast.error(error.message || 'Could not update institute.');
+          }
         }
-        setSupabaseDb((prev) => ({
-          ...prev,
-          tuitions: prev.tuitions.map((t) => (t.id === tuitionId ? { ...t, ...patch } : t)),
-        }));
         return;
       }
 
@@ -5807,7 +6265,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         }));
       }
     },
-    [session.mode, supabaseEnabled, localDb.tuitions, persistLocalDb]
+    [invalidatePublicTuitionCaches, session.mode, supabaseEnabled, localDb.tuitions, persistLocalDb]
   );
 
   const adminDeleteTuition = useCallback(
@@ -5872,55 +6330,55 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         created_at: new Date().toISOString(),
       };
 
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
-        const { data, error } = await supabase
-          .from('student_certificates')
-          .insert({
-            tuition_id: newCert.tuition_id,
-            student_id: newCert.student_id,
-            title: newCert.title,
-            category: newCert.category,
-            description: newCert.description,
-            issued_date: newCert.issued_date,
-            photo_url: newCert.photo_url,
-            photo_urls: newCert.photo_urls,
-            created_by: newCert.created_by,
-          })
-          .select('*')
-          .single();
+      let committed = newCert;
+      const res = await runOptimisticSlice(
+        'certificates',
+        (list) => [newCert, ...list],
+        (list) => list.filter((c) => c.id !== newCert.id),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { data, error } = await supabase
+            .from('student_certificates')
+            .insert({
+              tuition_id: newCert.tuition_id,
+              student_id: newCert.student_id,
+              title: newCert.title,
+              category: newCert.category,
+              description: newCert.description,
+              issued_date: newCert.issued_date,
+              photo_url: newCert.photo_url,
+              photo_urls: newCert.photo_urls,
+              created_by: newCert.created_by,
+            })
+            .select('*')
+            .single();
 
-        if (error) {
-          const msg = error.message || '';
-          const missingTable =
-            error.code === '42P01' ||
-            error.code === 'PGRST205' ||
-            /student_certificates/i.test(msg);
+          if (error) {
+            const msg = error.message || '';
+            const missingTable =
+              error.code === '42P01' ||
+              error.code === 'PGRST205' ||
+              /student_certificates/i.test(msg);
+            return {
+              ok: false,
+              needsMigration: missingTable,
+              error: missingTable
+                ? 'Database migration 011_stars_xp_and_certificates.sql is required in Supabase SQL Editor.'
+                : msg,
+            };
+          }
+          committed = (data as StudentCertificate) ?? newCert;
           return {
-            ok: false,
-            error: missingTable
-              ? 'Database migration 011_stars_xp_and_certificates.sql is required in Supabase SQL Editor.'
-              : msg,
-            needsMigration: missingTable,
+            ok: true,
+            reconcileList: (list) => list.map((c) => (c.id === newCert.id ? committed : c)),
           };
         }
+      );
 
-        const saved = (data as StudentCertificate) ?? newCert;
-        updateActiveDb((prev) => ({
-          ...prev,
-          certificates: [saved, ...(prev.certificates ?? [])],
-        }));
-        return { ok: true, certificate: saved };
-      }
-
-      updateActiveDb((prev) => ({
-        ...prev,
-        certificates: [newCert, ...(prev.certificates ?? [])],
-      }));
-      return { ok: true, certificate: newCert };
+      return res.ok ? { ok: true, certificate: committed } : res;
     },
-    [activeTuition, currentUser?.id, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, currentUser?.id, runOptimisticSlice]
   );
 
   const updateCertificate = useCallback(
@@ -5956,63 +6414,64 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         photo_urls: urls,
       };
 
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
-        const { data, error } = await supabase
-          .from('student_certificates')
-          .update({
-            student_id: updated.student_id,
-            title: updated.title,
-            category: updated.category,
-            description: updated.description,
-            issued_date: updated.issued_date,
-            photo_url: updated.photo_url,
-            photo_urls: updated.photo_urls,
-          })
-          .eq('id', certId)
-          .eq('tuition_id', activeTuition.id)
-          .select('*')
-          .maybeSingle();
+      let committed = updated;
+      const res = await runOptimisticSlice(
+        'certificates',
+        (list) => list.map((c) => (c.id === certId ? updated : c)),
+        (list) => list.map((c) => (c.id === certId ? existing : c)),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { data, error } = await supabase
+            .from('student_certificates')
+            .update({
+              student_id: updated.student_id,
+              title: updated.title,
+              category: updated.category,
+              description: updated.description,
+              issued_date: updated.issued_date,
+              photo_url: updated.photo_url,
+              photo_urls: updated.photo_urls,
+            })
+            .eq('id', certId)
+            .eq('tuition_id', activeTuition.id)
+            .select('*')
+            .maybeSingle();
+          if (error) return { ok: false, error: error.message };
+          committed = (data as StudentCertificate) ?? updated;
+          return {
+            ok: true,
+            reconcileList: (list) => list.map((c) => (c.id === certId ? committed : c)),
+          };
+        }
+      );
 
-        if (error) return { ok: false, error: error.message };
-        const saved = (data as StudentCertificate) ?? updated;
-        updateActiveDb((prev) => ({
-          ...prev,
-          certificates: (prev.certificates ?? []).map((c) => (c.id === certId ? saved : c)),
-        }));
-        return { ok: true, certificate: saved };
-      }
-
-      updateActiveDb((prev) => ({
-        ...prev,
-        certificates: (prev.certificates ?? []).map((c) => (c.id === certId ? updated : c)),
-      }));
-      return { ok: true, certificate: updated };
+      return res.ok ? { ok: true, certificate: committed } : res;
     },
-    [activeTuition, certificates, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, certificates, runOptimisticSlice]
   );
 
   const deleteCertificate = useCallback(
     async (certId: string): Promise<{ ok: boolean; error?: string }> => {
       if (!activeTuition) return { ok: false, error: 'No active workspace.' };
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
-        const { error } = await supabase
-          .from('student_certificates')
-          .delete()
-          .eq('id', certId)
-          .eq('tuition_id', activeTuition.id);
-        if (error) return { ok: false, error: error.message };
-      }
-      updateActiveDb((prev) => ({
-        ...prev,
-        certificates: (prev.certificates ?? []).filter((c) => c.id !== certId),
-      }));
-      return { ok: true };
+      const existing = certificates.find((c) => c.id === certId);
+      return runOptimisticSlice(
+        'certificates',
+        (list) => list.filter((c) => c.id !== certId),
+        (list) => (existing ? [existing, ...list] : list),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { error } = await supabase
+            .from('student_certificates')
+            .delete()
+            .eq('id', certId)
+            .eq('tuition_id', activeTuition.id);
+          return error ? { ok: false, error: error.message } : { ok: true };
+        }
+      );
     },
-    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, certificates, runOptimisticSlice]
   );
 
   const uploadMediaFile = useCallback(
@@ -6078,77 +6537,91 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         created_at: new Date().toISOString(),
       };
 
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
-        const { data, error } = await supabase
-          .from('tuition_holidays')
-          .upsert(
-            {
-              tuition_id: newHoliday.tuition_id,
-              holiday_date: newHoliday.holiday_date,
-              title: newHoliday.title,
-              levels: newHoliday.levels,
-              notify_parents: newHoliday.notify_parents,
-            },
-            { onConflict: 'tuition_id,holiday_date' }
-          )
-          .select('*')
-          .single();
+      const prevOnSameDate = holidays.find((h) => h.holiday_date === cleanDate) ?? null;
+      let committed = newHoliday;
+      const res = await runOptimisticSlice(
+        'holidays',
+        (list) =>
+          [
+            newHoliday,
+            ...list.filter((h) => h.holiday_date !== cleanDate),
+          ].sort((a, b) => a.holiday_date.localeCompare(b.holiday_date)),
+        (list) => {
+          const withoutTemp = list.filter((h) => h.id !== newHoliday.id);
+          return prevOnSameDate
+            ? [prevOnSameDate, ...withoutTemp].sort((a, b) =>
+                a.holiday_date.localeCompare(b.holiday_date)
+              )
+            : withoutTemp;
+        },
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { data, error } = await supabase
+            .from('tuition_holidays')
+            .upsert(
+              {
+                tuition_id: newHoliday.tuition_id,
+                holiday_date: newHoliday.holiday_date,
+                title: newHoliday.title,
+                levels: newHoliday.levels,
+                notify_parents: newHoliday.notify_parents,
+              },
+              { onConflict: 'tuition_id,holiday_date' }
+            )
+            .select('*')
+            .single();
 
-        if (error) {
-          const needsMigration = isMissingRelationOrColumnError(error);
+          if (error) {
+            const needsMigration = isMissingRelationOrColumnError(error);
+            return {
+              ok: false,
+              needsMigration,
+              error: needsMigration
+                ? 'Run SQL migration 012_holidays_vault_staff_installments_schedule.sql in Supabase first.'
+                : error.message,
+            };
+          }
+          committed = (data as TuitionHoliday) ?? newHoliday;
           return {
-            ok: false,
-            needsMigration,
-            error: needsMigration
-              ? 'Run SQL migration 012_holidays_vault_staff_installments_schedule.sql in Supabase first.'
-              : error.message,
+            ok: true,
+            reconcileList: (list) =>
+              list
+                .map((h) => (h.id === newHoliday.id ? committed : h))
+                .sort((a, b) => a.holiday_date.localeCompare(b.holiday_date)),
           };
         }
-        const saved = (data as TuitionHoliday) ?? newHoliday;
-        updateActiveDb((prev) => ({
-          ...prev,
-          holidays: [
-            saved,
-            ...(prev.holidays ?? []).filter((h) => h.holiday_date !== saved.holiday_date),
-          ].sort((a, b) => a.holiday_date.localeCompare(b.holiday_date)),
-        }));
-        return { ok: true, holiday: saved };
-      }
+      );
 
-      updateActiveDb((prev) => ({
-        ...prev,
-        holidays: [
-          newHoliday,
-          ...(prev.holidays ?? []).filter((h) => h.holiday_date !== newHoliday.holiday_date),
-        ].sort((a, b) => a.holiday_date.localeCompare(b.holiday_date)),
-      }));
-      return { ok: true, holiday: newHoliday };
+      return res.ok ? { ok: true, holiday: committed } : res;
     },
-    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, holidays, runOptimisticSlice]
   );
 
   const deleteHoliday = useCallback(
     async (holidayId: string): Promise<{ ok: boolean; error?: string }> => {
       if (!activeTuition) return { ok: false, error: 'No active workspace.' };
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
-        const { error } = await supabase
-          .from('tuition_holidays')
-          .delete()
-          .eq('id', holidayId)
-          .eq('tuition_id', activeTuition.id);
-        if (error) return { ok: false, error: error.message };
-      }
-      updateActiveDb((prev) => ({
-        ...prev,
-        holidays: (prev.holidays ?? []).filter((h) => h.id !== holidayId),
-      }));
-      return { ok: true };
+      const existing = holidays.find((h) => h.id === holidayId);
+      return runOptimisticSlice(
+        'holidays',
+        (list) => list.filter((h) => h.id !== holidayId),
+        (list) =>
+          existing
+            ? [...list, existing].sort((a, b) => a.holiday_date.localeCompare(b.holiday_date))
+            : list,
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { error } = await supabase
+            .from('tuition_holidays')
+            .delete()
+            .eq('id', holidayId)
+            .eq('tuition_id', activeTuition.id);
+          return error ? { ok: false, error: error.message } : { ok: true };
+        }
+      );
     },
-    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, holidays, runOptimisticSlice]
   );
 
   const createStudyMaterial = useCallback(
@@ -6178,51 +6651,52 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         created_at: new Date().toISOString(),
       };
 
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
-        const { data, error } = await supabase
-          .from('study_materials')
-          .insert({
-            tuition_id: newRow.tuition_id,
-            title: newRow.title,
-            description: newRow.description,
-            subject: newRow.subject,
-            level: newRow.level,
-            category: newRow.category,
-            file_urls: newRow.file_urls,
-            external_url: newRow.external_url,
-            is_pinned: newRow.is_pinned,
-            created_by: newRow.created_by,
-          })
-          .select('*')
-          .single();
+      let committed = newRow;
+      const res = await runOptimisticSlice(
+        'study_materials',
+        (list) => [newRow, ...list],
+        (list) => list.filter((m) => m.id !== newRow.id),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { data, error } = await supabase
+            .from('study_materials')
+            .insert({
+              tuition_id: newRow.tuition_id,
+              title: newRow.title,
+              description: newRow.description,
+              subject: newRow.subject,
+              level: newRow.level,
+              category: newRow.category,
+              file_urls: newRow.file_urls,
+              external_url: newRow.external_url,
+              is_pinned: newRow.is_pinned,
+              created_by: newRow.created_by,
+            })
+            .select('*')
+            .single();
 
-        if (error) {
-          const needsMigration = isMissingRelationOrColumnError(error);
+          if (error) {
+            const needsMigration = isMissingRelationOrColumnError(error);
+            return {
+              ok: false,
+              needsMigration,
+              error: needsMigration
+                ? 'Run SQL migration 012_holidays_vault_staff_installments_schedule.sql in Supabase first.'
+                : error.message,
+            };
+          }
+          committed = (data as StudyMaterial) ?? newRow;
           return {
-            ok: false,
-            needsMigration,
-            error: needsMigration
-              ? 'Run SQL migration 012_holidays_vault_staff_installments_schedule.sql in Supabase first.'
-              : error.message,
+            ok: true,
+            reconcileList: (list) => list.map((m) => (m.id === newRow.id ? committed : m)),
           };
         }
-        const saved = (data as StudyMaterial) ?? newRow;
-        updateActiveDb((prev) => ({
-          ...prev,
-          study_materials: [saved, ...(prev.study_materials ?? [])],
-        }));
-        return { ok: true, material: saved };
-      }
+      );
 
-      updateActiveDb((prev) => ({
-        ...prev,
-        study_materials: [newRow, ...(prev.study_materials ?? [])],
-      }));
-      return { ok: true, material: newRow };
+      return res.ok ? { ok: true, material: committed } : res;
     },
-    [activeTuition, currentUser?.id, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, currentUser?.id, runOptimisticSlice]
   );
 
   const updateStudyMaterial = useCallback(
@@ -6254,26 +6728,23 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         is_pinned: input.isPinned !== undefined ? input.isPinned : existing.is_pinned,
       };
 
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
-        const { error } = await supabase
-          .from('study_materials')
-          .update(patch)
-          .eq('id', id)
-          .eq('tuition_id', activeTuition.id);
-        if (error) return { ok: false, error: error.message };
-      }
-
-      updateActiveDb((prev) => ({
-        ...prev,
-        study_materials: (prev.study_materials ?? []).map((m) =>
-          m.id === id ? { ...m, ...patch } : m
-        ),
-      }));
-      return { ok: true };
+      return runOptimisticSlice(
+        'study_materials',
+        (list) => list.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+        (list) => list.map((m) => (m.id === id ? existing : m)),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { error } = await supabase
+            .from('study_materials')
+            .update(patch)
+            .eq('id', id)
+            .eq('tuition_id', activeTuition.id);
+          return error ? { ok: false, error: error.message } : { ok: true };
+        }
+      );
     },
-    [activeTuition, session.mode, studyMaterials, supabaseEnabled, updateActiveDb]
+    [activeTuition, studyMaterials, runOptimisticSlice]
   );
 
   const toggleStudyMaterialPin = useCallback(
@@ -6282,44 +6753,47 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const target = studyMaterials.find((m) => m.id === id);
       if (!target) return;
       const nextPinned = !target.is_pinned;
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        await supabase
-          ?.from('study_materials')
-          .update({ is_pinned: nextPinned })
-          .eq('id', id)
-          .eq('tuition_id', activeTuition.id);
-      }
-      updateActiveDb((prev) => ({
-        ...prev,
-        study_materials: (prev.study_materials ?? []).map((m) =>
-          m.id === id ? { ...m, is_pinned: nextPinned } : m
-        ),
-      }));
+      const res = await runOptimisticSlice(
+        'study_materials',
+        (list) => list.map((m) => (m.id === id ? { ...m, is_pinned: nextPinned } : m)),
+        (list) => list.map((m) => (m.id === id ? target : m)),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { error } = await supabase
+            .from('study_materials')
+            .update({ is_pinned: nextPinned })
+            .eq('id', id)
+            .eq('tuition_id', activeTuition.id);
+          return error ? { ok: false, error: error.message } : { ok: true };
+        }
+      );
+      if (!res.ok) toast.error(res.error || 'Could not toggle pin.');
     },
-    [activeTuition, session.mode, studyMaterials, supabaseEnabled, updateActiveDb]
+    [activeTuition, studyMaterials, runOptimisticSlice]
   );
 
   const deleteStudyMaterial = useCallback(
     async (id: string): Promise<{ ok: boolean; error?: string }> => {
       if (!activeTuition) return { ok: false, error: 'No active workspace.' };
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
-        const { error } = await supabase
-          .from('study_materials')
-          .delete()
-          .eq('id', id)
-          .eq('tuition_id', activeTuition.id);
-        if (error) return { ok: false, error: error.message };
-      }
-      updateActiveDb((prev) => ({
-        ...prev,
-        study_materials: (prev.study_materials ?? []).filter((m) => m.id !== id),
-      }));
-      return { ok: true };
+      const existing = studyMaterials.find((m) => m.id === id);
+      return runOptimisticSlice(
+        'study_materials',
+        (list) => list.filter((m) => m.id !== id),
+        (list) => (existing ? [existing, ...list] : list),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { error } = await supabase
+            .from('study_materials')
+            .delete()
+            .eq('id', id)
+            .eq('tuition_id', activeTuition.id);
+          return error ? { ok: false, error: error.message } : { ok: true };
+        }
+      );
     },
-    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, studyMaterials, runOptimisticSlice]
   );
 
   const checkInStudentByQr = useCallback(
@@ -6504,24 +6978,40 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const deleteFeePlan = useCallback(
     async (planId: string): Promise<{ ok: boolean; error?: string }> => {
       if (!activeTuition) return { ok: false, error: 'No active workspace.' };
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
-        const { error } = await supabase
-          .from('fee_plans')
-          .delete()
-          .eq('id', planId)
-          .eq('tuition_id', activeTuition.id);
-        if (error) return { ok: false, error: error.message };
-      }
+      const prevPlan = (feePlans ?? []).find((p) => p.id === planId);
+      const prevInsts = (feeInstallments ?? []).filter((fi) => fi.plan_id === planId);
       updateActiveDb((prev) => ({
         ...prev,
         fee_plans: (prev.fee_plans ?? []).filter((p) => p.id !== planId),
         fee_installments: (prev.fee_installments ?? []).filter((fi) => fi.plan_id !== planId),
       }));
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) {
+          updateActiveDb((prev) => ({
+            ...prev,
+            fee_plans: prevPlan ? [prevPlan, ...(prev.fee_plans ?? [])] : prev.fee_plans,
+            fee_installments: [...(prev.fee_installments ?? []), ...prevInsts],
+          }));
+          return { ok: false, error: 'Supabase unavailable.' };
+        }
+        const { error } = await supabase
+          .from('fee_plans')
+          .delete()
+          .eq('id', planId)
+          .eq('tuition_id', activeTuition.id);
+        if (error) {
+          updateActiveDb((prev) => ({
+            ...prev,
+            fee_plans: prevPlan ? [prevPlan, ...(prev.fee_plans ?? [])] : prev.fee_plans,
+            fee_installments: [...(prev.fee_installments ?? []), ...prevInsts],
+          }));
+          return { ok: false, error: error.message };
+        }
+      }
       return { ok: true };
     },
-    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, feePlans, feeInstallments, session.mode, supabaseEnabled, updateActiveDb]
   );
 
   const recordInstallmentPayment = useCallback(
@@ -6556,69 +7046,70 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         paid_at: paidIso,
       };
 
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return null;
-        const { data, error } = await supabase
-          .from('fee_installments')
-          .update({
-            amount_paid: updated.amount_paid,
-            status: updated.status,
-            payment_mode: updated.payment_mode,
-            utr_last4: updated.utr_last4,
-            payment_note: updated.payment_note,
-            receipt_number: updated.receipt_number,
-            paid_at: updated.paid_at,
-          })
-          .eq('id', target.id)
-          .eq('tuition_id', activeTuition.id)
-          .select('*')
-          .maybeSingle();
+      let committed = updated;
+      const res = await runOptimisticSlice(
+        'fee_installments',
+        (list) => list.map((fi) => (fi.id === target.id ? updated : fi)),
+        (list) => list.map((fi) => (fi.id === target.id ? target : fi)),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { data, error } = await supabase
+            .from('fee_installments')
+            .update({
+              amount_paid: updated.amount_paid,
+              status: updated.status,
+              payment_mode: updated.payment_mode,
+              utr_last4: updated.utr_last4,
+              payment_note: updated.payment_note,
+              receipt_number: updated.receipt_number,
+              paid_at: updated.paid_at,
+            })
+            .eq('id', target.id)
+            .eq('tuition_id', activeTuition.id)
+            .select('*')
+            .maybeSingle();
 
-        if (error) {
-          toast.error(error.message || 'Could not update installment.');
-          return null;
+          if (error) {
+            toast.error(error.message || 'Could not update installment.');
+            return { ok: false, error: error.message };
+          }
+          committed = (data as FeeInstallment) ?? updated;
+          return {
+            ok: true,
+            reconcileList: (list) => list.map((fi) => (fi.id === target.id ? committed : fi)),
+          };
         }
-        const saved = (data as FeeInstallment) ?? updated;
-        updateActiveDb((prev) => ({
-          ...prev,
-          fee_installments: (prev.fee_installments ?? []).map((fi) =>
-            fi.id === target.id ? saved : fi
-          ),
-        }));
-        return saved;
-      }
+      );
 
-      updateActiveDb((prev) => ({
-        ...prev,
-        fee_installments: (prev.fee_installments ?? []).map((fi) =>
-          fi.id === target.id ? updated : fi
-        ),
-      }));
-      return updated;
+      return res.ok ? committed : null;
     },
-    [activeTuition, feeInstallments, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, feeInstallments, runOptimisticSlice]
   );
 
   const switchInstallmentPaymentMode = useCallback(
     async (installmentId: string, mode: PaymentMode) => {
       if (!activeTuition) return;
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        await supabase
-          ?.from('fee_installments')
-          .update({ payment_mode: mode })
-          .eq('id', installmentId)
-          .eq('tuition_id', activeTuition.id);
-      }
-      updateActiveDb((prev) => ({
-        ...prev,
-        fee_installments: (prev.fee_installments ?? []).map((fi) =>
-          fi.id === installmentId ? { ...fi, payment_mode: mode } : fi
-        ),
-      }));
+      const target = feeInstallments.find((fi) => fi.id === installmentId);
+      if (!target) return;
+      const res = await runOptimisticSlice(
+        'fee_installments',
+        (list) => list.map((fi) => (fi.id === installmentId ? { ...fi, payment_mode: mode } : fi)),
+        (list) => list.map((fi) => (fi.id === installmentId ? target : fi)),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { error } = await supabase
+            .from('fee_installments')
+            .update({ payment_mode: mode })
+            .eq('id', installmentId)
+            .eq('tuition_id', activeTuition.id);
+          return error ? { ok: false, error: error.message } : { ok: true };
+        }
+      );
+      if (!res.ok) toast.error(res.error || 'Could not update payment mode.');
     },
-    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, feeInstallments, runOptimisticSlice]
   );
 
   const submitParentInstallmentReport = useCallback(
@@ -6630,41 +7121,33 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       paymentProofUrl?: string | null;
     }) => {
       if (!activeTuition) return;
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        const { error } = (await supabase
-          ?.from('fee_installments')
-          .update({
-            status: 'verification_pending',
-            payment_mode: params.paymentMode,
-            utr_last4: params.paymentMode === 'upi' ? (params.utrLast4?.trim() || null) : null,
-            payment_note: params.paymentNote?.trim() || null,
-            payment_proof_url: params.paymentProofUrl ?? null,
-          })
-          .eq('id', params.installmentId)
-          .eq('tuition_id', activeTuition.id)) ?? { error: null };
-        if (error) {
-          toast.error(error.message || 'Could not submit installment confirmation.');
-          return;
+      const target = feeInstallments.find((fi) => fi.id === params.installmentId);
+      if (!target) return;
+      const patch = {
+        status: 'verification_pending' as const,
+        payment_mode: params.paymentMode,
+        utr_last4: params.paymentMode === 'upi' ? (params.utrLast4?.trim() || null) : null,
+        payment_note: params.paymentNote?.trim() || null,
+        payment_proof_url: params.paymentProofUrl ?? null,
+      };
+      const res = await runOptimisticSlice(
+        'fee_installments',
+        (list) => list.map((fi) => (fi.id === params.installmentId ? { ...fi, ...patch } : fi)),
+        (list) => list.map((fi) => (fi.id === params.installmentId ? target : fi)),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { error } = await supabase
+            .from('fee_installments')
+            .update(patch)
+            .eq('id', params.installmentId)
+            .eq('tuition_id', activeTuition.id);
+          return error ? { ok: false, error: error.message } : { ok: true };
         }
-      }
-      updateActiveDb((prev) => ({
-        ...prev,
-        fee_installments: (prev.fee_installments ?? []).map((fi) =>
-          fi.id === params.installmentId
-            ? {
-                ...fi,
-                status: 'verification_pending',
-                payment_mode: params.paymentMode,
-                utr_last4: params.paymentMode === 'upi' ? (params.utrLast4?.trim() || null) : null,
-                payment_note: params.paymentNote?.trim() || null,
-                payment_proof_url: params.paymentProofUrl ?? null,
-              }
-            : fi
-        ),
-      }));
+      );
+      if (!res.ok) toast.error(res.error || 'Could not submit installment confirmation.');
     },
-    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, feeInstallments, runOptimisticSlice]
   );
 
   const createExpense = useCallback(
@@ -6692,72 +7175,74 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         created_at: new Date().toISOString(),
       };
 
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
-        const { data, error } = await supabase
-          .from('tuition_expenses')
-          .insert({
-            tuition_id: newExpense.tuition_id,
-            title: newExpense.title,
-            category: newExpense.category,
-            amount: newExpense.amount,
-            payment_mode: newExpense.payment_mode,
-            expense_date: newExpense.expense_date,
-            month_key: newExpense.month_key,
-            notes: newExpense.notes,
-            created_by: newExpense.created_by,
-          })
-          .select('*')
-          .single();
+      let committed = newExpense;
+      const res = await runOptimisticSlice(
+        'tuition_expenses',
+        (list) => [newExpense, ...list],
+        (list) => list.filter((e) => e.id !== newExpense.id),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { data, error } = await supabase
+            .from('tuition_expenses')
+            .insert({
+              tuition_id: newExpense.tuition_id,
+              title: newExpense.title,
+              category: newExpense.category,
+              amount: newExpense.amount,
+              payment_mode: newExpense.payment_mode,
+              expense_date: newExpense.expense_date,
+              month_key: newExpense.month_key,
+              notes: newExpense.notes,
+              created_by: newExpense.created_by,
+            })
+            .select('*')
+            .single();
 
-        if (error) {
-          const needsMigration = isMissingRelationOrColumnError(error);
+          if (error) {
+            const needsMigration = isMissingRelationOrColumnError(error);
+            return {
+              ok: false,
+              needsMigration,
+              error: needsMigration
+                ? 'Run SQL migration 012_holidays_vault_staff_installments_schedule.sql in Supabase first.'
+                : error.message,
+            };
+          }
+          committed = (data as TuitionExpense) ?? newExpense;
           return {
-            ok: false,
-            needsMigration,
-            error: needsMigration
-              ? 'Run SQL migration 012_holidays_vault_staff_installments_schedule.sql in Supabase first.'
-              : error.message,
+            ok: true,
+            reconcileList: (list) => list.map((e) => (e.id === newExpense.id ? committed : e)),
           };
         }
-        const saved = (data as TuitionExpense) ?? newExpense;
-        updateActiveDb((prev) => ({
-          ...prev,
-          tuition_expenses: [saved, ...(prev.tuition_expenses ?? [])],
-        }));
-        return { ok: true, expense: saved };
-      }
+      );
 
-      updateActiveDb((prev) => ({
-        ...prev,
-        tuition_expenses: [newExpense, ...(prev.tuition_expenses ?? [])],
-      }));
-      return { ok: true, expense: newExpense };
+      return res.ok ? { ok: true, expense: committed } : res;
     },
-    [activeTuition, currentUser?.id, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, currentUser?.id, runOptimisticSlice]
   );
 
   const deleteExpense = useCallback(
     async (expenseId: string): Promise<{ ok: boolean; error?: string }> => {
       if (!activeTuition) return { ok: false, error: 'No active workspace.' };
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
-        const { error } = await supabase
-          .from('tuition_expenses')
-          .delete()
-          .eq('id', expenseId)
-          .eq('tuition_id', activeTuition.id);
-        if (error) return { ok: false, error: error.message };
-      }
-      updateActiveDb((prev) => ({
-        ...prev,
-        tuition_expenses: (prev.tuition_expenses ?? []).filter((e) => e.id !== expenseId),
-      }));
-      return { ok: true };
+      const existing = tuitionExpenses.find((e) => e.id === expenseId);
+      return runOptimisticSlice(
+        'tuition_expenses',
+        (list) => list.filter((e) => e.id !== expenseId),
+        (list) => (existing ? [existing, ...list] : list),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { error } = await supabase
+            .from('tuition_expenses')
+            .delete()
+            .eq('id', expenseId)
+            .eq('tuition_id', activeTuition.id);
+          return error ? { ok: false, error: error.message } : { ok: true };
+        }
+      );
     },
-    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, tuitionExpenses, runOptimisticSlice]
   );
 
   const createTimetableSlot = useCallback(
@@ -6786,76 +7271,83 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         created_at: new Date().toISOString(),
       };
 
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
-        const { data, error } = await supabase
-          .from('timetable_slots')
-          .insert({
-            tuition_id: newSlot.tuition_id,
-            level: newSlot.level,
-            subject: newSlot.subject,
-            day_of_week: newSlot.day_of_week,
-            start_time: newSlot.start_time,
-            end_time: newSlot.end_time,
-            session_label: newSlot.session_label,
-            teacher_name: newSlot.teacher_name,
-            room_or_mode: newSlot.room_or_mode,
-          })
-          .select('*')
-          .single();
+      const sortSlots = (list: TimetableSlot[]) =>
+        [...list].sort((a, b) => a.day_of_week - b.day_of_week || a.start_time.localeCompare(b.start_time));
 
-        if (error) {
-          const needsMigration = isMissingRelationOrColumnError(error);
+      let committed = newSlot;
+      const res = await runOptimisticSlice(
+        'timetable_slots',
+        (list) => sortSlots([...list, newSlot]),
+        (list) => list.filter((s) => s.id !== newSlot.id),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { data, error } = await supabase
+            .from('timetable_slots')
+            .insert({
+              tuition_id: newSlot.tuition_id,
+              level: newSlot.level,
+              subject: newSlot.subject,
+              day_of_week: newSlot.day_of_week,
+              start_time: newSlot.start_time,
+              end_time: newSlot.end_time,
+              session_label: newSlot.session_label,
+              teacher_name: newSlot.teacher_name,
+              room_or_mode: newSlot.room_or_mode,
+            })
+            .select('*')
+            .single();
+
+          if (error) {
+            const needsMigration = isMissingRelationOrColumnError(error);
+            return {
+              ok: false,
+              needsMigration,
+              error: needsMigration
+                ? 'Run SQL migration 012_holidays_vault_staff_installments_schedule.sql in Supabase first.'
+                : error.message,
+            };
+          }
+          committed = (data as TimetableSlot) ?? newSlot;
           return {
-            ok: false,
-            needsMigration,
-            error: needsMigration
-              ? 'Run SQL migration 012_holidays_vault_staff_installments_schedule.sql in Supabase first.'
-              : error.message,
+            ok: true,
+            reconcileList: (list) =>
+              sortSlots(list.map((s) => (s.id === newSlot.id ? committed : s))),
           };
         }
-        const saved = (data as TimetableSlot) ?? newSlot;
-        updateActiveDb((prev) => ({
-          ...prev,
-          timetable_slots: [...(prev.timetable_slots ?? []), saved].sort(
-            (a, b) => a.day_of_week - b.day_of_week || a.start_time.localeCompare(b.start_time)
-          ),
-        }));
-        return { ok: true, slot: saved };
-      }
+      );
 
-      updateActiveDb((prev) => ({
-        ...prev,
-        timetable_slots: [...(prev.timetable_slots ?? []), newSlot].sort(
-          (a, b) => a.day_of_week - b.day_of_week || a.start_time.localeCompare(b.start_time)
-        ),
-      }));
-      return { ok: true, slot: newSlot };
+      return res.ok ? { ok: true, slot: committed } : res;
     },
-    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, runOptimisticSlice]
   );
 
   const deleteTimetableSlot = useCallback(
     async (slotId: string): Promise<{ ok: boolean; error?: string }> => {
       if (!activeTuition) return { ok: false, error: 'No active workspace.' };
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
-        const { error } = await supabase
-          .from('timetable_slots')
-          .delete()
-          .eq('id', slotId)
-          .eq('tuition_id', activeTuition.id);
-        if (error) return { ok: false, error: error.message };
-      }
-      updateActiveDb((prev) => ({
-        ...prev,
-        timetable_slots: (prev.timetable_slots ?? []).filter((s) => s.id !== slotId),
-      }));
-      return { ok: true };
+      const existing = timetableSlots.find((s) => s.id === slotId);
+      return runOptimisticSlice(
+        'timetable_slots',
+        (list) => list.filter((s) => s.id !== slotId),
+        (list) =>
+          existing
+            ? [...list, existing].sort(
+                (a, b) => a.day_of_week - b.day_of_week || a.start_time.localeCompare(b.start_time)
+              )
+            : list,
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { error } = await supabase
+            .from('timetable_slots')
+            .delete()
+            .eq('id', slotId)
+            .eq('tuition_id', activeTuition.id);
+          return error ? { ok: false, error: error.message } : { ok: true };
+        }
+      );
     },
-    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, timetableSlots, runOptimisticSlice]
   );
 
   const createScheduleUpdate = useCallback(
@@ -6888,45 +7380,52 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       };
 
       let savedUpd = newUpd;
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
-        const { data, error } = await supabase
-          .from('class_schedule_updates')
-          .insert({
-            tuition_id: newUpd.tuition_id,
-            update_type: newUpd.update_type,
-            title: newUpd.title,
-            level: newUpd.level,
-            subject: newUpd.subject,
-            event_date: newUpd.event_date,
-            start_time: newUpd.start_time,
-            end_time: newUpd.end_time,
-            original_time: newUpd.original_time,
-            notes: newUpd.notes,
-          })
-          .select('*')
-          .single();
+      const res = await runOptimisticSlice(
+        'schedule_updates',
+        (list) => [...list, newUpd].sort((a, b) => a.event_date.localeCompare(b.event_date)),
+        (list) => list.filter((u) => u.id !== newUpd.id),
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { data, error } = await supabase
+            .from('class_schedule_updates')
+            .insert({
+              tuition_id: newUpd.tuition_id,
+              update_type: newUpd.update_type,
+              title: newUpd.title,
+              level: newUpd.level,
+              subject: newUpd.subject,
+              event_date: newUpd.event_date,
+              start_time: newUpd.start_time,
+              end_time: newUpd.end_time,
+              original_time: newUpd.original_time,
+              notes: newUpd.notes,
+            })
+            .select('*')
+            .single();
 
-        if (error) {
-          const needsMigration = isMissingRelationOrColumnError(error);
+          if (error) {
+            const needsMigration = isMissingRelationOrColumnError(error);
+            return {
+              ok: false,
+              needsMigration,
+              error: needsMigration
+                ? 'Run SQL migration 012_holidays_vault_staff_installments_schedule.sql in Supabase first.'
+                : error.message,
+            };
+          }
+          savedUpd = (data as ClassScheduleUpdate) ?? newUpd;
           return {
-            ok: false,
-            needsMigration,
-            error: needsMigration
-              ? 'Run SQL migration 012_holidays_vault_staff_installments_schedule.sql in Supabase first.'
-              : error.message,
+            ok: true,
+            reconcileList: (list) =>
+              list
+                .map((u) => (u.id === newUpd.id ? savedUpd : u))
+                .sort((a, b) => a.event_date.localeCompare(b.event_date)),
           };
         }
-        savedUpd = (data as ClassScheduleUpdate) ?? newUpd;
-      }
+      );
 
-      updateActiveDb((prev) => ({
-        ...prev,
-        schedule_updates: [...(prev.schedule_updates ?? []), savedUpd].sort((a, b) =>
-          a.event_date.localeCompare(b.event_date)
-        ),
-      }));
+      if (!res.ok) return res;
 
       if (input.sendParentAlert) {
         const matchedParents =
@@ -6958,29 +7457,33 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true, update: savedUpd };
     },
-    [activeTuition, sendPortalMessage, session.mode, students, supabaseEnabled, tuitionParents, updateActiveDb]
+    [activeTuition, runOptimisticSlice, sendPortalMessage, students, tuitionParents]
   );
 
   const deleteScheduleUpdate = useCallback(
     async (updateId: string): Promise<{ ok: boolean; error?: string }> => {
       if (!activeTuition) return { ok: false, error: 'No active workspace.' };
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
-        const { error } = await supabase
-          .from('class_schedule_updates')
-          .delete()
-          .eq('id', updateId)
-          .eq('tuition_id', activeTuition.id);
-        if (error) return { ok: false, error: error.message };
-      }
-      updateActiveDb((prev) => ({
-        ...prev,
-        schedule_updates: (prev.schedule_updates ?? []).filter((u) => u.id !== updateId),
-      }));
-      return { ok: true };
+      const existing = scheduleUpdates.find((u) => u.id === updateId);
+      return runOptimisticSlice(
+        'schedule_updates',
+        (list) => list.filter((u) => u.id !== updateId),
+        (list) =>
+          existing
+            ? [...list, existing].sort((a, b) => a.event_date.localeCompare(b.event_date))
+            : list,
+        async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          const { error } = await supabase
+            .from('class_schedule_updates')
+            .delete()
+            .eq('id', updateId)
+            .eq('tuition_id', activeTuition.id);
+          return error ? { ok: false, error: error.message } : { ok: true };
+        }
+      );
     },
-    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+    [activeTuition, scheduleUpdates, runOptimisticSlice]
   );
 
   const createStaffMember = useCallback(
@@ -7089,6 +7592,23 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       permissions?: StaffPermissions;
     }): Promise<{ ok: boolean; error?: string }> => {
       if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      let prevStaffSnap: Profile | null = null;
+      updateActiveDb((prev) => {
+        prevStaffSnap = prev.profiles.find((p) => p.id === input.staffId) ?? null;
+        return {
+          ...prev,
+          profiles: prev.profiles.map((p) =>
+            p.id === input.staffId
+              ? {
+                  ...p,
+                  staff_title: input.staffTitle ?? p.staff_title,
+                  staff_active: input.staffActive ?? p.staff_active,
+                  staff_permissions: input.permissions ?? p.staff_permissions,
+                }
+              : p
+          ),
+        };
+      });
       if (session.mode === 'supabase' && supabaseEnabled) {
         const res = await fetch('/api/tutor/staff', {
           method: 'PATCH',
@@ -7101,22 +7621,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           error?: string;
         } | null;
         if (!res.ok || !json?.ok) {
+          if (prevStaffSnap) {
+            updateActiveDb((prev) => ({
+              ...prev,
+              profiles: prev.profiles.map((p) =>
+                p.id === input.staffId ? prevStaffSnap! : p
+              ),
+            }));
+          }
           return { ok: false, error: json?.error || 'Could not update staff access.' };
         }
       }
-      updateActiveDb((prev) => ({
-        ...prev,
-        profiles: prev.profiles.map((p) =>
-          p.id === input.staffId
-            ? {
-                ...p,
-                staff_title: input.staffTitle ?? p.staff_title,
-                staff_active: input.staffActive ?? p.staff_active,
-                staff_permissions: input.permissions ?? p.staff_permissions,
-              }
-            : p
-        ),
-      }));
       return { ok: true };
     },
     [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
@@ -7128,6 +7643,25 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       inviteId?: string;
     }): Promise<{ ok: boolean; error?: string }> => {
       if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      let prevStaffSnap: Profile | null = null;
+      let prevInviteSnap: StaffInvite | null = null;
+      updateActiveDb((prev) => {
+        prevStaffSnap = params.staffId
+          ? prev.profiles.find((p) => p.id === params.staffId) ?? null
+          : null;
+        prevInviteSnap = params.inviteId
+          ? (prev.staff_invites ?? []).find((inv) => inv.id === params.inviteId) ?? null
+          : null;
+        return {
+          ...prev,
+          profiles: params.staffId
+            ? prev.profiles.filter((p) => p.id !== params.staffId)
+            : prev.profiles,
+          staff_invites: params.inviteId
+            ? (prev.staff_invites ?? []).filter((inv) => inv.id !== params.inviteId)
+            : prev.staff_invites,
+        };
+      });
       if (session.mode === 'supabase' && supabaseEnabled) {
         const q = params.inviteId
           ? `inviteId=${encodeURIComponent(params.inviteId)}`
@@ -7135,18 +7669,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         const res = await fetch(`/api/tutor/staff?${q}`, { method: 'DELETE' });
         const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
         if (!res.ok || !json?.ok) {
+          updateActiveDb((prev) => ({
+            ...prev,
+            profiles: prevStaffSnap ? [...prev.profiles, prevStaffSnap] : prev.profiles,
+            staff_invites: prevInviteSnap
+              ? [prevInviteSnap, ...(prev.staff_invites ?? [])]
+              : prev.staff_invites,
+          }));
           return { ok: false, error: json?.error || 'Could not remove access.' };
         }
       }
-      updateActiveDb((prev) => ({
-        ...prev,
-        profiles: params.staffId
-          ? prev.profiles.filter((p) => p.id !== params.staffId)
-          : prev.profiles,
-        staff_invites: params.inviteId
-          ? (prev.staff_invites ?? []).filter((inv) => inv.id !== params.inviteId)
-          : prev.staff_invites,
-      }));
       return { ok: true };
     },
     [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
@@ -7208,6 +7740,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     addStudent,
     updateStudent,
     removeStudentFromClass,
+    removeStudentsFromClass,
     removeParentFromClass,
     shareStudentLoginToParent,
     linkStudentToParentAccount,

@@ -948,6 +948,8 @@ function TutorFeesContent() {
                     <img
                       src={paymentModalFee.payment_proof_url}
                       alt="UPI proof"
+                      loading="lazy"
+                      decoding="async"
                       className="h-32 rounded-xl border border-[#E4E4E7] object-cover"
                     />
                   </div>

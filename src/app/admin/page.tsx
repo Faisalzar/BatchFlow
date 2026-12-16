@@ -147,8 +147,18 @@ export default function SuperAdminPage() {
   } | null>(null);
   const [loadingStorage, setLoadingStorage] = useState(false);
 
-  const loadStorageStats = React.useCallback(async () => {
+  const lastStorageFetchRef = React.useRef<number>(0);
+
+  const loadStorageStats = React.useCallback(async (forceRefresh?: unknown) => {
     if (currentUser?.role !== 'super_admin') return;
+    const isForced = Boolean(forceRefresh);
+    if (
+      !isForced &&
+      lastStorageFetchRef.current > 0 &&
+      Date.now() - lastStorageFetchRef.current < 60_000
+    ) {
+      return;
+    }
     setLoadingStorage(true);
     try {
       const res = await fetch('/api/admin/storage', { cache: 'no-store' });
@@ -163,6 +173,7 @@ export default function SuperAdminPage() {
         buckets?: Array<{ bucketId: string; fileCount: number; bytes: number }>;
       } | null;
       if (res.ok && data?.ok) {
+        lastStorageFetchRef.current = Date.now();
         setStorageStats({
           provider: data.provider ?? 'Supabase Storage (Vercel Hosting)',
           quotaBytes: data.quotaBytes ?? 1024 * 1024 * 1024,
@@ -188,17 +199,29 @@ export default function SuperAdminPage() {
   ) => {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
+    let prevStatus: ContactMessage['status'] | undefined;
+    setContactMessages((prev) =>
+      prev.map((m) => {
+        if (m.id === msgId) {
+          prevStatus = m.status;
+          return { ...m, status };
+        }
+        return m;
+      })
+    );
     const { error } = await supabase
       .from('contact_messages')
       .update({ status })
       .eq('id', msgId);
     if (error) {
+      if (prevStatus !== undefined) {
+        setContactMessages((prev) =>
+          prev.map((m) => (m.id === msgId ? { ...m, status: prevStatus! } : m))
+        );
+      }
       toast.error('Could not update message status.');
       return;
     }
-    setContactMessages((prev) =>
-      prev.map((m) => (m.id === msgId ? { ...m, status } : m))
-    );
     toast.success(`Inquiry marked ${status}.`);
   };
 

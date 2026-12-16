@@ -422,7 +422,7 @@ export default function TutorMaterialsVaultPage() {
                             className="group relative h-16 w-16 overflow-hidden rounded-xl border border-[#E4E4E7] dark:border-white/10 cursor-pointer"
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={url} alt="" className="h-full w-full object-cover" />
+                            <img src={url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                             <span className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity">
                               <ZoomIn className="h-4 w-4" />
                             </span>

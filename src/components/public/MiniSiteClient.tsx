@@ -23,23 +23,38 @@ import { useClassora } from '@/lib/data-provider';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 import { Tuition } from '@/types/database';
 
-export function MiniSiteClient({ slug }: { slug: string }) {
+export function MiniSiteClient({
+  slug,
+  initialTuition = null,
+}: {
+  slug: string;
+  initialTuition?: Tuition | null;
+}) {
   const { theme } = useTheme();
   const { getPublicTuitionBySlug, submitPublicInquiry, ready } = useClassora();
 
-  const [tuition, setTuition] = useState<Tuition | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [tuition, setTuition] = useState<Tuition | null>(initialTuition);
+  const [loading, setLoading] = useState(!initialTuition);
 
   const [contactName, setContactName] = useState('');
   const [phone, setPhone] = useState('');
   const [studentName, setStudentName] = useState('');
-  const [level, setLevel] = useState('');
-  const [preferredSlot, setPreferredSlot] = useState('');
+  const [level, setLevel] = useState(initialTuition?.levels_offered?.[0] ?? '');
+  const [preferredSlot, setPreferredSlot] = useState(
+    initialTuition?.sessions_offered?.[0] ?? 'Morning'
+  );
   const [message, setMessage] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    if (initialTuition) {
+      setTuition(initialTuition);
+      setLevel((prev) => prev || initialTuition.levels_offered?.[0] || '');
+      setPreferredSlot((prev) => prev || initialTuition.sessions_offered?.[0] || 'Morning');
+      setLoading(false);
+      return;
+    }
     if (!ready) return;
     let active = true;
     getPublicTuitionBySlug(slug).then((found) => {
@@ -54,7 +69,7 @@ export function MiniSiteClient({ slug }: { slug: string }) {
     return () => {
       active = false;
     };
-  }, [ready, slug, getPublicTuitionBySlug]);
+  }, [initialTuition, ready, slug, getPublicTuitionBySlug]);
 
   const handleInquiry = async (e: React.FormEvent) => {
     e.preventDefault();

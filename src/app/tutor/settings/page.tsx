@@ -506,7 +506,7 @@ export default function TutorSettingsPage() {
                         <QRCodeSVG value={previewUpiUri} size={68} />
                       </div>
                     ) : upiQrUrl ? (
-                      <img src={upiQrUrl} alt="Static QR" className="h-16 w-16 rounded-lg object-cover border" />
+                      <img src={upiQrUrl} alt="Static QR" loading="lazy" decoding="async" className="h-16 w-16 rounded-lg object-cover border" />
                     ) : null}
                   </div>
                 </div>

@@ -1341,7 +1341,7 @@ const MagicBento = ({
         };
         const body = (
           <>
-            {entry.image && <img className={IMAGE_CLASS} src={entry.image} alt="" draggable={false} />}
+            {entry.image && <img className={IMAGE_CLASS} src={entry.image} alt="" loading="lazy" decoding="async" draggable={false} />}
             {entry.image && <span className={SCRIM_CLASS} style={SCRIM_STYLE} />}
             {enableSpotlight && <span className={LIGHT_CLASS} style={LIGHT_STYLE} />}
             {enableStars && (

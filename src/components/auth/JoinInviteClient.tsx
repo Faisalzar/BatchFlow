@@ -24,14 +24,20 @@ import { getFirstPasswordError } from '@/lib/password';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 import { Tuition } from '@/types/database';
 
-export function JoinInviteClient({ inviteCode: initialInviteCode = '' }: { inviteCode?: string }) {
+export function JoinInviteClient({
+  inviteCode: initialInviteCode = '',
+  initialTuition = null,
+}: {
+  inviteCode?: string;
+  initialTuition?: Tuition | null;
+}) {
   const router = useRouter();
   const { getPublicTuitionByInviteCode, registerParentAccount } = useClassora();
 
   const [codeInput, setCodeInput] = useState(initialInviteCode.toUpperCase());
   const [activeCode, setActiveCode] = useState(initialInviteCode.trim().toUpperCase());
-  const [tuition, setTuition] = useState<Tuition | null>(null);
-  const [checking, setChecking] = useState(Boolean(initialInviteCode.trim()));
+  const [tuition, setTuition] = useState<Tuition | null>(initialTuition);
+  const [checking, setChecking] = useState(Boolean(initialInviteCode.trim()) && !initialTuition);
   const [lookupAttempted, setLookupAttempted] = useState(Boolean(initialInviteCode.trim()));
 
   const [fullName, setFullName] = useState('');
@@ -71,6 +77,14 @@ export function JoinInviteClient({ inviteCode: initialInviteCode = '' }: { invit
       setChecking(false);
       return;
     }
+    if (
+      initialTuition &&
+      initialTuition.invite_code.trim().toUpperCase() === cleanInitial
+    ) {
+      setTuition(initialTuition);
+      setChecking(false);
+      return;
+    }
     let mounted = true;
     getPublicTuitionByInviteCode(cleanInitial).then((found) => {
       if (mounted) {
@@ -81,7 +95,7 @@ export function JoinInviteClient({ inviteCode: initialInviteCode = '' }: { invit
     return () => {
       mounted = false;
     };
-  }, [initialInviteCode, getPublicTuitionByInviteCode]);
+  }, [initialInviteCode, initialTuition, getPublicTuitionByInviteCode]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

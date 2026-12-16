@@ -72,121 +72,16 @@ function isMissingRpcError(err?: { code?: string; message?: string } | null): bo
 }
 
 /**
- * Computes and persists any missing end-of-day absent marks for a single tuition class
- * using the fixed workspace calendar (`Asia/Kolkata`).
- * Prefers serialized Postgres RPC `finalize_tuition_eod_attendance` (checking exclusions & manual marks in one lock)
- * and uses keyset cursor pagination + repair sweep on fallback.
+ * Persists pre-computed EOD absent rows for a single tuition (shared by both single-tuition
+ * workspace load and batched cron finalization).
  */
-export async function finalizeAutoAbsentForTuition(
+async function persistEodRowsForTuition(
+  admin: SupabaseClient,
   tuitionId: string,
-  adminClient?: SupabaseClient | null
+  floorDay: string,
+  rowsToInsert: ReturnType<typeof buildMissingEndOfDayAbsentRows>,
+  excludedStudentDates: Set<string>
 ): Promise<{ inserted: Attendance[]; error?: string }> {
-  const admin = adminClient ?? getSupabaseAdminClient();
-  if (!admin) return { inserted: [], error: 'Admin client unavailable.' };
-  if (!tuitionId) return { inserted: [], error: 'Missing tuition ID.' };
-
-  const todayStr = getLocalISODate(new Date(), WORKSPACE_TIMEZONE);
-  const floorDay = addDaysISO(todayStr, -31);
-
-  const [tuitionRes, studentsPage, attPage, exclPage, holidaysPage] = await Promise.all([
-    admin
-      .from('tuitions')
-      .select('id, sessions_offered, created_at, is_active, weekly_off_days')
-      .eq('id', tuitionId)
-      .maybeSingle(),
-    fetchAllByCursor<
-      Pick<Student, 'id' | 'is_active' | 'joined_at' | 'created_at' | 'usual_slot' | 'level'>
-    >((afterId, limit) => {
-      let q = admin
-        .from('students')
-        .select('id, is_active, joined_at, created_at, usual_slot, level')
-        .eq('tuition_id', tuitionId)
-        .eq('is_active', true)
-        .order('id', { ascending: true })
-        .limit(limit);
-      if (afterId) q = q.gt('id', afterId);
-      return q;
-    }),
-    fetchAllByCursor<Pick<Attendance, 'id' | 'student_id' | 'attendance_date' | 'session' | 'status' | 'notes'>>(
-      (afterId, limit) => {
-        let q = admin
-          .from('attendance')
-          .select('id, student_id, attendance_date, session, status, notes')
-          .eq('tuition_id', tuitionId)
-          .gte('attendance_date', floorDay)
-          .order('id', { ascending: true })
-          .limit(limit);
-        if (afterId) q = q.gt('id', afterId);
-        return q;
-      }
-    ),
-    fetchAllByCursor<{ id: string; student_id: string; attendance_date: string }>(
-      (afterId, limit) => {
-        let q = admin
-          .from('attendance_eod_exclusions')
-          .select('id, student_id, attendance_date')
-          .eq('tuition_id', tuitionId)
-          .gte('attendance_date', floorDay)
-          .order('id', { ascending: true })
-          .limit(limit);
-        if (afterId) q = q.gt('id', afterId);
-        return q;
-      }
-    ),
-    fetchAllByCursor<Pick<TuitionHoliday, 'id' | 'holiday_date' | 'title' | 'levels'>>(
-      (afterId, limit) => {
-        let q = admin
-          .from('tuition_holidays')
-          .select('id, holiday_date, title, levels')
-          .eq('tuition_id', tuitionId)
-          .gte('holiday_date', floorDay)
-          .order('id', { ascending: true })
-          .limit(limit);
-        if (afterId) q = q.gt('id', afterId);
-        return q;
-      }
-    ),
-  ]);
-
-  let finalTuitionRes = tuitionRes;
-  if (finalTuitionRes.error && /weekly_off_days/i.test(finalTuitionRes.error.message)) {
-    finalTuitionRes = await admin
-      .from('tuitions')
-      .select('id, sessions_offered, created_at, is_active')
-      .eq('id', tuitionId)
-      .maybeSingle();
-  }
-
-  if (finalTuitionRes.error) return { inserted: [], error: finalTuitionRes.error.message };
-  if (studentsPage.error) return { inserted: [], error: studentsPage.error };
-  if (attPage.error) return { inserted: [], error: attPage.error };
-  if (exclPage.error && !isMissingExclusionRelationError(exclPage.errorCode, exclPage.error)) {
-    return { inserted: [], error: exclPage.error };
-  }
-
-  const holidaysList = holidaysPage.error ? [] : holidaysPage.rows;
-
-  const excludedStudentDates = new Set(
-    (exclPage.error ? [] : exclPage.rows).map(
-      (r) => `${r.student_id}::${r.attendance_date}`
-    )
-  );
-
-  const tuition = finalTuitionRes.data as Pick<
-    Tuition,
-    'id' | 'sessions_offered' | 'created_at' | 'is_active' | 'weekly_off_days'
-  > | null;
-  if (!tuition || !tuition.is_active) return { inserted: [] };
-
-  const rowsToInsert = buildMissingEndOfDayAbsentRows({
-    tuition,
-    students: studentsPage.rows,
-    attendance: attPage.rows,
-    holidays: holidaysList,
-    excludedStudentDates,
-    timeZone: WORKSPACE_TIMEZONE,
-  });
-
   if (rowsToInsert.length > 0) {
     const rpcRes = await admin.rpc('finalize_tuition_eod_attendance', {
       p_tuition_id: tuitionId,
@@ -312,7 +207,147 @@ export async function finalizeAutoAbsentForTuition(
 }
 
 /**
+ * Computes and persists any missing end-of-day absent marks for a single tuition class
+ * using the fixed workspace calendar (`Asia/Kolkata`).
+ * Prefers serialized Postgres RPC `finalize_tuition_eod_attendance` (checking exclusions & manual marks in one lock)
+ * and uses keyset cursor pagination + repair sweep on fallback.
+ */
+export async function finalizeAutoAbsentForTuition(
+  tuitionId: string,
+  adminClient?: SupabaseClient | null
+): Promise<{ inserted: Attendance[]; error?: string }> {
+  const admin = adminClient ?? getSupabaseAdminClient();
+  if (!admin) return { inserted: [], error: 'Admin client unavailable.' };
+  if (!tuitionId) return { inserted: [], error: 'Missing tuition ID.' };
+
+  const todayStr = getLocalISODate(new Date(), WORKSPACE_TIMEZONE);
+  const floorDay = addDaysISO(todayStr, -31);
+
+  const [tuitionRes, studentsPage, attPage, exclPage, holidaysPage] = await Promise.all([
+    admin
+      .from('tuitions')
+      .select('id, sessions_offered, created_at, is_active, weekly_off_days')
+      .eq('id', tuitionId)
+      .maybeSingle(),
+    fetchAllByCursor<
+      Pick<Student, 'id' | 'is_active' | 'joined_at' | 'created_at' | 'usual_slot' | 'level'>
+    >((afterId, limit) => {
+      let q = admin
+        .from('students')
+        .select('id, is_active, joined_at, created_at, usual_slot, level')
+        .eq('tuition_id', tuitionId)
+        .eq('is_active', true)
+        .order('id', { ascending: true })
+        .limit(limit);
+      if (afterId) q = q.gt('id', afterId);
+      return q;
+    }),
+    fetchAllByCursor<Pick<Attendance, 'id' | 'student_id' | 'attendance_date' | 'session' | 'status' | 'notes'>>(
+      (afterId, limit) => {
+        let q = admin
+          .from('attendance')
+          .select('id, student_id, attendance_date, session, status, notes')
+          .eq('tuition_id', tuitionId)
+          .gte('attendance_date', floorDay)
+          .order('id', { ascending: true })
+          .limit(limit);
+        if (afterId) q = q.gt('id', afterId);
+        return q;
+      }
+    ),
+    fetchAllByCursor<{ id: string; student_id: string; attendance_date: string }>(
+      (afterId, limit) => {
+        let q = admin
+          .from('attendance_eod_exclusions')
+          .select('id, student_id, attendance_date')
+          .eq('tuition_id', tuitionId)
+          .gte('attendance_date', floorDay)
+          .order('id', { ascending: true })
+          .limit(limit);
+        if (afterId) q = q.gt('id', afterId);
+        return q;
+      }
+    ),
+    fetchAllByCursor<Pick<TuitionHoliday, 'id' | 'holiday_date' | 'title' | 'levels'>>(
+      (afterId, limit) => {
+        let q = admin
+          .from('tuition_holidays')
+          .select('id, holiday_date, title, levels')
+          .eq('tuition_id', tuitionId)
+          .gte('holiday_date', floorDay)
+          .order('id', { ascending: true })
+          .limit(limit);
+        if (afterId) q = q.gt('id', afterId);
+        return q;
+      }
+    ),
+  ]);
+
+  let finalTuitionRes = tuitionRes;
+  if (finalTuitionRes.error && /weekly_off_days/i.test(finalTuitionRes.error.message)) {
+    finalTuitionRes = await admin
+      .from('tuitions')
+      .select('id, sessions_offered, created_at, is_active')
+      .eq('id', tuitionId)
+      .maybeSingle();
+  }
+
+  if (finalTuitionRes.error) return { inserted: [], error: finalTuitionRes.error.message };
+  if (studentsPage.error) return { inserted: [], error: studentsPage.error };
+  if (attPage.error) return { inserted: [], error: attPage.error };
+  if (exclPage.error && !isMissingExclusionRelationError(exclPage.errorCode, exclPage.error)) {
+    return { inserted: [], error: exclPage.error };
+  }
+
+  const holidaysList = holidaysPage.error ? [] : holidaysPage.rows;
+
+  const excludedStudentDates = new Set(
+    (exclPage.error ? [] : exclPage.rows).map(
+      (r) => `${r.student_id}::${r.attendance_date}`
+    )
+  );
+
+  const tuition = finalTuitionRes.data as Pick<
+    Tuition,
+    'id' | 'sessions_offered' | 'created_at' | 'is_active' | 'weekly_off_days'
+  > | null;
+  if (!tuition || !tuition.is_active) return { inserted: [] };
+
+  const rowsToInsert = buildMissingEndOfDayAbsentRows({
+    tuition,
+    students: studentsPage.rows,
+    attendance: attPage.rows,
+    holidays: holidaysList,
+    excludedStudentDates,
+    timeZone: WORKSPACE_TIMEZONE,
+  });
+
+  return persistEodRowsForTuition(
+    admin,
+    tuitionId,
+    floorDay,
+    rowsToInsert,
+    excludedStudentDates
+  );
+}
+
+function groupByTuitionId<T extends { tuition_id: string }>(rows: T[]): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const row of rows) {
+    const bucket = map.get(row.tuition_id);
+    if (bucket) {
+      bucket.push(row);
+    } else {
+      map.set(row.tuition_id, [row]);
+    }
+  }
+  return map;
+}
+
+/**
  * Batch finalizes all active tuitions (invoked by daily midnight IST Vercel Cron).
+ * Fetches active tuitions and their operational slices in batched multi-tuition chunks
+ * instead of 5 sequential queries per tuition, eliminating N+1 cron round-trips.
  */
 export async function finalizeAutoAbsentForAllTuitions(): Promise<{
   tuitionsChecked: number;
@@ -332,16 +367,41 @@ export async function finalizeAutoAbsentForAllTuitions(): Promise<{
     };
   }
 
-  const tuitionsPage = await fetchAllByCursor<{ id: string }>((afterId, limit) => {
+  type CronTuitionRow = Pick<
+    Tuition,
+    'id' | 'sessions_offered' | 'created_at' | 'is_active' | 'weekly_off_days'
+  >;
+
+  let tuitionsPage = await fetchAllByCursor<CronTuitionRow>((afterId, limit) => {
     let q = admin
       .from('tuitions')
-      .select('id')
+      .select('id, sessions_offered, created_at, is_active, weekly_off_days')
       .eq('is_active', true)
       .order('id', { ascending: true })
       .limit(limit);
     if (afterId) q = q.gt('id', afterId);
     return q;
   });
+
+  if (tuitionsPage.error && /weekly_off_days/i.test(tuitionsPage.error)) {
+    const legacyTuitions = await fetchAllByCursor<
+      Pick<Tuition, 'id' | 'sessions_offered' | 'created_at' | 'is_active'>
+    >((afterId, limit) => {
+      let q = admin
+        .from('tuitions')
+        .select('id, sessions_offered, created_at, is_active')
+        .eq('is_active', true)
+        .order('id', { ascending: true })
+        .limit(limit);
+      if (afterId) q = q.gt('id', afterId);
+      return q;
+    });
+    tuitionsPage = {
+      rows: legacyTuitions.rows.map((t) => ({ ...t, weekly_off_days: [] })),
+      error: legacyTuitions.error,
+      errorCode: legacyTuitions.errorCode,
+    };
+  }
 
   if (tuitionsPage.error) {
     return {
@@ -353,17 +413,154 @@ export async function finalizeAutoAbsentForAllTuitions(): Promise<{
     };
   }
 
+  const todayStr = getLocalISODate(new Date(), WORKSPACE_TIMEZONE);
+  const floorDay = addDaysISO(todayStr, -31);
+  const BATCH_SIZE = 25;
+  const WRITE_CONCURRENCY = 6;
+
   let tuitionsSucceeded = 0;
   let rowsInserted = 0;
   const failedTuitions: Array<{ tuitionId: string; error: string }> = [];
 
-  for (const t of tuitionsPage.rows) {
-    const res = await finalizeAutoAbsentForTuition(t.id, admin);
-    rowsInserted += res.inserted.length;
-    if (res.error) {
-      failedTuitions.push({ tuitionId: t.id, error: res.error });
-    } else {
-      tuitionsSucceeded += 1;
+  for (let i = 0; i < tuitionsPage.rows.length; i += BATCH_SIZE) {
+    const batch = tuitionsPage.rows.slice(i, i + BATCH_SIZE);
+    const batchIds = batch.map((t) => t.id);
+
+    const [studentsPage, attPage, exclPage, holidaysPage] = await Promise.all([
+      fetchAllByCursor<
+        Pick<
+          Student,
+          'id' | 'tuition_id' | 'is_active' | 'joined_at' | 'created_at' | 'usual_slot' | 'level'
+        >
+      >((afterId, limit) => {
+        let q = admin
+          .from('students')
+          .select('id, tuition_id, is_active, joined_at, created_at, usual_slot, level')
+          .in('tuition_id', batchIds)
+          .eq('is_active', true)
+          .order('id', { ascending: true })
+          .limit(limit);
+        if (afterId) q = q.gt('id', afterId);
+        return q;
+      }),
+      fetchAllByCursor<
+        Pick<
+          Attendance,
+          'id' | 'tuition_id' | 'student_id' | 'attendance_date' | 'session' | 'status' | 'notes'
+        >
+      >((afterId, limit) => {
+        let q = admin
+          .from('attendance')
+          .select('id, tuition_id, student_id, attendance_date, session, status, notes')
+          .in('tuition_id', batchIds)
+          .gte('attendance_date', floorDay)
+          .order('id', { ascending: true })
+          .limit(limit);
+        if (afterId) q = q.gt('id', afterId);
+        return q;
+      }),
+      fetchAllByCursor<{
+        id: string;
+        tuition_id: string;
+        student_id: string;
+        attendance_date: string;
+      }>((afterId, limit) => {
+        let q = admin
+          .from('attendance_eod_exclusions')
+          .select('id, tuition_id, student_id, attendance_date')
+          .in('tuition_id', batchIds)
+          .gte('attendance_date', floorDay)
+          .order('id', { ascending: true })
+          .limit(limit);
+        if (afterId) q = q.gt('id', afterId);
+        return q;
+      }),
+      fetchAllByCursor<
+        Pick<TuitionHoliday, 'id' | 'tuition_id' | 'holiday_date' | 'title' | 'levels'>
+      >((afterId, limit) => {
+        let q = admin
+          .from('tuition_holidays')
+          .select('id, tuition_id, holiday_date, title, levels')
+          .in('tuition_id', batchIds)
+          .gte('holiday_date', floorDay)
+          .order('id', { ascending: true })
+          .limit(limit);
+        if (afterId) q = q.gt('id', afterId);
+        return q;
+      }),
+    ]);
+
+    if (studentsPage.error || attPage.error) {
+      const errMsg = studentsPage.error || attPage.error || 'Batch read failed';
+      for (const t of batch) {
+        failedTuitions.push({ tuitionId: t.id, error: errMsg });
+      }
+      continue;
+    }
+    if (exclPage.error && !isMissingExclusionRelationError(exclPage.errorCode, exclPage.error)) {
+      for (const t of batch) {
+        failedTuitions.push({ tuitionId: t.id, error: exclPage.error });
+      }
+      continue;
+    }
+
+    const studentsByTuition = groupByTuitionId(studentsPage.rows);
+    const attByTuition = groupByTuitionId(attPage.rows);
+    const exclByTuition = groupByTuitionId(exclPage.error ? [] : exclPage.rows);
+    const holidaysByTuition = groupByTuitionId(holidaysPage.error ? [] : holidaysPage.rows);
+
+    const pendingWrites: Array<{
+      tuitionId: string;
+      rowsToInsert: ReturnType<typeof buildMissingEndOfDayAbsentRows>;
+      excludedStudentDates: Set<string>;
+    }> = [];
+
+    for (const t of batch) {
+      const exclSet = new Set(
+        (exclByTuition.get(t.id) ?? []).map((r) => `${r.student_id}::${r.attendance_date}`)
+      );
+      const rowsToInsert = buildMissingEndOfDayAbsentRows({
+        tuition: t,
+        students: studentsByTuition.get(t.id) ?? [],
+        attendance: attByTuition.get(t.id) ?? [],
+        holidays: holidaysByTuition.get(t.id) ?? [],
+        excludedStudentDates: exclSet,
+        timeZone: WORKSPACE_TIMEZONE,
+      });
+
+      if (rowsToInsert.length === 0) {
+        tuitionsSucceeded += 1;
+      } else {
+        pendingWrites.push({
+          tuitionId: t.id,
+          rowsToInsert,
+          excludedStudentDates: exclSet,
+        });
+      }
+    }
+
+    for (let w = 0; w < pendingWrites.length; w += WRITE_CONCURRENCY) {
+      const writeChunk = pendingWrites.slice(w, w + WRITE_CONCURRENCY);
+      const settled = await Promise.all(
+        writeChunk.map(async (item) => ({
+          tuitionId: item.tuitionId,
+          ...(await persistEodRowsForTuition(
+            admin,
+            item.tuitionId,
+            floorDay,
+            item.rowsToInsert,
+            item.excludedStudentDates
+          )),
+        }))
+      );
+      for (const res of settled) {
+        rowsInserted += res.inserted.length;
+        if (res.error) {
+          failedTuitions.push({ tuitionId: res.tuitionId, error: res.error });
+        } else {
+          tuitionsSucceeded += 1;
+        }
+      }
     }
   }
 

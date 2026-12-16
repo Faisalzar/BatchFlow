@@ -528,6 +528,8 @@ export default function ParentFeesPage() {
                           <img
                             src={activeTuition.upi_qr_url}
                             alt="Tuition UPI QR"
+                            loading="lazy"
+                            decoding="async"
                             className="h-28 w-28 object-contain"
                           />
                         ) : (
