@@ -9,7 +9,10 @@ export type WhatsAppNotificationType =
   | 'test_result'
   | 'student_portal_login'
   | 'parent_portal_invite'
-  | 'certificate_awarded';
+  | 'certificate_awarded'
+  | 'study_material'
+  | 'schedule_alert'
+  | 'holiday_notice';
 
 export interface WhatsAppPayload {
   tuition: Pick<Tuition, 'name' | 'upi_id' | 'accepts_cash' | 'accepts_upi' | 'whatsapp_mode'>;
@@ -46,6 +49,13 @@ export interface WhatsAppPayload {
     certificateCategory?: string;
     certificateDescription?: string;
     issuedDate?: string;
+    materialTitle?: string;
+    materialCategory?: string;
+    materialUrl?: string;
+    scheduleTitle?: string;
+    scheduleType?: string;
+    scheduleTime?: string;
+    holidayTitle?: string;
   };
 }
 
@@ -209,6 +219,48 @@ export function formatWhatsAppMessage(payload: WhatsAppPayload): string {
         data.certificateDescription ? `*Tutor Note:* ${data.certificateDescription}` : '',
         ``,
         `View the ceremony photo & download the official Certificate PDF anytime in your Parent / Student Portal! — ${className}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+    case 'study_material':
+      return [
+        `*Study Material Added — ${className}*`,
+        ``,
+        `*Batch/Level:* ${data.level || 'All Levels'}`,
+        `*Subject:* ${data.subject || 'General'}`,
+        `*Resource:* ${data.materialTitle || 'Class Notes'} (${data.materialCategory || 'Notes'})`,
+        data.materialUrl ? `*Open Link:* ${data.materialUrl}` : '',
+        ``,
+        `View or download from your BatchFlow Notes Vault anytime. — ${className}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+    case 'schedule_alert':
+      return [
+        `*Class Schedule Update — ${className}*`,
+        ``,
+        `*Notice:* ${data.scheduleType || 'Schedule Update'} — *${data.scheduleTitle || ''}*`,
+        `*Batch/Level:* ${data.level || 'All Levels'}${data.subject ? ` · ${data.subject}` : ''}`,
+        data.date ? `*Date:* ${data.date}` : '',
+        data.scheduleTime ? `*Timing:* ${data.scheduleTime}` : '',
+        data.remarks ? `*Details:* ${data.remarks}` : '',
+        ``,
+        `Please plan accordingly. — ${className}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+    case 'holiday_notice':
+      return [
+        `*Class Holiday Notice — ${className}*`,
+        ``,
+        `Please note that *${data.holidayTitle || 'Class Holiday'}* is scheduled on *${data.date || 'today'}* (${data.level || 'All Batches'}).`,
+        `There will be no regular class on this date (attendance auto-absent is paused).`,
+        data.remarks ? `*Note:* ${data.remarks}` : '',
+        ``,
+        `Thank you! — ${className}`,
       ]
         .filter(Boolean)
         .join('\n');

@@ -1,0 +1,364 @@
+'use client';
+
+import React, { use, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { CheckCircle2, Lock, ShieldCheck, UserCheck, Users } from 'lucide-react';
+import { toast } from 'sonner';
+import { ClassoraLogo } from '@/components/brand/Logo';
+import { ThemeToggle } from '@/components/providers/ThemeProvider';
+import { StrongPasswordField } from '@/components/ui/StrongPasswordField';
+import { useClassora } from '@/lib/data-provider';
+import { getFirstPasswordError } from '@/lib/password';
+import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
+import { STAFF_PERMISSION_LIST } from '@/lib/staff-permissions';
+import { StaffPermissions } from '@/types/database';
+
+interface LoadedInvite {
+  id: string;
+  tuition_id: string;
+  email: string;
+  full_name: string;
+  staff_title: string;
+  permissions: Partial<StaffPermissions>;
+  is_revoked: boolean;
+  accepted_at: string | null;
+  tuitionName: string;
+  tuitionTagline?: string;
+}
+
+export default function JoinStaffInvitePage({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}) {
+  const { token } = use(params);
+  const router = useRouter();
+  const { currentUser, loginAccount, refreshWorkspace, logout } = useClassora();
+
+  const [loading, setLoading] = useState(true);
+  const [invite, setInvite] = useState<LoadedInvite | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [mode, setMode] = useState<'signup' | 'signin'>('signup');
+
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/tutor/join-staff?token=${encodeURIComponent(token)}`)
+      .then(async (r) => ({ ok: r.ok, json: await r.json().catch(() => null) }))
+      .then(({ ok, json }) => {
+        if (!active) return;
+        if (!ok || !json?.invite) {
+          setErrorMsg(json?.error || 'Invite link not found or expired.');
+          setLoading(false);
+          return;
+        }
+        const inv = json.invite as LoadedInvite;
+        setInvite(inv);
+        setFullName(inv.full_name || '');
+        setEmail(inv.email || '');
+        if (inv.is_revoked) setErrorMsg('This Co-Teacher invite was revoked by the Tuition Owner.');
+        else if (inv.accepted_at) setErrorMsg('This Co-Teacher invite was already claimed. Please log in with your credentials.');
+        setLoading(false);
+      })
+      .catch(() => {
+        if (active) {
+          setErrorMsg('Unable to verify staff invite right now.');
+          setLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  const grantedList = STAFF_PERMISSION_LIST.filter((p) => Boolean(invite?.permissions?.[p.key]));
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!invite) return;
+
+    if (mode === 'signin') {
+      setSubmitting(true);
+      const loginRes = await loginAccount({ email: email.trim(), password });
+      if (!loginRes.ok) {
+        setSubmitting(false);
+        toast.error(loginRes.error || 'Could not sign in.');
+        return;
+      }
+      const linkRes = await fetch('/api/tutor/join-staff', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token,
+          mode: 'link_current',
+          fullName: fullName.trim(),
+          phone: phone.trim(),
+        }),
+      });
+      const linkJson = (await linkRes.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      setSubmitting(false);
+      if (!linkRes.ok || !linkJson?.ok) {
+        toast.error(linkJson?.error || 'Could not link invite to your account.');
+        return;
+      }
+      await refreshWorkspace();
+      toast.success(`Joined ${invite.tuitionName} as ${invite.staff_title}!`);
+      router.replace('/tutor');
+      return;
+    }
+
+    if (!fullName.trim() || !email.trim()) {
+      toast.error('Please enter your full name and email.');
+      return;
+    }
+    if (phone.trim()) {
+      const phoneErr = getMobilePhoneError(phone, { required: false, label: 'Mobile number' });
+      if (phoneErr) {
+        toast.error(phoneErr);
+        return;
+      }
+    }
+    const pwErr = getFirstPasswordError(password);
+    if (pwErr) {
+      toast.error(pwErr);
+      return;
+    }
+
+    setSubmitting(true);
+    const res = await fetch('/api/tutor/join-staff', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        token,
+        mode: 'signup',
+        fullName: fullName.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        password,
+      }),
+    });
+    const json = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      alreadyExists?: boolean;
+      error?: string;
+    } | null;
+
+    if (!res.ok || !json?.ok) {
+      setSubmitting(false);
+      toast.error(json?.error || 'Could not join team.');
+      if (json?.alreadyExists) setMode('signin');
+      return;
+    }
+
+    const loginRes = await loginAccount({ email: email.trim(), password });
+    setSubmitting(false);
+    if (loginRes.ok) {
+      toast.success(`Welcome to ${invite.tuitionName}!`);
+      router.replace('/tutor');
+    } else {
+      toast.success('Account created! Sign in with your new credentials.');
+      router.replace('/login');
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] flex flex-col">
+      <header className="border-b border-[#E4E4E7] dark:border-white/[0.08] bg-white/85 dark:bg-[#09090B]/85 backdrop-blur-xl px-4 sm:px-6 py-3 flex items-center justify-between">
+        <Link href="/">
+          <ClassoraLogo size="sm" />
+        </Link>
+        <div className="flex items-center gap-2.5">
+          <ThemeToggle />
+          <Link
+            href="/login"
+            className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-1.5 text-xs font-semibold"
+          >
+            Login
+          </Link>
+        </div>
+      </header>
+
+      <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
+        <div className="w-full max-w-lg rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-6 sm:p-8 shadow-editorial space-y-5">
+          {loading ? (
+            <p className="text-center text-sm text-[#52525B] py-10">Verifying Co-Teacher invite...</p>
+          ) : errorMsg || !invite ? (
+            <div className="text-center space-y-4 py-4">
+              <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF1F2] dark:bg-rose-950/60 text-[#BE123C]">
+                <Lock className="h-6 w-6" />
+              </div>
+              <h1 className="text-xl font-bold text-[#09090B] dark:text-white">
+                Invite Unavailable
+              </h1>
+              <p className="text-sm text-[#52525B] dark:text-zinc-400">{errorMsg}</p>
+              <div className="flex justify-center gap-3 pt-2">
+                <Link
+                  href="/login"
+                  className="rounded-xl bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white"
+                >
+                  Go to Login
+                </Link>
+                <Link
+                  href="/"
+                  className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold"
+                >
+                  Home
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8] dark:text-sky-300">
+                  <Users className="h-3.5 w-3.5" /> Co-Teacher / Assistant Invite
+                </span>
+                <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
+                  Join {invite.tuitionName}
+                </h1>
+                <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                  Role: <strong>{invite.staff_title}</strong> · Access only the tools granted by the Tuition Owner.
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/60 p-3.5 space-y-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#52525B] flex items-center gap-1.5">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#059669]" /> Granted Access Modules
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {grantedList.length === 0 ? (
+                    <span className="text-xs text-[#52525B]">Basic read access</span>
+                  ) : (
+                    grantedList.map((perm) => (
+                      <span
+                        key={perm.key}
+                        className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-[#121215] border border-[#E4E4E7] dark:border-white/10 px-2.5 py-0.5 text-[11px] font-medium"
+                      >
+                        <CheckCircle2 className="h-3 w-3 text-[#059669]" />
+                        {perm.label}
+                      </span>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {currentUser && (
+                <div className="rounded-xl bg-[#FFFBEB] dark:bg-amber-950/50 border border-[#FDE68A] dark:border-amber-800 p-3 text-xs text-[#92400E] dark:text-amber-200 flex items-center justify-between gap-2">
+                  <span>Currently signed in as <strong>{currentUser.email}</strong>.</span>
+                  <button
+                    type="button"
+                    onClick={() => void logout()}
+                    className="underline font-semibold cursor-pointer"
+                  >
+                    Sign Out
+                  </button>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#F4F4F5] dark:bg-zinc-900 p-1">
+                <button
+                  type="button"
+                  onClick={() => setMode('signup')}
+                  className={`rounded-lg py-2 text-xs font-semibold cursor-pointer ${
+                    mode === 'signup'
+                      ? 'bg-white dark:bg-[#121215] text-[#09090B] dark:text-white shadow-sm'
+                      : 'text-[#52525B]'
+                  }`}
+                >
+                  New Account Setup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode('signin')}
+                  className={`rounded-lg py-2 text-xs font-semibold cursor-pointer ${
+                    mode === 'signin'
+                      ? 'bg-white dark:bg-[#121215] text-[#09090B] dark:text-white shadow-sm'
+                      : 'text-[#52525B]'
+                  }`}
+                >
+                  Existing Account Sign In
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                {mode === 'signup' && (
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs font-semibold text-[#52525B]">Your Full Name *</label>
+                      <input
+                        required
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Prof. Meera Joshi"
+                        className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none focus:border-[#1D4ED8]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-[#52525B]">Mobile (10-digit)</label>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        value={phone}
+                        onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
+                        placeholder="9876543210"
+                        className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none focus:border-[#1D4ED8]"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="text-xs font-semibold text-[#52525B]">Email Address *</label>
+                  <input
+                    required
+                    type="email"
+                    disabled={Boolean(invite.email)}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="coteacher@example.com"
+                    className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none focus:border-[#1D4ED8] disabled:opacity-60"
+                  />
+                </div>
+
+                {mode === 'signup' ? (
+                  <StrongPasswordField value={password} onChange={setPassword} />
+                ) : (
+                  <div>
+                    <label className="text-xs font-semibold text-[#52525B]">Your Account Password *</label>
+                    <input
+                      required
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter your BatchFlow password"
+                      className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none focus:border-[#1D4ED8]"
+                    />
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-3 text-sm font-semibold text-white shadow-sm disabled:opacity-50 cursor-pointer"
+                >
+                  <UserCheck className="h-4 w-4" />
+                  {submitting
+                    ? 'Joining Class Workspace...'
+                    : mode === 'signup'
+                      ? 'Activate Co-Teacher Account'
+                      : 'Sign In & Accept Invite'}
+                </button>
+              </form>
+            </>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}

@@ -7,7 +7,7 @@ import {
   WORKSPACE_TIMEZONE,
 } from '@/lib/attendance-eod';
 import { getSupabaseEnv, isSupabaseConfigured } from '@/lib/supabase/config';
-import type { Attendance, Student, Tuition } from '@/types/database';
+import type { Attendance, Student, Tuition, TuitionHoliday } from '@/types/database';
 
 const PAGE_SIZE = 1000;
 
@@ -88,18 +88,18 @@ export async function finalizeAutoAbsentForTuition(
   const todayStr = getLocalISODate(new Date(), WORKSPACE_TIMEZONE);
   const floorDay = addDaysISO(todayStr, -31);
 
-  const [tuitionRes, studentsPage, attPage, exclPage] = await Promise.all([
+  const [tuitionRes, studentsPage, attPage, exclPage, holidaysPage] = await Promise.all([
     admin
       .from('tuitions')
-      .select('id, sessions_offered, created_at, is_active')
+      .select('id, sessions_offered, created_at, is_active, weekly_off_days')
       .eq('id', tuitionId)
       .maybeSingle(),
     fetchAllByCursor<
-      Pick<Student, 'id' | 'is_active' | 'joined_at' | 'created_at' | 'usual_slot'>
+      Pick<Student, 'id' | 'is_active' | 'joined_at' | 'created_at' | 'usual_slot' | 'level'>
     >((afterId, limit) => {
       let q = admin
         .from('students')
-        .select('id, is_active, joined_at, created_at, usual_slot')
+        .select('id, is_active, joined_at, created_at, usual_slot, level')
         .eq('tuition_id', tuitionId)
         .eq('is_active', true)
         .order('id', { ascending: true })
@@ -133,14 +133,38 @@ export async function finalizeAutoAbsentForTuition(
         return q;
       }
     ),
+    fetchAllByCursor<Pick<TuitionHoliday, 'id' | 'holiday_date' | 'title' | 'levels'>>(
+      (afterId, limit) => {
+        let q = admin
+          .from('tuition_holidays')
+          .select('id, holiday_date, title, levels')
+          .eq('tuition_id', tuitionId)
+          .gte('holiday_date', floorDay)
+          .order('id', { ascending: true })
+          .limit(limit);
+        if (afterId) q = q.gt('id', afterId);
+        return q;
+      }
+    ),
   ]);
 
-  if (tuitionRes.error) return { inserted: [], error: tuitionRes.error.message };
+  let finalTuitionRes = tuitionRes;
+  if (finalTuitionRes.error && /weekly_off_days/i.test(finalTuitionRes.error.message)) {
+    finalTuitionRes = await admin
+      .from('tuitions')
+      .select('id, sessions_offered, created_at, is_active')
+      .eq('id', tuitionId)
+      .maybeSingle();
+  }
+
+  if (finalTuitionRes.error) return { inserted: [], error: finalTuitionRes.error.message };
   if (studentsPage.error) return { inserted: [], error: studentsPage.error };
   if (attPage.error) return { inserted: [], error: attPage.error };
   if (exclPage.error && !isMissingExclusionRelationError(exclPage.errorCode, exclPage.error)) {
     return { inserted: [], error: exclPage.error };
   }
+
+  const holidaysList = holidaysPage.error ? [] : holidaysPage.rows;
 
   const excludedStudentDates = new Set(
     (exclPage.error ? [] : exclPage.rows).map(
@@ -148,9 +172,9 @@ export async function finalizeAutoAbsentForTuition(
     )
   );
 
-  const tuition = tuitionRes.data as Pick<
+  const tuition = finalTuitionRes.data as Pick<
     Tuition,
-    'id' | 'sessions_offered' | 'created_at' | 'is_active'
+    'id' | 'sessions_offered' | 'created_at' | 'is_active' | 'weekly_off_days'
   > | null;
   if (!tuition || !tuition.is_active) return { inserted: [] };
 
@@ -158,6 +182,7 @@ export async function finalizeAutoAbsentForTuition(
     tuition,
     students: studentsPage.rows,
     attendance: attPage.rows,
+    holidays: holidaysList,
     excludedStudentDates,
     timeZone: WORKSPACE_TIMEZONE,
   });

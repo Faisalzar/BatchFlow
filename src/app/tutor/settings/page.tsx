@@ -6,6 +6,7 @@ import {
   Banknote,
   CheckCircle2,
   ExternalLink,
+  Lock,
   Plus,
   Save,
   Smartphone,
@@ -17,22 +18,29 @@ import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { ChangePasswordCard } from '@/components/settings/ChangePasswordCard';
+import { StaffManagementCard } from '@/components/tutor/StaffManagementCard';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
+import { isPrimaryTuitionOwner } from '@/lib/staff-permissions';
 import { buildUpiPayLink } from '@/lib/upi';
 import { Inquiry, InquiryStatus } from '@/types/database';
 
 export default function TutorSettingsPage() {
   const {
+    currentUser,
     activeTuition,
     inquiries,
+    canAccess,
     updateTuitionSettings,
     updateInquiryStatus,
     convertInquiryToStudent,
     uploadMediaFile,
   } = useClassora();
+
+  const canManageSettings =
+    isPrimaryTuitionOwner(currentUser, activeTuition) || canAccess('settings');
 
   const [name, setName] = useState('');
   const [tagline, setTagline] = useState('');
@@ -163,6 +171,20 @@ export default function TutorSettingsPage() {
         note: 'Tuition Fee',
       })
     : '';
+
+  if (!canManageSettings) {
+    return (
+      <DashboardShell role="tutor">
+        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
+          <Lock className="h-9 w-9 text-[#BE123C] mx-auto" />
+          <h1 className="text-xl font-bold text-[#09090B] dark:text-white">Settings Access Restricted</h1>
+          <p className="text-sm text-[#52525B] dark:text-zinc-400">
+            Class UPI setup, levels, and admission leads can only be accessed by the Primary Tuition Owner or authorized admins.
+          </p>
+        </div>
+      </DashboardShell>
+    );
+  }
 
   return (
     <DashboardShell role="tutor">
@@ -537,6 +559,9 @@ export default function TutorSettingsPage() {
             </div>
           </div>
         </form>
+
+        {/* Co-Teachers & Assistant Accounts (Owner Only) */}
+        <StaffManagementCard />
 
         {/* Account Security & Change Password */}
         <ChangePasswordCard />

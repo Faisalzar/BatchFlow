@@ -8,11 +8,15 @@ import {
   Banknote,
   BookOpen,
   CalendarCheck2,
+  CalendarDays,
   CheckCircle2,
   Copy,
   ExternalLink,
+  FolderOpen,
   IndianRupee,
   Plus,
+  QrCode,
+  ShieldCheck,
   Smartphone,
   Sparkles,
   Trophy,
@@ -40,15 +44,44 @@ import {
   SpotlightCard,
 } from '@/components/reactbits';
 import { VoiceActionFab } from '@/components/ui/VoiceActionFab';
+import { isHolidayOrWeeklyOffDate } from '@/lib/attendance-eod';
 import { useClassora } from '@/lib/data-provider';
+import { isPrimaryTuitionOwner } from '@/lib/staff-permissions';
 import { formatBillingMonthLabel, formatINR, getCurrentBillingMonth, getTodayISO } from '@/lib/upi';
 
 export default function TutorOverviewPage() {
   const { theme } = useTheme();
-  const { activeTuition, students, attendance, homework, fees, inquiries } = useClassora();
+  const {
+    currentUser,
+    activeTuition,
+    students,
+    attendance,
+    homework,
+    fees,
+    feeInstallments,
+    tuitionExpenses,
+    holidays,
+    studyMaterials,
+    scheduleUpdates,
+    inquiries,
+    canAccess,
+  } = useClassora();
+
+  const canViewFees = canAccess('fees');
+  const canViewExpenses = canAccess('expenses') || canViewFees;
+  const canViewLeads = isPrimaryTuitionOwner(currentUser, activeTuition) || canAccess('settings');
 
   const today = getTodayISO();
   const currMonth = getCurrentBillingMonth();
+  const todayOffStatus = useMemo(
+    () =>
+      isHolidayOrWeeklyOffDate({
+        dateStr: today,
+        weeklyOffDays: activeTuition?.weekly_off_days,
+        holidays,
+      }),
+    [today, activeTuition?.weekly_off_days, holidays]
+  );
 
   const activeStudents = useMemo(() => students.filter((s) => s.is_active), [students]);
   const unlinkedStudents = useMemo(
@@ -79,21 +112,77 @@ export default function TutorOverviewPage() {
   );
 
   const monthFeeStats = useMemo(() => {
+    if (!canViewFees) {
+      return {
+        upiCollected: 0,
+        cashCollected: 0,
+        totalCollected: 0,
+        totalPending: 0,
+        verPendingCount: 0,
+        expensesTotal: 0,
+        netProfit: 0,
+      };
+    }
     const monthFees = fees.filter((f) => f.billing_month === currMonth);
-    const upiCollected = monthFees
-      .filter((f) => f.payment_mode === 'upi' && (f.status === 'paid' || f.status === 'partial'))
-      .reduce((sum, f) => sum + Number(f.amount_paid || 0), 0);
-    const cashCollected = monthFees
-      .filter((f) => f.payment_mode === 'cash' && (f.status === 'paid' || f.status === 'partial'))
-      .reduce((sum, f) => sum + Number(f.amount_paid || 0), 0);
-    const totalCollected = upiCollected + cashCollected;
-    const totalPending = monthFees.reduce(
-      (sum, f) => sum + Math.max(0, Number(f.amount_due || 0) - Number(f.amount_paid || 0)),
-      0
+    const monthInstPaid = feeInstallments.filter(
+      (fi) =>
+        (fi.status === 'paid' || fi.status === 'partial') &&
+        (fi.paid_at ?? '').slice(0, 7) === currMonth
     );
-    const verPendingCount = monthFees.filter((f) => f.status === 'verification_pending').length;
-    return { upiCollected, cashCollected, totalCollected, totalPending, verPendingCount };
-  }, [fees, currMonth]);
+    const upiCollected =
+      monthFees
+        .filter((f) => f.payment_mode === 'upi' && (f.status === 'paid' || f.status === 'partial'))
+        .reduce((sum, f) => sum + Number(f.amount_paid || 0), 0) +
+      monthInstPaid
+        .filter((fi) => fi.payment_mode === 'upi')
+        .reduce((sum, fi) => sum + Number(fi.amount_paid || 0), 0);
+    const cashCollected =
+      monthFees
+        .filter((f) => f.payment_mode === 'cash' && (f.status === 'paid' || f.status === 'partial'))
+        .reduce((sum, f) => sum + Number(f.amount_paid || 0), 0) +
+      monthInstPaid
+        .filter((fi) => fi.payment_mode === 'cash')
+        .reduce((sum, fi) => sum + Number(fi.amount_paid || 0), 0);
+    const totalCollected = upiCollected + cashCollected;
+    const totalPending =
+      monthFees.reduce(
+        (sum, f) => sum + Math.max(0, Number(f.amount_due || 0) - Number(f.amount_paid || 0)),
+        0
+      ) +
+      feeInstallments
+        .filter((fi) => fi.status !== 'paid')
+        .reduce((sum, fi) => sum + Math.max(0, Number(fi.amount_due || 0) - Number(fi.amount_paid || 0)), 0);
+    const verPendingCount =
+      monthFees.filter((f) => f.status === 'verification_pending').length +
+      feeInstallments.filter((fi) => fi.status === 'verification_pending').length;
+    const expensesTotal = canViewExpenses
+      ? tuitionExpenses
+          .filter((e) => e.month_key === currMonth)
+          .reduce((sum, e) => sum + Number(e.amount || 0), 0)
+      : 0;
+    return {
+      upiCollected,
+      cashCollected,
+      totalCollected,
+      totalPending,
+      verPendingCount,
+      expensesTotal,
+      netProfit: totalCollected - expensesTotal,
+    };
+  }, [canViewFees, canViewExpenses, fees, feeInstallments, tuitionExpenses, currMonth]);
+
+  const upcomingScheduleEvents = useMemo(
+    () =>
+      scheduleUpdates
+        .filter((u) => u.event_date >= today)
+        .slice(0, 4),
+    [scheduleUpdates, today]
+  );
+
+  const upcomingHolidays = useMemo(
+    () => holidays.filter((h) => h.holiday_date >= today).slice(0, 4),
+    [holidays, today]
+  );
 
   const weeklyAttendanceData = useMemo(() => {
     const days: { label: string; present: number; absent: number }[] = [];
@@ -315,24 +404,37 @@ export default function TutorOverviewPage() {
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-[#52525B] dark:text-zinc-400">
-                Collected This Month
+                {canViewFees ? 'Collected This Month' : 'Notes & PYQ Vault'}
               </span>
               <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#F0F9FF] dark:bg-sky-950/60 text-[#1D4ED8] dark:text-[#3B82F6]">
-                <IndianRupee className="h-4 w-4" />
+                {canViewFees ? <IndianRupee className="h-4 w-4" /> : <FolderOpen className="h-4 w-4" />}
               </span>
             </div>
-            <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white">
-              <Counter value={monthFeeStats.totalCollected} prefix="₹" locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
-            </div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] font-semibold font-mono-num">
-              <span className="inline-flex items-center gap-1 text-[#0369A1] dark:text-sky-300">
-                <Smartphone className="h-3 w-3" /> UPI {formatINR(monthFeeStats.upiCollected)}
-              </span>
-              <span className="text-zinc-300 dark:text-zinc-700">·</span>
-              <span className="inline-flex items-center gap-1 text-[#B45309] dark:text-amber-300">
-                <Banknote className="h-3 w-3" /> Cash {formatINR(monthFeeStats.cashCollected)}
-              </span>
-            </div>
+            {canViewFees ? (
+              <>
+                <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white">
+                  <Counter value={monthFeeStats.totalCollected} prefix="₹" locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] font-semibold font-mono-num">
+                  <span className="inline-flex items-center gap-1 text-[#0369A1] dark:text-sky-300">
+                    <Smartphone className="h-3 w-3" /> UPI {formatINR(monthFeeStats.upiCollected)}
+                  </span>
+                  <span className="text-zinc-300 dark:text-zinc-700">·</span>
+                  <span className="inline-flex items-center gap-1 text-[#B45309] dark:text-amber-300">
+                    <Banknote className="h-3 w-3" /> Cash {formatINR(monthFeeStats.cashCollected)}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white">
+                  <Counter value={studyMaterials.length} locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
+                </div>
+                <p className="mt-1 text-xs text-[#52525B] dark:text-zinc-400 flex items-center gap-1">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#059669]" /> Fees protected (Co-Teacher mode)
+                </p>
+              </>
+            )}
           </SpotlightCard>
 
           <SpotlightCard
@@ -344,60 +446,123 @@ export default function TutorOverviewPage() {
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-[#52525B] dark:text-zinc-400">
-                Pending Dues &amp; Leads
+                {canViewFees ? 'Pending Dues & Net P&L' : 'Homework & Schedule'}
               </span>
               <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFFBEB] dark:bg-amber-950/60 text-[#B45309]">
                 <BookOpen className="h-4 w-4" />
               </span>
             </div>
-            <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white">
-              <Counter value={monthFeeStats.totalPending} prefix="₹" locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
-            </div>
-            <p className="mt-1 text-xs text-[#52525B] dark:text-zinc-400">
-              {homework.length} HW active · {newInquiries.length} new leads
-            </p>
+            {canViewFees ? (
+              <>
+                <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white">
+                  <Counter value={monthFeeStats.totalPending} prefix="₹" locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
+                </div>
+                <p className="mt-1 text-xs text-[#52525B] dark:text-zinc-400 font-mono-num">
+                  {canViewExpenses
+                    ? `Net Surplus: ${formatINR(monthFeeStats.netProfit)}`
+                    : `${homework.length} HW active`}
+                  {canViewLeads ? ` · ${newInquiries.length} leads` : ''}
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white">
+                  <Counter value={homework.length} locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
+                </div>
+                <p className="mt-1 text-xs text-[#52525B] dark:text-zinc-400">
+                  {upcomingScheduleEvents.length} extra/updates · {upcomingHolidays.length} holidays
+                </p>
+              </>
+            )}
           </SpotlightCard>
         </div>
 
+        {todayOffStatus.isOff && (
+          <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/40 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#0369A1] dark:text-sky-200">
+            <span className="font-medium">
+              <strong>Today ({today}): {todayOffStatus.reason}</strong> — End-of-day Auto-Absent is automatically paused today.
+            </span>
+            {canAccess('holidays') && (
+              <Link href="/tutor/schedule" className="font-semibold underline">
+                Manage Holidays →
+              </Link>
+            )}
+          </div>
+        )}
+
         {/* Quick Actions Bar */}
         <div className="flex flex-wrap items-center gap-2.5">
-          <Magnet>
+          {canAccess('attendance') && (
+            <Magnet>
+              <Link
+                href="/tutor/attendance"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm"
+              >
+                <CalendarCheck2 className="h-4 w-4" /> Mark Attendance
+              </Link>
+            </Magnet>
+          )}
+          {canAccess('attendance') && (
             <Link
-              href="/tutor/attendance"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm"
+              href="/tutor/attendance?qr=1"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/50 px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#1D4ED8] dark:text-sky-300 hover:bg-[#E0F2FE]"
             >
-              <CalendarCheck2 className="h-4 w-4" /> Mark Attendance
+              <QrCode className="h-4 w-4" /> 1-Sec QR Check-In
             </Link>
-          </Magnet>
-          <Link
-            href="/tutor/students"
-            className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-4 py-2.5 text-xs sm:text-sm font-semibold hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800"
-          >
-            <UserPlus className="h-4 w-4 text-[#1D4ED8] dark:text-[#3B82F6]" /> Add Student
-          </Link>
-          <Link
-            href="/tutor/homework"
-            className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-4 py-2.5 text-xs sm:text-sm font-semibold hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800"
-          >
-            <Plus className="h-4 w-4 text-[#09090B] dark:text-zinc-200" /> Assign Homework
-          </Link>
-          <Link
-            href="/tutor/fees"
-            className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-4 py-2.5 text-xs sm:text-sm font-semibold hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800"
-          >
-            <IndianRupee className="h-4 w-4 text-[#059669]" /> Record Fee
-            {monthFeeStats.verPendingCount > 0 && (
-              <span className="rounded-full bg-[#FFFBEB] border border-[#FDE68A] px-2 py-0.5 text-[10px] font-bold text-[#B45309] font-mono-num">
-                {monthFeeStats.verPendingCount} to verify
-              </span>
-            )}
-          </Link>
-          <Link
-            href="/tutor/achievements"
-            className="inline-flex items-center gap-2 rounded-xl border border-[#FDE68A] dark:border-amber-800 bg-[#FFFBEB]/70 dark:bg-amber-950/30 px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#B45309] dark:text-amber-300 hover:bg-[#FFFBEB] dark:hover:bg-amber-950/50"
-          >
-            <Trophy className="h-4 w-4" /> Award Certificate
-          </Link>
+          )}
+          {canAccess('students_edit') && (
+            <Link
+              href="/tutor/students"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-4 py-2.5 text-xs sm:text-sm font-semibold hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800"
+            >
+              <UserPlus className="h-4 w-4 text-[#1D4ED8] dark:text-[#3B82F6]" /> Add Student
+            </Link>
+          )}
+          {canAccess('homework') && (
+            <Link
+              href="/tutor/homework"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-4 py-2.5 text-xs sm:text-sm font-semibold hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800"
+            >
+              <Plus className="h-4 w-4 text-[#09090B] dark:text-zinc-200" /> Assign Homework
+            </Link>
+          )}
+          {canAccess('materials') && (
+            <Link
+              href="/tutor/materials"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-4 py-2.5 text-xs sm:text-sm font-semibold hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800"
+            >
+              <FolderOpen className="h-4 w-4 text-[#1D4ED8] dark:text-[#3B82F6]" /> Notes Vault
+            </Link>
+          )}
+          {(canAccess('schedule') || canAccess('holidays')) && (
+            <Link
+              href="/tutor/schedule"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-4 py-2.5 text-xs sm:text-sm font-semibold hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800"
+            >
+              <CalendarDays className="h-4 w-4 text-[#059669]" /> Timetable &amp; Holidays
+            </Link>
+          )}
+          {canViewFees && (
+            <Link
+              href="/tutor/fees"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-4 py-2.5 text-xs sm:text-sm font-semibold hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800"
+            >
+              <IndianRupee className="h-4 w-4 text-[#059669]" /> Record Fee
+              {monthFeeStats.verPendingCount > 0 && (
+                <span className="rounded-full bg-[#FFFBEB] border border-[#FDE68A] px-2 py-0.5 text-[10px] font-bold text-[#B45309] font-mono-num">
+                  {monthFeeStats.verPendingCount} to verify
+                </span>
+              )}
+            </Link>
+          )}
+          {canAccess('achievements') && (
+            <Link
+              href="/tutor/achievements"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#FDE68A] dark:border-amber-800 bg-[#FFFBEB]/70 dark:bg-amber-950/30 px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#B45309] dark:text-amber-300 hover:bg-[#FFFBEB] dark:hover:bg-amber-950/50"
+            >
+              <Trophy className="h-4 w-4" /> Award Certificate
+            </Link>
+          )}
         </div>
 
         {/* Urgent Alert if any Wrong Parent clicked "Not my child" */}
@@ -456,36 +621,80 @@ export default function TutorOverviewPage() {
 
         {/* Recharts Charts */}
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-base font-semibold text-[#09090B] dark:text-white">
-                  Monthly Fee Collection (UPI vs. Cash)
-                </h2>
-                <p className="text-xs text-[#52525B] dark:text-zinc-400">
-                  Stacked breakdown by payment method
-                </p>
+          {canViewFees ? (
+            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="text-base font-semibold text-[#09090B] dark:text-white">
+                    Monthly Fee Collection (UPI vs. Cash)
+                  </h2>
+                  <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                    Stacked breakdown by payment method
+                  </p>
+                </div>
+                <Link
+                  href="/tutor/fees"
+                  className="text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6] hover:underline inline-flex items-center gap-1"
+                >
+                  Open Ledger <ArrowRight className="h-3 w-3" />
+                </Link>
               </div>
-              <Link
-                href="/tutor/fees"
-                className="text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6] hover:underline inline-flex items-center gap-1"
-              >
-                Open Ledger <ArrowRight className="h-3 w-3" />
-              </Link>
+              <div className="h-60 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={monthlyCollectionData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.22)" />
+                    <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+                    <YAxis tick={{ fontSize: 12 }} />
+                    <Tooltip />
+                    <Bar dataKey="UPI" stackId="a" fill="#1D4ED8" radius={[0, 0, 4, 4]} />
+                    <Bar dataKey="Cash" stackId="a" fill="#D97706" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
-            <div className="h-60 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={monthlyCollectionData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.22)" />
-                  <XAxis dataKey="month" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} />
-                  <Tooltip />
-                  <Bar dataKey="UPI" stackId="a" fill="#1D4ED8" radius={[0, 0, 4, 4]} />
-                  <Bar dataKey="Cash" stackId="a" fill="#D97706" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+          ) : (
+            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-base font-semibold text-[#09090B] dark:text-white">
+                    Upcoming Schedule &amp; Holidays
+                  </h2>
+                  <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                    Extra classes, time changes &amp; off-days
+                  </p>
+                </div>
+                <Link
+                  href="/tutor/schedule"
+                  className="text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6] hover:underline inline-flex items-center gap-1"
+                >
+                  Open Schedule <ArrowRight className="h-3 w-3" />
+                </Link>
+              </div>
+              {upcomingScheduleEvents.length === 0 && upcomingHolidays.length === 0 ? (
+                <p className="text-xs text-[#52525B] py-10 text-center">
+                  No upcoming extra classes or declared holidays.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {upcomingScheduleEvents.map((u) => (
+                    <div key={u.id} className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3 text-xs flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-[#09090B] dark:text-white">{u.title}</p>
+                        <p className="text-[#52525B] dark:text-zinc-400">{u.level} · {u.start_time || 'TBD'}</p>
+                      </div>
+                      <span className="font-mono-num text-[11px] font-semibold text-[#1D4ED8]">{u.event_date}</span>
+                    </div>
+                  ))}
+                  {upcomingHolidays.map((h) => (
+                    <div key={h.id} className="rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF]/60 dark:bg-sky-950/30 p-3 text-xs flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#0369A1] dark:text-sky-200">{h.title} (Holiday)</span>
+                      <span className="font-mono-num text-[11px] font-semibold text-[#0369A1]">{h.holiday_date}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          </div>
+          )}
 
           <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial">
             <div className="flex items-center justify-between mb-4">
@@ -520,7 +729,9 @@ export default function TutorOverviewPage() {
         </div>
 
         {/* Actionable Feed using React Bits AnimatedList */}
+        {(canViewFees || canViewLeads) && (
         <div className="grid gap-6 lg:grid-cols-2">
+          {canViewFees && (
           <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-base font-semibold text-[#09090B] dark:text-white">
@@ -581,7 +792,9 @@ export default function TutorOverviewPage() {
               />
             )}
           </div>
+          )}
 
+          {canViewLeads && (
           <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-base font-semibold text-[#09090B] dark:text-white">
@@ -645,7 +858,9 @@ export default function TutorOverviewPage() {
               />
             )}
           </div>
+          )}
         </div>
+        )}
       </div>
 
       <VoiceActionFab />

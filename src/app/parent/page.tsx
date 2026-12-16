@@ -4,8 +4,10 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
+  BellRing,
   BookOpen,
   CalendarCheck2,
+  CalendarOff,
   Check,
   CheckCircle2,
   Copy,
@@ -14,9 +16,11 @@ import {
   Eye,
   EyeOff,
   Flame,
+  FolderOpen,
   IndianRupee,
   KeyRound,
   MessageSquare,
+  QrCode,
   RotateCcw,
   Star,
   Trophy,
@@ -25,6 +29,7 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { SiblingSwitcher } from '@/components/parent/SiblingSwitcher';
@@ -33,8 +38,11 @@ import { PushNotificationBanner } from '@/components/pwa/PushNotificationBanner'
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { AnimatedList, BlurText, Magnet, SpotlightCard } from '@/components/reactbits';
 import { ImageLightboxModal } from '@/components/ui/ImageLightboxModal';
+import { Modal } from '@/components/ui/Modal';
 import { computeStudentAttendanceStats } from '@/lib/alphabet';
+import { isHolidayOrWeeklyOffDate } from '@/lib/attendance-eod';
 import { useClassora } from '@/lib/data-provider';
+import { buildDoorQrToken } from '@/lib/staff-permissions';
 import {
   getStudentXpSummary,
   isHomeworkOverdue,
@@ -53,12 +61,18 @@ export default function ParentDailyFeedPage() {
     homework,
     homeworkStatus,
     fees,
+    feeInstallments,
+    holidays,
+    scheduleUpdates,
+    studyMaterials,
     certificates,
     portalMessages,
     updateHomeworkStatus,
     uploadMediaFile,
     unlinkWrongChildFromParent,
   } = useClassora();
+
+  const [qrPassOpen, setQrPassOpen] = useState(false);
 
   const [uploadingHwId, setUploadingHwId] = useState<string | null>(null);
   const [hwFilter, setHwFilter] = useState<'all' | 'done' | 'not_done'>('all');
@@ -156,10 +170,45 @@ export default function ParentDailyFeedPage() {
 
   const childPendingFeeAmount = useMemo(() => {
     if (!activeChild) return 0;
-    return fees
+    const monthlyDue = fees
       .filter((f) => f.student_id === activeChild.id && f.status !== 'paid')
       .reduce((s, f) => s + Math.max(0, Number(f.amount_due) - Number(f.amount_paid)), 0);
-  }, [activeChild, fees]);
+    const instDue = feeInstallments
+      .filter((fi) => fi.student_id === activeChild.id && fi.status !== 'paid')
+      .reduce((s, fi) => s + Math.max(0, Number(fi.amount_due) - Number(fi.amount_paid)), 0);
+    return monthlyDue + instDue;
+  }, [activeChild, fees, feeInstallments]);
+
+  const upcomingChildSchedule = useMemo(() => {
+    if (!activeChild) return [];
+    return scheduleUpdates
+      .filter(
+        (u) =>
+          u.event_date >= today &&
+          (u.level === 'All Levels' || u.level === activeChild.level)
+      )
+      .slice(0, 2);
+  }, [activeChild, scheduleUpdates, today]);
+
+  const childOffToday = useMemo(
+    () =>
+      activeChild
+        ? isHolidayOrWeeklyOffDate({
+            dateStr: today,
+            studentLevel: activeChild.level,
+            weeklyOffDays: activeTuition?.weekly_off_days,
+            holidays,
+          })
+        : { isOff: false, reason: null },
+    [activeChild, today, activeTuition?.weekly_off_days, holidays]
+  );
+
+  const childMaterialsCount = useMemo(() => {
+    if (!activeChild) return 0;
+    return studyMaterials.filter(
+      (m) => m.level === 'All Levels' || m.level === activeChild.level
+    ).length;
+  }, [activeChild, studyMaterials]);
 
   const handleMarkHwDone = async (
     homeworkId: string,
@@ -306,10 +355,50 @@ export default function ParentDailyFeedPage() {
                         ? ''
                         : 's'}
                     </Link>
+                    <Link
+                      href="/parent/resources"
+                      className="inline-flex items-center gap-1 rounded-xl bg-white dark:bg-[#121215] border border-[#E4E4E7] dark:border-white/10 px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6] hover:border-[#1D4ED8]"
+                    >
+                      <FolderOpen className="h-3.5 w-3.5" /> Notes &amp; Timetable ({childMaterialsCount})
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setQrPassOpen(true)}
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#09090B] dark:bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                    >
+                      <QrCode className="h-3.5 w-3.5 text-[#3B82F6]" /> Door Check-In QR
+                    </button>
                   </div>
                 );
               })()}
             </div>
+
+            {(childOffToday.isOff || upcomingChildSchedule.length > 0) && (
+              <div className="grid gap-3 md:grid-cols-2">
+                {childOffToday.isOff && (
+                  <div className="rounded-2xl border border-[#BAE6FD] bg-[#F0F9FF] dark:bg-sky-950/40 dark:border-sky-800 px-4 py-3 flex items-center gap-2.5 text-xs text-[#0369A1] dark:text-sky-200">
+                    <CalendarOff className="h-4 w-4 shrink-0" />
+                    <span>
+                      <strong>Class Off Today ({today}):</strong> {childOffToday.reason}
+                    </span>
+                  </div>
+                )}
+                {upcomingChildSchedule.map((upd) => (
+                  <Link
+                    key={upd.id}
+                    href="/parent/resources"
+                    className="rounded-2xl border border-[#FDE68A] bg-[#FFFBEB]/80 dark:bg-amber-950/30 dark:border-amber-800 px-4 py-3 flex items-center justify-between gap-2 text-xs text-[#B45309] dark:text-amber-200"
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      <BellRing className="h-4 w-4 shrink-0" />
+                      <strong className="uppercase">{upd.update_type.replace('_', ' ')}:</strong>{' '}
+                      <span className="truncate">{upd.title} ({upd.event_date}{upd.start_time ? ` · ${upd.start_time}` : ''})</span>
+                    </span>
+                    <span className="font-semibold shrink-0">View →</span>
+                  </Link>
+                ))}
+              </div>
+            )}
 
             <div className="grid gap-4 md:grid-cols-2">
               <SpotlightCard
@@ -983,6 +1072,33 @@ export default function ParentDailyFeedPage() {
         title={lightbox?.title}
         onClose={() => setLightbox(null)}
       />
+
+      <Modal
+        open={qrPassOpen && Boolean(activeChild && activeTuition)}
+        onClose={() => setQrPassOpen(false)}
+        title={`${activeChild?.full_name ?? 'Student'} — Classroom Door QR`}
+        subtitle="Show this pass at class entrance for 1-second Present check-in"
+        maxWidthClass="max-w-sm"
+      >
+        {activeChild && activeTuition && (
+          <div className="flex flex-col items-center text-center space-y-3 py-2">
+            <div className="rounded-2xl bg-white p-4 border-2 border-[#E4E4E7] shadow-sm">
+              <QRCodeSVG
+                value={buildDoorQrToken(activeTuition.id, activeChild.student_code)}
+                size={200}
+              />
+            </div>
+            <div>
+              <p className="font-bold text-base text-[#09090B] dark:text-white">
+                {activeChild.full_name}
+              </p>
+              <p className="font-mono-num text-xs font-semibold text-[#1D4ED8]">
+                {activeChild.student_code} · {activeChild.level} ({activeChild.usual_slot})
+              </p>
+            </div>
+          </div>
+        )}
+      </Modal>
     </DashboardShell>
   );
 }

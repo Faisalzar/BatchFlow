@@ -7,17 +7,24 @@ import confetti from 'canvas-confetti';
 import {
   AlertTriangle,
   Award,
+  BellRing,
   BookOpen,
   CalendarCheck2,
+  CalendarDays,
+  CalendarOff,
   CheckCircle2,
   Clock,
   Edit2,
+  ExternalLink,
   FileDown,
+  FileText,
   Flame,
+  FolderOpen,
   GraduationCap,
   Lock,
   LogOut,
   Play,
+  QrCode,
   Repeat,
   RotateCcw,
   ShieldCheck,
@@ -28,14 +35,16 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { BlurText, GlareHover, SpotlightCard, TiltedCard } from '@/components/reactbits';
 import { ImageLightboxModal } from '@/components/ui/ImageLightboxModal';
+import { Modal } from '@/components/ui/Modal';
 import { useClassora } from '@/lib/data-provider';
 import { computeStudentAttendanceStats } from '@/lib/alphabet';
-import { AUTO_ABSENT_NOTE } from '@/lib/attendance-eod';
+import { AUTO_ABSENT_NOTE, isHolidayOrWeeklyOffDate } from '@/lib/attendance-eod';
 import {
   compressImageFile,
   compressImageToDataUrl,
@@ -51,8 +60,9 @@ import {
   downloadProgressReportPDF,
   downloadStudentCertificatePDF,
 } from '@/lib/pdf-generator';
+import { buildDoorQrToken } from '@/lib/staff-permissions';
 import { getTodayISO } from '@/lib/upi';
-import { Quiz, QuizAttempt, StudentPortalBundle } from '@/types/database';
+import { Quiz, QuizAttempt, StudentPortalBundle, StudyMaterialCategory } from '@/types/database';
 
 function formatCountdownMMSS(totalSec: number): string {
   const s = Math.max(0, Math.floor(totalSec));
@@ -83,7 +93,11 @@ export default function StudentPortalPage() {
     mode: 'supabase' | 'local';
   } | null>(null);
 
-  const [tab, setTab] = useState<'homework' | 'quizzes' | 'attendance' | 'scores' | 'achievements'>('homework');
+  const [tab, setTab] = useState<
+    'homework' | 'quizzes' | 'materials' | 'schedule' | 'attendance' | 'scores' | 'achievements'
+  >('homework');
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [matCatFilter, setMatCatFilter] = useState<'all' | StudyMaterialCategory>('all');
   const today = getTodayISO();
 
   const [uploadingHwId, setUploadingHwId] = useState<string | null>(null);
@@ -190,6 +204,7 @@ export default function StudentPortalPage() {
         logo_url: t.logo_url,
         sessions_offered: t.sessions_offered,
         subjects: t.subjects,
+        weekly_off_days: t.weekly_off_days ?? [],
       },
       attendance: ds.attendance.filter((a) => a.student_id === stu.id),
       homework: ds.homework.filter(
@@ -206,6 +221,20 @@ export default function StudentPortalPage() {
       ),
       quiz_attempts: ds.quiz_attempts.filter((qa) => qa.student_id === stu.id),
       certificates: (ds.certificates ?? []).filter((c) => c.student_id === stu.id),
+      study_materials: (ds.study_materials ?? []).filter(
+        (m) => m.tuition_id === t.id && (m.level === 'All Levels' || m.level === stu.level)
+      ),
+      timetable_slots: (ds.timetable_slots ?? []).filter(
+        (tsl) => tsl.tuition_id === t.id && (tsl.level === 'All Levels' || tsl.level === stu.level)
+      ),
+      schedule_updates: (ds.schedule_updates ?? []).filter(
+        (u) => u.tuition_id === t.id && (u.level === 'All Levels' || u.level === stu.level)
+      ),
+      tuition_holidays: (ds.holidays ?? []).filter(
+        (h) =>
+          h.tuition_id === t.id &&
+          (h.levels.length === 0 || h.levels.includes(stu.level))
+      ),
     };
   }, [bundle, sessionMeta, getDatasetForStudentPortal]);
 
@@ -796,7 +825,17 @@ export default function StudentPortalPage() {
     tests,
     test_scores,
     certificates = [],
+    study_materials = [],
+    timetable_slots = [],
+    schedule_updates = [],
+    tuition_holidays = [],
   } = resolvedBundle;
+  const studentOffToday = isHolidayOrWeeklyOffDate({
+    dateStr: today,
+    studentLevel: student.level,
+    weeklyOffDays: tuition.weekly_off_days,
+    holidays: tuition_holidays,
+  });
   const xpSummary = getStudentXpSummary(student.stars_count);
   const xpPercent = xpSummary.xpPercent;
   const scholarLevel = xpSummary.level;
@@ -833,6 +872,13 @@ export default function StudentPortalPage() {
             </div>
           </div>
           <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setQrModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-3 py-1.5 text-xs font-semibold text-white shadow-sm cursor-pointer"
+            >
+              <QrCode className="h-3.5 w-3.5" /> Door QR Pass
+            </button>
             <ThemeToggle />
             <button
               type="button"
@@ -978,12 +1024,47 @@ export default function StudentPortalPage() {
           </div>
         </TiltedCard>
 
+        {/* Holiday / Extra Class Notice Strip */}
+        {(studentOffToday.isOff ||
+          schedule_updates.some((u) => u.event_date >= today)) && (
+          <div className="grid gap-3 md:grid-cols-2">
+            {studentOffToday.isOff && (
+              <div className="rounded-2xl border border-[#BAE6FD] bg-[#F0F9FF] dark:bg-sky-950/40 dark:border-sky-800 px-4 py-3 flex items-center gap-2.5 text-xs text-[#0369A1] dark:text-sky-200">
+                <CalendarOff className="h-4 w-4 shrink-0" />
+                <span>
+                  <strong>Class Off Today ({today}):</strong> {studentOffToday.reason}
+                </span>
+              </div>
+            )}
+            {schedule_updates
+              .filter((u) => u.event_date >= today)
+              .slice(0, 2)
+              .map((upd) => (
+                <button
+                  key={upd.id}
+                  type="button"
+                  onClick={() => setTab('schedule')}
+                  className="text-left rounded-2xl border border-[#FDE68A] bg-[#FFFBEB]/80 dark:bg-amber-950/30 dark:border-amber-800 px-4 py-3 flex items-center justify-between gap-2 text-xs text-[#B45309] dark:text-amber-200 cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    <BellRing className="h-4 w-4 shrink-0" />
+                    <strong className="uppercase">{upd.update_type.replace('_', ' ')}:</strong>{' '}
+                    <span className="truncate">{upd.title} ({upd.event_date})</span>
+                  </span>
+                  <span className="font-semibold shrink-0">Timetable →</span>
+                </button>
+              ))}
+          </div>
+        )}
+
         {/* Spring Navigation Tabs (Strictly Academic — Zero Fees) */}
         <div className="flex flex-wrap gap-1.5 rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-1.5 shadow-editorial">
           {(
             [
               { id: 'homework', label: `Homework (${homework.length})`, icon: <BookOpen className="h-4 w-4" /> },
               { id: 'quizzes', label: `Exit Quizzes (${quizzes.length})`, icon: <Play className="h-4 w-4" /> },
+              { id: 'materials', label: `Notes Vault (${study_materials.length})`, icon: <FolderOpen className="h-4 w-4" /> },
+              { id: 'schedule', label: `Timetable (${timetable_slots.length})`, icon: <CalendarDays className="h-4 w-4" /> },
               { id: 'attendance', label: `Attendance (${attendance.length})`, icon: <CalendarCheck2 className="h-4 w-4" /> },
               { id: 'scores', label: `Test Scores (${test_scores.length})`, icon: <Award className="h-4 w-4" /> },
               { id: 'achievements', label: `Awards & Stars (${certificates.length})`, icon: <Trophy className="h-4 w-4" /> },
@@ -2001,6 +2082,226 @@ export default function StudentPortalPage() {
           </div>
         )}
 
+        {tab === 'materials' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: 'all', label: 'All Resources' },
+                  { id: 'notes', label: 'Notes' },
+                  { id: 'formula_sheet', label: 'Formula Sheets' },
+                  { id: 'pyq', label: 'PYQs' },
+                  { id: 'worksheet', label: 'Worksheets' },
+                  { id: 'link', label: 'Links' },
+                ] as const
+              ).map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setMatCatFilter(c.id)}
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold border cursor-pointer ${
+                    matCatFilter === c.id
+                      ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
+                      : 'bg-white dark:bg-[#121215] border-[#E4E4E7] dark:border-white/10 text-[#52525B] dark:text-zinc-300'
+                  }`}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+
+            {(() => {
+              const mats = study_materials
+                .filter((m) => matCatFilter === 'all' || m.category === matCatFilter)
+                .sort((a, b) => (a.is_pinned !== b.is_pinned ? (a.is_pinned ? -1 : 1) : b.created_at.localeCompare(a.created_at)));
+              if (mats.length === 0) {
+                return (
+                  <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-8 text-center text-sm text-[#52525B]">
+                    No notes or formula sheets uploaded for {student.level} yet.
+                  </div>
+                );
+              }
+              const isPdf = (u: string) => /^data:application\/pdf/i.test(u) || /\.pdf(\?|$)/i.test(u);
+              return (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {mats.map((mat) => {
+                    const imgs = (mat.file_urls ?? []).filter((u) => !isPdf(u));
+                    const pdfs = (mat.file_urls ?? []).filter((u) => isPdf(u));
+                    return (
+                      <div
+                        key={mat.id}
+                        className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-2.5 shadow-editorial"
+                      >
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-full bg-[#F0F9FF] border border-[#BAE6FD] px-2.5 py-0.5 text-[10px] font-semibold text-[#0369A1] uppercase">
+                            {mat.category.replace('_', ' ')}
+                          </span>
+                          <span className="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2.5 py-0.5 text-[10px] font-semibold">
+                            {mat.subject}
+                          </span>
+                          {mat.is_pinned && (
+                            <span className="rounded-full bg-[#FFFBEB] border border-[#FDE68A] px-2 py-0.5 text-[10px] font-semibold text-[#B45309]">
+                              Pinned
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="font-bold text-base text-[#09090B] dark:text-white">
+                          {mat.title}
+                        </h3>
+                        {mat.description && (
+                          <p className="text-xs text-[#52525B] dark:text-zinc-400">{mat.description}</p>
+                        )}
+                        {imgs.length > 0 && (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            {imgs.map((u, idx) => (
+                              <button
+                                key={`${mat.id}-simg-${idx}`}
+                                type="button"
+                                onClick={() => setLightbox({ images: imgs, index: idx, title: mat.title })}
+                                className="group relative h-16 w-16 overflow-hidden rounded-xl border border-[#E4E4E7] cursor-pointer"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={u} alt="" className="h-full w-full object-cover" />
+                                <span className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white">
+                                  <ZoomIn className="h-4 w-4" />
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {(pdfs.length > 0 || mat.external_url) && (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            {pdfs.map((p, idx) => (
+                              <a
+                                key={`${mat.id}-spdf-${idx}`}
+                                href={p}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                download={`Notes_${idx + 1}.pdf`}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-3 py-1.5 text-xs font-semibold text-[#BE123C]"
+                              >
+                                <FileText className="h-3.5 w-3.5" /> Open PDF {pdfs.length > 1 ? `#${idx + 1}` : ''}
+                              </a>
+                            ))}
+                            {mat.external_url && (
+                              <a
+                                href={mat.external_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] bg-[#F0F9FF] px-3 py-1.5 text-xs font-semibold text-[#1D4ED8]"
+                              >
+                                <ExternalLink className="h-3.5 w-3.5" /> Open Link
+                              </a>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+          </div>
+        )}
+
+        {tab === 'schedule' && (
+          <div className="space-y-5">
+            {(schedule_updates.some((u) => u.event_date >= today) ||
+              tuition_holidays.some((h) => h.holiday_date >= today)) && (
+              <div className="grid gap-3 md:grid-cols-2">
+                {schedule_updates
+                  .filter((u) => u.event_date >= today)
+                  .map((u) => (
+                    <div
+                      key={u.id}
+                      className="rounded-2xl border border-[#FDE68A] bg-[#FFFBEB]/60 dark:bg-amber-950/30 p-4 text-xs space-y-1"
+                    >
+                      <div className="flex justify-between font-bold text-[#B45309]">
+                        <span className="uppercase">{u.update_type.replace('_', ' ')}</span>
+                        <span className="font-mono-num">{u.event_date}</span>
+                      </div>
+                      <p className="font-bold text-sm text-[#09090B] dark:text-white">{u.title}</p>
+                      <p className="text-[#52525B] dark:text-zinc-300">
+                        {u.start_time ? `${u.start_time}${u.end_time ? `–${u.end_time}` : ''}` : ''}{' '}
+                        {u.notes ? `· ${u.notes}` : ''}
+                      </p>
+                    </div>
+                  ))}
+                {tuition_holidays
+                  .filter((h) => h.holiday_date >= today)
+                  .map((h) => (
+                    <div
+                      key={h.id}
+                      className="rounded-2xl border border-[#BAE6FD] bg-[#F0F9FF]/60 dark:bg-sky-950/30 p-4 text-xs space-y-1"
+                    >
+                      <div className="flex justify-between font-bold text-[#0369A1]">
+                        <span>HOLIDAY · CLASS CLOSED</span>
+                        <span className="font-mono-num">{h.holiday_date}</span>
+                      </div>
+                      <p className="font-bold text-sm text-[#09090B] dark:text-white">{h.title}</p>
+                    </div>
+                  ))}
+              </div>
+            )}
+
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {[
+                { dow: 1, label: 'Monday' },
+                { dow: 2, label: 'Tuesday' },
+                { dow: 3, label: 'Wednesday' },
+                { dow: 4, label: 'Thursday' },
+                { dow: 5, label: 'Friday' },
+                { dow: 6, label: 'Saturday' },
+                { dow: 0, label: 'Sunday' },
+              ].map((day) => {
+                const isOff = (tuition.weekly_off_days ?? []).includes(day.dow);
+                const slots = timetable_slots.filter((s) => s.day_of_week === day.dow);
+                return (
+                  <div
+                    key={day.dow}
+                    className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 space-y-2.5 shadow-editorial"
+                  >
+                    <div className="flex items-center justify-between border-b border-zinc-100 dark:border-white/[0.06] pb-2">
+                      <h3 className="font-bold text-sm">{day.label}</h3>
+                      {isOff && (
+                        <span className="rounded-full bg-[#F0F9FF] px-2 py-0.5 text-[10px] font-semibold text-[#0369A1]">
+                          Weekly Off
+                        </span>
+                      )}
+                    </div>
+                    {slots.length === 0 ? (
+                      <p className="text-xs text-[#52525B] py-4 text-center">
+                        {isOff ? 'Holiday / Weekly Off' : 'No batch scheduled'}
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {slots.map((slot) => (
+                          <div
+                            key={slot.id}
+                            className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/50 p-2.5 text-xs space-y-0.5"
+                          >
+                            <p className="font-semibold text-[#09090B] dark:text-white">
+                              {slot.subject}
+                            </p>
+                            <p className="font-mono-num text-[#52525B] flex items-center gap-1">
+                              <Clock className="h-3 w-3" /> {slot.start_time} – {slot.end_time} ({slot.session_label})
+                            </p>
+                            {(slot.teacher_name || slot.room_or_mode) && (
+                              <p className="text-[11px] text-[#52525B]">
+                                {[slot.teacher_name, slot.room_or_mode].filter(Boolean).join(' · ')}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <p className="flex items-center justify-center gap-1.5 text-xs text-[#52525B] pt-4">
           <ShieldCheck className="h-3.5 w-3.5 text-[#059669]" />
           Student Academic Portal — Protected by BatchFlow
@@ -2014,6 +2315,31 @@ export default function StudentPortalPage() {
         title={lightbox?.title}
         onClose={() => setLightbox(null)}
       />
+
+      <Modal
+        open={qrModalOpen}
+        onClose={() => setQrModalOpen(false)}
+        title="My Classroom Door QR Pass"
+        subtitle="Show this code at class entrance for 1-second Present check-in"
+        maxWidthClass="max-w-sm"
+      >
+        <div className="flex flex-col items-center text-center space-y-3 py-2">
+          <div className="rounded-2xl bg-white p-4 border-2 border-[#E4E4E7] shadow-sm">
+            <QRCodeSVG
+              value={buildDoorQrToken(tuition.id, student.student_code)}
+              size={210}
+            />
+          </div>
+          <div>
+            <p className="font-bold text-base text-[#09090B] dark:text-white">
+              {student.full_name}
+            </p>
+            <p className="font-mono-num text-xs font-semibold text-[#1D4ED8]">
+              {student.student_code} · {student.level} ({student.usual_slot})
+            </p>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

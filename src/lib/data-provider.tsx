@@ -14,7 +14,11 @@ import {
   Attendance,
   AttendanceStatus,
   ClassoraDataset,
+  ClassScheduleUpdate,
+  ExpenseCategory,
   Fee,
+  FeeInstallment,
+  FeePlan,
   FeeStatus,
   Homework,
   HomeworkStatus,
@@ -30,12 +34,21 @@ import {
   QuizAttempt,
   QuizAnswerRecord,
   QuizQuestion,
+  ScheduleUpdateType,
+  StaffInvite,
+  StaffPermissionKey,
+  StaffPermissions,
   Student,
   StudentCertificate,
+  StudyMaterial,
+  StudyMaterialCategory,
   Test,
   TestScore,
+  TimetableSlot,
   Tuition,
   TuitionCategory,
+  TuitionExpense,
+  TuitionHoliday,
 } from '@/types/database';
 import { getSupabaseBrowserClient } from './supabase/client';
 import { isSupabaseConfigured } from './supabase/config';
@@ -73,6 +86,11 @@ import {
   computeTestScoreStars,
   normalizeMediaUrls,
 } from './media';
+import {
+  hasStaffPermission,
+  isPrimaryTuitionOwner,
+  normalizeDoorQrToken,
+} from './staff-permissions';
 
 export type WorkspaceMode = 'local' | 'supabase';
 
@@ -163,6 +181,14 @@ function emptyDataset(): ClassoraDataset {
     inquiries: [],
     portal_messages: [],
     eod_exclusions: [],
+    holidays: [],
+    study_materials: [],
+    fee_plans: [],
+    fee_installments: [],
+    tuition_expenses: [],
+    timetable_slots: [],
+    schedule_updates: [],
+    staff_invites: [],
   };
 }
 
@@ -364,6 +390,88 @@ function isMissingRpcFunctionError(
   );
 }
 
+function isMissingRelationOrColumnError(
+  err?: { message?: string; code?: string } | null
+): boolean {
+  if (!err) return false;
+  const msg = (err.message ?? '').toLowerCase();
+  return (
+    err.code === '42P01' ||
+    err.code === 'PGRST205' ||
+    err.code === '42703' ||
+    err.code === 'PGRST204' ||
+    msg.includes('does not exist') ||
+    msg.includes('schema cache')
+  );
+}
+
+async function fetchTuitionProfilesSafe(
+  supabase: NonNullable<ReturnType<typeof getSupabaseBrowserClient>>,
+  tid: string
+): Promise<Profile[]> {
+  const full = await supabase
+    .from('profiles')
+    .select(
+      'id, tuition_id, role, full_name, phone, email, avatar_url, is_staff, staff_title, staff_active, staff_permissions, created_at'
+    )
+    .eq('tuition_id', tid);
+  if (!full.error && Array.isArray(full.data)) {
+    return full.data as Profile[];
+  }
+  const legacy = await supabase
+    .from('profiles')
+    .select('id, tuition_id, role, full_name, phone, email, avatar_url, created_at')
+    .eq('tuition_id', tid);
+  return (legacy.data as Profile[]) ?? [];
+}
+
+function maskStudentFinancialsForRestrictedStaff(rows: Student[]): Student[] {
+  return rows.map((s) => ({
+    ...s,
+    monthly_fee: 0,
+    sibling_discount: 0,
+  }));
+}
+
+async function fetchStudentsForSession(
+  supabase: NonNullable<ReturnType<typeof getSupabaseBrowserClient>>,
+  tid: string,
+  includeFinancials: boolean
+): Promise<Student[]> {
+  if (includeFinancials) {
+    const res = await supabase
+      .from('students')
+      .select('*')
+      .eq('tuition_id', tid)
+      .order('created_at', { ascending: true });
+    return (res.data as Student[]) ?? [];
+  }
+
+  const nonFee = await supabase
+    .from('students')
+    .select(
+      'id, tuition_id, parent_id, parent_name, parent_phone, student_phone, full_name, level, stream_or_board, usual_slot, preferred_payment_mode, student_code, student_portal_enabled, streak_days, stars_count, is_active, joined_at, created_at'
+    )
+    .eq('tuition_id', tid)
+    .order('created_at', { ascending: true });
+
+  if (!nonFee.error && Array.isArray(nonFee.data)) {
+    return (nonFee.data as Partial<Student>[]).map((s) => ({
+      ...(s as Student),
+      student_pin_hash: null,
+      monthly_fee: 0,
+      sibling_discount: 0,
+    }));
+  }
+
+  const fallback = await supabase
+    .from('students')
+    .select('*')
+    .eq('tuition_id', tid)
+    .order('created_at', { ascending: true });
+  return maskStudentFinancialsForRestrictedStaff((fallback.data as Student[]) ?? []);
+}
+
 interface DataContextValue {
   ready: boolean;
   mode: WorkspaceMode | null;
@@ -388,6 +496,16 @@ interface DataContextValue {
   certificates: StudentCertificate[];
   inquiries: Inquiry[];
   portalMessages: PortalMessage[];
+  holidays: TuitionHoliday[];
+  studyMaterials: StudyMaterial[];
+  feePlans: FeePlan[];
+  feeInstallments: FeeInstallment[];
+  tuitionExpenses: TuitionExpense[];
+  timetableSlots: TimetableSlot[];
+  scheduleUpdates: ClassScheduleUpdate[];
+  staffMembers: Profile[];
+  staffInvites: StaffInvite[];
+  canAccess: (permission: StaffPermissionKey) => boolean;
   // Parent multi-child & Tutor-registered parent roster
   tuitionParents: Profile[];
   parentChildren: Student[];
@@ -666,6 +784,137 @@ interface DataContextValue {
   getPublicTuitionByInviteCode: (code: string) => Promise<Tuition | null>;
   uploadMediaFile: (file: File, bucket: 'tuition-assets' | 'homework-media') => Promise<string | null>;
   getDatasetForStudentPortal: (tuitionId: string) => ClassoraDataset;
+  // 1. Holidays & Weekly Offs
+  createHoliday: (input: {
+    holidayDate: string;
+    title: string;
+    levels?: string[];
+    notifyParents?: boolean;
+  }) => Promise<{ ok: boolean; holiday?: TuitionHoliday; error?: string; needsMigration?: boolean }>;
+  deleteHoliday: (holidayId: string) => Promise<{ ok: boolean; error?: string }>;
+  // 2. Permanent Notes Vault
+  createStudyMaterial: (input: {
+    title: string;
+    description: string;
+    subject: string;
+    level: string;
+    category: StudyMaterialCategory;
+    fileUrls?: string[];
+    externalUrl?: string;
+    isPinned?: boolean;
+  }) => Promise<{ ok: boolean; material?: StudyMaterial; error?: string; needsMigration?: boolean }>;
+  updateStudyMaterial: (
+    id: string,
+    input: {
+      title: string;
+      description: string;
+      subject: string;
+      level: string;
+      category: StudyMaterialCategory;
+      fileUrls?: string[];
+      externalUrl?: string;
+      isPinned?: boolean;
+    }
+  ) => Promise<{ ok: boolean; error?: string }>;
+  toggleStudyMaterialPin: (id: string) => Promise<void>;
+  deleteStudyMaterial: (id: string) => Promise<{ ok: boolean; error?: string }>;
+  // 3. 1-Second QR Door Check-In
+  checkInStudentByQr: (params: {
+    rawToken: string;
+    session: string;
+    date?: string;
+  }) => Promise<{
+    ok: boolean;
+    student?: Student;
+    alreadyPresent?: boolean;
+    error?: string;
+  }>;
+  // 4. Installment Fee Plans & Expense Book
+  createFeePlanWithInstallments: (input: {
+    studentId: string;
+    planName: string;
+    totalAmount: number;
+    discountAmount?: number;
+    notes?: string;
+    installments: Array<{ title: string; dueDate: string; amountDue: number }>;
+  }) => Promise<{ ok: boolean; plan?: FeePlan; error?: string; needsMigration?: boolean }>;
+  deleteFeePlan: (planId: string) => Promise<{ ok: boolean; error?: string }>;
+  recordInstallmentPayment: (params: {
+    installmentId: string;
+    amountPaid: number;
+    paymentMode: PaymentMode;
+    utrLast4?: string;
+    paymentNote?: string;
+    paidAt?: string;
+  }) => Promise<FeeInstallment | null>;
+  switchInstallmentPaymentMode: (installmentId: string, mode: PaymentMode) => Promise<void>;
+  submitParentInstallmentReport: (params: {
+    installmentId: string;
+    paymentMode: PaymentMode;
+    utrLast4?: string;
+    paymentNote?: string;
+    paymentProofUrl?: string | null;
+  }) => Promise<void>;
+  createExpense: (input: {
+    title: string;
+    category: ExpenseCategory;
+    amount: number;
+    paymentMode: PaymentMode;
+    expenseDate: string;
+    notes?: string;
+  }) => Promise<{ ok: boolean; expense?: TuitionExpense; error?: string; needsMigration?: boolean }>;
+  deleteExpense: (expenseId: string) => Promise<{ ok: boolean; error?: string }>;
+  // 5. Timetable & Extra Class Alerts
+  createTimetableSlot: (input: {
+    level: string;
+    subject: string;
+    dayOfWeek: number;
+    startTime: string;
+    endTime: string;
+    sessionLabel: string;
+    teacherName?: string;
+    roomOrMode?: string;
+  }) => Promise<{ ok: boolean; slot?: TimetableSlot; error?: string; needsMigration?: boolean }>;
+  deleteTimetableSlot: (slotId: string) => Promise<{ ok: boolean; error?: string }>;
+  createScheduleUpdate: (input: {
+    updateType: ScheduleUpdateType;
+    title: string;
+    level: string;
+    subject?: string;
+    eventDate: string;
+    startTime?: string;
+    endTime?: string;
+    originalTime?: string;
+    notes?: string;
+    sendParentAlert?: boolean;
+  }) => Promise<{ ok: boolean; update?: ClassScheduleUpdate; error?: string; needsMigration?: boolean }>;
+  deleteScheduleUpdate: (updateId: string) => Promise<{ ok: boolean; error?: string }>;
+  // 6. Co-Teacher / Assistant Staff Accounts
+  createStaffMember: (input: {
+    mode: 'direct_account' | 'invite_link';
+    fullName: string;
+    email: string;
+    phone?: string;
+    password?: string;
+    staffTitle: string;
+    permissions: StaffPermissions;
+  }) => Promise<{
+    ok: boolean;
+    profile?: Profile;
+    invite?: StaffInvite;
+    error?: string;
+    needsMigration?: boolean;
+  }>;
+  updateStaffMember: (input: {
+    staffId: string;
+    staffTitle?: string;
+    staffActive?: boolean;
+    permissions?: StaffPermissions;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  removeStaffOrInvite: (params: {
+    staffId?: string;
+    inviteId?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
 }
 
 const DataContext = createContext<DataContextValue | null>(null);
@@ -823,9 +1072,39 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     }
     const tid = profile.tuition_id;
 
+    // Paused Co-Teacher / Assistant accounts get immediate lockout before loading tenant records
+    if (profile.role === 'tutor' && profile.is_staff && profile.staff_active === false) {
+      const { data: minTuition } = await supabase
+        .from('tuitions')
+        .select('id, name, slug, is_active, suspension_reason, suspended_strict')
+        .eq('id', tid)
+        .maybeSingle();
+      setSupabaseDb({
+        ...emptyDataset(),
+        tuitions: minTuition ? [minTuition as Tuition] : [],
+        profiles: [profile],
+      });
+      setSession({
+        mode: 'supabase',
+        currentUserId: profile.id,
+        activeTuitionId: tid,
+        activeChildId: null,
+      });
+      return true;
+    }
+
+    const canViewFees =
+      profile.role === 'parent' || hasStaffPermission(profile, 'fees');
+    const canViewExpenses =
+      profile.role === 'tutor' &&
+      (hasStaffPermission(profile, 'expenses') || hasStaffPermission(profile, 'fees'));
+    const canViewLeads =
+      profile.role === 'tutor' &&
+      (isPrimaryTuitionOwner(profile) || hasStaffPermission(profile, 'settings'));
+
     const [
       tuitionRes,
-      studentsRes,
+      studentsList,
       attRes,
       hwRes,
       hwsRes,
@@ -835,29 +1114,40 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       quizzesRes,
       attemptsRes,
       inqRes,
-      tuitionProfilesRes,
+      loadedProfiles,
       messagesRes,
       certsRes,
+      holidaysRes,
+      materialsRes,
+      feePlansRes,
+      feeInstallmentsRes,
+      expensesRes,
+      timetableRes,
+      scheduleUpdatesRes,
+      staffInvitesRes,
     ] = await Promise.all([
       supabase.from('tuitions').select('*').eq('id', tid).single(),
-      supabase.from('students').select('*').eq('tuition_id', tid).order('created_at', { ascending: true }),
+      fetchStudentsForSession(
+        supabase,
+        tid,
+        profile.role === 'parent' || hasStaffPermission(profile, 'fees')
+      ),
       supabase.from('attendance').select('*').eq('tuition_id', tid).order('attendance_date', { ascending: false }),
       supabase.from('homework').select('*').eq('tuition_id', tid).order('created_at', { ascending: false }),
       supabase.from('homework_status').select('*').eq('tuition_id', tid),
-      supabase.from('fees').select('*').eq('tuition_id', tid).order('billing_month', { ascending: false }),
+      canViewFees
+        ? supabase.from('fees').select('*').eq('tuition_id', tid).order('billing_month', { ascending: false })
+        : Promise.resolve({ data: [], error: null }),
       supabase.from('tests').select('*').eq('tuition_id', tid).order('test_date', { ascending: false }),
       supabase.from('test_scores').select('*').eq('tuition_id', tid),
       supabase.from('quizzes').select('*').eq('tuition_id', tid).order('created_at', { ascending: false }),
       supabase.from('quiz_attempts').select('*').eq('tuition_id', tid),
-      profile.role === 'tutor'
+      canViewLeads
         ? supabase.from('inquiries').select('*').eq('tuition_id', tid).order('created_at', { ascending: false })
         : Promise.resolve({ data: [] }),
       profile.role === 'tutor'
-        ? supabase
-            .from('profiles')
-            .select('id, tuition_id, role, full_name, phone, email, avatar_url, created_at')
-            .eq('tuition_id', tid)
-        : Promise.resolve({ data: [] }),
+        ? fetchTuitionProfilesSafe(supabase, tid)
+        : Promise.resolve([] as Profile[]),
       supabase
         .from('portal_messages')
         .select('*')
@@ -869,10 +1159,38 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         .eq('tuition_id', tid)
         .order('issued_date', { ascending: false })
         .order('created_at', { ascending: false }),
+      supabase.from('tuition_holidays').select('*').eq('tuition_id', tid).order('holiday_date', { ascending: true }),
+      supabase
+        .from('study_materials')
+        .select('*')
+        .eq('tuition_id', tid)
+        .order('is_pinned', { ascending: false })
+        .order('created_at', { ascending: false }),
+      canViewFees
+        ? supabase.from('fee_plans').select('*').eq('tuition_id', tid).order('created_at', { ascending: false })
+        : Promise.resolve({ data: [], error: null }),
+      canViewFees
+        ? supabase.from('fee_installments').select('*').eq('tuition_id', tid).order('due_date', { ascending: true })
+        : Promise.resolve({ data: [], error: null }),
+      canViewExpenses
+        ? supabase.from('tuition_expenses').select('*').eq('tuition_id', tid).order('expense_date', { ascending: false })
+        : Promise.resolve({ data: [], error: null }),
+      supabase
+        .from('timetable_slots')
+        .select('*')
+        .eq('tuition_id', tid)
+        .order('day_of_week', { ascending: true })
+        .order('start_time', { ascending: true }),
+      supabase
+        .from('class_schedule_updates')
+        .select('*')
+        .eq('tuition_id', tid)
+        .order('event_date', { ascending: true }),
+      profile.role === 'tutor' && isPrimaryTuitionOwner(profile)
+        ? supabase.from('staff_invites').select('*').eq('tuition_id', tid).order('created_at', { ascending: false })
+        : Promise.resolve({ data: [], error: null }),
     ]);
 
-    const studentsList = (studentsRes.data as Student[]) ?? [];
-    const loadedProfiles = (tuitionProfilesRes.data as Profile[]) ?? [];
     setSupabaseDb({
       tuitions: tuitionRes.data ? [tuitionRes.data as Tuition] : [],
       profiles: loadedProfiles.length ? loadedProfiles : [profile],
@@ -880,7 +1198,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       attendance: (attRes.data as Attendance[]) ?? [],
       homework: (hwRes.data as Homework[]) ?? [],
       homework_status: (hwsRes.data as HomeworkStatus[]) ?? [],
-      fees: (feesRes.data as Fee[]) ?? [],
+      fees: !feesRes.error && Array.isArray(feesRes.data) ? (feesRes.data as Fee[]) : [],
       tests: (testsRes.data as Test[]) ?? [],
       test_scores: (scoresRes.data as TestScore[]) ?? [],
       quizzes: (quizzesRes.data as Quiz[]) ?? [],
@@ -888,6 +1206,26 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       certificates: !certsRes.error && Array.isArray(certsRes.data) ? (certsRes.data as StudentCertificate[]) : [],
       inquiries: (inqRes.data as Inquiry[]) ?? [],
       portal_messages: (messagesRes.data as PortalMessage[]) ?? [],
+      holidays: !holidaysRes.error && Array.isArray(holidaysRes.data) ? (holidaysRes.data as TuitionHoliday[]) : [],
+      study_materials:
+        !materialsRes.error && Array.isArray(materialsRes.data) ? (materialsRes.data as StudyMaterial[]) : [],
+      fee_plans: !feePlansRes.error && Array.isArray(feePlansRes.data) ? (feePlansRes.data as FeePlan[]) : [],
+      fee_installments:
+        !feeInstallmentsRes.error && Array.isArray(feeInstallmentsRes.data)
+          ? (feeInstallmentsRes.data as FeeInstallment[])
+          : [],
+      tuition_expenses:
+        !expensesRes.error && Array.isArray(expensesRes.data) ? (expensesRes.data as TuitionExpense[]) : [],
+      timetable_slots:
+        !timetableRes.error && Array.isArray(timetableRes.data) ? (timetableRes.data as TimetableSlot[]) : [],
+      schedule_updates:
+        !scheduleUpdatesRes.error && Array.isArray(scheduleUpdatesRes.data)
+          ? (scheduleUpdatesRes.data as ClassScheduleUpdate[])
+          : [],
+      staff_invites:
+        !staffInvitesRes.error && Array.isArray(staffInvitesRes.data)
+          ? (staffInvitesRes.data as StaffInvite[])
+          : [],
     });
 
     setSession({
@@ -1148,18 +1486,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      const [studentsRes, profilesRes, attemptsRes, homeworkRes, hwStatusRes] = await Promise.all([
-        supabase
-          .from('students')
-          .select('*')
-          .eq('tuition_id', activeTid)
-          .order('created_at', { ascending: true }),
+      const canSyncFeeCols =
+        supabaseProfile.role === 'parent' || hasStaffPermission(supabaseProfile, 'fees');
+      const [studentsList, profilesData, attemptsRes, homeworkRes, hwStatusRes] = await Promise.all([
+        fetchStudentsForSession(supabase, activeTid, canSyncFeeCols),
         userRole === 'tutor'
-          ? supabase
-              .from('profiles')
-              .select('id, tuition_id, role, full_name, phone, email, avatar_url, created_at')
-              .eq('tuition_id', activeTid)
-          : Promise.resolve({ data: null }),
+          ? fetchTuitionProfilesSafe(supabase, activeTid)
+          : Promise.resolve([] as Profile[]),
         userRole === 'tutor'
           ? supabase.from('quiz_attempts').select('*').eq('tuition_id', activeTid)
           : Promise.resolve({ data: null }),
@@ -1174,11 +1507,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (!disposed) {
         setSupabaseDb((prev) => ({
           ...prev,
-          students: (studentsRes.data as Student[]) ?? prev.students,
-          profiles:
-            Array.isArray(profilesRes.data) && profilesRes.data.length > 0
-              ? (profilesRes.data as Profile[])
-              : prev.profiles,
+          students: studentsList.length || prev.students.length === 0 ? studentsList : prev.students,
+          profiles: profilesData.length > 0 ? profilesData : prev.profiles,
           quiz_attempts: Array.isArray(attemptsRes.data)
             ? (attemptsRes.data as QuizAttempt[])
             : prev.quiz_attempts,
@@ -1392,6 +1722,77 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     () => (tid ? (activeDb.portal_messages ?? []).filter((m) => m.tuition_id === tid) : []),
     [activeDb.portal_messages, tid]
   );
+  const holidays = useMemo(
+    () =>
+      tid
+        ? (activeDb.holidays ?? [])
+            .filter((h) => h.tuition_id === tid)
+            .sort((a, b) => a.holiday_date.localeCompare(b.holiday_date))
+        : [],
+    [activeDb.holidays, tid]
+  );
+  const studyMaterials = useMemo(
+    () =>
+      tid
+        ? (activeDb.study_materials ?? []).filter((m) => m.tuition_id === tid)
+        : [],
+    [activeDb.study_materials, tid]
+  );
+  const feePlans = useMemo(
+    () => (tid ? (activeDb.fee_plans ?? []).filter((p) => p.tuition_id === tid) : []),
+    [activeDb.fee_plans, tid]
+  );
+  const feeInstallments = useMemo(
+    () =>
+      tid
+        ? (activeDb.fee_installments ?? []).filter((fi) => fi.tuition_id === tid)
+        : [],
+    [activeDb.fee_installments, tid]
+  );
+  const tuitionExpenses = useMemo(
+    () =>
+      tid
+        ? (activeDb.tuition_expenses ?? []).filter((e) => e.tuition_id === tid)
+        : [],
+    [activeDb.tuition_expenses, tid]
+  );
+  const timetableSlots = useMemo(
+    () =>
+      tid
+        ? (activeDb.timetable_slots ?? []).filter((t) => t.tuition_id === tid)
+        : [],
+    [activeDb.timetable_slots, tid]
+  );
+  const scheduleUpdates = useMemo(
+    () =>
+      tid
+        ? (activeDb.schedule_updates ?? []).filter((u) => u.tuition_id === tid)
+        : [],
+    [activeDb.schedule_updates, tid]
+  );
+  const staffMembers = useMemo(
+    () =>
+      tid
+        ? activeDb.profiles.filter(
+            (p) => p.tuition_id === tid && p.role === 'tutor' && p.is_staff === true
+          )
+        : [],
+    [activeDb.profiles, tid]
+  );
+  const staffInvites = useMemo(
+    () =>
+      tid
+        ? (activeDb.staff_invites ?? []).filter(
+            (inv) => inv.tuition_id === tid && !inv.is_revoked
+          )
+        : [],
+    [activeDb.staff_invites, tid]
+  );
+  const canAccess = useCallback(
+    (permission: StaffPermissionKey) =>
+      hasStaffPermission(currentUser, permission, activeTuition),
+    [currentUser, activeTuition]
+  );
 
   // WhatsApp "Reminded Today ✓" persistence scoped per tenant + calendar day
   const [remindedFeeIdsToday, setRemindedFeeIdsToday] = useState<string[]>([]);
@@ -1524,6 +1925,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         tuition: activeTuition,
         students: tuitionStudents,
         attendance: tuitionAtt,
+        holidays: (dataset.holidays ?? []).filter((h) => h.tuition_id === tidLocal),
         excludedStudentDates: excludedForTuition,
         timeZone: WORKSPACE_TIMEZONE,
       });
@@ -2369,7 +2771,20 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (!activeTuition) return;
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
-        await supabase?.from('tuitions').update(patch).eq('id', activeTuition.id);
+        if (supabase) {
+          const { error } = await supabase
+            .from('tuitions')
+            .update(patch)
+            .eq('id', activeTuition.id);
+          if (error) {
+            if (isMissingRelationOrColumnError(error)) {
+              toast.error('Please run SQL migration 012 in Supabase SQL Editor to save Weekly Offs.');
+            } else {
+              toast.error(error.message || 'Could not update settings.');
+            }
+            return;
+          }
+        }
       }
       updateActiveDb((prev) => ({
         ...prev,
@@ -5602,16 +6017,23 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const uploadMediaFile = useCallback(
     async (file: File, bucket: 'tuition-assets' | 'homework-media'): Promise<string | null> => {
-      const prepared = await compressImageFile(
-        file,
-        bucket === 'tuition-assets' ? 1400 : 1280,
-        bucket === 'tuition-assets' ? 0.84 : 0.72
-      );
+      if (file.type === 'application/pdf' && file.size > 10 * 1024 * 1024) {
+        toast.error('PDF files must be under 10 MB.');
+        return null;
+      }
+
+      const prepared = file.type.startsWith('image/')
+        ? await compressImageFile(
+            file,
+            bucket === 'tuition-assets' ? 1400 : 1280,
+            bucket === 'tuition-assets' ? 0.84 : 0.72
+          )
+        : file;
 
       if (session.mode === 'supabase' && supabaseEnabled && activeTuition) {
         const supabase = getSupabaseBrowserClient();
         if (supabase) {
-          const ext = prepared.name.split('.').pop() || 'jpg';
+          const ext = prepared.name.split('.').pop() || (file.type === 'application/pdf' ? 'pdf' : 'jpg');
           const path = `${activeTuition.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
           const { error } = await supabase.storage.from(bucket).upload(path, prepared, {
             contentType: prepared.type || 'image/jpeg',
@@ -5621,6 +6043,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             const { data } = supabase.storage.from(bucket).getPublicUrl(path);
             return data.publicUrl;
           }
+          toast.error(error.message || 'Storage upload failed.');
+          return null;
         }
       }
 
@@ -5628,6 +6052,1104 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       return compressImageToDataUrl(prepared, 1280, 0.72);
     },
     [session.mode, supabaseEnabled, activeTuition]
+  );
+
+  // ---------------- HOLIDAYS, VAULT, QR CHECK-IN, INSTALLMENTS, EXPENSES, SCHEDULE & STAFF ----------------
+
+  const createHoliday = useCallback(
+    async (input: {
+      holidayDate: string;
+      title: string;
+      levels?: string[];
+      notifyParents?: boolean;
+    }): Promise<{ ok: boolean; holiday?: TuitionHoliday; error?: string; needsMigration?: boolean }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      const cleanDate = input.holidayDate.trim().slice(0, 10);
+      const cleanTitle = input.title.trim();
+      if (!cleanDate || !cleanTitle) return { ok: false, error: 'Date and holiday name are required.' };
+
+      const newHoliday: TuitionHoliday = {
+        id: createUuid(),
+        tuition_id: activeTuition.id,
+        holiday_date: cleanDate,
+        title: cleanTitle,
+        levels: input.levels ?? [],
+        notify_parents: Boolean(input.notifyParents),
+        created_at: new Date().toISOString(),
+      };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        const { data, error } = await supabase
+          .from('tuition_holidays')
+          .upsert(
+            {
+              tuition_id: newHoliday.tuition_id,
+              holiday_date: newHoliday.holiday_date,
+              title: newHoliday.title,
+              levels: newHoliday.levels,
+              notify_parents: newHoliday.notify_parents,
+            },
+            { onConflict: 'tuition_id,holiday_date' }
+          )
+          .select('*')
+          .single();
+
+        if (error) {
+          const needsMigration = isMissingRelationOrColumnError(error);
+          return {
+            ok: false,
+            needsMigration,
+            error: needsMigration
+              ? 'Run SQL migration 012_holidays_vault_staff_installments_schedule.sql in Supabase first.'
+              : error.message,
+          };
+        }
+        const saved = (data as TuitionHoliday) ?? newHoliday;
+        updateActiveDb((prev) => ({
+          ...prev,
+          holidays: [
+            saved,
+            ...(prev.holidays ?? []).filter((h) => h.holiday_date !== saved.holiday_date),
+          ].sort((a, b) => a.holiday_date.localeCompare(b.holiday_date)),
+        }));
+        return { ok: true, holiday: saved };
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        holidays: [
+          newHoliday,
+          ...(prev.holidays ?? []).filter((h) => h.holiday_date !== newHoliday.holiday_date),
+        ].sort((a, b) => a.holiday_date.localeCompare(b.holiday_date)),
+      }));
+      return { ok: true, holiday: newHoliday };
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const deleteHoliday = useCallback(
+    async (holidayId: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        const { error } = await supabase
+          .from('tuition_holidays')
+          .delete()
+          .eq('id', holidayId)
+          .eq('tuition_id', activeTuition.id);
+        if (error) return { ok: false, error: error.message };
+      }
+      updateActiveDb((prev) => ({
+        ...prev,
+        holidays: (prev.holidays ?? []).filter((h) => h.id !== holidayId),
+      }));
+      return { ok: true };
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const createStudyMaterial = useCallback(
+    async (input: {
+      title: string;
+      description: string;
+      subject: string;
+      level: string;
+      category: StudyMaterialCategory;
+      fileUrls?: string[];
+      externalUrl?: string;
+      isPinned?: boolean;
+    }): Promise<{ ok: boolean; material?: StudyMaterial; error?: string; needsMigration?: boolean }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      const newRow: StudyMaterial = {
+        id: createUuid(),
+        tuition_id: activeTuition.id,
+        title: input.title.trim(),
+        description: input.description.trim(),
+        subject: input.subject.trim() || 'General',
+        level: input.level.trim() || 'All Levels',
+        category: input.category,
+        file_urls: input.fileUrls ?? [],
+        external_url: (input.externalUrl ?? '').trim(),
+        is_pinned: Boolean(input.isPinned),
+        created_by: currentUser?.id ?? null,
+        created_at: new Date().toISOString(),
+      };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        const { data, error } = await supabase
+          .from('study_materials')
+          .insert({
+            tuition_id: newRow.tuition_id,
+            title: newRow.title,
+            description: newRow.description,
+            subject: newRow.subject,
+            level: newRow.level,
+            category: newRow.category,
+            file_urls: newRow.file_urls,
+            external_url: newRow.external_url,
+            is_pinned: newRow.is_pinned,
+            created_by: newRow.created_by,
+          })
+          .select('*')
+          .single();
+
+        if (error) {
+          const needsMigration = isMissingRelationOrColumnError(error);
+          return {
+            ok: false,
+            needsMigration,
+            error: needsMigration
+              ? 'Run SQL migration 012_holidays_vault_staff_installments_schedule.sql in Supabase first.'
+              : error.message,
+          };
+        }
+        const saved = (data as StudyMaterial) ?? newRow;
+        updateActiveDb((prev) => ({
+          ...prev,
+          study_materials: [saved, ...(prev.study_materials ?? [])],
+        }));
+        return { ok: true, material: saved };
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        study_materials: [newRow, ...(prev.study_materials ?? [])],
+      }));
+      return { ok: true, material: newRow };
+    },
+    [activeTuition, currentUser?.id, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const updateStudyMaterial = useCallback(
+    async (
+      id: string,
+      input: {
+        title: string;
+        description: string;
+        subject: string;
+        level: string;
+        category: StudyMaterialCategory;
+        fileUrls?: string[];
+        externalUrl?: string;
+        isPinned?: boolean;
+      }
+    ): Promise<{ ok: boolean; error?: string }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      const existing = studyMaterials.find((m) => m.id === id);
+      if (!existing) return { ok: false, error: 'Material not found.' };
+
+      const patch = {
+        title: input.title.trim(),
+        description: input.description.trim(),
+        subject: input.subject.trim() || 'General',
+        level: input.level.trim() || 'All Levels',
+        category: input.category,
+        file_urls: input.fileUrls ?? existing.file_urls,
+        external_url: input.externalUrl !== undefined ? input.externalUrl.trim() : existing.external_url,
+        is_pinned: input.isPinned !== undefined ? input.isPinned : existing.is_pinned,
+      };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        const { error } = await supabase
+          .from('study_materials')
+          .update(patch)
+          .eq('id', id)
+          .eq('tuition_id', activeTuition.id);
+        if (error) return { ok: false, error: error.message };
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        study_materials: (prev.study_materials ?? []).map((m) =>
+          m.id === id ? { ...m, ...patch } : m
+        ),
+      }));
+      return { ok: true };
+    },
+    [activeTuition, session.mode, studyMaterials, supabaseEnabled, updateActiveDb]
+  );
+
+  const toggleStudyMaterialPin = useCallback(
+    async (id: string) => {
+      if (!activeTuition) return;
+      const target = studyMaterials.find((m) => m.id === id);
+      if (!target) return;
+      const nextPinned = !target.is_pinned;
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        await supabase
+          ?.from('study_materials')
+          .update({ is_pinned: nextPinned })
+          .eq('id', id)
+          .eq('tuition_id', activeTuition.id);
+      }
+      updateActiveDb((prev) => ({
+        ...prev,
+        study_materials: (prev.study_materials ?? []).map((m) =>
+          m.id === id ? { ...m, is_pinned: nextPinned } : m
+        ),
+      }));
+    },
+    [activeTuition, session.mode, studyMaterials, supabaseEnabled, updateActiveDb]
+  );
+
+  const deleteStudyMaterial = useCallback(
+    async (id: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        const { error } = await supabase
+          .from('study_materials')
+          .delete()
+          .eq('id', id)
+          .eq('tuition_id', activeTuition.id);
+        if (error) return { ok: false, error: error.message };
+      }
+      updateActiveDb((prev) => ({
+        ...prev,
+        study_materials: (prev.study_materials ?? []).filter((m) => m.id !== id),
+      }));
+      return { ok: true };
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const checkInStudentByQr = useCallback(
+    async (params: {
+      rawToken: string;
+      session: string;
+      date?: string;
+    }): Promise<{
+      ok: boolean;
+      student?: Student;
+      alreadyPresent?: boolean;
+      error?: string;
+    }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      const parsed = normalizeDoorQrToken(params.rawToken);
+      if (!parsed.studentCode) {
+        return { ok: false, error: 'Unrecognized QR badge or Student Code.' };
+      }
+      if (parsed.tuitionId && parsed.tuitionId !== activeTuition.id) {
+        return {
+          ok: false,
+          error: 'This QR ID badge belongs to a different BatchFlow tuition class.',
+        };
+      }
+
+      const student = students.find(
+        (s) =>
+          s.is_active &&
+          s.student_code.trim().toUpperCase() === parsed.studentCode
+      );
+      if (!student) {
+        return {
+          ok: false,
+          error: `No active student found for code "${parsed.studentCode}".`,
+        };
+      }
+
+      const targetDate = params.date || getTodayISO();
+      const existing = attendance.find(
+        (a) =>
+          a.student_id === student.id &&
+          a.attendance_date === targetDate &&
+          a.session === params.session
+      );
+
+      if (existing && (existing.status === 'present' || existing.status === 'late')) {
+        return { ok: true, student, alreadyPresent: true };
+      }
+
+      const ok = await markAttendance({
+        studentId: student.id,
+        date: targetDate,
+        session: params.session,
+        status: 'present',
+        notes: 'QR Door Check-In',
+      });
+
+      if (!ok) {
+        return { ok: false, student, error: 'Could not save QR check-in.' };
+      }
+      return { ok: true, student, alreadyPresent: false };
+    },
+    [activeTuition, attendance, markAttendance, students]
+  );
+
+  const createFeePlanWithInstallments = useCallback(
+    async (input: {
+      studentId: string;
+      planName: string;
+      totalAmount: number;
+      discountAmount?: number;
+      notes?: string;
+      installments: Array<{ title: string; dueDate: string; amountDue: number }>;
+    }): Promise<{ ok: boolean; plan?: FeePlan; error?: string; needsMigration?: boolean }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      if (!input.studentId || !input.planName.trim() || !input.installments.length) {
+        return { ok: false, error: 'Student, package name, and at least 1 installment are required.' };
+      }
+
+      const nowIso = new Date().toISOString();
+      const newPlan: FeePlan = {
+        id: createUuid(),
+        tuition_id: activeTuition.id,
+        student_id: input.studentId,
+        plan_name: input.planName.trim(),
+        total_amount: Math.max(0, Number(input.totalAmount) || 0),
+        discount_amount: Math.max(0, Number(input.discountAmount) || 0),
+        notes: (input.notes ?? '').trim(),
+        created_at: nowIso,
+      };
+
+      const newInstRows: FeeInstallment[] = input.installments.map((row, idx) => ({
+        id: createUuid(),
+        tuition_id: activeTuition.id,
+        plan_id: newPlan.id,
+        student_id: input.studentId,
+        installment_no: idx + 1,
+        title: row.title.trim() || `Installment ${idx + 1}`,
+        due_date: row.dueDate || getTodayISO(),
+        amount_due: Math.max(0, Number(row.amountDue) || 0),
+        amount_paid: 0,
+        status: 'unpaid',
+        payment_mode: null,
+        utr_last4: null,
+        payment_note: null,
+        payment_proof_url: null,
+        receipt_number: null,
+        paid_at: null,
+        created_at: nowIso,
+      }));
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+
+        const { data: savedPlanData, error: planErr } = await supabase
+          .from('fee_plans')
+          .insert({
+            id: newPlan.id,
+            tuition_id: newPlan.tuition_id,
+            student_id: newPlan.student_id,
+            plan_name: newPlan.plan_name,
+            total_amount: newPlan.total_amount,
+            discount_amount: newPlan.discount_amount,
+            notes: newPlan.notes,
+          })
+          .select('*')
+          .single();
+
+        if (planErr) {
+          const needsMigration = isMissingRelationOrColumnError(planErr);
+          return {
+            ok: false,
+            needsMigration,
+            error: needsMigration
+              ? 'Run SQL migration 012_holidays_vault_staff_installments_schedule.sql in Supabase first.'
+              : planErr.message,
+          };
+        }
+
+        const savedPlan = (savedPlanData as FeePlan) ?? newPlan;
+        const { data: savedInstData, error: instErr } = await supabase
+          .from('fee_installments')
+          .insert(
+            newInstRows.map((inst) => ({
+              tuition_id: inst.tuition_id,
+              plan_id: savedPlan.id,
+              student_id: inst.student_id,
+              installment_no: inst.installment_no,
+              title: inst.title,
+              due_date: inst.due_date,
+              amount_due: inst.amount_due,
+              amount_paid: 0,
+              status: 'unpaid',
+            }))
+          )
+          .select('*');
+
+        if (instErr) {
+          return { ok: false, error: instErr.message };
+        }
+
+        const savedInstallments = (savedInstData as FeeInstallment[]) ?? newInstRows;
+        updateActiveDb((prev) => ({
+          ...prev,
+          fee_plans: [savedPlan, ...(prev.fee_plans ?? [])],
+          fee_installments: [...(prev.fee_installments ?? []), ...savedInstallments],
+        }));
+        return { ok: true, plan: savedPlan };
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        fee_plans: [newPlan, ...(prev.fee_plans ?? [])],
+        fee_installments: [...(prev.fee_installments ?? []), ...newInstRows],
+      }));
+      return { ok: true, plan: newPlan };
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const deleteFeePlan = useCallback(
+    async (planId: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        const { error } = await supabase
+          .from('fee_plans')
+          .delete()
+          .eq('id', planId)
+          .eq('tuition_id', activeTuition.id);
+        if (error) return { ok: false, error: error.message };
+      }
+      updateActiveDb((prev) => ({
+        ...prev,
+        fee_plans: (prev.fee_plans ?? []).filter((p) => p.id !== planId),
+        fee_installments: (prev.fee_installments ?? []).filter((fi) => fi.plan_id !== planId),
+      }));
+      return { ok: true };
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const recordInstallmentPayment = useCallback(
+    async (params: {
+      installmentId: string;
+      amountPaid: number;
+      paymentMode: PaymentMode;
+      utrLast4?: string;
+      paymentNote?: string;
+      paidAt?: string;
+    }): Promise<FeeInstallment | null> => {
+      if (!activeTuition) return null;
+      const target = feeInstallments.find((fi) => fi.id === params.installmentId);
+      if (!target) return null;
+
+      const nextStatus: FeeStatus =
+        params.amountPaid >= Number(target.amount_due) ? 'paid' : 'partial';
+      const paidIso = params.paidAt
+        ? `${params.paidAt.slice(0, 10)}T12:00:00.000Z`
+        : new Date().toISOString();
+      const receipt =
+        target.receipt_number || generateReceiptNumber(activeTuition.name.slice(0, 4));
+
+      const updated: FeeInstallment = {
+        ...target,
+        amount_paid: params.amountPaid,
+        status: nextStatus,
+        payment_mode: params.paymentMode,
+        utr_last4: params.paymentMode === 'upi' ? (params.utrLast4?.trim() || null) : null,
+        payment_note: params.paymentNote?.trim() || null,
+        receipt_number: receipt,
+        paid_at: paidIso,
+      };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return null;
+        const { data, error } = await supabase
+          .from('fee_installments')
+          .update({
+            amount_paid: updated.amount_paid,
+            status: updated.status,
+            payment_mode: updated.payment_mode,
+            utr_last4: updated.utr_last4,
+            payment_note: updated.payment_note,
+            receipt_number: updated.receipt_number,
+            paid_at: updated.paid_at,
+          })
+          .eq('id', target.id)
+          .eq('tuition_id', activeTuition.id)
+          .select('*')
+          .maybeSingle();
+
+        if (error) {
+          toast.error(error.message || 'Could not update installment.');
+          return null;
+        }
+        const saved = (data as FeeInstallment) ?? updated;
+        updateActiveDb((prev) => ({
+          ...prev,
+          fee_installments: (prev.fee_installments ?? []).map((fi) =>
+            fi.id === target.id ? saved : fi
+          ),
+        }));
+        return saved;
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        fee_installments: (prev.fee_installments ?? []).map((fi) =>
+          fi.id === target.id ? updated : fi
+        ),
+      }));
+      return updated;
+    },
+    [activeTuition, feeInstallments, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const switchInstallmentPaymentMode = useCallback(
+    async (installmentId: string, mode: PaymentMode) => {
+      if (!activeTuition) return;
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        await supabase
+          ?.from('fee_installments')
+          .update({ payment_mode: mode })
+          .eq('id', installmentId)
+          .eq('tuition_id', activeTuition.id);
+      }
+      updateActiveDb((prev) => ({
+        ...prev,
+        fee_installments: (prev.fee_installments ?? []).map((fi) =>
+          fi.id === installmentId ? { ...fi, payment_mode: mode } : fi
+        ),
+      }));
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const submitParentInstallmentReport = useCallback(
+    async (params: {
+      installmentId: string;
+      paymentMode: PaymentMode;
+      utrLast4?: string;
+      paymentNote?: string;
+      paymentProofUrl?: string | null;
+    }) => {
+      if (!activeTuition) return;
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        const { error } = (await supabase
+          ?.from('fee_installments')
+          .update({
+            status: 'verification_pending',
+            payment_mode: params.paymentMode,
+            utr_last4: params.paymentMode === 'upi' ? (params.utrLast4?.trim() || null) : null,
+            payment_note: params.paymentNote?.trim() || null,
+            payment_proof_url: params.paymentProofUrl ?? null,
+          })
+          .eq('id', params.installmentId)
+          .eq('tuition_id', activeTuition.id)) ?? { error: null };
+        if (error) {
+          toast.error(error.message || 'Could not submit installment confirmation.');
+          return;
+        }
+      }
+      updateActiveDb((prev) => ({
+        ...prev,
+        fee_installments: (prev.fee_installments ?? []).map((fi) =>
+          fi.id === params.installmentId
+            ? {
+                ...fi,
+                status: 'verification_pending',
+                payment_mode: params.paymentMode,
+                utr_last4: params.paymentMode === 'upi' ? (params.utrLast4?.trim() || null) : null,
+                payment_note: params.paymentNote?.trim() || null,
+                payment_proof_url: params.paymentProofUrl ?? null,
+              }
+            : fi
+        ),
+      }));
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const createExpense = useCallback(
+    async (input: {
+      title: string;
+      category: ExpenseCategory;
+      amount: number;
+      paymentMode: PaymentMode;
+      expenseDate: string;
+      notes?: string;
+    }): Promise<{ ok: boolean; expense?: TuitionExpense; error?: string; needsMigration?: boolean }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      const cleanDate = (input.expenseDate || getTodayISO()).slice(0, 10);
+      const newExpense: TuitionExpense = {
+        id: createUuid(),
+        tuition_id: activeTuition.id,
+        title: input.title.trim(),
+        category: input.category,
+        amount: Math.max(0, Number(input.amount) || 0),
+        payment_mode: input.paymentMode,
+        expense_date: cleanDate,
+        month_key: cleanDate.slice(0, 7),
+        notes: (input.notes ?? '').trim(),
+        created_by: currentUser?.id ?? null,
+        created_at: new Date().toISOString(),
+      };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        const { data, error } = await supabase
+          .from('tuition_expenses')
+          .insert({
+            tuition_id: newExpense.tuition_id,
+            title: newExpense.title,
+            category: newExpense.category,
+            amount: newExpense.amount,
+            payment_mode: newExpense.payment_mode,
+            expense_date: newExpense.expense_date,
+            month_key: newExpense.month_key,
+            notes: newExpense.notes,
+            created_by: newExpense.created_by,
+          })
+          .select('*')
+          .single();
+
+        if (error) {
+          const needsMigration = isMissingRelationOrColumnError(error);
+          return {
+            ok: false,
+            needsMigration,
+            error: needsMigration
+              ? 'Run SQL migration 012_holidays_vault_staff_installments_schedule.sql in Supabase first.'
+              : error.message,
+          };
+        }
+        const saved = (data as TuitionExpense) ?? newExpense;
+        updateActiveDb((prev) => ({
+          ...prev,
+          tuition_expenses: [saved, ...(prev.tuition_expenses ?? [])],
+        }));
+        return { ok: true, expense: saved };
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        tuition_expenses: [newExpense, ...(prev.tuition_expenses ?? [])],
+      }));
+      return { ok: true, expense: newExpense };
+    },
+    [activeTuition, currentUser?.id, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const deleteExpense = useCallback(
+    async (expenseId: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        const { error } = await supabase
+          .from('tuition_expenses')
+          .delete()
+          .eq('id', expenseId)
+          .eq('tuition_id', activeTuition.id);
+        if (error) return { ok: false, error: error.message };
+      }
+      updateActiveDb((prev) => ({
+        ...prev,
+        tuition_expenses: (prev.tuition_expenses ?? []).filter((e) => e.id !== expenseId),
+      }));
+      return { ok: true };
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const createTimetableSlot = useCallback(
+    async (input: {
+      level: string;
+      subject: string;
+      dayOfWeek: number;
+      startTime: string;
+      endTime: string;
+      sessionLabel: string;
+      teacherName?: string;
+      roomOrMode?: string;
+    }): Promise<{ ok: boolean; slot?: TimetableSlot; error?: string; needsMigration?: boolean }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      const newSlot: TimetableSlot = {
+        id: createUuid(),
+        tuition_id: activeTuition.id,
+        level: input.level.trim() || 'All Levels',
+        subject: input.subject.trim(),
+        day_of_week: Math.max(0, Math.min(6, Number(input.dayOfWeek) || 0)),
+        start_time: input.startTime.trim(),
+        end_time: input.endTime.trim(),
+        session_label: input.sessionLabel.trim() || 'Morning',
+        teacher_name: (input.teacherName ?? '').trim(),
+        room_or_mode: (input.roomOrMode ?? '').trim(),
+        created_at: new Date().toISOString(),
+      };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        const { data, error } = await supabase
+          .from('timetable_slots')
+          .insert({
+            tuition_id: newSlot.tuition_id,
+            level: newSlot.level,
+            subject: newSlot.subject,
+            day_of_week: newSlot.day_of_week,
+            start_time: newSlot.start_time,
+            end_time: newSlot.end_time,
+            session_label: newSlot.session_label,
+            teacher_name: newSlot.teacher_name,
+            room_or_mode: newSlot.room_or_mode,
+          })
+          .select('*')
+          .single();
+
+        if (error) {
+          const needsMigration = isMissingRelationOrColumnError(error);
+          return {
+            ok: false,
+            needsMigration,
+            error: needsMigration
+              ? 'Run SQL migration 012_holidays_vault_staff_installments_schedule.sql in Supabase first.'
+              : error.message,
+          };
+        }
+        const saved = (data as TimetableSlot) ?? newSlot;
+        updateActiveDb((prev) => ({
+          ...prev,
+          timetable_slots: [...(prev.timetable_slots ?? []), saved].sort(
+            (a, b) => a.day_of_week - b.day_of_week || a.start_time.localeCompare(b.start_time)
+          ),
+        }));
+        return { ok: true, slot: saved };
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        timetable_slots: [...(prev.timetable_slots ?? []), newSlot].sort(
+          (a, b) => a.day_of_week - b.day_of_week || a.start_time.localeCompare(b.start_time)
+        ),
+      }));
+      return { ok: true, slot: newSlot };
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const deleteTimetableSlot = useCallback(
+    async (slotId: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        const { error } = await supabase
+          .from('timetable_slots')
+          .delete()
+          .eq('id', slotId)
+          .eq('tuition_id', activeTuition.id);
+        if (error) return { ok: false, error: error.message };
+      }
+      updateActiveDb((prev) => ({
+        ...prev,
+        timetable_slots: (prev.timetable_slots ?? []).filter((s) => s.id !== slotId),
+      }));
+      return { ok: true };
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const createScheduleUpdate = useCallback(
+    async (input: {
+      updateType: ScheduleUpdateType;
+      title: string;
+      level: string;
+      subject?: string;
+      eventDate: string;
+      startTime?: string;
+      endTime?: string;
+      originalTime?: string;
+      notes?: string;
+      sendParentAlert?: boolean;
+    }): Promise<{ ok: boolean; update?: ClassScheduleUpdate; error?: string; needsMigration?: boolean }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      const newUpd: ClassScheduleUpdate = {
+        id: createUuid(),
+        tuition_id: activeTuition.id,
+        update_type: input.updateType,
+        title: input.title.trim(),
+        level: input.level.trim() || 'All Levels',
+        subject: (input.subject ?? '').trim(),
+        event_date: (input.eventDate || getTodayISO()).slice(0, 10),
+        start_time: (input.startTime ?? '').trim(),
+        end_time: (input.endTime ?? '').trim(),
+        original_time: (input.originalTime ?? '').trim(),
+        notes: (input.notes ?? '').trim(),
+        created_at: new Date().toISOString(),
+      };
+
+      let savedUpd = newUpd;
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        const { data, error } = await supabase
+          .from('class_schedule_updates')
+          .insert({
+            tuition_id: newUpd.tuition_id,
+            update_type: newUpd.update_type,
+            title: newUpd.title,
+            level: newUpd.level,
+            subject: newUpd.subject,
+            event_date: newUpd.event_date,
+            start_time: newUpd.start_time,
+            end_time: newUpd.end_time,
+            original_time: newUpd.original_time,
+            notes: newUpd.notes,
+          })
+          .select('*')
+          .single();
+
+        if (error) {
+          const needsMigration = isMissingRelationOrColumnError(error);
+          return {
+            ok: false,
+            needsMigration,
+            error: needsMigration
+              ? 'Run SQL migration 012_holidays_vault_staff_installments_schedule.sql in Supabase first.'
+              : error.message,
+          };
+        }
+        savedUpd = (data as ClassScheduleUpdate) ?? newUpd;
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        schedule_updates: [...(prev.schedule_updates ?? []), savedUpd].sort((a, b) =>
+          a.event_date.localeCompare(b.event_date)
+        ),
+      }));
+
+      if (input.sendParentAlert) {
+        const matchedParents =
+          newUpd.level === 'All Levels'
+            ? tuitionParents
+            : tuitionParents.filter((par) =>
+                students.some(
+                  (s) => s.is_active && s.parent_id === par.id && s.level === newUpd.level
+                )
+              );
+        const parentIds = Array.from(new Set(matchedParents.map((p) => p.id)));
+        if (parentIds.length > 0) {
+          const typeLabel =
+            newUpd.update_type === 'extra_class'
+              ? 'Extra Class Scheduled'
+              : newUpd.update_type === 'rescheduled'
+                ? 'Class Rescheduled'
+                : 'Class Cancelled';
+          await sendPortalMessage({
+            parentIds,
+            title: `${typeLabel}: ${newUpd.title}`,
+            body: `${newUpd.level}${newUpd.subject ? ` (${newUpd.subject})` : ''} on ${newUpd.event_date}${
+              newUpd.start_time ? ` at ${newUpd.start_time}${newUpd.end_time ? `–${newUpd.end_time}` : ''}` : ''
+            }.${newUpd.notes ? ` ${newUpd.notes}` : ''}`,
+            isImportant: true,
+          });
+        }
+      }
+
+      return { ok: true, update: savedUpd };
+    },
+    [activeTuition, sendPortalMessage, session.mode, students, supabaseEnabled, tuitionParents, updateActiveDb]
+  );
+
+  const deleteScheduleUpdate = useCallback(
+    async (updateId: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        const { error } = await supabase
+          .from('class_schedule_updates')
+          .delete()
+          .eq('id', updateId)
+          .eq('tuition_id', activeTuition.id);
+        if (error) return { ok: false, error: error.message };
+      }
+      updateActiveDb((prev) => ({
+        ...prev,
+        schedule_updates: (prev.schedule_updates ?? []).filter((u) => u.id !== updateId),
+      }));
+      return { ok: true };
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const createStaffMember = useCallback(
+    async (input: {
+      mode: 'direct_account' | 'invite_link';
+      fullName: string;
+      email: string;
+      phone?: string;
+      password?: string;
+      staffTitle: string;
+      permissions: StaffPermissions;
+    }): Promise<{
+      ok: boolean;
+      profile?: Profile;
+      invite?: StaffInvite;
+      error?: string;
+      needsMigration?: boolean;
+    }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const res = await fetch('/api/tutor/staff', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(input),
+        });
+        const json = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          profile?: Profile;
+          invite?: StaffInvite;
+          error?: string;
+          needsMigration?: boolean;
+        } | null;
+
+        if (!res.ok || !json?.ok) {
+          return {
+            ok: false,
+            error: json?.error || 'Could not add co-teacher.',
+            needsMigration: json?.needsMigration,
+          };
+        }
+        if (json.profile) {
+          updateActiveDb((prev) => ({
+            ...prev,
+            profiles: [...prev.profiles, json.profile as Profile],
+          }));
+        }
+        if (json.invite) {
+          updateActiveDb((prev) => ({
+            ...prev,
+            staff_invites: [json.invite as StaffInvite, ...(prev.staff_invites ?? [])],
+          }));
+        }
+        return { ok: true, profile: json.profile, invite: json.invite };
+      }
+
+      if (input.mode === 'invite_link') {
+        const inv: StaffInvite = {
+          id: createUuid(),
+          tuition_id: activeTuition.id,
+          email: input.email.trim().toLowerCase(),
+          full_name: input.fullName.trim(),
+          staff_title: input.staffTitle.trim() || 'Co-Teacher',
+          permissions: input.permissions,
+          invite_token: `STF-${Math.random().toString(36).slice(2, 10).toUpperCase()}`,
+          accepted_by: null,
+          accepted_at: null,
+          is_revoked: false,
+          created_by: currentUser?.id ?? null,
+          created_at: new Date().toISOString(),
+        };
+        updateActiveDb((prev) => ({
+          ...prev,
+          staff_invites: [inv, ...(prev.staff_invites ?? [])],
+        }));
+        return { ok: true, invite: inv };
+      }
+
+      const newProf: Profile = {
+        id: createUuid(),
+        tuition_id: activeTuition.id,
+        role: 'tutor',
+        full_name: input.fullName.trim(),
+        phone: (input.phone ?? '').trim(),
+        email: input.email.trim().toLowerCase(),
+        avatar_url: '',
+        is_staff: true,
+        staff_title: input.staffTitle.trim() || 'Co-Teacher',
+        staff_active: true,
+        staff_permissions: input.permissions,
+        created_at: new Date().toISOString(),
+      };
+      updateActiveDb((prev) => ({
+        ...prev,
+        profiles: [...prev.profiles, newProf],
+      }));
+      return { ok: true, profile: newProf };
+    },
+    [activeTuition, currentUser?.id, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const updateStaffMember = useCallback(
+    async (input: {
+      staffId: string;
+      staffTitle?: string;
+      staffActive?: boolean;
+      permissions?: StaffPermissions;
+    }): Promise<{ ok: boolean; error?: string }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const res = await fetch('/api/tutor/staff', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(input),
+        });
+        const json = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          profile?: Profile;
+          error?: string;
+        } | null;
+        if (!res.ok || !json?.ok) {
+          return { ok: false, error: json?.error || 'Could not update staff access.' };
+        }
+      }
+      updateActiveDb((prev) => ({
+        ...prev,
+        profiles: prev.profiles.map((p) =>
+          p.id === input.staffId
+            ? {
+                ...p,
+                staff_title: input.staffTitle ?? p.staff_title,
+                staff_active: input.staffActive ?? p.staff_active,
+                staff_permissions: input.permissions ?? p.staff_permissions,
+              }
+            : p
+        ),
+      }));
+      return { ok: true };
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const removeStaffOrInvite = useCallback(
+    async (params: {
+      staffId?: string;
+      inviteId?: string;
+    }): Promise<{ ok: boolean; error?: string }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const q = params.inviteId
+          ? `inviteId=${encodeURIComponent(params.inviteId)}`
+          : `staffId=${encodeURIComponent(params.staffId ?? '')}`;
+        const res = await fetch(`/api/tutor/staff?${q}`, { method: 'DELETE' });
+        const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+        if (!res.ok || !json?.ok) {
+          return { ok: false, error: json?.error || 'Could not remove access.' };
+        }
+      }
+      updateActiveDb((prev) => ({
+        ...prev,
+        profiles: params.staffId
+          ? prev.profiles.filter((p) => p.id !== params.staffId)
+          : prev.profiles,
+        staff_invites: params.inviteId
+          ? (prev.staff_invites ?? []).filter((inv) => inv.id !== params.inviteId)
+          : prev.staff_invites,
+      }));
+      return { ok: true };
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
   );
 
   const getDatasetForStudentPortal = useCallback(
@@ -5661,6 +7183,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     certificates,
     inquiries,
     portalMessages,
+    holidays,
+    studyMaterials,
+    feePlans,
+    feeInstallments,
+    tuitionExpenses,
+    timetableSlots,
+    scheduleUpdates,
+    staffMembers,
+    staffInvites,
+    canAccess,
     tuitionParents,
     parentChildren,
     activeChild,
@@ -5719,6 +7251,27 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     getPublicTuitionByInviteCode,
     uploadMediaFile,
     getDatasetForStudentPortal,
+    createHoliday,
+    deleteHoliday,
+    createStudyMaterial,
+    updateStudyMaterial,
+    toggleStudyMaterialPin,
+    deleteStudyMaterial,
+    checkInStudentByQr,
+    createFeePlanWithInstallments,
+    deleteFeePlan,
+    recordInstallmentPayment,
+    switchInstallmentPaymentMode,
+    submitParentInstallmentReport,
+    createExpense,
+    deleteExpense,
+    createTimetableSlot,
+    deleteTimetableSlot,
+    createScheduleUpdate,
+    deleteScheduleUpdate,
+    createStaffMember,
+    updateStaffMember,
+    removeStaffOrInvite,
   };
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;

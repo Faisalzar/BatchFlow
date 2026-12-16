@@ -11,11 +11,18 @@ import {
   CheckCircle2,
   FileDown,
   IndianRupee,
+  Layers,
+  Lock,
   Plus,
+  Receipt,
   Smartphone,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
+import {
+  ExpensesProfitPanel,
+  InstallmentsPanel,
+} from '@/components/tutor/InstallmentsAndExpensesPanels';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { ClickSpark, Counter, Magnet, SpotlightCard } from '@/components/reactbits';
 import { FeeStatusBadge, PaymentModeBadge } from '@/components/ui/Badge';
@@ -45,6 +52,7 @@ function TutorFeesContent() {
     students,
     fees,
     remindedFeeIdsToday,
+    canAccess,
     markFeeReminded,
     getStudentArrearsBreakdown,
     generateMonthlyFees,
@@ -52,6 +60,12 @@ function TutorFeesContent() {
     switchFeePaymentMode,
   } = useClassora();
 
+  const canFees = canAccess('fees');
+  const canExpenses = canAccess('expenses') || canFees;
+
+  const [ledgerTab, setLedgerTab] = useState<'monthly' | 'installments' | 'expenses'>(
+    canFees ? 'monthly' : 'expenses'
+  );
   const [selectedMonth, setSelectedMonth] = useState(getCurrentBillingMonth());
   const [statusFilter, setStatusFilter] = useState<'all' | FeeStatus>('all');
   const [modeFilter, setModeFilter] = useState<'all' | PaymentMode>('all');
@@ -280,109 +294,181 @@ function TutorFeesContent() {
     ? students.find((s) => s.id === paymentModalFee.student_id)
     : null;
 
+  if (!canFees && !canExpenses) {
+    return (
+      <DashboardShell role="tutor">
+        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
+          <Lock className="h-9 w-9 text-[#BE123C] mx-auto" />
+          <h1 className="text-xl font-bold text-[#09090B] dark:text-white">
+            Fee Ledger &amp; Financials Restricted
+          </h1>
+          <p className="text-sm text-[#52525B] dark:text-zinc-400">
+            Your Co-Teacher / Assistant account does not have permission to view tuition fees, installments, or expense totals.
+          </p>
+        </div>
+      </DashboardShell>
+    );
+  }
+
   return (
-    <DashboardShell role="tutor" searchQuery={searchQuery} onSearchChange={setSearchQuery}>
+    <DashboardShell
+      role="tutor"
+      searchQuery={ledgerTab === 'monthly' ? searchQuery : undefined}
+      onSearchChange={ledgerTab === 'monthly' ? setSearchQuery : undefined}
+    >
       <div className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
-              Zero-Fee UPI &amp; Cash Fee Ledger
+              Fee Ledger, Installments &amp; Expense Book
             </h1>
             <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
-              Track UPI transfers, Cash handovers, and carry-forward arrears cleanly with branded PDF receipts.
+              Track monthly UPI/Cash fees, custom package installments, and monthly expenses &amp; net profit cleanly.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2">
-              <Calendar className="h-4 w-4 text-[#1D4ED8] dark:text-[#3B82F6]" />
-              <input
-                type="month"
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
-                className="bg-transparent text-xs sm:text-sm font-semibold outline-none"
-              />
+          {ledgerTab === 'monthly' && canFees && (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2">
+                <Calendar className="h-4 w-4 text-[#1D4ED8] dark:text-[#3B82F6]" />
+                <input
+                  type="month"
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  className="bg-transparent text-xs sm:text-sm font-semibold outline-none"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!activeTuition) return;
+                  const studentMap = new Map(students.map((s) => [s.id, s]));
+                  const rows = filteredFees.map((f) => {
+                    const stu = studentMap.get(f.student_id);
+                    const arrears = getStudentArrearsBreakdown(f.student_id, selectedMonth);
+                    const cycleBal = Math.max(0, Number(f.amount_due) - Number(f.amount_paid));
+                    const modeStr =
+                      f.payment_mode === 'upi'
+                        ? `UPI${f.utr_last4 ? ` (${f.utr_last4})` : ''}`
+                        : f.payment_mode === 'cash'
+                          ? 'Cash'
+                          : '-';
+                    const statusStr =
+                      f.status === 'paid'
+                        ? 'PAID'
+                        : f.status === 'partial'
+                          ? 'PARTIAL'
+                          : f.status === 'verification_pending'
+                            ? 'VERIFY'
+                            : 'UNPAID';
+                    return {
+                      studentName: stu?.full_name ?? 'Student',
+                      studentCode: stu?.student_code ?? '-',
+                      level: stu?.level ?? '-',
+                      cycleAndArrearsDue: Number(f.amount_due) + arrears.previousArrears,
+                      amountPaid: Number(f.amount_paid || 0),
+                      balanceTotal: cycleBal + arrears.previousArrears,
+                      modeLabel: modeStr,
+                      statusLabel: statusStr,
+                      receiptNumber: f.receipt_number || '-',
+                    };
+                  });
+                  const filterParts = [
+                    statusFilter === 'all' ? 'All Statuses' : statusFilter.replace('_', ' '),
+                    modeFilter === 'all' ? 'All Modes' : modeFilter.toUpperCase(),
+                  ];
+                  if (searchQuery.trim()) filterParts.push(`Search: "${searchQuery.trim()}"`);
+                  const file = downloadFeeCollectionStatementPDF({
+                    tuition: activeTuition,
+                    billingMonth: selectedMonth,
+                    filterSummary: filterParts.join(' · '),
+                    summary,
+                    rows,
+                  });
+                  toast.success(`Downloaded ${file}`);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/50 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[#1D4ED8] dark:text-sky-300 hover:bg-sky-100 cursor-pointer"
+              >
+                <FileDown className="h-4 w-4" />
+                Statement PDF
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setReminderQueueOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
+              >
+                <WhatsAppIcon className="h-4 w-4" />
+                Send Reminders
+                {reminderQueueItems.length > 0 && (
+                  <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold font-mono-num">
+                    {reminderQueueItems.length}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleGenerateMonth}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                Generate Monthly Fees
+              </button>
             </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (!activeTuition) return;
-                const studentMap = new Map(students.map((s) => [s.id, s]));
-                const rows = filteredFees.map((f) => {
-                  const stu = studentMap.get(f.student_id);
-                  const arrears = getStudentArrearsBreakdown(f.student_id, selectedMonth);
-                  const cycleBal = Math.max(0, Number(f.amount_due) - Number(f.amount_paid));
-                  const modeStr =
-                    f.payment_mode === 'upi'
-                      ? `UPI${f.utr_last4 ? ` (${f.utr_last4})` : ''}`
-                      : f.payment_mode === 'cash'
-                        ? 'Cash'
-                        : '-';
-                  const statusStr =
-                    f.status === 'paid'
-                      ? 'PAID'
-                      : f.status === 'partial'
-                        ? 'PARTIAL'
-                        : f.status === 'verification_pending'
-                          ? 'VERIFY'
-                          : 'UNPAID';
-                  return {
-                    studentName: stu?.full_name ?? 'Student',
-                    studentCode: stu?.student_code ?? '-',
-                    level: stu?.level ?? '-',
-                    cycleAndArrearsDue: Number(f.amount_due) + arrears.previousArrears,
-                    amountPaid: Number(f.amount_paid || 0),
-                    balanceTotal: cycleBal + arrears.previousArrears,
-                    modeLabel: modeStr,
-                    statusLabel: statusStr,
-                    receiptNumber: f.receipt_number || '-',
-                  };
-                });
-                const filterParts = [
-                  statusFilter === 'all' ? 'All Statuses' : statusFilter.replace('_', ' '),
-                  modeFilter === 'all' ? 'All Modes' : modeFilter.toUpperCase(),
-                ];
-                if (searchQuery.trim()) filterParts.push(`Search: "${searchQuery.trim()}"`);
-                const file = downloadFeeCollectionStatementPDF({
-                  tuition: activeTuition,
-                  billingMonth: selectedMonth,
-                  filterSummary: filterParts.join(' · '),
-                  summary,
-                  rows,
-                });
-                toast.success(`Downloaded ${file}`);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/50 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[#1D4ED8] dark:text-sky-300 hover:bg-sky-100 cursor-pointer"
-            >
-              <FileDown className="h-4 w-4" />
-              Statement PDF
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setReminderQueueOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
-            >
-              <WhatsAppIcon className="h-4 w-4" />
-              Send Reminders
-              {reminderQueueItems.length > 0 && (
-                <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold font-mono-num">
-                  {reminderQueueItems.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleGenerateMonth}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-              Generate Monthly Fees
-            </button>
-          </div>
+          )}
         </div>
+
+        {/* Workspace Section Switcher */}
+        <div className="inline-flex flex-wrap gap-1 rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-1.5 shadow-editorial">
+          {canFees && (
+            <button
+              type="button"
+              onClick={() => setLedgerTab('monthly')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                ledgerTab === 'monthly'
+                  ? 'bg-[#1D4ED8] text-white shadow-sm'
+                  : 'text-[#52525B] dark:text-zinc-300'
+              }`}
+            >
+              <IndianRupee className="h-4 w-4" /> Monthly Fee Ledger
+            </button>
+          )}
+          {canFees && (
+            <button
+              type="button"
+              onClick={() => setLedgerTab('installments')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                ledgerTab === 'installments'
+                  ? 'bg-[#1D4ED8] text-white shadow-sm'
+                  : 'text-[#52525B] dark:text-zinc-300'
+              }`}
+            >
+              <Layers className="h-4 w-4" /> Installments &amp; Packages
+            </button>
+          )}
+          {canExpenses && (
+            <button
+              type="button"
+              onClick={() => setLedgerTab('expenses')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                ledgerTab === 'expenses'
+                  ? 'bg-[#1D4ED8] text-white shadow-sm'
+                  : 'text-[#52525B] dark:text-zinc-300'
+              }`}
+            >
+              <Receipt className="h-4 w-4" /> Expenses &amp; Net Profit
+            </button>
+          )}
+        </div>
+
+        {ledgerTab === 'installments' && canFees ? (
+          <InstallmentsPanel />
+        ) : ledgerTab === 'expenses' && canExpenses ? (
+          <ExpensesProfitPanel canViewRevenue={canFees} />
+        ) : (
+        <>
 
         {/* Summary Strip using React Bits SpotlightCard + Counter */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -734,6 +820,8 @@ function TutorFeesContent() {
               );
             })}
           </div>
+        )}
+        </>
         )}
       </div>
 

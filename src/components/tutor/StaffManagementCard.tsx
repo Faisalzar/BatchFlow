@@ -1,0 +1,547 @@
+'use client';
+
+import React, { useState } from 'react';
+import {
+  CheckCircle2,
+  Copy,
+  Edit2,
+  Lock,
+  PauseCircle,
+  PlayCircle,
+  ShieldCheck,
+  Trash2,
+  UserPlus,
+  Users,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { Modal } from '@/components/ui/Modal';
+import { StrongPasswordField } from '@/components/ui/StrongPasswordField';
+import { useClassora } from '@/lib/data-provider';
+import { getFirstPasswordError } from '@/lib/password';
+import {
+  createEmptyStaffPermissions,
+  isPrimaryTuitionOwner,
+  STAFF_PERMISSION_LIST,
+  STAFF_ROLE_PRESETS,
+} from '@/lib/staff-permissions';
+import { Profile, StaffPermissionKey, StaffPermissions } from '@/types/database';
+
+export function StaffManagementCard() {
+  const {
+    currentUser,
+    activeTuition,
+    staffMembers,
+    staffInvites,
+    createStaffMember,
+    updateStaffMember,
+    removeStaffOrInvite,
+  } = useClassora();
+
+  const isOwner = isPrimaryTuitionOwner(currentUser, activeTuition);
+
+  const [addOpen, setAddOpen] = useState(false);
+  const [createMode, setCreateMode] = useState<'invite_link' | 'direct_account'>('direct_account');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [staffTitle, setStaffTitle] = useState(STAFF_ROLE_PRESETS.co_teacher.title);
+  const [permissions, setPermissions] = useState<StaffPermissions>({
+    ...STAFF_ROLE_PRESETS.co_teacher.permissions,
+  });
+  const [saving, setSaving] = useState(false);
+
+  const [editingStaff, setEditingStaff] = useState<Profile | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editPerms, setEditPerms] = useState<StaffPermissions>(createEmptyStaffPermissions());
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  if (!isOwner) return null;
+
+  const applyPreset = (key: keyof typeof STAFF_ROLE_PRESETS) => {
+    const preset = STAFF_ROLE_PRESETS[key];
+    setStaffTitle(preset.title);
+    setPermissions({ ...preset.permissions });
+  };
+
+  const togglePermission = (
+    setter: React.Dispatch<React.SetStateAction<StaffPermissions>>,
+    key: StaffPermissionKey
+  ) => {
+    setter((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleAddStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (createMode === 'direct_account') {
+      if (!fullName.trim() || !email.trim()) {
+        toast.error('Enter Co-Teacher name and email.');
+        return;
+      }
+      const pwErr = getFirstPasswordError(password);
+      if (pwErr) {
+        toast.error(pwErr);
+        return;
+      }
+    }
+
+    setSaving(true);
+    const res = await createStaffMember({
+      mode: createMode,
+      fullName,
+      email,
+      phone,
+      password: createMode === 'direct_account' ? password : undefined,
+      staffTitle,
+      permissions,
+    });
+    setSaving(false);
+
+    if (!res.ok) {
+      toast.error(res.error || 'Could not add co-teacher.');
+      return;
+    }
+
+    if (res.invite) {
+      const origin = typeof window !== 'undefined' ? window.location.origin : '';
+      const inviteUrl = `${origin}/join-staff/${res.invite.invite_token}`;
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(inviteUrl).catch(() => null);
+      }
+      toast.success('Co-Teacher Invite Link generated and copied to clipboard!');
+    } else {
+      toast.success(
+        `Created Co-Teacher account for ${fullName}! Share their email & password so they can sign in.`
+      );
+    }
+
+    setAddOpen(false);
+    setFullName('');
+    setEmail('');
+    setPhone('');
+    setPassword('');
+  };
+
+  const openEditStaff = (staff: Profile) => {
+    setEditingStaff(staff);
+    setEditTitle(staff.staff_title || 'Co-Teacher');
+    const base = createEmptyStaffPermissions();
+    for (const p of STAFF_PERMISSION_LIST) {
+      base[p.key] = Boolean(staff.staff_permissions?.[p.key]);
+    }
+    setEditPerms(base);
+  };
+
+  const handleSaveStaffEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingStaff) return;
+    setSavingEdit(true);
+    const res = await updateStaffMember({
+      staffId: editingStaff.id,
+      staffTitle: editTitle,
+      permissions: editPerms,
+    });
+    setSavingEdit(false);
+    if (!res.ok) {
+      toast.error(res.error || 'Could not save staff permissions.');
+      return;
+    }
+    toast.success(`Updated permissions for ${editingStaff.full_name}!`);
+    setEditingStaff(null);
+  };
+
+  return (
+    <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-6 space-y-5 shadow-editorial">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-[#09090B] dark:text-white flex items-center gap-2">
+            <Users className="h-5 w-5 text-[#1D4ED8]" /> Co-Teachers &amp; Assistant Accounts
+          </h2>
+          <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5">
+            Delegate Attendance, QR Door Check-In, Homework &amp; Notes Vault to faculty — while keeping Fee Income, Installments &amp; Profit hidden by default.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setAddOpen(true)}
+          className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer shrink-0 w-fit"
+        >
+          <UserPlus className="h-4 w-4" /> Add Co-Teacher / Assistant
+        </button>
+      </div>
+
+      {/* Staff Roster */}
+      {staffMembers.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-[#E4E4E7] dark:border-white/10 p-6 text-center space-y-1.5">
+          <ShieldCheck className="h-7 w-7 text-[#059669] mx-auto" />
+          <p className="text-sm font-semibold text-[#09090B] dark:text-white">
+            No Co-Teachers Added Yet
+          </p>
+          <p className="text-xs text-[#52525B] dark:text-zinc-400">
+            Create an assistant account with custom tab permissions so they can take attendance without seeing monthly revenue.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {staffMembers.map((staff) => {
+            const granted = STAFF_PERMISSION_LIST.filter(
+              (p) => Boolean(staff.staff_permissions?.[p.key])
+            );
+            const active = staff.staff_active !== false;
+            return (
+              <div
+                key={staff.id}
+                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/50 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-sm text-[#09090B] dark:text-white">
+                      {staff.full_name}
+                    </span>
+                    <span className="rounded-full bg-[#F0F9FF] border border-[#BAE6FD] px-2.5 py-0.5 text-[10px] font-semibold text-[#0369A1]">
+                      {staff.staff_title || 'Co-Teacher'}
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                        active
+                          ? 'bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]'
+                          : 'bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]'
+                      }`}
+                    >
+                      {active ? 'Active' : 'Paused'}
+                    </span>
+                    {!staff.staff_permissions?.fees && !staff.staff_permissions?.expenses && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-zinc-800 border border-[#E4E4E7] dark:border-white/10 px-2 py-0.5 text-[10px] font-semibold text-[#52525B]">
+                        <Lock className="h-2.5 w-2.5 text-[#059669]" /> Fees Hidden
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                    {staff.email} {staff.phone ? `· ${staff.phone}` : ''}
+                  </p>
+                  <div className="flex flex-wrap gap-1">
+                    {granted.map((perm) => (
+                      <span
+                        key={perm.key}
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-medium border ${
+                          perm.sensitive
+                            ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#B45309]'
+                            : 'bg-white dark:bg-[#121215] border-[#E4E4E7] dark:border-white/10 text-[#52525B]'
+                        }`}
+                      >
+                        {perm.label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openEditStaff(staff)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+                  >
+                    <Edit2 className="h-3 w-3" /> Permissions
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void updateStaffMember({ staffId: staff.id, staffActive: !active }).then(
+                        (r) =>
+                          r.ok &&
+                          toast.info(
+                            active
+                              ? `Paused access for ${staff.full_name}`
+                              : `Reactivated ${staff.full_name}`
+                          )
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1.5 text-xs font-semibold text-[#B45309] cursor-pointer"
+                  >
+                    {active ? <PauseCircle className="h-3.5 w-3.5" /> : <PlayCircle className="h-3.5 w-3.5" />}
+                    {active ? 'Pause' : 'Resume'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void removeStaffOrInvite({ staffId: staff.id }).then(
+                        (r) => r.ok && toast.info(`Removed ${staff.full_name} from workspace`)
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] bg-[#FFF1F2] px-2.5 py-1.5 text-xs font-semibold text-[#BE123C] cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Pending Invite Links */}
+      {staffInvites.filter((inv) => !inv.accepted_at).length > 0 && (
+        <div className="space-y-2 pt-2 border-t border-zinc-100 dark:border-white/[0.06]">
+          <p className="text-xs font-semibold text-[#52525B]">Pending Staff Invite Links</p>
+          {staffInvites
+            .filter((inv) => !inv.accepted_at)
+            .map((inv) => {
+              const url =
+                typeof window !== 'undefined'
+                  ? `${window.location.origin}/join-staff/${inv.invite_token}`
+                  : `/join-staff/${inv.invite_token}`;
+              return (
+                <div
+                  key={inv.id}
+                  className="rounded-xl border border-[#BAE6FD] bg-[#F0F9FF]/50 dark:bg-sky-950/30 p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <div>
+                    <p className="font-semibold text-[#09090B] dark:text-white">
+                      {inv.full_name || 'Open Invite'} ({inv.staff_title})
+                    </p>
+                    <p className="font-mono-num text-[11px] text-[#0369A1]">
+                      {inv.email || 'Any invited email'} · Token: {inv.invite_token}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await navigator.clipboard?.writeText(url);
+                        toast.success('Copied staff invite link!');
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#1D4ED8] px-2.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                    >
+                      <Copy className="h-3 w-3" /> Copy Link
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void removeStaffOrInvite({ inviteId: inv.id })}
+                      className="rounded-lg border border-[#FECDD3] bg-[#FFF1F2] p-1.5 text-[#BE123C] cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+        </div>
+      )}
+
+      {/* Add Co-Teacher Modal */}
+      <Modal
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        title="Add Co-Teacher or Assistant"
+        subtitle="Fees & Expenses are unchecked by default for privacy"
+        maxWidthClass="max-w-xl"
+      >
+        <form onSubmit={handleAddStaff} className="space-y-4">
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#F4F4F5] dark:bg-zinc-900 p-1">
+            <button
+              type="button"
+              onClick={() => setCreateMode('direct_account')}
+              className={`rounded-lg py-2 text-xs font-semibold cursor-pointer ${
+                createMode === 'direct_account'
+                  ? 'bg-white dark:bg-[#121215] text-[#09090B] dark:text-white shadow-sm'
+                  : 'text-[#52525B]'
+              }`}
+            >
+              Create Login Now
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreateMode('invite_link')}
+              className={`rounded-lg py-2 text-xs font-semibold cursor-pointer ${
+                createMode === 'invite_link'
+                  ? 'bg-white dark:bg-[#121215] text-[#09090B] dark:text-white shadow-sm'
+                  : 'text-[#52525B]'
+              }`}
+            >
+              Generate Invite Link
+            </button>
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-semibold text-[#52525B]">
+                Co-Teacher Name {createMode === 'direct_account' ? '*' : '(Optional)'}
+              </label>
+              <input
+                required={createMode === 'direct_account'}
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Prof. Neha Kulkarni"
+                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-[#52525B]">Role Title *</label>
+              <input
+                required
+                value={staffTitle}
+                onChange={(e) => setStaffTitle(e.target.value)}
+                placeholder="Subject Co-Teacher"
+                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-semibold text-[#52525B]">
+                Email {createMode === 'direct_account' ? '*' : '(Optional lock)'}
+              </label>
+              <input
+                type="email"
+                required={createMode === 'direct_account'}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="teacher@example.com"
+                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-[#52525B]">Mobile (Optional)</label>
+              <input
+                type="tel"
+                maxLength={10}
+                value={phone}
+                onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                placeholder="9876543210"
+                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
+              />
+            </div>
+          </div>
+
+          {createMode === 'direct_account' && (
+            <StrongPasswordField
+              label="Set Initial Password *"
+              value={password}
+              onChange={setPassword}
+            />
+          )}
+
+          {/* Presets */}
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold text-[#52525B]">Quick Role Presets:</p>
+            <div className="flex flex-wrap gap-1.5">
+              {(Object.keys(STAFF_ROLE_PRESETS) as Array<keyof typeof STAFF_ROLE_PRESETS>).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => applyPreset(k)}
+                  className="rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold hover:border-[#1D4ED8] cursor-pointer"
+                >
+                  {STAFF_ROLE_PRESETS[k].label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Checkboxes */}
+          <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+            {STAFF_PERMISSION_LIST.map((p) => {
+              const checked = Boolean(permissions[p.key]);
+              return (
+                <label
+                  key={p.key}
+                  className={`flex items-start gap-2.5 rounded-xl border p-2.5 text-xs cursor-pointer ${
+                    checked
+                      ? p.sensitive
+                        ? 'border-[#FDE68A] bg-[#FFFBEB]/60 dark:bg-amber-950/30'
+                        : 'border-[#BAE6FD] bg-[#F0F9FF]/60 dark:bg-sky-950/30'
+                      : 'border-[#E4E4E7] dark:border-white/10'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => togglePermission(setPermissions, p.key)}
+                    className="mt-0.5 accent-[#1D4ED8]"
+                  />
+                  <div>
+                    <p className="font-semibold text-[#09090B] dark:text-white">
+                      {p.label}{' '}
+                      {p.sensitive && (
+                        <span className="text-[10px] font-semibold text-[#B45309]">(Sensitive Financial/Owner)</span>
+                      )}
+                    </p>
+                    <p className="text-[#52525B] dark:text-zinc-400">{p.description}</p>
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="w-full rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-50"
+          >
+            {saving
+              ? 'Processing...'
+              : createMode === 'direct_account'
+                ? 'Create Co-Teacher Login'
+                : 'Generate & Copy Invite Link'}
+          </button>
+        </form>
+      </Modal>
+
+      {/* Edit Existing Staff Permissions Modal */}
+      <Modal
+        open={Boolean(editingStaff)}
+        onClose={() => setEditingStaff(null)}
+        title={`Edit Permissions · ${editingStaff?.full_name ?? ''}`}
+        subtitle="Changes take effect immediately on reload / next request"
+        maxWidthClass="max-w-xl"
+      >
+        {editingStaff && (
+          <form onSubmit={handleSaveStaffEdit} className="space-y-4">
+            <div>
+              <label className="text-xs font-semibold text-[#52525B]">Role Title</label>
+              <input
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+              />
+            </div>
+
+            <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+              {STAFF_PERMISSION_LIST.map((p) => {
+                const checked = Boolean(editPerms[p.key]);
+                return (
+                  <label
+                    key={p.key}
+                    className="flex items-start gap-2.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 p-2.5 text-xs cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => togglePermission(setEditPerms, p.key)}
+                      className="mt-0.5 accent-[#1D4ED8]"
+                    />
+                    <div>
+                      <p className="font-semibold text-[#09090B] dark:text-white">{p.label}</p>
+                      <p className="text-[#52525B] dark:text-zinc-400">{p.description}</p>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingEdit}
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#059669] hover:bg-emerald-700 py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-50"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              {savingEdit ? 'Saving...' : 'Save Permissions'}
+            </button>
+          </form>
+        )}
+      </Modal>
+    </div>
+  );
+}

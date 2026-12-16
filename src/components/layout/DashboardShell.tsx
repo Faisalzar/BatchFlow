@@ -3,18 +3,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Award,
   BookOpen,
   CalendarCheck2,
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  FolderOpen,
   IndianRupee,
   LayoutDashboard,
   Lock,
   LogOut,
+  Menu,
   MessageSquare,
   Search,
   Settings,
@@ -23,6 +26,7 @@ import {
   Trophy,
   UserCheck,
   Users,
+  X,
 } from 'lucide-react';
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
@@ -30,6 +34,7 @@ import { Dock, type DockItemData } from '@/components/reactbits';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { getDashboardPathForRole } from '@/lib/auth-routes';
 import { useClassora } from '@/lib/data-provider';
+import { isPrimaryTuitionOwner } from '@/lib/staff-permissions';
 import { cn } from '@/lib/utils';
 
 interface NavItem {
@@ -63,14 +68,21 @@ export function DashboardShell({
     activeTuition,
     students,
     fees,
+    feeInstallments,
     inquiries,
     portalMessages,
     tuitionParents,
+    canAccess,
     logout,
   } = useClassora();
 
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { theme } = useTheme();
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
 
   const wrongRoleRedirect =
     ready &&
@@ -85,8 +97,10 @@ export function DashboardShell({
   }, [wrongRoleRedirect, currentUser, router]);
 
   const pendingVerifications = useMemo(
-    () => fees.filter((f) => f.status === 'verification_pending').length,
-    [fees]
+    () =>
+      fees.filter((f) => f.status === 'verification_pending').length +
+      feeInstallments.filter((fi) => fi.status === 'verification_pending').length,
+    [fees, feeInstallments]
   );
   const newInquiriesCount = useMemo(
     () => inquiries.filter((i) => i.status === 'new').length,
@@ -116,55 +130,107 @@ export function DashboardShell({
 
   const navItems: NavItem[] = useMemo(() => {
     if (role === 'tutor') {
-      return [
+      const isOwner = isPrimaryTuitionOwner(currentUser, activeTuition);
+      const items: NavItem[] = [
         { label: 'Overview', shortLabel: 'Home', href: '/tutor', icon: <LayoutDashboard className="h-4 w-4" /> },
-        { label: 'Attendance', shortLabel: 'Attend', href: '/tutor/attendance', icon: <CalendarCheck2 className="h-4 w-4" /> },
-        { label: 'Students', shortLabel: 'Students', href: '/tutor/students', icon: <Users className="h-4 w-4" /> },
-        {
+      ];
+      if (canAccess('attendance')) {
+        items.push({
+          label: 'Attendance & QR',
+          shortLabel: 'Attend',
+          href: '/tutor/attendance',
+          icon: <CalendarCheck2 className="h-4 w-4" />,
+        });
+      }
+      items.push({
+        label: 'Students',
+        shortLabel: 'Students',
+        href: '/tutor/students',
+        icon: <Users className="h-4 w-4" />,
+      });
+      if (canAccess('parents')) {
+        items.push({
           label: 'Parents',
           shortLabel: 'Parents',
           href: '/tutor/parents',
           icon: <UserCheck className="h-4 w-4" />,
           badge: parentAttentionCount,
           hideOnMobileDock: true,
-        },
-        { label: 'Homework', shortLabel: 'HW', href: '/tutor/homework', icon: <BookOpen className="h-4 w-4" /> },
-        {
-          label: 'Fee Ledger',
+        });
+      }
+      if (canAccess('homework')) {
+        items.push({
+          label: 'Homework',
+          shortLabel: 'HW',
+          href: '/tutor/homework',
+          icon: <BookOpen className="h-4 w-4" />,
+        });
+      }
+      if (canAccess('materials')) {
+        items.push({
+          label: 'Notes Vault',
+          shortLabel: 'Notes',
+          href: '/tutor/materials',
+          icon: <FolderOpen className="h-4 w-4" />,
+          hideOnMobileDock: true,
+        });
+      }
+      if (canAccess('schedule') || canAccess('holidays')) {
+        items.push({
+          label: 'Timetable & Offs',
+          shortLabel: 'Schedule',
+          href: '/tutor/schedule',
+          icon: <CalendarDays className="h-4 w-4" />,
+          hideOnMobileDock: true,
+        });
+      }
+      if (canAccess('fees') || canAccess('expenses')) {
+        items.push({
+          label: 'Fee Ledger & P&L',
           shortLabel: 'Fees',
           href: '/tutor/fees',
           icon: <IndianRupee className="h-4 w-4" />,
-          badge: pendingVerifications,
-        },
-        {
+          badge: canAccess('fees') ? pendingVerifications : 0,
+        });
+      }
+      if (canAccess('messages')) {
+        items.push({
           label: 'Messages',
           shortLabel: 'Msgs',
           href: '/tutor/messages',
           icon: <MessageSquare className="h-4 w-4" />,
           badge: unreadMessagesCount,
-        },
-        {
+        });
+      }
+      if (canAccess('tests')) {
+        items.push({
           label: 'Tests & Quizzes',
           shortLabel: 'Tests',
           href: '/tutor/tests',
           icon: <Award className="h-4 w-4" />,
           hideOnMobileDock: true,
-        },
-        {
+        });
+      }
+      if (canAccess('achievements')) {
+        items.push({
           label: 'Achievements',
           shortLabel: 'Awards',
           href: '/tutor/achievements',
           icon: <Trophy className="h-4 w-4" />,
           hideOnMobileDock: true,
-        },
-        {
-          label: 'Settings & Leads',
+        });
+      }
+      if (isOwner || canAccess('settings')) {
+        items.push({
+          label: isOwner ? 'Settings & Staff' : 'Settings & Leads',
           shortLabel: 'Setup',
           href: '/tutor/settings',
           icon: <Settings className="h-4 w-4" />,
           badge: newInquiriesCount,
-        },
-      ];
+          hideOnMobileDock: items.filter((i) => !i.hideOnMobileDock).length >= 5,
+        });
+      }
+      return items;
     }
 
     if (role === 'parent') {
@@ -178,15 +244,36 @@ export function DashboardShell({
           icon: <MessageSquare className="h-4 w-4" />,
           badge: unreadMessagesCount,
         },
+        {
+          label: 'Notes & Schedule',
+          shortLabel: 'Notes',
+          href: '/parent/resources',
+          icon: <FolderOpen className="h-4 w-4" />,
+        },
         { label: 'Progress & Reports', shortLabel: 'Progress', href: '/parent/progress', icon: <TrendingUp className="h-4 w-4" /> },
-        { label: 'Awards & Certificates', shortLabel: 'Awards', href: '/parent/achievements', icon: <Trophy className="h-4 w-4" /> },
+        {
+          label: 'Awards & Certificates',
+          shortLabel: 'Awards',
+          href: '/parent/achievements',
+          icon: <Trophy className="h-4 w-4" />,
+          hideOnMobileDock: true,
+        },
       ];
     }
 
     return [
       { label: 'Platform Admin', shortLabel: 'Admin', href: '/admin', icon: <Shield className="h-4 w-4" /> },
     ];
-  }, [role, pendingVerifications, newInquiriesCount, parentAttentionCount, unreadMessagesCount]);
+  }, [
+    role,
+    currentUser,
+    activeTuition,
+    canAccess,
+    pendingVerifications,
+    newInquiriesCount,
+    parentAttentionCount,
+    unreadMessagesCount,
+  ]);
 
   const dockItems: DockItemData[] = navItems
     .filter((item) => !item.hideOnMobileDock)
@@ -296,6 +383,39 @@ export function DashboardShell({
               Sign Out
             </button>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  const isStaffPaused =
+    role === 'tutor' &&
+    Boolean(currentUser.is_staff && currentUser.staff_active === false);
+
+  if (isStaffPaused) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F9F9FB] dark:bg-[#09090B] p-6 text-center space-y-5">
+        <ClassoraLogo size="lg" />
+        <div className="max-w-md w-full rounded-2xl border border-[#FDE68A] dark:border-amber-800/70 bg-white dark:bg-[#121215] p-7 shadow-editorial space-y-4">
+          <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFFBEB] dark:bg-amber-950/60 border border-[#FDE68A] text-[#B45309]">
+            <Lock className="h-6 w-6" />
+          </div>
+          <h1 className="text-xl font-bold text-[#09090B] dark:text-white">
+            Staff Access Paused
+          </h1>
+          <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400 leading-relaxed">
+            Your Co-Teacher / Assistant access for <strong>{activeTuition?.name || 'this class'}</strong> has been paused by the Primary Tuition Owner.
+          </p>
+          <button
+            type="button"
+            onClick={async () => {
+              await logout();
+              router.replace('/');
+            }}
+            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-[#09090B] dark:text-white hover:bg-zinc-100 cursor-pointer"
+          >
+            <LogOut className="h-4 w-4" /> Sign Out
+          </button>
         </div>
       </div>
     );
@@ -530,7 +650,15 @@ export function DashboardShell({
         <div className="flex-1 flex flex-col min-w-0">
           <header className="sticky top-0 z-30 border-b border-[#E4E4E7] dark:border-white/[0.08] bg-white/85 dark:bg-[#09090B]/85 backdrop-blur-xl px-4 sm:px-6 py-3">
             <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  aria-label="Open navigation menu"
+                  className="md:hidden rounded-xl border border-[#E4E4E7] dark:border-white/10 p-2 text-[#09090B] dark:text-zinc-200 hover:bg-[#F0F9FF] dark:hover:bg-zinc-800 cursor-pointer"
+                >
+                  <Menu className="h-4 w-4" />
+                </button>
                 <div className="md:hidden">
                   <Link href="/">
                     <ClassoraLogo size="sm" showWordmark={false} />
@@ -542,7 +670,11 @@ export function DashboardShell({
                   </p>
                   <p className="text-xs text-[#52525B] dark:text-zinc-400 truncate">
                     {currentUser.full_name} ·{' '}
-                    <span className="capitalize">{currentUser.role.replace('_', ' ')}</span>
+                    <span className="capitalize">
+                      {currentUser.is_staff
+                        ? currentUser.staff_title || 'Co-Teacher'
+                        : currentUser.role.replace('_', ' ')}
+                    </span>
                   </p>
                 </div>
               </div>
@@ -583,6 +715,100 @@ export function DashboardShell({
           </main>
         </div>
       </div>
+
+      {/* Mobile Slide-Over Navigation Drawer */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 md:hidden bg-black/45 backdrop-blur-xs flex"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <motion.div
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-72 max-w-[85vw] h-full bg-white dark:bg-[#121215] border-r border-[#E4E4E7] dark:border-white/10 flex flex-col shadow-2xl"
+            >
+              <div className="flex items-center justify-between px-4 py-4 border-b border-zinc-100 dark:border-white/[0.06]">
+                <ClassoraLogo
+                  size="sm"
+                  subtitle={activeTuition?.name || 'BatchFlow'}
+                />
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="rounded-lg p-1.5 text-[#52525B] hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+                {navItems.map((item) => {
+                  const isActive = pathname === item.href;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={cn(
+                        'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
+                        isActive
+                          ? 'bg-[#1D4ED8] dark:bg-[#3B82F6] text-white'
+                          : 'text-[#52525B] dark:text-zinc-300 hover:bg-[#F0F9FF]/70 dark:hover:bg-zinc-800'
+                      )}
+                    >
+                      <span className="shrink-0">{item.icon}</span>
+                      <span className="flex-1 truncate">{item.label}</span>
+                      {item.badge !== undefined && item.badge > 0 && (
+                        <span
+                          className={cn(
+                            'rounded-full px-2 py-0.5 text-[11px] font-semibold font-mono-num',
+                            isActive
+                              ? 'bg-white text-[#1D4ED8]'
+                              : 'bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300'
+                          )}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </nav>
+              <div className="border-t border-zinc-100 dark:border-white/[0.06] p-3 space-y-2">
+                {activeTuition && (
+                  <Link
+                    href={`/t/${activeTuition.slug}`}
+                    target="_blank"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-2 text-xs font-medium"
+                  >
+                    <ExternalLink className="h-4 w-4 text-[#1D4ED8]" />
+                    Public Mini-Site
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setMobileMenuOpen(false);
+                    await logout();
+                    router.replace('/');
+                  }}
+                  className="w-full flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#BE123C] dark:text-rose-400 hover:bg-[#FFF1F2] dark:hover:bg-rose-950/30 cursor-pointer"
+                >
+                  <LogOut className="h-4 w-4" /> Sign Out
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Mobile Bottom Floating React Bits Dock (< 768px) */}
       <div className="fixed inset-x-0 bottom-0 h-20 z-40 pointer-events-none md:hidden [&>div]:pointer-events-auto">

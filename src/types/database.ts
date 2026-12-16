@@ -40,6 +40,39 @@ export interface Tuition {
   is_active: boolean;
   suspension_reason?: string | null;
   suspended_strict?: boolean;
+  weekly_off_days?: number[];
+  created_at: string;
+}
+
+export type StaffPermissionKey =
+  | 'attendance'
+  | 'homework'
+  | 'materials'
+  | 'tests'
+  | 'schedule'
+  | 'holidays'
+  | 'messages'
+  | 'students_edit'
+  | 'parents'
+  | 'achievements'
+  | 'fees'
+  | 'expenses'
+  | 'settings';
+
+export type StaffPermissions = Record<StaffPermissionKey, boolean>;
+
+export interface StaffInvite {
+  id: string;
+  tuition_id: string;
+  email: string;
+  full_name: string;
+  staff_title: string;
+  permissions: StaffPermissions;
+  invite_token: string;
+  accepted_by: string | null;
+  accepted_at: string | null;
+  is_revoked: boolean;
+  created_by: string | null;
   created_at: string;
 }
 
@@ -51,6 +84,10 @@ export interface Profile {
   phone: string;
   email: string;
   avatar_url: string;
+  is_staff?: boolean;
+  staff_title?: string | null;
+  staff_active?: boolean;
+  staff_permissions?: Partial<StaffPermissions> | null;
   created_at: string;
 }
 
@@ -255,6 +292,123 @@ export interface StudentCertificate {
   created_at: string;
 }
 
+export interface TuitionHoliday {
+  id: string;
+  tuition_id: string;
+  holiday_date: string; // 'YYYY-MM-DD'
+  title: string;
+  levels: string[]; // empty = all batches
+  notify_parents: boolean;
+  created_at: string;
+}
+
+export type StudyMaterialCategory =
+  | 'notes'
+  | 'formula_sheet'
+  | 'pyq'
+  | 'worksheet'
+  | 'link';
+
+export interface StudyMaterial {
+  id: string;
+  tuition_id: string;
+  title: string;
+  description: string;
+  subject: string;
+  level: string; // 'All Levels' or specific level
+  category: StudyMaterialCategory;
+  file_urls: string[];
+  external_url: string;
+  is_pinned: boolean;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface FeePlan {
+  id: string;
+  tuition_id: string;
+  student_id: string;
+  plan_name: string;
+  total_amount: number;
+  discount_amount: number;
+  notes: string;
+  created_at: string;
+}
+
+export interface FeeInstallment {
+  id: string;
+  tuition_id: string;
+  plan_id: string;
+  student_id: string;
+  installment_no: number;
+  title: string;
+  due_date: string;
+  amount_due: number;
+  amount_paid: number;
+  status: FeeStatus;
+  payment_mode: PaymentMode | null;
+  utr_last4: string | null;
+  payment_note: string | null;
+  payment_proof_url: string | null;
+  receipt_number: string | null;
+  paid_at: string | null;
+  created_at: string;
+}
+
+export type ExpenseCategory =
+  | 'rent'
+  | 'printing'
+  | 'utilities'
+  | 'salary'
+  | 'supplies'
+  | 'marketing'
+  | 'other';
+
+export interface TuitionExpense {
+  id: string;
+  tuition_id: string;
+  title: string;
+  category: ExpenseCategory;
+  amount: number;
+  payment_mode: PaymentMode;
+  expense_date: string;
+  month_key: string; // 'YYYY-MM'
+  notes: string;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface TimetableSlot {
+  id: string;
+  tuition_id: string;
+  level: string;
+  subject: string;
+  day_of_week: number; // 0 = Sun ... 6 = Sat
+  start_time: string;
+  end_time: string;
+  session_label: string;
+  teacher_name: string;
+  room_or_mode: string;
+  created_at: string;
+}
+
+export type ScheduleUpdateType = 'extra_class' | 'rescheduled' | 'cancelled';
+
+export interface ClassScheduleUpdate {
+  id: string;
+  tuition_id: string;
+  update_type: ScheduleUpdateType;
+  title: string;
+  level: string;
+  subject: string;
+  event_date: string;
+  start_time: string;
+  end_time: string;
+  original_time: string;
+  notes: string;
+  created_at: string;
+}
+
 export interface StudentPortalBundle {
   student: StudentPortalIdentity;
   tuition: {
@@ -264,6 +418,7 @@ export interface StudentPortalBundle {
     logo_url: string;
     sessions_offered: string[];
     subjects: string[];
+    weekly_off_days?: number[];
   };
   attendance: Attendance[];
   homework: Homework[];
@@ -273,6 +428,10 @@ export interface StudentPortalBundle {
   quizzes: Quiz[];
   quiz_attempts: QuizAttempt[];
   certificates?: StudentCertificate[];
+  study_materials?: StudyMaterial[];
+  timetable_slots?: TimetableSlot[];
+  schedule_updates?: ClassScheduleUpdate[];
+  tuition_holidays?: TuitionHoliday[];
 }
 
 export interface ContactMessage {
@@ -323,4 +482,12 @@ export interface ClassoraDataset {
   inquiries: Inquiry[];
   portal_messages: PortalMessage[];
   eod_exclusions?: string[];
+  holidays?: TuitionHoliday[];
+  study_materials?: StudyMaterial[];
+  fee_plans?: FeePlan[];
+  fee_installments?: FeeInstallment[];
+  tuition_expenses?: TuitionExpense[];
+  timetable_slots?: TimetableSlot[];
+  schedule_updates?: ClassScheduleUpdate[];
+  staff_invites?: StaffInvite[];
 }

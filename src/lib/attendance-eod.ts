@@ -1,5 +1,5 @@
 import { getStudentJoinDate } from '@/lib/alphabet';
-import type { Attendance, Student, Tuition } from '@/types/database';
+import type { Attendance, Student, Tuition, TuitionHoliday } from '@/types/database';
 
 export const AUTO_ABSENT_NOTE = 'Auto-marked Absent (end of day)';
 
@@ -93,16 +93,64 @@ export interface AutoAbsentInsertRow {
 }
 
 /**
+ * Returns the day-of-week index (`0` = Sunday .. `6` = Saturday) for a `YYYY-MM-DD` date string.
+ */
+export function getDayOfWeekFromISO(ymd: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return null;
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+/**
+ * Checks whether a calendar date is marked as a Tuition Weekly Off or Declared Holiday
+ * (either tuition-wide `levels = []` or matching `studentLevel`).
+ */
+export function isHolidayOrWeeklyOffDate(params: {
+  dateStr: string;
+  studentLevel?: string | null;
+  weeklyOffDays?: number[] | null;
+  holidays?: Array<Pick<TuitionHoliday, 'holiday_date' | 'title' | 'levels'>> | null;
+}): { isOff: boolean; reason: string | null } {
+  const { dateStr, studentLevel, weeklyOffDays, holidays } = params;
+  const cleanDate = dateStr.trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) return { isOff: false, reason: null };
+
+  const holidayMatch = (holidays ?? []).find((h) => {
+    if (h.holiday_date !== cleanDate) return false;
+    if (!h.levels || h.levels.length === 0) return true;
+    if (!studentLevel) return true;
+    return h.levels.includes(studentLevel);
+  });
+
+  if (holidayMatch) {
+    return { isOff: true, reason: `Holiday: ${holidayMatch.title}` };
+  }
+
+  const dow = getDayOfWeekFromISO(cleanDate);
+  if (dow !== null && (weeklyOffDays ?? []).includes(dow)) {
+    const names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    return { isOff: true, reason: `Weekly Off (${names[dow]})` };
+  }
+
+  return { isOff: false, reason: null };
+}
+
+/**
  * Determines which ended days still lack attendance for active enrolled students and returns
  * idempotent `'absent'` rows strictly for completed calendar days (`< today` in IST).
+ * Automatically skips Weekly Offs and declared Tuition Holidays so students are never
+ * marked Absent on Sundays/festivals.
  * Today's attendance is NEVER auto-marked absent during Morning, Afternoon, or Evening.
  * Existing marks on a date in ANY session (Morning, Evening, etc.) prevent auto-absent for that day.
  * Only 1 absent row per forgotten day is recorded (in the student's primary regular slot).
  */
 export function buildMissingEndOfDayAbsentRows(params: {
-  tuition: Pick<Tuition, 'id' | 'sessions_offered' | 'created_at' | 'is_active'>;
-  students: Array<Pick<Student, 'id' | 'is_active' | 'joined_at' | 'created_at' | 'usual_slot'>>;
+  tuition: Pick<Tuition, 'id' | 'sessions_offered' | 'created_at' | 'is_active' | 'weekly_off_days'>;
+  students: Array<
+    Pick<Student, 'id' | 'is_active' | 'joined_at' | 'created_at' | 'usual_slot' | 'level'>
+  >;
   attendance: Array<Pick<Attendance, 'student_id' | 'attendance_date' | 'session' | 'status'>>;
+  holidays?: Array<Pick<TuitionHoliday, 'holiday_date' | 'title' | 'levels'>>;
   excludedStudentDates?: Set<string>;
   now?: Date;
   timeZone?: string;
@@ -112,6 +160,7 @@ export function buildMissingEndOfDayAbsentRows(params: {
     tuition,
     students,
     attendance,
+    holidays,
     excludedStudentDates,
     now = new Date(),
     timeZone = WORKSPACE_TIMEZONE,
@@ -172,6 +221,13 @@ export function buildMissingEndOfDayAbsentRows(params: {
       if (!shouldCheckDay) continue;
       if (excludedStudentDates?.has(`${stu.id}::${d}`)) continue;
       if (markedStudentDates.has(`${stu.id}::${d}`)) continue;
+      const offCheck = isHolidayOrWeeklyOffDate({
+        dateStr: d,
+        studentLevel: stu.level,
+        weeklyOffDays: tuition.weekly_off_days,
+        holidays,
+      });
+      if (offCheck.isOff) continue;
 
       inserts.push({
         tuition_id: tuition.id,

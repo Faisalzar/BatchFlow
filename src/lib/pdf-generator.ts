@@ -1,8 +1,11 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import QRCode from 'qrcode';
 import {
   Attendance,
   Fee,
+  FeeInstallment,
+  FeePlan,
   Homework,
   HomeworkStatus,
   PlanTier,
@@ -12,7 +15,9 @@ import {
   Test,
   TestScore,
   Tuition,
+  TuitionExpense,
 } from '@/types/database';
+import { buildDoorQrToken } from './staff-permissions';
 import {
   computeStudentAttendanceStats,
   formatJoinDateShort,
@@ -1954,6 +1959,423 @@ export function downloadStudentCertificatePDF(params: {
 
   const safeCert = safePdfText(certificate.title).replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
   const fileName = `BatchFlow_Certificate_${student.student_code}_${safeCert || 'Award'}.pdf`;
+  doc.save(fileName);
+  return fileName;
+}
+
+// ============================================================================
+// 5. INSTALLMENT RECEIPT, PROFIT STATEMENT & PRINTABLE QR ID CARDS PDF
+// ============================================================================
+export function downloadInstallmentReceiptPDF(params: {
+  tuition: PdfTuitionInfo;
+  student: PdfStudentInfo;
+  plan: FeePlan;
+  installment: FeeInstallment;
+  planInstallments?: FeeInstallment[];
+}) {
+  const { tuition, student, plan, installment, planInstallments = [] } = params;
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const h = doc.internal.pageSize.getHeight();
+  const margin = 40;
+  const docRef = installment.receipt_number || `INST-${installment.id.slice(0, 6).toUpperCase()}`;
+
+  const statusMeta: Record<FeeInstallment['status'], { label: string; tone: SemanticTone }> = {
+    paid: { label: 'PAID IN FULL', tone: 'emerald' },
+    partial: { label: 'PARTIAL PAYMENT', tone: 'amber' },
+    verification_pending: { label: 'PENDING VERIFICATION', tone: 'sky' },
+    unpaid: { label: 'PAYMENT DUE', tone: 'rose' },
+  };
+  const statusBadge = statusMeta[installment.status] ?? { label: 'INSTALLMENT', tone: 'neutral' };
+
+  const modeLabel =
+    installment.payment_mode === 'cash'
+      ? 'Cash Handover'
+      : installment.payment_mode === 'upi'
+        ? `UPI${installment.utr_last4 ? ` (UTR ****${installment.utr_last4})` : ''}`
+        : 'Pending';
+  const modeTone: SemanticTone =
+    installment.payment_mode === 'cash' ? 'amber' : installment.payment_mode === 'upi' ? 'sky' : 'neutral';
+
+  const contactLine = [
+    tuition.phone ? `Tel: ${tuition.phone}` : '',
+    tuition.upi_id ? `UPI ID: ${tuition.upi_id}` : '',
+  ]
+    .filter(Boolean)
+    .join('  |  ');
+
+  let y = drawExecutiveMasthead(doc, {
+    kicker: 'Official Installment Receipt',
+    organizationName: tuition.name,
+    subtitleLines: [tuition.address || '', contactLine],
+    documentTitle: 'Installment Receipt',
+    referenceLabel: 'Receipt Number',
+    referenceValue: docRef,
+    issuedDate: formatPdfDate(installment.paid_at || installment.created_at),
+    statusBadge: { text: statusBadge.label, tone: statusBadge.tone },
+  });
+
+  y = drawMetadataPanel(
+    doc,
+    y,
+    'Student & Package Plan Summary',
+    [
+      { label: 'Student Name:', value: student.full_name, bold: true },
+      { label: 'Student ID:', value: student.student_code, tone: 'cobalt', bold: true },
+      {
+        label: 'Level / Course:',
+        value: `${student.level}${student.stream_or_board ? ` (${student.stream_or_board})` : ''}`,
+      },
+      { label: 'Parent / Guardian:', value: student.parent_name || 'Self-Managed' },
+    ],
+    [
+      { label: 'Fee Package:', value: plan.plan_name, bold: true },
+      { label: 'Installment:', value: `#${installment.installment_no} - ${installment.title}` },
+      { label: 'Payment Mode:', value: modeLabel, tone: modeTone, bold: true },
+      { label: 'Due Date:', value: formatPdfDate(installment.due_date) },
+    ]
+  );
+
+  const remaining = Math.max(0, Number(installment.amount_due) - Number(installment.amount_paid));
+  const netPackage = Math.max(0, Number(plan.total_amount) - Number(plan.discount_amount || 0));
+  const totalPlanPaid = planInstallments
+    .filter((i) => i.plan_id === plan.id && (i.status === 'paid' || i.status === 'partial'))
+    .reduce((sum, i) => sum + Number(i.amount_paid || 0), 0);
+  const planBalance = Math.max(0, netPackage - totalPlanPaid);
+
+  y = drawKpiCards(doc, y, [
+    { label: 'Installment Due', value: pdfINR(installment.amount_due), tone: 'neutral' },
+    {
+      label: 'Amount Paid Now',
+      value: pdfINR(installment.amount_paid),
+      subtext: modeLabel,
+      tone: installment.amount_paid > 0 ? 'emerald' : 'amber',
+    },
+    {
+      label: 'This Term Balance',
+      value: pdfINR(remaining),
+      tone: remaining === 0 ? 'emerald' : 'rose',
+    },
+    {
+      label: 'Overall Plan Balance',
+      value: pdfINR(planBalance),
+      subtext: `Net Pkg: ${pdfINR(netPackage)}`,
+      tone: planBalance === 0 ? 'emerald' : 'cobalt',
+    },
+  ]);
+
+  y = drawSectionTitle(doc, y, 'Installment Breakdown', `Due ${formatPdfDate(installment.due_date)}`);
+
+  autoTable(doc, {
+    startY: y,
+    margin: { top: 44, left: margin, right: margin, bottom: 64 },
+    head: [['Description', 'Mode', 'UTR / Reference', 'Status', 'Amount']],
+    body: [
+      [
+        safePdfText(`${plan.plan_name} - ${installment.title} (#${installment.installment_no})`),
+        safePdfText(modeLabel),
+        safePdfText(
+          installment.payment_note?.trim() ||
+            (installment.utr_last4 ? `UTR ****${installment.utr_last4}` : 'Recorded at centre')
+        ),
+        safePdfText(statusBadge.label),
+        pdfINR(installment.amount_paid || installment.amount_due),
+      ],
+    ],
+    theme: 'grid',
+    styles: {
+      font: 'helvetica',
+      fontSize: 9.2,
+      cellPadding: 8,
+      textColor: [...PDF_COLORS.slate900],
+      lineColor: [...PDF_COLORS.border],
+      lineWidth: 0.6,
+    },
+    headStyles: {
+      fillColor: [...PDF_COLORS.obsidian],
+      textColor: [...PDF_COLORS.white],
+      fontStyle: 'bold',
+      fontSize: 9,
+    },
+    alternateRowStyles: {
+      fillColor: [...PDF_COLORS.paper],
+    },
+    columnStyles: {
+      4: { halign: 'right', fontStyle: 'bold' },
+    },
+  });
+
+  const lastY = (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y + 60;
+  y = lastY + 16;
+
+  if (installment.payment_note) {
+    y = drawCalloutBox(doc, y, {
+      title: 'Transaction Note',
+      body: safePdfText(installment.payment_note),
+      tone: installment.payment_mode === 'cash' ? 'amber' : 'sky',
+    });
+  }
+
+  if (y < h - 120) {
+    drawSignatoryBlock(doc, y + 6, {
+      leftHeading: 'Verified Digital Installment Record',
+      leftNote: 'Computer-generated official installment receipt issued through BatchFlow.',
+      rightSignerTitle: 'Authorized Tutor / Accounts',
+      rightInstituteName: tuition.name,
+    });
+  }
+
+  applyExecutiveFooters(doc, `BatchFlow Official Installment Receipt — ${docRef}`);
+  const fileName = `BatchFlow_Installment_${student.student_code}_${installment.installment_no}.pdf`;
+  doc.save(fileName);
+  return fileName;
+}
+
+export function downloadMonthlyProfitStatementPDF(params: {
+  tuition: PdfTuitionInfo;
+  monthKey: string;
+  monthlyUpiCollected: number;
+  monthlyCashCollected: number;
+  installmentUpiCollected: number;
+  installmentCashCollected: number;
+  expenses: TuitionExpense[];
+}) {
+  const {
+    tuition,
+    monthKey,
+    monthlyUpiCollected,
+    monthlyCashCollected,
+    installmentUpiCollected,
+    installmentCashCollected,
+    expenses,
+  } = params;
+
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const margin = 40;
+  const monthLabel = formatBillingMonthLabel(monthKey);
+  const totalUpi = monthlyUpiCollected + installmentUpiCollected;
+  const totalCash = monthlyCashCollected + installmentCashCollected;
+  const totalRevenue = totalUpi + totalCash;
+  const totalExpenses = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+  const netProfit = totalRevenue - totalExpenses;
+
+  let y = drawExecutiveMasthead(doc, {
+    kicker: 'Monthly Income & Expense Book',
+    organizationName: tuition.name,
+    subtitleLines: [tuition.address || '', tuition.phone ? `Tel: ${tuition.phone}` : ''],
+    documentTitle: 'Profit & Expense Statement',
+    referenceLabel: 'Statement Ref',
+    referenceValue: `PNL-${monthKey}`,
+    issuedDate: formatPdfDate(new Date().toISOString()),
+    statusBadge: {
+      text: netProfit >= 0 ? 'NET SURPLUS' : 'NET DEFICIT',
+      tone: netProfit >= 0 ? 'emerald' : 'rose',
+    },
+  });
+
+  y = drawMetadataPanel(
+    doc,
+    y,
+    'Accounting Period & Collection Breakdown',
+    [
+      { label: 'Accounting Month:', value: monthLabel, bold: true },
+      { label: 'Expense Entries:', value: `${expenses.length} recorded items` },
+      { label: 'UPI Collected:', value: pdfINR(totalUpi), tone: 'sky', bold: true },
+      { label: 'Cash Collected:', value: pdfINR(totalCash), tone: 'amber', bold: true },
+    ],
+    [
+      {
+        label: 'Monthly Ledger Fees:',
+        value: pdfINR(monthlyUpiCollected + monthlyCashCollected),
+        bold: true,
+      },
+      {
+        label: 'Installment Plans:',
+        value: pdfINR(installmentUpiCollected + installmentCashCollected),
+        bold: true,
+      },
+      { label: 'Gross Revenue:', value: pdfINR(totalRevenue), tone: 'cobalt', bold: true },
+      {
+        label: 'Net Balance:',
+        value: pdfINR(netProfit),
+        tone: netProfit >= 0 ? 'emerald' : 'rose',
+        bold: true,
+      },
+    ]
+  );
+
+  y = drawKpiCards(doc, y, [
+    { label: 'Total Fees Collected', value: pdfINR(totalRevenue), tone: 'cobalt' },
+    { label: 'UPI Collections', value: pdfINR(totalUpi), subtext: 'Bank / QR transfers', tone: 'sky' },
+    { label: 'Total Expenses', value: pdfINR(totalExpenses), subtext: `${expenses.length} items`, tone: 'amber' },
+    {
+      label: 'Net Monthly Surplus',
+      value: pdfINR(netProfit),
+      tone: netProfit >= 0 ? 'emerald' : 'rose',
+    },
+  ]);
+
+  y = drawSectionTitle(doc, y, 'Expense Ledger Entries', monthLabel);
+
+  autoTable(doc, {
+    startY: y,
+    margin: { top: 44, left: margin, right: margin, bottom: 64 },
+    head: [['Date', 'Expense Title', 'Category', 'Mode', 'Notes', 'Amount']],
+    body: expenses.length
+      ? expenses.map((e) => [
+          formatPdfDate(e.expense_date),
+          safePdfText(e.title),
+          safePdfText(e.category.toUpperCase()),
+          safePdfText(e.payment_mode.toUpperCase()),
+          safePdfText(e.notes || '-'),
+          pdfINR(e.amount),
+        ])
+      : [['-', 'No expenses logged for this period', '-', '-', '-', pdfINR(0)]],
+    theme: 'grid',
+    styles: {
+      font: 'helvetica',
+      fontSize: 8.8,
+      cellPadding: 6.5,
+      textColor: [...PDF_COLORS.slate900],
+      lineColor: [...PDF_COLORS.border],
+      lineWidth: 0.6,
+    },
+    headStyles: {
+      fillColor: [...PDF_COLORS.obsidian],
+      textColor: [...PDF_COLORS.white],
+      fontStyle: 'bold',
+      fontSize: 8.8,
+    },
+    alternateRowStyles: {
+      fillColor: [...PDF_COLORS.paper],
+    },
+    columnStyles: {
+      5: { halign: 'right', fontStyle: 'bold' },
+    },
+  });
+
+  const lastY = (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y + 50;
+  drawCalloutBox(doc, lastY + 14, {
+    title: netProfit >= 0 ? 'Positive Monthly Cashflow' : 'Net Deficit Alert',
+    body: `Gross fee receipts (${pdfINR(totalRevenue)}) minus operating expenses (${pdfINR(totalExpenses)}) equals ${pdfINR(netProfit)} net balance for ${monthLabel}.`,
+    tone: netProfit >= 0 ? 'emerald' : 'rose',
+  });
+
+  applyExecutiveFooters(doc, `BatchFlow Tuition Profit & Expense Statement — ${monthLabel}`);
+  const fileName = `BatchFlow_Profit_Statement_${monthKey}.pdf`;
+  doc.save(fileName);
+  return fileName;
+}
+
+export async function downloadStudentQrIdCardsPDF(params: {
+  tuition: Pick<Tuition, 'id' | 'name' | 'tagline'>;
+  students: PdfStudentInfo[];
+}): Promise<string> {
+  const { tuition, students } = params;
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const w = doc.internal.pageSize.getWidth();
+  const h = doc.internal.pageSize.getHeight();
+  const marginX = 34;
+  const gapX = 16;
+  const gapY = 16;
+  const cols = 2;
+  const rowsPerPage = 4;
+  const cardW = (w - marginX * 2 - gapX) / cols; // ~255pt
+  const cardH = (h - 96 - gapY * (rowsPerPage - 1)) / rowsPerPage; // ~164pt
+
+  const drawPageHeader = () => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.setTextColor(...PDF_COLORS.obsidian);
+    doc.text(`${safePdfText(tuition.name)} — Door Check-In QR ID Badges`, marginX, 34);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(...PDF_COLORS.slate500);
+    doc.text('Cut along borders · Scan at classroom entrance using Attendance > 1-Sec QR Check-In', marginX, 48);
+  };
+
+  drawPageHeader();
+
+  for (let i = 0; i < students.length; i++) {
+    const stu = students[i];
+    if (i > 0 && i % (cols * rowsPerPage) === 0) {
+      doc.addPage();
+      drawPageHeader();
+    }
+    const idxOnPage = i % (cols * rowsPerPage);
+    const col = idxOnPage % cols;
+    const row = Math.floor(idxOnPage / cols);
+    const x = marginX + col * (cardW + gapX);
+    const y = 64 + row * (cardH + gapY);
+
+    // Card frame + dark top stripe
+    doc.setFillColor(...PDF_COLORS.white);
+    doc.setDrawColor(...PDF_COLORS.borderStrong);
+    doc.setLineWidth(0.9);
+    doc.roundedRect(x, y, cardW, cardH, 10, 10, 'FD');
+
+    doc.setFillColor(...PDF_COLORS.obsidian);
+    doc.roundedRect(x, y, cardW, 34, 10, 10, 'F');
+    doc.rect(x, y + 20, cardW, 14, 'F');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(...PDF_COLORS.white);
+    doc.text(safePdfText(tuition.name).toUpperCase(), x + 12, y + 19, { maxWidth: cardW - 72 });
+    doc.setFontSize(7);
+    doc.setTextColor(147, 197, 253);
+    doc.text('DOOR PASS', x + cardW - 12, y + 19, { align: 'right' });
+
+    const qrToken = buildDoorQrToken(tuition.id, stu.student_code);
+    const qrDataUrl = await QRCode.toDataURL(qrToken, {
+      margin: 1,
+      width: 240,
+      color: { dark: '#09090B', light: '#FFFFFF' },
+    });
+
+    const qrSize = 78;
+    const qrX = x + cardW - qrSize - 12;
+    const qrY = y + 46;
+    doc.setDrawColor(...PDF_COLORS.border);
+    doc.roundedRect(qrX - 3, qrY - 3, qrSize + 6, qrSize + 6, 6, 6, 'S');
+    doc.addImage(qrDataUrl, 'PNG', qrX, qrY, qrSize, qrSize);
+
+    const textMaxW = cardW - qrSize - 32;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11.5);
+    doc.setTextColor(...PDF_COLORS.obsidian);
+    doc.text(safePdfText(stu.full_name), x + 12, y + 58, { maxWidth: textMaxW });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(...PDF_COLORS.slate600);
+    doc.text(
+      safePdfText(`${stu.level}${stu.stream_or_board ? ` (${stu.stream_or_board})` : ''}`),
+      x + 12,
+      y + 84,
+      { maxWidth: textMaxW }
+    );
+    doc.text(safePdfText(`${stu.usual_slot || 'Regular'} Batch`), x + 12, y + 98, {
+      maxWidth: textMaxW,
+    });
+
+    // Student ID pill
+    doc.setFillColor(...PDF_COLORS.cobaltTint);
+    doc.setDrawColor(191, 219, 254);
+    doc.roundedRect(x + 12, y + cardH - 36, textMaxW, 22, 6, 6, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(...PDF_COLORS.cobaltDark);
+    doc.text(safePdfText(stu.student_code), x + 18, y + cardH - 21);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.8);
+    doc.setTextColor(...PDF_COLORS.slate500);
+    doc.text('BatchFlow Check-In', qrX + qrSize / 2, qrY + qrSize + 13, { align: 'center' });
+  }
+
+  applyExecutiveFooters(doc, `BatchFlow Student QR Check-In Badges — ${tuition.name}`);
+  const cleanName = safePdfText(tuition.name).replace(/[^a-zA-Z0-9]+/g, '_') || 'BatchFlow';
+  const fileName = `BatchFlow_QR_ID_Badges_${cleanName}.pdf`;
   doc.save(fileName);
   return fileName;
 }

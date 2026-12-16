@@ -5,8 +5,11 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
   Calendar,
+  CalendarOff,
   CheckCheck,
   Clock,
+  Lock,
+  QrCode,
   RotateCcw,
   Search,
   UserPlus,
@@ -18,6 +21,7 @@ import {
   AlphabetJumpBar,
   AlphabetSectionHeader,
 } from '@/components/tutor/AlphabetJumpBar';
+import { QrCheckInModal } from '@/components/tutor/QrCheckInModal';
 import { ClickSpark } from '@/components/reactbits';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import {
@@ -27,7 +31,7 @@ import {
   isStudentJoinedOnDate,
   sortStudentsAlphabetically,
 } from '@/lib/alphabet';
-import { AUTO_ABSENT_NOTE } from '@/lib/attendance-eod';
+import { AUTO_ABSENT_NOTE, isHolidayOrWeeklyOffDate } from '@/lib/attendance-eod';
 import { useClassora } from '@/lib/data-provider';
 import { detectActiveSession, getTodayISO } from '@/lib/upi';
 import { sendWhatsAppNotification } from '@/lib/whatsapp';
@@ -65,17 +69,30 @@ export default function TutorAttendancePage() {
     activeTuition,
     students,
     attendance,
+    holidays,
+    canAccess,
     markAttendance,
     clearAttendance,
     markAllRegularsPresent,
+    checkInStudentByQr,
   } = useClassora();
 
+  const canManageAttendance = canAccess('attendance');
   const sessions = activeTuition?.sessions_offered ?? ['Morning', 'Evening'];
   const levels = activeTuition?.levels_offered ?? [];
 
   const todayRef = useRef(getTodayISO());
   const [selectedDate, setSelectedDate] = useState(todayRef.current);
   const [activeSession, setActiveSession] = useState(() => detectActiveSession(sessions));
+  const [qrOpen, setQrOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get('qr') === '1' && canManageAttendance) {
+      setQrOpen(true);
+    }
+  }, [canManageAttendance]);
 
   // Keep selectedDate rolled forward when a kept-open PWA tab wakes up on a new IST day
   useEffect(() => {
@@ -317,6 +334,30 @@ export default function TutorAttendancePage() {
     };
   }, [attendance, activeStudents, selectedDate, effectiveSession]);
 
+  const selectedOffStatus = useMemo(
+    () =>
+      isHolidayOrWeeklyOffDate({
+        dateStr: selectedDate,
+        weeklyOffDays: activeTuition?.weekly_off_days,
+        holidays,
+      }),
+    [selectedDate, activeTuition?.weekly_off_days, holidays]
+  );
+
+  if (!canManageAttendance) {
+    return (
+      <DashboardShell role="tutor">
+        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
+          <Lock className="h-9 w-9 text-[#BE123C] mx-auto" />
+          <h1 className="text-xl font-bold text-[#09090B] dark:text-white">Attendance Access Restricted</h1>
+          <p className="text-sm text-[#52525B] dark:text-zinc-400">
+            Your Co-Teacher role does not include Attendance &amp; QR Check-In permissions.
+          </p>
+        </div>
+      </DashboardShell>
+    );
+  }
+
   return (
     <DashboardShell
       role="tutor"
@@ -330,7 +371,7 @@ export default function TutorAttendancePage() {
               Flexible Session Attendance
             </h1>
             <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
-              Handles Morning, Evening &amp; drop-in batches cleanly. Unmarked students stay pending all day and auto-mark Absent only after midnight (12:00 AM IST) if unmarked in all sessions.
+              Handles Morning, Evening, drop-in batches &amp; 1-second QR check-in. Unmarked students auto-mark Absent at midnight unless a Holiday / Weekly Off applies.
             </p>
           </div>
 
@@ -344,6 +385,16 @@ export default function TutorAttendancePage() {
                 className="bg-transparent text-xs sm:text-sm font-medium outline-none"
               />
             </div>
+
+            <button
+              type="button"
+              onClick={() => setQrOpen(true)}
+              disabled={activeStudents.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm disabled:opacity-50 cursor-pointer"
+            >
+              <QrCode className="h-4 w-4" />
+              1-Sec QR Check-In
+            </button>
 
             <ClickSpark shape="star" sparkColor={['#059669', '#34D399', '#10B981']} sparkCount={10}>
               <motion.button
@@ -359,6 +410,20 @@ export default function TutorAttendancePage() {
             </ClickSpark>
           </div>
         </div>
+
+        {selectedOffStatus.isOff && (
+          <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/40 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#0369A1] dark:text-sky-200">
+            <div className="flex items-center gap-2">
+              <CalendarOff className="h-4 w-4 shrink-0" />
+              <span>
+                <strong>{selectedDate} is marked Off ({selectedOffStatus.reason})</strong> — Midnight EOD Auto-Absent automatically skips this date. You can still manually mark an extra class if needed.
+              </span>
+            </div>
+            <Link href="/tutor/schedule" className="font-semibold underline">
+              Holiday Calendar →
+            </Link>
+          </div>
+        )}
 
         {/* Shared-Element Spring Session Toggle + Summary */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-3.5 shadow-editorial">
@@ -642,6 +707,20 @@ export default function TutorAttendancePage() {
           </div>
         )}
       </div>
+
+      <QrCheckInModal
+        open={qrOpen}
+        onClose={() => setQrOpen(false)}
+        sessionName={effectiveSession}
+        dateStr={selectedDate}
+        onScanCode={(rawToken) =>
+          checkInStudentByQr({
+            rawToken,
+            session: effectiveSession,
+            date: selectedDate,
+          })
+        }
+      />
     </DashboardShell>
   );
 }

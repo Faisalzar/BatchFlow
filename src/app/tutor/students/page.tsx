@@ -19,6 +19,7 @@ import {
   Link2,
   Phone,
   Plus,
+  QrCode,
   RefreshCw,
   Search,
   Share2,
@@ -36,6 +37,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { PeopleSubNav } from '@/components/tutor/PeopleSubNav';
@@ -63,7 +65,9 @@ import {
   buildStudentProgressPayload,
   downloadFeeReceiptPDF,
   downloadProgressReportPDF,
+  downloadStudentQrIdCardsPDF,
 } from '@/lib/pdf-generator';
+import { buildDoorQrToken } from '@/lib/staff-permissions';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 import { computeNetMonthlyFee, formatBillingMonthLabel, formatINR, getTodayISO } from '@/lib/upi';
 import { generateRandomPin } from '@/lib/utils';
@@ -84,6 +88,7 @@ export default function TutorStudentsPage() {
     quizzes,
     quizAttempts,
     tuitionParents,
+    canAccess,
     addStudent,
     updateStudent,
     removeStudentFromClass,
@@ -91,6 +96,10 @@ export default function TutorStudentsPage() {
     linkStudentToParentAccount,
     updateTuitionSettings,
   } = useClassora();
+
+  const canViewFees = canAccess('fees');
+  const canEditStudents = canAccess('students_edit');
+  const [printingQrPdf, setPrintingQrPdf] = useState(false);
 
   const levels = activeTuition?.levels_offered ?? [];
   const sessions = activeTuition?.sessions_offered ?? ['Morning', 'Evening'];
@@ -573,14 +582,40 @@ export default function TutorStudentsPage() {
               Manage enrollments across all levels, sibling discounts, payment preferences &amp; Student Portal PINs.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={openAddModal}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] px-4 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer"
-          >
-            <UserPlus className="h-4 w-4" />
-            Add Student
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {activeTuition && filteredStudents.length > 0 && (
+              <button
+                type="button"
+                disabled={printingQrPdf}
+                onClick={async () => {
+                  setPrintingQrPdf(true);
+                  try {
+                    await downloadStudentQrIdCardsPDF({
+                      tuition: activeTuition,
+                      students: filteredStudents,
+                    });
+                    toast.success(`Downloaded printable Door Check-In QR cards for ${filteredStudents.length} student(s)!`);
+                  } finally {
+                    setPrintingQrPdf(false);
+                  }
+                }}
+                className="inline-flex items-center gap-2 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[#1D4ED8] dark:text-sky-300 hover:bg-[#E0F2FE] disabled:opacity-50 cursor-pointer"
+              >
+                <QrCode className="h-4 w-4" />
+                {printingQrPdf ? 'Building QR PDF...' : 'Print QR ID Badges'}
+              </button>
+            )}
+            {canEditStudents && (
+              <button
+                type="button"
+                onClick={openAddModal}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] px-4 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer"
+              >
+                <UserPlus className="h-4 w-4" />
+                Add Student
+              </button>
+            )}
+          </div>
         </div>
 
         <PeopleSubNav active="students" />
@@ -805,8 +840,8 @@ export default function TutorStudentsPage() {
                     <th className="px-4 py-3 font-semibold">Student</th>
                     <th className="px-4 py-3 font-semibold">Level / Course</th>
                     <th className="px-4 py-3 font-semibold">Usual Slot</th>
-                    <th className="px-4 py-3 font-semibold">Net Fee</th>
-                    <th className="px-4 py-3 font-semibold">Pay Mode</th>
+                    {canViewFees && <th className="px-4 py-3 font-semibold">Net Fee</th>}
+                    {canViewFees && <th className="px-4 py-3 font-semibold">Pay Mode</th>}
                     <th className="px-4 py-3 font-semibold">Parent / Contact</th>
                     <th className="px-4 py-3 text-right font-semibold">Actions</th>
                   </tr>
@@ -815,7 +850,7 @@ export default function TutorStudentsPage() {
                   {groupedStudents.map((group) => (
                     <React.Fragment key={`desktop-grp-${group.letter}`}>
                       <tr className="bg-[#F8FAFC] dark:bg-white/[0.03] border-y border-[#E4E4E7] dark:border-white/[0.06]">
-                        <td colSpan={7} className="px-4 py-2">
+                        <td colSpan={canViewFees ? 7 : 5} className="px-4 py-2">
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2.5">
                               <span className="h-6 w-6 rounded-lg bg-[#1D4ED8]/10 dark:bg-blue-500/15 border border-[#1D4ED8]/25 dark:border-blue-500/30 inline-flex items-center justify-center text-xs font-mono font-bold text-[#1D4ED8] dark:text-blue-400">
@@ -876,17 +911,21 @@ export default function TutorStudentsPage() {
                           )}
                         </td>
                         <td className="px-4 py-3 text-xs font-medium">{stu.usual_slot}</td>
-                        <td className="px-4 py-3 font-mono-num font-semibold">
-                          {formatINR(netFee)}
-                          {stu.sibling_discount > 0 && (
-                            <span className="block text-[10px] font-sans font-normal text-[#059669]">
-                              -{formatINR(stu.sibling_discount)} sibling disc.
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3">
-                          <PaymentModeBadge mode={stu.preferred_payment_mode} />
-                        </td>
+                        {canViewFees && (
+                          <td className="px-4 py-3 font-mono-num font-semibold">
+                            {formatINR(netFee)}
+                            {stu.sibling_discount > 0 && (
+                              <span className="block text-[10px] font-sans font-normal text-[#059669]">
+                                -{formatINR(stu.sibling_discount)} sibling disc.
+                              </span>
+                            )}
+                          </td>
+                        )}
+                        {canViewFees && (
+                          <td className="px-4 py-3">
+                            <PaymentModeBadge mode={stu.preferred_payment_mode} />
+                          </td>
+                        )}
                         <td className="px-4 py-3 text-xs">
                           <div className="font-medium text-[#09090B] dark:text-zinc-200 flex flex-wrap items-center gap-1.5">
                             <span>{stu.parent_name || 'Self-Managed'}</span>
@@ -930,37 +969,41 @@ export default function TutorStudentsPage() {
                                 <WhatsAppIcon className="h-3 w-3" /> Invite
                               </button>
                             )}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openShareModal(stu);
-                              }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/50 px-2.5 py-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300 hover:bg-sky-100/70 cursor-pointer"
-                            >
-                              <Share2 className="h-3 w-3" /> Share Login
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openEditModal(stu);
-                              }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1.5 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-                            >
-                              <Edit2 className="h-3 w-3" /> Edit
-                            </button>
-                            <button
-                              type="button"
-                              title={`Remove ${stu.full_name} from class`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setRemoveTargetStudent(stu);
-                              }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] dark:border-rose-900 bg-[#FFF1F2] dark:bg-rose-950/40 px-2.5 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-rose-300 hover:bg-rose-100 cursor-pointer"
-                            >
-                              <Trash2 className="h-3 w-3" /> Remove
-                            </button>
+                            {canEditStudents && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openShareModal(stu);
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/50 px-2.5 py-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300 hover:bg-sky-100/70 cursor-pointer"
+                                >
+                                  <Share2 className="h-3 w-3" /> Share Login
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openEditModal(stu);
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1.5 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                                >
+                                  <Edit2 className="h-3 w-3" /> Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  title={`Remove ${stu.full_name} from class`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setRemoveTargetStudent(stu);
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] dark:border-rose-900 bg-[#FFF1F2] dark:bg-rose-950/40 px-2.5 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-rose-300 hover:bg-rose-100 cursor-pointer"
+                                >
+                                  <Trash2 className="h-3 w-3" /> Remove
+                                </button>
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1028,10 +1071,14 @@ export default function TutorStudentsPage() {
                       )}
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono-num text-sm font-bold">{formatINR(netFee)}/mo</span>
-                        <PaymentModeBadge mode={stu.preferred_payment_mode} />
-                      </div>
+                      {canViewFees ? (
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono-num text-sm font-bold">{formatINR(netFee)}/mo</span>
+                          <PaymentModeBadge mode={stu.preferred_payment_mode} />
+                        </div>
+                      ) : (
+                        <span className="text-xs text-[#52525B]">{stu.usual_slot}</span>
+                      )}
                       <div className="flex items-center gap-1.5">
                         {!stu.parent_id && (stu.parent_phone || stu.student_phone) && (
                           <button
@@ -1045,36 +1092,40 @@ export default function TutorStudentsPage() {
                             <WhatsAppIcon className="h-3 w-3" /> Invite
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openShareModal(stu);
-                          }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-2.5 py-1 text-xs font-semibold text-[#1D4ED8]"
-                        >
-                          <Share2 className="h-3 w-3" /> Share
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openEditModal(stu);
-                          }}
-                          className="rounded-lg border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1 text-xs font-semibold"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setRemoveTargetStudent(stu);
-                          }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] bg-[#FFF1F2] px-2.5 py-1 text-xs font-semibold text-[#BE123C]"
-                        >
-                          <Trash2 className="h-3 w-3" /> Remove
-                        </button>
+                        {canEditStudents && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openShareModal(stu);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-2.5 py-1 text-xs font-semibold text-[#1D4ED8]"
+                            >
+                              <Share2 className="h-3 w-3" /> Share
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openEditModal(stu);
+                              }}
+                              className="rounded-lg border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1 text-xs font-semibold"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setRemoveTargetStudent(stu);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] bg-[#FFF1F2] px-2.5 py-1 text-xs font-semibold text-[#BE123C]"
+                            >
+                              <Trash2 className="h-3 w-3" /> Remove
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1663,11 +1714,11 @@ export default function TutorStudentsPage() {
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex gap-1 rounded-xl bg-zinc-100 dark:bg-zinc-900 p-1">
-                {(['overview', 'fees', 'attendance', 'homework'] as const).map((t) => (
+                {(['overview', ...(canViewFees ? ['fees'] : []), 'attendance', 'homework'] as const).map((t) => (
                   <button
                     key={t}
                     type="button"
-                    onClick={() => setDrawerTab(t)}
+                    onClick={() => setDrawerTab(t as 'overview' | 'fees' | 'attendance' | 'homework')}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize cursor-pointer ${
                       drawerTab === t
                         ? 'bg-white dark:bg-[#121215] text-[#1D4ED8] dark:text-[#3B82F6] shadow-sm'
@@ -1705,19 +1756,23 @@ export default function TutorStudentsPage() {
                 >
                   <FileDown className="h-3.5 w-3.5" /> Report Card PDF
                 </button>
-                <Link
-                  href={`/tutor/achievements?studentId=${drawerStudent.id}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#FDE68A] dark:border-amber-800 bg-[#FFFBEB] dark:bg-amber-950/50 px-3 py-1.5 text-xs font-semibold text-[#B45309] dark:text-amber-300"
-                >
-                  <Trophy className="h-3.5 w-3.5" /> Award Certificate
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => setRemoveTargetStudent(drawerStudent)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#FECDD3] dark:border-rose-900 bg-[#FFF1F2] dark:bg-rose-950/50 px-3 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-rose-300 cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5" /> Remove Student
-                </button>
+                {canAccess('achievements') && (
+                  <Link
+                    href={`/tutor/achievements?studentId=${drawerStudent.id}`}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#FDE68A] dark:border-amber-800 bg-[#FFFBEB] dark:bg-amber-950/50 px-3 py-1.5 text-xs font-semibold text-[#B45309] dark:text-amber-300"
+                  >
+                    <Trophy className="h-3.5 w-3.5" /> Award Certificate
+                  </Link>
+                )}
+                {canEditStudents && (
+                  <button
+                    type="button"
+                    onClick={() => setRemoveTargetStudent(drawerStudent)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#FECDD3] dark:border-rose-900 bg-[#FFF1F2] dark:bg-rose-950/50 px-3 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-rose-300 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Remove Student
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1772,16 +1827,45 @@ export default function TutorStudentsPage() {
                       ) : null}
                     </div>
                   </div>
-                  <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3">
-                    <p className="text-[#52525B] dark:text-zinc-400">Fee Profile</p>
-                    <p className="font-mono-num font-bold text-sm mt-1">
-                      {formatINR(computeNetMonthlyFee(drawerStudent.monthly_fee, drawerStudent.sibling_discount))}/mo
-                    </p>
-                    <div className="mt-1">
-                      <PaymentModeBadge mode={drawerStudent.preferred_payment_mode} />
+                  {canViewFees ? (
+                    <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3">
+                      <p className="text-[#52525B] dark:text-zinc-400">Fee Profile</p>
+                      <p className="font-mono-num font-bold text-sm mt-1">
+                        {formatINR(computeNetMonthlyFee(drawerStudent.monthly_fee, drawerStudent.sibling_discount))}/mo
+                      </p>
+                      <div className="mt-1">
+                        <PaymentModeBadge mode={drawerStudent.preferred_payment_mode} />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3 flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-[#52525B] dark:text-zinc-400">Door Check-In Pass</p>
+                        <p className="font-mono-num font-bold text-sm mt-1">{drawerStudent.student_code}</p>
+                        <p className="text-[11px] text-[#52525B]">Scan at Entrance</p>
+                      </div>
+                      <div className="rounded-lg bg-white p-1.5 border border-[#E4E4E7]">
+                        <QRCodeSVG value={buildDoorQrToken(activeTuition.id, drawerStudent.student_code)} size={54} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {canViewFees && (
+                  <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/50 p-3.5 flex items-center justify-between gap-3">
+                    <div className="text-xs">
+                      <p className="font-semibold text-[#09090B] dark:text-white flex items-center gap-1.5">
+                        <QrCode className="h-4 w-4 text-[#1D4ED8]" /> Classroom Door Check-In QR Pass
+                      </p>
+                      <p className="text-[#52525B] dark:text-zinc-400 mt-0.5">
+                        Scan with <strong>Attendance → 1-Sec QR Check-In</strong> to mark {drawerStudent.full_name} present in 1 second.
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white p-2 border border-[#E4E4E7] shrink-0">
+                      <QRCodeSVG value={buildDoorQrToken(activeTuition.id, drawerStudent.student_code)} size={64} />
                     </div>
                   </div>
-                </div>
+                )}
 
                 {/* Student Portal & Parent Portal Link Box */}
                 <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800/70 bg-[#F0F9FF]/50 dark:bg-sky-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1812,13 +1896,15 @@ export default function TutorStudentsPage() {
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => openShareModal(drawerStudent)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-2 text-xs font-semibold text-white shrink-0 cursor-pointer"
-                  >
-                    <Share2 className="h-3.5 w-3.5" /> Share / Manage Login
-                  </button>
+                  {canEditStudents && (
+                    <button
+                      type="button"
+                      onClick={() => openShareModal(drawerStudent)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-2 text-xs font-semibold text-white shrink-0 cursor-pointer"
+                    >
+                      <Share2 className="h-3.5 w-3.5" /> Share / Manage Login
+                    </button>
+                  )}
                 </div>
 
                 <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 p-4">
