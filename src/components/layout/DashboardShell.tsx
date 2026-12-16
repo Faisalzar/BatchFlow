@@ -30,7 +30,6 @@ import { Dock, type DockItemData } from '@/components/reactbits';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { getDashboardPathForRole } from '@/lib/auth-routes';
 import { useClassora } from '@/lib/data-provider';
-import { detectActiveSession } from '@/lib/upi';
 import { cn } from '@/lib/utils';
 
 interface NavItem {
@@ -47,8 +46,6 @@ interface DashboardShellProps {
   children: React.ReactNode;
   searchQuery?: string;
   onSearchChange?: (q: string) => void;
-  activeSession?: string;
-  onSessionChange?: (s: string) => void;
 }
 
 export function DashboardShell({
@@ -56,8 +53,6 @@ export function DashboardShell({
   children,
   searchQuery,
   onSearchChange,
-  activeSession,
-  onSessionChange,
 }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -204,10 +199,6 @@ export function DashboardShell({
       badge: item.badge && item.badge > 0 ? item.badge : undefined,
       onClick: () => router.push(item.href),
     }));
-
-  const currentSlot =
-    activeSession ||
-    (activeTuition ? detectActiveSession(activeTuition.sessions_offered) : 'Morning');
 
   if (!ready || wrongRoleRedirect) {
     return (
@@ -567,26 +558,6 @@ export function DashboardShell({
                       placeholder="Quick search..."
                       className="w-full bg-transparent text-xs outline-none"
                     />
-                  </div>
-                )}
-
-                {activeTuition && role === 'tutor' && (
-                  <div className="hidden sm:flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-[#121215] p-1">
-                    {activeTuition.sessions_offered.map((slot) => (
-                      <button
-                        key={slot}
-                        type="button"
-                        onClick={() => onSessionChange?.(slot)}
-                        className={cn(
-                          'rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer',
-                          currentSlot === slot
-                            ? 'bg-[#1D4ED8] dark:bg-[#3B82F6] text-white shadow-sm'
-                            : 'text-[#52525B] dark:text-zinc-400 hover:bg-[#F0F9FF] dark:hover:bg-zinc-800'
-                        )}
-                      >
-                        {slot}
-                      </button>
-                    ))}
                   </div>
                 )}
 

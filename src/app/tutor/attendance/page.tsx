@@ -322,8 +322,6 @@ export default function TutorAttendancePage() {
       role="tutor"
       searchQuery={searchQuery}
       onSearchChange={setSearchQuery}
-      activeSession={effectiveSession}
-      onSessionChange={setActiveSession}
     >
       <div className="space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
