@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   AlertTriangle,
   Award,
@@ -23,6 +24,7 @@ import {
   Share2,
   Star,
   Trash2,
+  Trophy,
   Unlink,
   UserPlus,
 } from 'lucide-react';
@@ -1703,6 +1705,12 @@ export default function TutorStudentsPage() {
                 >
                   <FileDown className="h-3.5 w-3.5" /> Report Card PDF
                 </button>
+                <Link
+                  href={`/tutor/achievements?studentId=${drawerStudent.id}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#FDE68A] dark:border-amber-800 bg-[#FFFBEB] dark:bg-amber-950/50 px-3 py-1.5 text-xs font-semibold text-[#B45309] dark:text-amber-300"
+                >
+                  <Trophy className="h-3.5 w-3.5" /> Award Certificate
+                </Link>
                 <button
                   type="button"
                   onClick={() => setRemoveTargetStudent(drawerStudent)}

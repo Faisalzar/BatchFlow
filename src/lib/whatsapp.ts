@@ -8,7 +8,8 @@ export type WhatsAppNotificationType =
   | 'fee_paid_confirmation'
   | 'test_result'
   | 'student_portal_login'
-  | 'parent_portal_invite';
+  | 'parent_portal_invite'
+  | 'certificate_awarded';
 
 export interface WhatsAppPayload {
   tuition: Pick<Tuition, 'name' | 'upi_id' | 'accepts_cash' | 'accepts_upi' | 'whatsapp_mode'>;
@@ -41,6 +42,10 @@ export interface WhatsAppPayload {
     portalUrl?: string;
     inviteCode?: string;
     inviteUrl?: string;
+    certificateTitle?: string;
+    certificateCategory?: string;
+    certificateDescription?: string;
+    issuedDate?: string;
   };
 }
 
@@ -192,6 +197,21 @@ export function formatWhatsAppMessage(payload: WhatsAppPayload): string {
         .filter(Boolean)
         .join('\n');
     }
+
+    case 'certificate_awarded':
+      return [
+        `*Certificate & Achievement — ${className}*`,
+        ``,
+        `Congratulations! *${data.studentName}*${data.level ? ` (${data.level})` : ''} has been awarded:`,
+        `*Title:* ${data.certificateTitle || 'Certificate of Achievement'}`,
+        data.certificateCategory ? `*Category:* ${data.certificateCategory}` : '',
+        data.issuedDate ? `*Date:* ${data.issuedDate}` : '',
+        data.certificateDescription ? `*Tutor Note:* ${data.certificateDescription}` : '',
+        ``,
+        `View the ceremony photo & download the official Certificate PDF anytime in your Parent / Student Portal! — ${className}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
   }
 }
 

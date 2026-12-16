@@ -21,7 +21,9 @@ import {
   Repeat,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   Star,
+  Trophy,
   Upload,
   X,
   ZoomIn,
@@ -37,14 +39,17 @@ import { AUTO_ABSENT_NOTE } from '@/lib/attendance-eod';
 import {
   compressImageFile,
   compressImageToDataUrl,
+  getStudentMilestoneBadges,
   getStudentXpSummary,
   isHomeworkOverdue,
   normalizeMediaUrls,
   sortHomeworkNewestFirst,
+  STAR_RULES_GUIDE,
 } from '@/lib/media';
 import {
   buildStudentProgressPayload,
   downloadProgressReportPDF,
+  downloadStudentCertificatePDF,
 } from '@/lib/pdf-generator';
 import { getTodayISO } from '@/lib/upi';
 import { Quiz, QuizAttempt, StudentPortalBundle } from '@/types/database';
@@ -78,7 +83,7 @@ export default function StudentPortalPage() {
     mode: 'supabase' | 'local';
   } | null>(null);
 
-  const [tab, setTab] = useState<'homework' | 'quizzes' | 'attendance' | 'scores'>('homework');
+  const [tab, setTab] = useState<'homework' | 'quizzes' | 'attendance' | 'scores' | 'achievements'>('homework');
   const today = getTodayISO();
 
   const [uploadingHwId, setUploadingHwId] = useState<string | null>(null);
@@ -200,6 +205,7 @@ export default function StudentPortalPage() {
         (q) => q.tuition_id === t.id && q.level === stu.level && q.is_active
       ),
       quiz_attempts: ds.quiz_attempts.filter((qa) => qa.student_id === stu.id),
+      certificates: (ds.certificates ?? []).filter((c) => c.student_id === stu.id),
     };
   }, [bundle, sessionMeta, getDatasetForStudentPortal]);
 
@@ -424,7 +430,7 @@ export default function StudentPortalPage() {
           });
           const json = (await res.json().catch(() => null)) as {
             ok?: boolean;
-            data?: { attempt?: QuizAttempt };
+            data?: { attempt?: QuizAttempt; starsEarned?: number };
             error?: string;
           } | null;
           if (!res.ok || !json?.ok || !json.data?.attempt) {
@@ -432,6 +438,9 @@ export default function StudentPortalPage() {
             return;
           }
           finalized = json.data.attempt;
+          if (typeof json.data.starsEarned === 'number') {
+            finalized = { ...finalized, stars_awarded: json.data.starsEarned };
+          }
         } else {
           const localRes = finishQuizAttemptLocal({
             attemptId: targetAttempt.id,
@@ -465,10 +474,19 @@ export default function StudentPortalPage() {
             // Ignore
           }
         }
+        const earnedDelta = finalized.stars_awarded;
         toast[wasTimedOut ? 'warning' : 'success'](
           wasTimedOut
-            ? `Time's up! Auto-submitted with ${finalized.score}/${total} from attempted questions.`
-            : `Quiz completed! Scored ${finalized.score}/${total} — Stars added!`
+            ? `Time's up! Auto-submitted with ${finalized.score}/${total}${
+                earnedDelta && earnedDelta > 0 ? ` (+${earnedDelta} Stars!)` : '.'
+              }`
+            : `Quiz completed! Scored ${finalized.score}/${total}${
+                typeof earnedDelta === 'number'
+                  ? earnedDelta > 0
+                    ? ` — +${earnedDelta} Star${earnedDelta === 1 ? '' : 's'} added!`
+                    : ' (no extra stars — already mastered)'
+                  : ' — Stars added!'
+              }`
         );
       } finally {
         finishingRef.current = false;
@@ -777,6 +795,7 @@ export default function StudentPortalPage() {
     attendance,
     tests,
     test_scores,
+    certificates = [],
   } = resolvedBundle;
   const xpSummary = getStudentXpSummary(student.stars_count);
   const xpPercent = xpSummary.xpPercent;
@@ -943,7 +962,7 @@ export default function StudentPortalPage() {
             <div>
               <div className="flex justify-between text-[11px] font-medium text-sky-200 mb-1 font-mono-num">
                 <span>
-                  Level {scholarLevel} · {xpSummary.totalXp} XP (Next Lv {scholarLevel + 1})
+                  Level {scholarLevel} ({xpSummary.rankTitle}) · {xpSummary.totalXp} XP (Next Lv {scholarLevel + 1})
                 </span>
                 <span>
                   {xpSummary.starsInLevel} / {xpSummary.starsPerLevel} Stars
@@ -967,6 +986,7 @@ export default function StudentPortalPage() {
               { id: 'quizzes', label: `Exit Quizzes (${quizzes.length})`, icon: <Play className="h-4 w-4" /> },
               { id: 'attendance', label: `Attendance (${attendance.length})`, icon: <CalendarCheck2 className="h-4 w-4" /> },
               { id: 'scores', label: `Test Scores (${test_scores.length})`, icon: <Award className="h-4 w-4" /> },
+              { id: 'achievements', label: `Awards & Stars (${certificates.length})`, icon: <Trophy className="h-4 w-4" /> },
             ] as const
           ).map((item) => {
             const active = tab === item.id;
@@ -1749,6 +1769,235 @@ export default function StudentPortalPage() {
                 );
               })
             )}
+          </div>
+        )}
+
+        {tab === 'achievements' && (
+          <div className="space-y-5">
+            {/* Level Roadmap & How Stars Work */}
+            <SpotlightCard
+              theme={theme === 'dark' ? 'dark' : 'light'}
+              proximity={80}
+              ambient={true}
+              spotlightColor="rgba(29, 78, 216, 0.14)"
+              className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-0.5 text-[11px] font-semibold text-[#0369A1] dark:text-sky-300">
+                    <Sparkles className="h-3.5 w-3.5" /> Level {scholarLevel} · {xpSummary.rankTitle}
+                  </span>
+                  <h2 className="text-lg font-bold mt-2 font-mono-num">
+                    {xpSummary.stars} Total Stars · {xpSummary.totalXp} XP
+                  </h2>
+                  <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                    Need <strong className="font-mono-num">{xpSummary.starsToNextLevel}</strong> more
+                    Star{xpSummary.starsToNextLevel === 1 ? '' : 's'} to unlock Level{' '}
+                    {scholarLevel + 1} (each level increases by +10 Stars!).
+                  </p>
+                </div>
+                <div className="text-right font-mono-num text-xs text-[#52525B] dark:text-zinc-400">
+                  <p className="font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">
+                    Tier Goal: {xpSummary.starsPerLevel} Stars
+                  </p>
+                  <p>
+                    {xpSummary.starsInLevel} / {xpSummary.starsPerLevel} ({xpPercent}%)
+                  </p>
+                </div>
+              </div>
+
+              <div className="h-2.5 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#1D4ED8] dark:bg-[#3B82F6] transition-all duration-500"
+                  style={{ width: `${xpPercent}%` }}
+                />
+              </div>
+
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 pt-1">
+                {STAR_RULES_GUIDE.map((rule) => (
+                  <div
+                    key={rule.activity}
+                    className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/60 p-3 space-y-1"
+                  >
+                    <p className="text-xs font-bold text-[#09090B] dark:text-white">
+                      {rule.activity}
+                    </p>
+                    <p className="text-[11px] font-semibold text-[#1D4ED8] dark:text-[#3B82F6] font-mono-num">
+                      {rule.stars}
+                    </p>
+                    <p className="text-[11px] text-[#52525B] dark:text-zinc-400 leading-snug">
+                      {rule.detail}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </SpotlightCard>
+
+            {/* Unlocked Achievement Badges */}
+            {(() => {
+              const badges = getStudentMilestoneBadges({
+                starsCount: student.stars_count,
+                streakDays: student.streak_days,
+                attendancePercent: attPct,
+                attendanceTotal: attStats.totalCount,
+                hwDoneCount: doneHomeworkList.length,
+                quizAttempts: quiz_attempts,
+                testScores: test_scores,
+                tests,
+                certificatesCount: certificates.length,
+              });
+              return (
+                <div className="space-y-2.5">
+                  <h3 className="text-sm font-bold flex items-center gap-1.5 text-[#09090B] dark:text-white">
+                    <Award className="h-4 w-4 text-[#1D4ED8]" />
+                    Milestone Badges ({badges.filter((b) => b.unlocked).length}/{badges.length} Unlocked)
+                  </h3>
+                  <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
+                    {badges.map((b) => (
+                      <GlareHover
+                        key={b.id}
+                        variant="sheen"
+                        glareOpacity={b.unlocked ? 0.18 : 0.04}
+                        borderRadius="16px"
+                        className={`border ${
+                          b.unlocked
+                            ? 'border-[#BAE6FD] dark:border-sky-800 bg-white dark:bg-[#121215]'
+                            : 'border-[#E4E4E7] dark:border-white/[0.06] bg-zinc-50/70 dark:bg-zinc-900/40 opacity-65'
+                        }`}
+                      >
+                        <div className="p-3.5 space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            {b.unlocked ? (
+                              <CheckCircle2 className="h-4 w-4 text-[#059669]" />
+                            ) : (
+                              <Lock className="h-4 w-4 text-zinc-400" />
+                            )}
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                b.unlocked
+                                  ? 'bg-[#ECFDF5] text-[#059669]'
+                                  : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-500'
+                              }`}
+                            >
+                              {b.unlocked ? 'Earned' : 'Locked'}
+                            </span>
+                          </div>
+                          <p className="text-xs font-bold">{b.title}</p>
+                          <p className="text-[11px] text-[#52525B] dark:text-zinc-400 leading-snug">
+                            {b.subtitle}
+                          </p>
+                        </div>
+                      </GlareHover>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* My Certificates & Class Memories */}
+            <div className="space-y-3">
+              <h3 className="text-sm font-bold flex items-center gap-1.5 text-[#09090B] dark:text-white">
+                <Trophy className="h-4 w-4 text-[#D97706]" />
+                My Certificates &amp; Memories ({certificates.length})
+              </h3>
+              {certificates.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-8 text-center space-y-2">
+                  <Trophy className="h-9 w-9 text-amber-500 mx-auto" />
+                  <p className="text-sm font-semibold">No Certificates Awarded Yet</p>
+                  <p className="text-xs text-[#52525B] dark:text-zinc-400 max-w-md mx-auto">
+                    Keep attending classes, submitting homework on time, and scoring well — your certificates and proud ceremony photos will appear right here!
+                  </p>
+                </div>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {certificates.map((cert) => {
+                    const photos = normalizeMediaUrls(cert.photo_urls, cert.photo_url);
+                    return (
+                      <div
+                        key={cert.id}
+                        className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] overflow-hidden shadow-editorial flex flex-col justify-between"
+                      >
+                        <div>
+                          {photos.length > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setLightbox({
+                                  images: photos,
+                                  index: 0,
+                                  title: `${student.full_name} — ${cert.title}`,
+                                })
+                              }
+                              className="group relative block w-full h-52 overflow-hidden bg-zinc-100 dark:bg-zinc-900 cursor-pointer"
+                            >
+                              <img
+                                src={photos[0]}
+                                alt={`${student.full_name} receiving ${cert.title}`}
+                                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                              />
+                              <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white">
+                                <ZoomIn className="h-3 w-3" />
+                                {photos.length > 1 ? `${photos.length} Photos` : 'View Full Photo'}
+                              </span>
+                              <span className="absolute top-2.5 left-2.5 rounded-full bg-[#FFFBEB]/95 border border-[#FDE68A] px-2.5 py-0.5 text-[10px] font-bold text-[#B45309]">
+                                {cert.category}
+                              </span>
+                            </button>
+                          ) : (
+                            <div className="h-24 bg-gradient-to-br from-[#F0F9FF] to-[#FFFBEB] dark:from-sky-950/50 dark:to-amber-950/30 border-b border-[#E4E4E7] dark:border-white/[0.06] px-4 flex items-center justify-between">
+                              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1D4ED8] text-white">
+                                <Award className="h-5 w-5" />
+                              </span>
+                              <span className="rounded-full bg-[#FFFBEB] dark:bg-amber-950/70 border border-[#FDE68A] dark:border-amber-800 px-2.5 py-0.5 text-[10px] font-bold text-[#B45309] dark:text-amber-300">
+                                {cert.category}
+                              </span>
+                            </div>
+                          )}
+
+                          <div className="p-4 space-y-1.5">
+                            <div className="flex items-center justify-between text-[11px] text-[#52525B] dark:text-zinc-400">
+                              <span className="font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">
+                                {tuition.name}
+                              </span>
+                              <span className="font-mono-num">{cert.issued_date}</span>
+                            </div>
+                            <h4 className="text-base font-bold text-[#09090B] dark:text-white">
+                              {cert.title}
+                            </h4>
+                            {cert.description && (
+                              <p className="text-xs text-[#52525B] dark:text-zinc-400 whitespace-pre-wrap leading-relaxed">
+                                {cert.description}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="border-t border-zinc-100 dark:border-white/[0.06] px-4 py-3 bg-[#F9F9FB]/60 dark:bg-zinc-900/40 flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-[#52525B] dark:text-zinc-400">
+                            Verified Keepsake Certificate
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const file = downloadStudentCertificatePDF({
+                                tuition,
+                                student,
+                                certificate: cert,
+                              });
+                              toast.success(`Downloaded ${file}`);
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                          >
+                            <FileDown className="h-3.5 w-3.5" />
+                            Certificate PDF
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         )}
 

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
   Award,
@@ -16,6 +17,7 @@ import {
   Repeat,
   Sparkles,
   Trash2,
+  Trophy,
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -24,6 +26,7 @@ import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
 import { computeStudentAttendanceStats } from '@/lib/alphabet';
+import { computeTestScoreStars } from '@/lib/media';
 import {
   buildStudentProgressPayload,
   downloadProgressReportPDF,
@@ -175,7 +178,8 @@ export default function TutorTestsPage() {
       marksObtained: marksNum,
       remarks: remarksStr,
     });
-    toast.success('Marks saved!');
+    const earned = computeTestScoreStars(marksNum, activeTest.max_marks);
+    toast.success(`Marks saved! Student score tier: ${earned} Star${earned === 1 ? '' : 's'} ⭐`);
   };
 
   const openCreateQuizModal = () => {
@@ -349,7 +353,13 @@ export default function TutorTestsPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/tutor/achievements"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#FDE68A] dark:border-amber-800 bg-[#FFFBEB] dark:bg-amber-950/40 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[#B45309] dark:text-amber-300 hover:bg-amber-100"
+            >
+              <Trophy className="h-4 w-4" /> Certificates
+            </Link>
             <button
               type="button"
               onClick={openCreateTestModal}

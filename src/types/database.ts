@@ -124,6 +124,7 @@ export interface HomeworkStatus {
   student_note?: string | null;
   tutor_feedback: string | null;
   star_awarded?: boolean;
+  stars_awarded?: number;
   updated_at: string;
 }
 
@@ -162,6 +163,7 @@ export interface TestScore {
   student_id: string;
   marks_obtained: number;
   remarks: string;
+  stars_awarded?: number;
   created_at: string;
 }
 
@@ -207,6 +209,7 @@ export interface QuizAttempt {
   expires_at?: string | null;
   completed_at: string | null;
   answers_json?: QuizAnswerRecord[];
+  stars_awarded?: number;
 }
 
 export interface Inquiry {
@@ -238,6 +241,20 @@ export interface StudentPortalIdentity {
   joined_at?: string | null;
 }
 
+export interface StudentCertificate {
+  id: string;
+  tuition_id: string;
+  student_id: string;
+  title: string;
+  category: string;
+  description: string;
+  issued_date: string;
+  photo_url: string | null;
+  photo_urls?: string[] | null;
+  created_by?: string | null;
+  created_at: string;
+}
+
 export interface StudentPortalBundle {
   student: StudentPortalIdentity;
   tuition: {
@@ -255,6 +272,7 @@ export interface StudentPortalBundle {
   test_scores: TestScore[];
   quizzes: Quiz[];
   quiz_attempts: QuizAttempt[];
+  certificates?: StudentCertificate[];
 }
 
 export interface ContactMessage {
@@ -301,6 +319,7 @@ export interface ClassoraDataset {
   test_scores: TestScore[];
   quizzes: Quiz[];
   quiz_attempts: QuizAttempt[];
+  certificates?: StudentCertificate[];
   inquiries: Inquiry[];
   portal_messages: PortalMessage[];
   eod_exclusions?: string[];

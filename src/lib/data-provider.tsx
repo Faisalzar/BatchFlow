@@ -31,6 +31,7 @@ import {
   QuizAnswerRecord,
   QuizQuestion,
   Student,
+  StudentCertificate,
   Test,
   TestScore,
   Tuition,
@@ -67,6 +68,9 @@ import {
 import {
   compressImageFile,
   compressImageToDataUrl,
+  computeHomeworkApprovalStars,
+  computeQuizAttemptRawStars,
+  computeTestScoreStars,
   normalizeMediaUrls,
 } from './media';
 
@@ -155,6 +159,7 @@ function emptyDataset(): ClassoraDataset {
     test_scores: [],
     quizzes: [],
     quiz_attempts: [],
+    certificates: [],
     inquiries: [],
     portal_messages: [],
     eod_exclusions: [],
@@ -380,6 +385,7 @@ interface DataContextValue {
   testScores: TestScore[];
   quizzes: Quiz[];
   quizAttempts: QuizAttempt[];
+  certificates: StudentCertificate[];
   inquiries: Inquiry[];
   portalMessages: PortalMessage[];
   // Parent multi-child & Tutor-registered parent roster
@@ -510,7 +516,29 @@ interface DataContextValue {
     studentNote?: string | null;
     tutorFeedback?: string | null;
     tuitionIdOverride?: string;
-  }) => Promise<void>;
+  }) => Promise<{ starsAwarded: number }>;
+  createCertificate: (input: {
+    studentId: string;
+    title: string;
+    category: string;
+    description: string;
+    issuedDate: string;
+    photoUrl?: string | null;
+    photoUrls?: string[] | null;
+  }) => Promise<{ ok: boolean; certificate?: StudentCertificate; error?: string; needsMigration?: boolean }>;
+  updateCertificate: (
+    certId: string,
+    input: {
+      studentId: string;
+      title: string;
+      category: string;
+      description: string;
+      issuedDate: string;
+      photoUrl?: string | null;
+      photoUrls?: string[] | null;
+    }
+  ) => Promise<{ ok: boolean; certificate?: StudentCertificate; error?: string }>;
+  deleteCertificate: (certId: string) => Promise<{ ok: boolean; error?: string }>;
   generateMonthlyFees: (billingMonth: string) => Promise<number>;
   recordFeePayment: (params: {
     feeId: string;
@@ -809,6 +837,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       inqRes,
       tuitionProfilesRes,
       messagesRes,
+      certsRes,
     ] = await Promise.all([
       supabase.from('tuitions').select('*').eq('id', tid).single(),
       supabase.from('students').select('*').eq('tuition_id', tid).order('created_at', { ascending: true }),
@@ -834,6 +863,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         .select('*')
         .eq('tuition_id', tid)
         .order('created_at', { ascending: false }),
+      supabase
+        .from('student_certificates')
+        .select('*')
+        .eq('tuition_id', tid)
+        .order('issued_date', { ascending: false })
+        .order('created_at', { ascending: false }),
     ]);
 
     const studentsList = (studentsRes.data as Student[]) ?? [];
@@ -850,6 +885,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       test_scores: (scoresRes.data as TestScore[]) ?? [],
       quizzes: (quizzesRes.data as Quiz[]) ?? [],
       quiz_attempts: (attemptsRes.data as QuizAttempt[]) ?? [],
+      certificates: !certsRes.error && Array.isArray(certsRes.data) ? (certsRes.data as StudentCertificate[]) : [],
       inquiries: (inqRes.data as Inquiry[]) ?? [],
       portal_messages: (messagesRes.data as PortalMessage[]) ?? [],
     });
@@ -1343,6 +1379,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const quizAttempts = useMemo(
     () => (tid ? activeDb.quiz_attempts.filter((qa) => qa.tuition_id === tid) : []),
     [activeDb.quiz_attempts, tid]
+  );
+  const certificates = useMemo(
+    () => (tid ? (activeDb.certificates ?? []).filter((c) => c.tuition_id === tid) : []),
+    [activeDb.certificates, tid]
   );
   const inquiries = useMemo(
     () => (tid ? activeDb.inquiries.filter((i) => i.tuition_id === tid) : []),
@@ -3238,14 +3278,76 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           ),
           floorDay
         );
+
+        let nextStudents = prev.students;
+        if (session.mode !== 'supabase') {
+          const starDeltaByStudent = new Map<string, number>();
+          for (const item of bySd.values()) {
+            const hadPresentBefore = prev.attendance.some(
+              (a) =>
+                a.tuition_id === tuitionId &&
+                a.student_id === item.studentId &&
+                a.attendance_date === item.date &&
+                a.status === 'present'
+            );
+            const hasPresentNow = item.rows.some((a) => a.status === 'present');
+            if (!hadPresentBefore && hasPresentNow) {
+              starDeltaByStudent.set(
+                item.studentId,
+                (starDeltaByStudent.get(item.studentId) ?? 0) + 1
+              );
+            } else if (hadPresentBefore && !hasPresentNow) {
+              starDeltaByStudent.set(
+                item.studentId,
+                (starDeltaByStudent.get(item.studentId) ?? 0) - 1
+              );
+            }
+          }
+          if (starDeltaByStudent.size > 0) {
+            nextStudents = prev.students.map((s) => {
+              const delta = starDeltaByStudent.get(s.id);
+              return delta
+                ? { ...s, stars_count: Math.max(0, s.stars_count + delta) }
+                : s;
+            });
+          }
+        }
+
         return {
           ...prev,
           attendance: [...replacedRows, ...kept],
           eod_exclusions: mergedExcl,
+          students: nextStudents,
         };
       });
     },
-    [updateActiveDb]
+    [session.mode, updateActiveDb]
+  );
+
+  const syncStudentStarsFromServer = useCallback(
+    async (tuitionId: string, studentIds: string[]) => {
+      if (session.mode !== 'supabase' || !supabaseEnabled || studentIds.length === 0) return;
+      const supabase = getSupabaseBrowserClient();
+      if (!supabase) return;
+      const uniqueIds = Array.from(new Set(studentIds));
+      const { data, error } = await supabase
+        .from('students')
+        .select('id, stars_count')
+        .eq('tuition_id', tuitionId)
+        .in('id', uniqueIds);
+      if (error || !Array.isArray(data) || data.length === 0) return;
+      const starMap = new Map<string, number>();
+      for (const row of data as Array<{ id: string; stars_count: number }>) {
+        starMap.set(row.id, row.stars_count);
+      }
+      setSupabaseDb((prev) => ({
+        ...prev,
+        students: prev.students.map((s) =>
+          starMap.has(s.id) ? { ...s, stars_count: starMap.get(s.id)! } : s
+        ),
+      }));
+    },
+    [session.mode, supabaseEnabled]
   );
 
   const markAttendance = useCallback(
@@ -3370,6 +3472,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 if (!sdReadErr && Array.isArray(sdRows)) {
                   freshConfirmedFromServer = sdRows as Attendance[];
                 }
+                await syncStudentStarsFromServer(tidNow, [params.studentId]);
               }
             }
           } else {
@@ -3412,6 +3515,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       supabaseEnabled,
       ensureStudentDayBaseline,
       syncStudentDayState,
+      syncStudentStarsFromServer,
     ]
   );
 
@@ -3478,6 +3582,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 if (!sdReadErr && Array.isArray(sdRows)) {
                   freshConfirmedFromServer = sdRows as Attendance[];
                 }
+                await syncStudentStarsFromServer(tidNow, [params.studentId]);
               }
             }
           } else {
@@ -3520,6 +3625,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       supabaseEnabled,
       ensureStudentDayBaseline,
       syncStudentDayState,
+      syncStudentStarsFromServer,
     ]
   );
 
@@ -3671,6 +3777,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                   freshConfirmedByStudent.set(row.student_id, list);
                 }
               }
+              await syncStudentStarsFromServer(tidNow, targetIds);
             }
           }
         } else {
@@ -3729,6 +3836,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       supabaseEnabled,
       ensureStudentDayBaseline,
       syncStudentDayState,
+      syncStudentStarsFromServer,
     ]
   );
 
@@ -3892,7 +4000,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       tuitionIdOverride?: string;
     }) => {
       const targetTuitionId = params.tuitionIdOverride ?? activeTuition?.id;
-      if (!targetTuitionId) return;
+      if (!targetTuitionId) return { starsAwarded: 0 };
       const nowIso = new Date().toISOString();
 
       const currentExisting = homeworkStatus.find(
@@ -3931,6 +4039,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
       const todayIst = getTodayISO();
       const yesterdayIst = addDaysISO(todayIst, -1);
+      const targetHwObj = homework.find(
+        (h) => h.id === params.homeworkId && h.tuition_id === targetTuitionId
+      );
+      const computedHwStars = computeHomeworkApprovalStars(targetHwObj?.due_date, todayIst);
       const isTutorReviewAction =
         currentUser?.role === 'tutor' &&
         (params.status === 'checked' || params.status === 'needs_revision') &&
@@ -3938,10 +4050,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
       let supabaseReviewResult: {
         star_awarded_now?: boolean;
+        stars_awarded_now?: number;
         stars_count?: number;
         streak_days?: number;
         last_streak_date?: string | null;
       } | null = null;
+
+      let awardedStarsNow = 0;
 
       if (session.mode === 'supabase' && supabaseEnabled && activeTuition) {
         const supabase = getSupabaseBrowserClient();
@@ -3962,19 +4077,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
               handledByRpc = true;
               supabaseReviewResult = rpcData as {
                 star_awarded_now?: boolean;
+                stars_awarded_now?: number;
                 stars_count?: number;
                 streak_days?: number;
                 last_streak_date?: string | null;
               };
+              awardedStarsNow =
+                supabaseReviewResult.stars_awarded_now ??
+                (supabaseReviewResult.star_awarded_now ? computedHwStars : 0);
             } else if (rpcErr && !isMissingRpcFunctionError(rpcErr)) {
               toast.error(rpcErr.message || 'Could not update homework review.');
-              return;
+              return { starsAwarded: 0 };
             }
           }
 
           if (!handledByRpc) {
             const shouldGrantFallback =
               params.status === 'checked' && !currentExisting?.star_awarded;
+            const fallbackGrantAmount = shouldGrantFallback ? computedHwStars : 0;
             const payload = {
               tuition_id: targetTuitionId,
               homework_id: params.homeworkId,
@@ -3988,6 +4108,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 params.status === 'checked'
                   ? true
                   : currentExisting?.star_awarded ?? false,
+              stars_awarded:
+                shouldGrantFallback
+                  ? fallbackGrantAmount
+                  : currentExisting?.stars_awarded ?? 0,
               updated_at: nowIso,
             };
             const { error } = await supabase
@@ -3998,21 +4122,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
               const {
                 submission_photo_urls: _dropUrls,
                 star_awarded: _dropStar,
+                stars_awarded: _dropStarsNum,
                 student_note: _dropNote,
                 ...legacyPayload
               } = payload;
               void _dropUrls;
               void _dropStar;
+              void _dropStarsNum;
               void _dropNote;
               await supabase
                 .from('homework_status')
                 .upsert(legacyPayload, { onConflict: 'homework_id,student_id' });
             } else if (error) {
               toast.error(error.message || 'Could not update homework status.');
-              return;
+              return { starsAwarded: 0 };
             }
 
             if (shouldGrantFallback) {
+              awardedStarsNow = fallbackGrantAmount;
               const targetStu = students.find((s) => s.id === params.studentId);
               if (targetStu) {
                 const nextStreak =
@@ -4024,7 +4151,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 await supabase
                   .from('students')
                   .update({
-                    stars_count: targetStu.stars_count + 1,
+                    stars_count: targetStu.stars_count + fallbackGrantAmount,
                     streak_days: nextStreak,
                     last_streak_date: todayIst,
                   })
@@ -4034,6 +4161,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             }
           }
         }
+      } else if (
+        params.status === 'checked' &&
+        !(currentExisting?.star_awarded ?? currentExisting?.status === 'checked')
+      ) {
+        awardedStarsNow = computedHwStars;
       }
 
       const updater = (prev: ClassoraDataset): ClassoraDataset => {
@@ -4054,10 +4186,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           );
         }
 
-        // Only award star & daily streak when Tutor approves ('checked') for the first time
+        // Only award stars & daily streak when Tutor approves ('checked') for the first time
         const grantStarNow =
           params.status === 'checked' &&
           !(existing?.star_awarded ?? existing?.status === 'checked');
+        const hwStarsAmount = grantStarNow ? computedHwStars : 0;
 
         const nextRow: HomeworkStatus = {
           id: existing?.id ?? createUuid(),
@@ -4079,6 +4212,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             params.status === 'checked'
               ? true
               : existing?.star_awarded ?? false,
+          stars_awarded: grantStarNow
+            ? hwStarsAmount
+            : existing?.stars_awarded ?? 0,
           updated_at: nowIso,
         };
 
@@ -4119,7 +4255,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                         : 1;
                   return {
                     ...s,
-                    stars_count: s.stars_count + 1,
+                    stars_count: s.stars_count + hwStarsAmount,
                     streak_days: nextStreak,
                     last_streak_date: todayIst,
                   };
@@ -4133,10 +4269,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       } else {
         updateActiveDb(updater);
       }
+      return { starsAwarded: awardedStarsNow };
     },
     [
       activeTuition,
       currentUser?.role,
+      homework,
       homeworkStatus,
       session.mode,
       students,
@@ -4482,28 +4620,43 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const existing = testScores.find(
         (ts) => ts.test_id === params.testId && ts.student_id === params.studentId
       );
-      const row: TestScore = {
+      const targetTest = tests.find((t) => t.id === params.testId);
+      const cleanMarks = Number(params.marksObtained) || 0;
+      const computedStars = computeTestScoreStars(cleanMarks, targetTest?.max_marks ?? 100);
+      const prevAwarded = existing?.stars_awarded ?? 0;
+      const starDelta = computedStars - prevAwarded;
+
+      let row: TestScore = {
         id: existing?.id ?? createUuid(),
         tuition_id: activeTuition.id,
         test_id: params.testId,
         student_id: params.studentId,
-        marks_obtained: Number(params.marksObtained) || 0,
+        marks_obtained: cleanMarks,
         remarks: params.remarks?.trim() ?? existing?.remarks ?? '',
+        stars_awarded: computedStars,
         created_at: existing?.created_at ?? new Date().toISOString(),
       };
 
       if (session.mode === 'supabase' && supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
-        await supabase?.from('test_scores').upsert(
-          {
-            tuition_id: activeTuition.id,
-            test_id: params.testId,
-            student_id: params.studentId,
-            marks_obtained: row.marks_obtained,
-            remarks: row.remarks,
-          },
-          { onConflict: 'test_id,student_id' }
-        );
+        const { data: upsertedRow } = await (supabase
+          ?.from('test_scores')
+          .upsert(
+            {
+              tuition_id: activeTuition.id,
+              test_id: params.testId,
+              student_id: params.studentId,
+              marks_obtained: row.marks_obtained,
+              remarks: row.remarks,
+            },
+            { onConflict: 'test_id,student_id' }
+          )
+          .select('*')
+          .maybeSingle() ?? Promise.resolve({ data: null }));
+        if (upsertedRow) {
+          row = upsertedRow as TestScore;
+        }
+        await syncStudentStarsFromServer(activeTuition.id, [params.studentId]);
       }
 
       updateActiveDb((prev) => ({
@@ -4514,9 +4667,25 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             (ts) => !(ts.test_id === params.testId && ts.student_id === params.studentId)
           ),
         ],
+        students:
+          session.mode !== 'supabase' && starDelta !== 0
+            ? prev.students.map((s) =>
+                s.id === params.studentId
+                  ? { ...s, stars_count: Math.max(0, s.stars_count + starDelta) }
+                  : s
+              )
+            : prev.students,
       }));
     },
-    [activeTuition, testScores, session.mode, supabaseEnabled, updateActiveDb]
+    [
+      activeTuition,
+      testScores,
+      tests,
+      session.mode,
+      supabaseEnabled,
+      updateActiveDb,
+      syncStudentStarsFromServer,
+    ]
   );
 
   const createQuiz = useCallback(
@@ -4743,10 +4912,32 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       ) {
         const expAnswers = existingInProgress.answers_json ?? [];
         const expScore = expAnswers.filter((a) => a.isCorrect).length;
+        const expRawStars = computeQuizAttemptRawStars(expScore, quiz.questions_json.length, true);
+        const expPrevAwarded = stored.quiz_attempts
+          .filter(
+            (qa) =>
+              qa.quiz_id === params.quizId &&
+              qa.student_id === params.studentId &&
+              qa.id !== existingInProgress!.id &&
+              qa.status !== 'in_progress'
+          )
+          .reduce(
+            (sum, qa) =>
+              sum +
+              (qa.stars_awarded ??
+                computeQuizAttemptRawStars(
+                  qa.score,
+                  qa.total_questions,
+                  qa.status === 'timed_out'
+                )),
+            0
+          );
+        const expBonus = Math.max(0, expRawStars - expPrevAwarded);
         const finalizedExp: QuizAttempt = {
           ...existingInProgress,
           status: 'timed_out',
           score: expScore,
+          stars_awarded: expBonus,
           completed_at: existingInProgress.expires_at,
         };
         const expUpdater = (prev: ClassoraDataset): ClassoraDataset => ({
@@ -4755,10 +4946,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             qa.id === finalizedExp.id ? finalizedExp : qa
           ),
           students:
-            expScore > 0
+            expBonus > 0
               ? prev.students.map((s) =>
                   s.id === params.studentId
-                    ? { ...s, stars_count: s.stars_count + expScore }
+                    ? { ...s, stars_count: s.stars_count + expBonus }
                     : s
                 )
               : prev.students,
@@ -4850,10 +5041,32 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (attempt.expires_at && nowMs > new Date(attempt.expires_at).getTime()) {
         const expAnswers = attempt.answers_json ?? [];
         const expScore = expAnswers.filter((a) => a.isCorrect).length;
+        const expRawStars = computeQuizAttemptRawStars(expScore, quiz.questions_json.length, true);
+        const expPrevAwarded = stored.quiz_attempts
+          .filter(
+            (qa) =>
+              qa.quiz_id === attempt.quiz_id &&
+              qa.student_id === params.studentId &&
+              qa.id !== attempt.id &&
+              qa.status !== 'in_progress'
+          )
+          .reduce(
+            (sum, qa) =>
+              sum +
+              (qa.stars_awarded ??
+                computeQuizAttemptRawStars(
+                  qa.score,
+                  qa.total_questions,
+                  qa.status === 'timed_out'
+                )),
+            0
+          );
+        const expBonus = Math.max(0, expRawStars - expPrevAwarded);
         const finalized: QuizAttempt = {
           ...attempt,
           status: 'timed_out',
           score: expScore,
+          stars_awarded: expBonus,
           completed_at: attempt.expires_at,
         };
         const expUpdater = (prev: ClassoraDataset): ClassoraDataset => ({
@@ -4862,10 +5075,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             qa.id === finalized.id ? finalized : qa
           ),
           students:
-            expScore > 0
+            expBonus > 0
               ? prev.students.map((s) =>
                   s.id === params.studentId
-                    ? { ...s, stars_count: s.stars_count + expScore }
+                    ? { ...s, stars_count: s.stars_count + expBonus }
                     : s
                 )
               : prev.students,
@@ -4948,12 +5161,35 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         Boolean(attempt.expires_at && nowMs >= new Date(attempt.expires_at).getTime());
       const answers = attempt.answers_json ?? [];
       const finalScore = answers.filter((a) => a.isCorrect).length;
-      const bonus = timedOut ? finalScore : Math.max(1, finalScore);
+      const quizObj = stored.quizzes.find((q) => q.id === attempt.quiz_id);
+      const totalQ = quizObj?.questions_json.length ?? attempt.total_questions ?? 0;
+      const rawStars = computeQuizAttemptRawStars(finalScore, totalQ, timedOut);
+      const prevAwarded = stored.quiz_attempts
+        .filter(
+          (qa) =>
+            qa.quiz_id === attempt.quiz_id &&
+            qa.student_id === params.studentId &&
+            qa.id !== attempt.id &&
+            qa.status !== 'in_progress'
+        )
+        .reduce(
+          (sum, qa) =>
+            sum +
+            (qa.stars_awarded ??
+              computeQuizAttemptRawStars(
+                qa.score,
+                qa.total_questions,
+                qa.status === 'timed_out'
+              )),
+          0
+        );
+      const bonus = Math.max(0, rawStars - prevAwarded);
 
       const finalized: QuizAttempt = {
         ...attempt,
         status: timedOut ? 'timed_out' : 'completed',
         score: finalScore,
+        stars_awarded: bonus,
         completed_at:
           timedOut && attempt.expires_at
             ? new Date(Math.min(nowMs, new Date(attempt.expires_at).getTime())).toISOString()
@@ -5190,6 +5426,180 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [session.mode, supabaseEnabled, localDb.tuitions, persistLocalDb]
   );
 
+  const createCertificate = useCallback(
+    async (input: {
+      studentId: string;
+      title: string;
+      category: string;
+      description: string;
+      issuedDate: string;
+      photoUrl?: string | null;
+      photoUrls?: string[] | null;
+    }): Promise<{
+      ok: boolean;
+      certificate?: StudentCertificate;
+      error?: string;
+      needsMigration?: boolean;
+    }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      const urls = normalizeMediaUrls(input.photoUrls, input.photoUrl);
+      const newCert: StudentCertificate = {
+        id: createUuid(),
+        tuition_id: activeTuition.id,
+        student_id: input.studentId,
+        title: input.title.trim(),
+        category: input.category.trim() || 'Academic Excellence',
+        description: input.description.trim(),
+        issued_date: input.issuedDate || getTodayISO(),
+        photo_url: urls[0] ?? null,
+        photo_urls: urls,
+        created_by: currentUser?.id ?? null,
+        created_at: new Date().toISOString(),
+      };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        const { data, error } = await supabase
+          .from('student_certificates')
+          .insert({
+            tuition_id: newCert.tuition_id,
+            student_id: newCert.student_id,
+            title: newCert.title,
+            category: newCert.category,
+            description: newCert.description,
+            issued_date: newCert.issued_date,
+            photo_url: newCert.photo_url,
+            photo_urls: newCert.photo_urls,
+            created_by: newCert.created_by,
+          })
+          .select('*')
+          .single();
+
+        if (error) {
+          const msg = error.message || '';
+          const missingTable =
+            error.code === '42P01' ||
+            error.code === 'PGRST205' ||
+            /student_certificates/i.test(msg);
+          return {
+            ok: false,
+            error: missingTable
+              ? 'Database migration 011_stars_xp_and_certificates.sql is required in Supabase SQL Editor.'
+              : msg,
+            needsMigration: missingTable,
+          };
+        }
+
+        const saved = (data as StudentCertificate) ?? newCert;
+        updateActiveDb((prev) => ({
+          ...prev,
+          certificates: [saved, ...(prev.certificates ?? [])],
+        }));
+        return { ok: true, certificate: saved };
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        certificates: [newCert, ...(prev.certificates ?? [])],
+      }));
+      return { ok: true, certificate: newCert };
+    },
+    [activeTuition, currentUser?.id, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const updateCertificate = useCallback(
+    async (
+      certId: string,
+      input: {
+        studentId: string;
+        title: string;
+        category: string;
+        description: string;
+        issuedDate: string;
+        photoUrl?: string | null;
+        photoUrls?: string[] | null;
+      }
+    ): Promise<{ ok: boolean; certificate?: StudentCertificate; error?: string }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      const existing = certificates.find((c) => c.id === certId);
+      if (!existing) return { ok: false, error: 'Certificate not found.' };
+
+      const urls =
+        input.photoUrls !== undefined || input.photoUrl !== undefined
+          ? normalizeMediaUrls(input.photoUrls, input.photoUrl)
+          : normalizeMediaUrls(existing.photo_urls, existing.photo_url);
+
+      const updated: StudentCertificate = {
+        ...existing,
+        student_id: input.studentId,
+        title: input.title.trim(),
+        category: input.category.trim() || existing.category,
+        description: input.description.trim(),
+        issued_date: input.issuedDate || existing.issued_date,
+        photo_url: urls[0] ?? null,
+        photo_urls: urls,
+      };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        const { data, error } = await supabase
+          .from('student_certificates')
+          .update({
+            student_id: updated.student_id,
+            title: updated.title,
+            category: updated.category,
+            description: updated.description,
+            issued_date: updated.issued_date,
+            photo_url: updated.photo_url,
+            photo_urls: updated.photo_urls,
+          })
+          .eq('id', certId)
+          .eq('tuition_id', activeTuition.id)
+          .select('*')
+          .maybeSingle();
+
+        if (error) return { ok: false, error: error.message };
+        const saved = (data as StudentCertificate) ?? updated;
+        updateActiveDb((prev) => ({
+          ...prev,
+          certificates: (prev.certificates ?? []).map((c) => (c.id === certId ? saved : c)),
+        }));
+        return { ok: true, certificate: saved };
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        certificates: (prev.certificates ?? []).map((c) => (c.id === certId ? updated : c)),
+      }));
+      return { ok: true, certificate: updated };
+    },
+    [activeTuition, certificates, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
+  const deleteCertificate = useCallback(
+    async (certId: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        const { error } = await supabase
+          .from('student_certificates')
+          .delete()
+          .eq('id', certId)
+          .eq('tuition_id', activeTuition.id);
+        if (error) return { ok: false, error: error.message };
+      }
+      updateActiveDb((prev) => ({
+        ...prev,
+        certificates: (prev.certificates ?? []).filter((c) => c.id !== certId),
+      }));
+      return { ok: true };
+    },
+    [activeTuition, session.mode, supabaseEnabled, updateActiveDb]
+  );
+
   const uploadMediaFile = useCallback(
     async (file: File, bucket: 'tuition-assets' | 'homework-media'): Promise<string | null> => {
       const prepared = await compressImageFile(
@@ -5248,6 +5658,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     testScores,
     quizzes,
     quizAttempts,
+    certificates,
     inquiries,
     portalMessages,
     tuitionParents,
@@ -5280,6 +5691,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     createHomework,
     updateHomework,
     updateHomeworkStatus,
+    createCertificate,
+    updateCertificate,
+    deleteCertificate,
     generateMonthlyFees,
     recordFeePayment,
     switchFeePaymentMode,

@@ -20,6 +20,7 @@ import {
   Settings,
   Shield,
   TrendingUp,
+  Trophy,
   UserCheck,
   Users,
 } from 'lucide-react';
@@ -155,6 +156,13 @@ export function DashboardShell({
           hideOnMobileDock: true,
         },
         {
+          label: 'Achievements',
+          shortLabel: 'Awards',
+          href: '/tutor/achievements',
+          icon: <Trophy className="h-4 w-4" />,
+          hideOnMobileDock: true,
+        },
+        {
           label: 'Settings & Leads',
           shortLabel: 'Setup',
           href: '/tutor/settings',
@@ -176,6 +184,7 @@ export function DashboardShell({
           badge: unreadMessagesCount,
         },
         { label: 'Progress & Reports', shortLabel: 'Progress', href: '/parent/progress', icon: <TrendingUp className="h-4 w-4" /> },
+        { label: 'Awards & Certificates', shortLabel: 'Awards', href: '/parent/achievements', icon: <Trophy className="h-4 w-4" /> },
       ];
     }
 

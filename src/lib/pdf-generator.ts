@@ -8,6 +8,7 @@ import {
   PlanTier,
   Quiz,
   QuizAttempt,
+  StudentCertificate,
   Test,
   TestScore,
   Tuition,
@@ -22,9 +23,11 @@ import { getStudentXpSummary, isHomeworkOverdue } from './media';
 import {
   applyExecutiveFooters,
   computeAcademicGrade,
+  drawBatchFlowEmblem,
   drawCalloutBox,
   drawDistributionBars,
   drawExecutiveMasthead,
+  drawInstituteCrest,
   drawKpiCards,
   drawMetadataPanel,
   drawSectionTitle,
@@ -1781,6 +1784,176 @@ export function downloadAdminTenantAuditPDF(params: {
   );
 
   const fileName = `BatchFlow_TenantAudit_${tuition.slug}.pdf`;
+  doc.save(fileName);
+  return fileName;
+}
+
+/**
+ * 7. Official Landscape Certificate of Achievement PDF — Tutor, Parent & Student.
+ */
+export function downloadStudentCertificatePDF(params: {
+  tuition: PdfTuitionInfo;
+  student: PdfStudentInfo;
+  certificate: StudentCertificate;
+}): string {
+  const { tuition, student, certificate } = params;
+  const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' });
+  const w = doc.internal.pageSize.getWidth(); // 841.89pt
+  const h = doc.internal.pageSize.getHeight(); // 595.28pt
+
+  // Clean Ivory / Alabaster canvas
+  doc.setFillColor(...PDF_COLORS.white);
+  doc.rect(0, 0, w, h, 'F');
+
+  // Outer Royal Cobalt frame + Gold inner hairline frame
+  doc.setDrawColor(...PDF_COLORS.cobalt);
+  doc.setLineWidth(4.5);
+  doc.rect(24, 24, w - 48, h - 48);
+
+  doc.setDrawColor(180, 134, 42); // Warm ceremonial brass/gold
+  doc.setLineWidth(1.4);
+  doc.rect(34, 34, w - 68, h - 68);
+
+  doc.setDrawColor(...PDF_COLORS.border);
+  doc.setLineWidth(0.6);
+  doc.rect(40, 40, w - 80, h - 80);
+
+  // Ornamental corner squares
+  const corners: Array<[number, number]> = [
+    [24, 24],
+    [w - 40, 24],
+    [24, h - 40],
+    [w - 40, h - 40],
+  ];
+  corners.forEach(([cx, cy]) => {
+    doc.setFillColor(...PDF_COLORS.obsidian);
+    doc.rect(cx, cy, 16, 16, 'F');
+    doc.setFillColor(...PDF_COLORS.skyAccent);
+    doc.rect(cx + 4, cy + 4, 8, 8, 'F');
+  });
+
+  // Top centered Institute Crest & Name
+  const crestSize = 40;
+  drawInstituteCrest(doc, w / 2 - crestSize / 2, 58, crestSize, tuition.name);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13.5);
+  doc.setTextColor(...PDF_COLORS.obsidian);
+  doc.text(safePdfText(tuition.name).toUpperCase(), w / 2, 116, { align: 'center' });
+
+  if (tuition.tagline) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.8);
+    doc.setTextColor(...PDF_COLORS.slate500);
+    doc.text(safePdfText(tuition.tagline), w / 2, 130, { align: 'center', maxWidth: w - 180 });
+  }
+
+  // Main Certificate Heading
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(26);
+  doc.setTextColor(...PDF_COLORS.cobalt);
+  doc.text('CERTIFICATE OF ACHIEVEMENT', w / 2, 174, { align: 'center' });
+
+  // Category Pill Badge
+  const catText = safePdfText(certificate.category || 'Academic Excellence').toUpperCase();
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  const pillW = Math.min(280, Math.max(130, doc.getTextWidth(catText) + 28));
+  doc.setFillColor(...PDF_COLORS.amberBg);
+  doc.setDrawColor(...PDF_COLORS.amberBorder);
+  doc.setLineWidth(0.9);
+  doc.roundedRect(w / 2 - pillW / 2, 186, pillW, 20, 10, 10, 'FD');
+  doc.setTextColor(...PDF_COLORS.amberInk);
+  doc.text(catText, w / 2, 199, { align: 'center' });
+
+  // Presentation line
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10.5);
+  doc.setTextColor(...PDF_COLORS.slate600);
+  doc.text('THIS CERTIFICATE IS PROUDLY PRESENTED TO', w / 2, 236, { align: 'center' });
+
+  // Student Name Focal Display
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(30);
+  doc.setTextColor(...PDF_COLORS.obsidian);
+  doc.text(safePdfText(student.full_name), w / 2, 276, {
+    align: 'center',
+    maxWidth: w - 160,
+  });
+
+  // Elegant divider underline under student name
+  doc.setDrawColor(...PDF_COLORS.cobalt);
+  doc.setLineWidth(1.5);
+  doc.line(w / 2 - 160, 288, w / 2 + 160, 288);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(...PDF_COLORS.slate600);
+  const subMeta = `${student.level}${
+    student.stream_or_board ? ` (${student.stream_or_board})` : ''
+  }  |  Student Code: ${student.student_code}`;
+  doc.text(safePdfText(subMeta), w / 2, 306, { align: 'center' });
+
+  // Award Title
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(16);
+  doc.setTextColor(...PDF_COLORS.cobaltDark);
+  doc.text(safePdfText(certificate.title), w / 2, 344, {
+    align: 'center',
+    maxWidth: w - 170,
+  });
+
+  // Tutor Description / Citation
+  const citationText =
+    safePdfText(certificate.description) ||
+    `Awarded in recognition of dedication, discipline, and commendable achievement at ${tuition.name}.`;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10.5);
+  doc.setTextColor(...PDF_COLORS.slate900);
+  const citLines = doc.splitTextToSize(citationText, w - 210) as string[];
+  doc.text(citLines.slice(0, 4), w / 2, 370, { align: 'center', lineHeightFactor: 1.45 });
+
+  // Bottom 3-Column Signatory & Seal Band
+  const sigY = h - 108;
+
+  // Left: Date Presented
+  doc.setDrawColor(...PDF_COLORS.borderStrong);
+  doc.setLineWidth(0.8);
+  doc.line(90, sigY, 260, sigY);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(...PDF_COLORS.obsidian);
+  doc.text(formatPdfDate(certificate.issued_date), 175, sigY - 8, { align: 'center' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(...PDF_COLORS.slate500);
+  doc.text('DATE OF PRESENTATION', 175, sigY + 14, { align: 'center' });
+
+  // Center: Verified Seal + Powered by BatchFlow
+  drawBatchFlowEmblem(doc, w / 2 - 14, sigY - 26, 28, 'dark');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(...PDF_COLORS.cobalt);
+  doc.text('VERIFIED BY BATCHFLOW', w / 2, sigY + 14, { align: 'center' });
+
+  // Right: Authorized Signature
+  doc.setDrawColor(...PDF_COLORS.borderStrong);
+  doc.setLineWidth(0.8);
+  doc.line(w - 260, sigY, w - 90, sigY);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(...PDF_COLORS.obsidian);
+  doc.text(safePdfText(tuition.name), w - 175, sigY - 8, {
+    align: 'center',
+    maxWidth: 160,
+  });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(...PDF_COLORS.slate500);
+  doc.text('TUTOR / DIRECTOR SIGNATURE', w - 175, sigY + 14, { align: 'center' });
+
+  const safeCert = safePdfText(certificate.title).replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+  const fileName = `BatchFlow_Certificate_${student.student_code}_${safeCert || 'Award'}.pdf`;
   doc.save(fileName);
   return fileName;
 }

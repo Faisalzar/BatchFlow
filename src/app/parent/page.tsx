@@ -19,6 +19,7 @@ import {
   MessageSquare,
   RotateCcw,
   Star,
+  Trophy,
   Unlink,
   Upload,
   X,
@@ -52,6 +53,7 @@ export default function ParentDailyFeedPage() {
     homework,
     homeworkStatus,
     fees,
+    certificates,
     portalMessages,
     updateHomeworkStatus,
     uploadMediaFile,
@@ -288,9 +290,22 @@ export default function ParentDailyFeedPage() {
                     <span className="inline-flex items-center gap-1 rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-3 py-1.5 text-xs font-semibold text-[#059669] dark:text-emerald-300 font-mono-num">
                       <CheckCircle2 className="h-3.5 w-3.5" /> {parentDoneHwList.length} HW Done
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-xl bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300 font-mono-num">
-                      <Star className="h-3.5 w-3.5" /> {xp.stars} Stars · Lv {xp.level} ({xp.totalXp} XP)
-                    </span>
+                    <Link
+                      href="/parent/achievements"
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300 font-mono-num hover:border-[#1D4ED8]"
+                    >
+                      <Star className="h-3.5 w-3.5" /> {xp.stars} Stars · Lv {xp.level} ({xp.rankTitle})
+                    </Link>
+                    <Link
+                      href="/parent/achievements"
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#FDE68A] dark:border-amber-800 bg-[#FFFBEB] dark:bg-amber-950/50 px-3 py-1.5 text-xs font-semibold text-[#B45309] dark:text-amber-300 font-mono-num hover:border-amber-500"
+                    >
+                      <Trophy className="h-3.5 w-3.5" />{' '}
+                      {certificates.filter((c) => c.student_id === activeChild.id).length} Award
+                      {certificates.filter((c) => c.student_id === activeChild.id).length === 1
+                        ? ''
+                        : 's'}
+                    </Link>
                   </div>
                 );
               })()}

@@ -24,6 +24,7 @@ import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import { computeHomeworkApprovalStars } from '@/lib/media';
 import {
   isHomeworkOverdue,
   normalizeMediaUrls,
@@ -807,7 +808,7 @@ NOTIFY pgrst, 'reload schema';`;
                       }`}
                     >
                       {statusVal === 'checked'
-                        ? 'Done ✓ (+1 ⭐)'
+                        ? `Done ✓ (+${st?.stars_awarded || computeHomeworkApprovalStars(inspectHw.due_date, today)} ⭐)`
                         : statusVal === 'needs_revision'
                           ? 'Wrong · Resubmit ❌'
                           : isOverdue
@@ -907,16 +908,17 @@ NOTIFY pgrst, 'reload schema';`;
                           const alreadyRewarded = Boolean(
                             st?.star_awarded ?? st?.status === 'checked'
                           );
-                          await updateHomeworkStatus({
+                          const res = await updateHomeworkStatus({
                             homeworkId: inspectHw.id,
                             studentId: stu.id,
                             status: 'checked',
                             tutorFeedback: draft.trim() || 'Checked ⭐',
                           });
+                          const awarded = res.starsAwarded;
                           toast.success(
                             alreadyRewarded
                               ? `Updated review for ${stu.full_name}.`
-                              : `Approved ${stu.full_name}'s homework! +1 Star & XP awarded!`
+                              : `Approved ${stu.full_name}'s homework! +${awarded} Stars & +${awarded * 10} XP awarded!`
                           );
                         }}
                         className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer ${
@@ -927,7 +929,9 @@ NOTIFY pgrst, 'reload schema';`;
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         <Star className="h-3 w-3" />{' '}
-                        {statusVal === 'checked' ? 'Update Review' : 'Approve Done (+1⭐)'}
+                        {statusVal === 'checked'
+                          ? 'Update Review'
+                          : `Approve Done (+${computeHomeworkApprovalStars(inspectHw.due_date, today)}⭐)`}
                       </button>
                     </div>
                   </div>
