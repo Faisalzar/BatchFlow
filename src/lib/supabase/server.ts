@@ -27,6 +27,9 @@ export async function getSupabaseServerClient(): Promise<SupabaseClient | null> 
 }
 
 export function getSupabaseAdminClient(): SupabaseClient | null {
+  if (typeof window !== 'undefined') {
+    throw new Error('Security violation: getSupabaseAdminClient cannot run in browser context.');
+  }
   if (!isSupabaseConfigured()) return null;
   const { url } = getSupabaseEnv();
   const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim();

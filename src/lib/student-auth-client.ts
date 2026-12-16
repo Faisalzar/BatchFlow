@@ -2,7 +2,8 @@ import { isSupabaseConfigured } from './supabase/config';
 
 export async function submitStudentPortalLogin(
   studentCode: string,
-  pin: string
+  pin: string,
+  botProtection?: { honeypot?: string; botToken?: string }
 ): Promise<{ ok: boolean; fullName?: string; error?: string }> {
   try {
     let localCandidate = null;
@@ -50,6 +51,8 @@ export async function submitStudentPortalLogin(
       body: JSON.stringify({
         studentCode: studentCode.trim().toUpperCase(),
         pin: pin.trim(),
+        ...(botProtection?.honeypot ? { honeypot: botProtection.honeypot } : {}),
+        ...(botProtection?.botToken ? { botToken: botProtection.botToken } : {}),
         localCandidate,
       }),
     });

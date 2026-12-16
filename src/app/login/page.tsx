@@ -22,6 +22,7 @@ import { AuthRedirectGuard } from '@/components/auth/AuthRedirectGuard';
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle } from '@/components/providers/ThemeProvider';
 import { ClickSpark, DotGrid, Magnet } from '@/components/reactbits';
+import { BotProtectionFields } from '@/components/ui/BotProtectionFields';
 import { Modal } from '@/components/ui/Modal';
 import { StrongPasswordField } from '@/components/ui/StrongPasswordField';
 import { getDashboardPathForRole } from '@/lib/auth-routes';
@@ -66,6 +67,8 @@ function LoginHubContent() {
   const [studentCode, setStudentCode] = useState('');
   const [pin, setPin] = useState('');
   const [loading, setLoading] = useState(false);
+  const [honeypot, setHoneypot] = useState('');
+  const [botToken, setBotToken] = useState('');
 
   // Forgot Password OTP Modal State
   const [forgotOpen, setForgotOpen] = useState(false);
@@ -105,6 +108,8 @@ function LoginHubContent() {
           channel: forgotChannel,
           identifier: forgotIdentifier,
           portal: portal === 'parent' ? 'parent' : 'tutor',
+          ...(honeypot ? { honeypot } : {}),
+          ...(botToken ? { botToken } : {}),
         }),
       });
       const data = (await res.json()) as {
@@ -195,7 +200,7 @@ function LoginHubContent() {
   const handleAccountSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const res = await loginAccount({ email, password });
+    const res = await loginAccount({ email, password, honeypot, botToken });
     setLoading(false);
     if (!res.ok) {
       toast.error(res.error || 'Login failed.');
@@ -208,7 +213,7 @@ function LoginHubContent() {
   const handleStudentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const res = await submitStudentPortalLogin(studentCode, pin);
+    const res = await submitStudentPortalLogin(studentCode, pin, { honeypot, botToken });
     setLoading(false);
     if (!res.ok) {
       toast.error(res.error || 'Invalid Student ID or PIN.');
@@ -290,6 +295,11 @@ function LoginHubContent() {
                 </p>
 
                 <form onSubmit={handleAccountSubmit} className="mt-5 space-y-4">
+                  <BotProtectionFields
+                    honeypot={honeypot}
+                    onHoneypotChange={setHoneypot}
+                    onBotTokenReady={setBotToken}
+                  />
                   <div>
                     <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
                       Email Address

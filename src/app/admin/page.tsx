@@ -50,6 +50,7 @@ import {
   downloadAdminTenantAuditPDF,
 } from '@/lib/pdf-generator';
 import { sanitizePhoneInput } from '@/lib/phone';
+import { escapeCsvFormulaCell } from '@/lib/sanitize';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { formatINR, getTodayISO } from '@/lib/upi';
 import { ContactMessage, PlanTier, Tuition } from '@/types/database';
@@ -68,11 +69,7 @@ const SUSPEND_REASON_PRESETS = [
 ];
 
 function escapeCsvCell(val: string | number | boolean): string {
-  const s = String(val ?? '');
-  if (/[",\n\r]/.test(s)) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
+  return escapeCsvFormulaCell(val);
 }
 
 export default function SuperAdminPage() {
@@ -164,7 +161,6 @@ export default function SuperAdminPage() {
   >([]);
   const [alertChannels, setAlertChannels] = useState<{
     emailConfigured: boolean;
-    receiverEmail: string;
     pushConfigured: boolean;
     webhookConfigured: boolean;
     cronSecretConfigured: boolean;
@@ -911,7 +907,7 @@ export default function SuperAdminPage() {
                     : 'bg-[#FFFBEB] text-[#B45309]'
                 }`}
               >
-                Email Alerts: {alertChannels.emailConfigured ? `Active (${alertChannels.receiverEmail})` : 'SMTP/Resend Not Set'}
+                Email Alerts: {alertChannels.emailConfigured ? 'Active (Configured)' : 'SMTP/Resend Not Set'}
               </span>
               <span
                 className={`rounded-full px-2.5 py-0.5 font-semibold ${

@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { verifySameOriginRequest } from '@/lib/bot-protection';
 import {
   getLocalIncidentAlerts,
   reportSystemError,
@@ -86,7 +88,7 @@ export async function GET(req: NextRequest) {
     const dbClient = getSupabaseAdminClient() || auth.supabase;
     const { data, error } = await dbClient
       .from('system_error_alerts')
-      .select('*')
+      .select('id, fingerprint, severity, source, route, message, occurrences, resolved, last_notified_at, last_seen_at, created_at')
       .order('last_seen_at', { ascending: false })
       .limit(40);
 
@@ -100,16 +102,41 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  const trimmedAlerts = alerts.map((a) => ({
+    id: a.id,
+    fingerprint: a.fingerprint,
+    severity: a.severity,
+    source: a.source,
+    route: a.route,
+    message: a.message,
+    occurrences: a.occurrences,
+    resolved: a.resolved,
+    last_notified_at: a.last_notified_at,
+    last_seen_at: a.last_seen_at,
+    created_at: a.created_at,
+  }));
+
   return attachRateLimitHeaders(
     NextResponse.json({
       ok: true,
       mode: auth.mode,
-      channels,
-      alerts,
+      channels: {
+        emailConfigured: channels.emailConfigured,
+        pushConfigured: channels.pushConfigured,
+        webhookConfigured: channels.webhookConfigured,
+        cronSecretConfigured: channels.cronSecretConfigured,
+        serviceRoleConfigured: channels.serviceRoleConfigured,
+      },
+      alerts: trimmedAlerts,
     }),
     rl
   );
 }
+
+const AdminAlertActionSchema = z.object({
+  action: z.enum(['resolve', 'send_test_alert']),
+  alertId: z.string().uuid().optional(),
+});
 
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req);
@@ -121,6 +148,14 @@ export async function POST(req: NextRequest) {
     return createRateLimitResponse(rl);
   }
 
+  const csrf = verifySameOriginRequest(req);
+  if (!csrf.ok) {
+    return attachRateLimitHeaders(
+      NextResponse.json({ ok: false, error: csrf.error }, { status: 403 }),
+      rl
+    );
+  }
+
   const auth = await authorizeSuperAdmin();
   if (!auth.ok) {
     return attachRateLimitHeaders(
@@ -129,12 +164,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const body = (await req.json().catch(() => null)) as {
-    action?: 'resolve' | 'send_test_alert';
-    alertId?: string;
-  } | null;
+  const raw = await req.json().catch(() => null);
+  const parsed = AdminAlertActionSchema.safeParse(raw);
+  if (!parsed.success) {
+    return attachRateLimitHeaders(
+      NextResponse.json({ ok: false, error: 'Unsupported or invalid action.' }, { status: 400 }),
+      rl
+    );
+  }
 
-  if (body?.action === 'resolve' && body.alertId) {
+  const body = parsed.data;
+
+  if (body.action === 'resolve' && body.alertId) {
     resolveLocalIncidentAlert(body.alertId);
     if (auth.mode === 'supabase') {
       const dbClient = getSupabaseAdminClient() || auth.supabase;

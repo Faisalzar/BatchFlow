@@ -3,12 +3,50 @@ export function normalizeSupabaseUrl(raw?: string | null): string {
   if (!trimmed) return '';
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
-    // Strip accidental path suffixes like /rest/v1 or /auth/v1 so Supabase clients always hit project root origin.
-    return parsed.origin;
+    const isLocalHost =
+      parsed.hostname === 'localhost' ||
+      parsed.hostname === '127.0.0.1' ||
+      parsed.hostname === '::1';
+
+    if (parsed.protocol === 'https:') {
+      return parsed.origin;
+    }
+    // Allow plain http ONLY for local Supabase emulator/dev; force HTTPS in all hosted environments
+    if (parsed.protocol === 'http:' && isLocalHost && process.env.VERCEL !== '1') {
+      return parsed.origin;
+    }
+    return '';
   } catch {
     return '';
   }
+}
+
+/**
+ * Ensures any client-exposed Supabase key is strictly a public/anon key and NEVER a privileged service-role/secret key.
+ */
+export function isPublicSupabaseKey(key: string): boolean {
+  const trimmed = key.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('sb_secret_')) return false;
+  if (trimmed.startsWith('eyJ')) {
+    try {
+      const parts = trimmed.split('.');
+      if (parts.length >= 2) {
+        const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const json =
+          typeof atob === 'function'
+            ? atob(b64)
+            : Buffer.from(b64, 'base64').toString('utf8');
+        const claims = JSON.parse(json) as { role?: string };
+        if (claims?.role && claims.role !== 'anon') {
+          return false;
+        }
+      }
+    } catch {
+      return false;
+    }
+  }
+  return true;
 }
 
 export function isSupabaseConfigured(): boolean {
@@ -21,15 +59,19 @@ export function isSupabaseConfigured(): boolean {
   if (url.includes('your-project-id') || key.includes('your-supabase-anon-key')) {
     return false;
   }
-  return url.startsWith('http://') || url.startsWith('https://');
+  if (!isPublicSupabaseKey(key)) {
+    return false;
+  }
+  return url.startsWith('https://') || url.startsWith('http://');
 }
 
 export function getSupabaseEnv() {
+  const rawKey =
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ||
+    '';
   return {
     url: normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL),
-    anonKey:
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ||
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ||
-      '',
+    anonKey: isPublicSupabaseKey(rawKey) ? rawKey : '',
   };
 }

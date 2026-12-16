@@ -1,29 +1,66 @@
+import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { verifySameOriginRequest } from '@/lib/bot-protection';
+import { reportSystemError } from '@/lib/error-monitor';
+import { validateUploadedFileBytes } from '@/lib/file-validation';
+import {
+  attachRateLimitHeaders,
+  checkDistributedRateLimit,
+  createRateLimitResponse,
+  getClientIp,
+  RATE_LIMIT_POLICIES,
+} from '@/lib/rate-limit';
 import { getSupabaseAdminClient } from '@/lib/supabase/auto-absent-server';
+import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { STUDENT_COOKIE_NAME, verifyStudentSession } from '@/lib/student-session';
 
 const MAX_BYTES = 8 * 1024 * 1024; // 8 MB per page
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const rl = await checkDistributedRateLimit(
+    `api:student_upload:${ip}`,
+    RATE_LIMIT_POLICIES.student_upload
+  );
+  if (!rl.allowed) {
+    return createRateLimitResponse(rl, 'Too many file uploads. Please wait a minute.');
+  }
+
+  const csrf = verifySameOriginRequest(req);
+  if (!csrf.ok) {
+    return attachRateLimitHeaders(
+      NextResponse.json({ error: csrf.error }, { status: 403 }),
+      rl
+    );
+  }
+
   const token = req.cookies.get(STUDENT_COOKIE_NAME)?.value;
   const session = await verifyStudentSession(token);
   if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return attachRateLimitHeaders(
+      NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
+      rl
+    );
   }
 
   if (session.mode !== 'supabase' || !isSupabaseConfigured()) {
-    return NextResponse.json(
-      { error: 'Direct storage upload unavailable in local mode' },
-      { status: 400 }
+    return attachRateLimitHeaders(
+      NextResponse.json(
+        { error: 'Direct storage upload unavailable in local mode' },
+        { status: 400 }
+      ),
+      rl
     );
   }
 
   const admin = getSupabaseAdminClient();
   if (!admin) {
-    return NextResponse.json(
-      { error: 'Storage service unavailable' },
-      { status: 503 }
+    return attachRateLimitHeaders(
+      NextResponse.json(
+        { error: 'Storage service unavailable' },
+        { status: 503 }
+      ),
+      rl
     );
   }
 
@@ -31,7 +68,10 @@ export async function POST(req: NextRequest) {
   try {
     formData = await req.formData();
   } catch {
-    return NextResponse.json({ error: 'Invalid upload payload' }, { status: 400 });
+    return attachRateLimitHeaders(
+      NextResponse.json({ error: 'Invalid upload payload' }, { status: 400 }),
+      rl
+    );
   }
 
   const files = formData
@@ -39,55 +79,87 @@ export async function POST(req: NextRequest) {
     .filter((entry): entry is File => entry instanceof File && entry.size > 0);
 
   if (files.length === 0) {
-    return NextResponse.json({ error: 'No files provided' }, { status: 400 });
+    return attachRateLimitHeaders(
+      NextResponse.json({ error: 'No files provided' }, { status: 400 }),
+      rl
+    );
   }
 
-  const selected = files.slice(0, 15);
-  for (const file of selected) {
-    if (!file.type.startsWith('image/')) {
-      return NextResponse.json(
-        { error: 'Only image files are supported for notebook submissions.' },
-        { status: 400 }
-      );
-    }
-    if (file.size > MAX_BYTES) {
-      return NextResponse.json(
-        { error: `Image "${file.name}" exceeds 8 MB limit.` },
-        { status: 400 }
-      );
-    }
-  }
+  try {
+    const selected = files.slice(0, 15);
+    const preparedBuffers: Array<{
+      buffer: Buffer;
+      mimeType: string;
+      extension: string;
+    }> = [];
 
-  const uploaded = await Promise.all(
-    selected.map(async (file, idx) => {
-      const ext = file.name.split('.').pop()?.replace(/[^a-zA-Z0-9]/g, '') || 'jpg';
-      const path = `${session.tuitionId}/student-${session.studentId}-${Date.now()}-${idx}-${Math.random()
-        .toString(36)
-        .slice(2)}.${ext}`;
-      const buffer = Buffer.from(await file.arrayBuffer());
-
-      const { error } = await admin.storage
-        .from('homework-media')
-        .upload(path, buffer, { contentType: file.type || 'image/jpeg', upsert: true });
-
-      if (error) {
-        throw new Error(error.message);
+    // Inspect binary magic bytes on every file (rejects SVG XSS, HTML, scripts & spoofed MIMEs)
+    for (const file of selected) {
+      if (file.size > MAX_BYTES) {
+        return attachRateLimitHeaders(
+          NextResponse.json(
+            { error: `Image "${file.name.slice(0, 60)}" exceeds 8 MB limit.` },
+            { status: 400 }
+          ),
+          rl
+        );
       }
+      const buffer = Buffer.from(await file.arrayBuffer());
+      const check = validateUploadedFileBytes(buffer, {
+        allowPdf: false,
+        declaredMime: file.type,
+        fileName: file.name,
+        maxBytes: MAX_BYTES,
+      });
+      if (!check.ok) {
+        return attachRateLimitHeaders(
+          NextResponse.json({ error: check.error }, { status: 400 }),
+          rl
+        );
+      }
+      preparedBuffers.push({
+        buffer,
+        mimeType: check.mimeType,
+        extension: check.extension,
+      });
+    }
 
-      const { data } = admin.storage.from('homework-media').getPublicUrl(path);
-      return data?.publicUrl ?? null;
-    })
-  ).catch((err: unknown) => {
+    const uploaded = await Promise.all(
+      preparedBuffers.map(async (item, idx) => {
+        const randHex = crypto.randomBytes(6).toString('hex');
+        const path = `${session.tuitionId}/student-${session.studentId}-${Date.now()}-${idx}-${randHex}.${item.extension}`;
+
+        const { error } = await admin.storage
+          .from('homework-media')
+          .upload(path, item.buffer, { contentType: item.mimeType, upsert: false });
+
+        if (error) {
+          throw new Error(error.message);
+        }
+
+        const { data } = admin.storage.from('homework-media').getPublicUrl(path);
+        return data?.publicUrl ?? null;
+      })
+    );
+
+    return attachRateLimitHeaders(
+      NextResponse.json({
+        ok: true,
+        urls: uploaded.filter((u): u is string => Boolean(u)),
+      }),
+      rl
+    );
+  } catch (err) {
     const msg = err instanceof Error ? err.message : 'Upload failed';
-    return msg;
-  });
-
-  if (typeof uploaded === 'string') {
-    return NextResponse.json({ error: uploaded }, { status: 400 });
+    await reportSystemError({
+      severity: 'error',
+      source: 'api_route',
+      route: '/api/student/upload',
+      message: msg,
+    });
+    return attachRateLimitHeaders(
+      NextResponse.json({ error: msg }, { status: 400 }),
+      rl
+    );
   }
-
-  return NextResponse.json({
-    ok: true,
-    urls: uploaded.filter((u): u is string => Boolean(u)),
-  });
 }

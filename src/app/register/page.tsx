@@ -22,6 +22,7 @@ import { AuthRedirectGuard } from '@/components/auth/AuthRedirectGuard';
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { ClickSpark, DotGrid, Magnet, Step, Stepper } from '@/components/reactbits';
+import { BotProtectionFields } from '@/components/ui/BotProtectionFields';
 import { StrongPasswordField } from '@/components/ui/StrongPasswordField';
 import { useClassora } from '@/lib/data-provider';
 import { getFirstPasswordError } from '@/lib/password';
@@ -85,6 +86,8 @@ export default function RegisterPage() {
   const [step2Error, setStep2Error] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const submitLockRef = useRef(false);
+  const [honeypot, setHoneypot] = useState('');
+  const [botToken, setBotToken] = useState('');
 
   const [ownerName, setOwnerName] = useState('');
   const [email, setEmail] = useState('');
@@ -313,6 +316,8 @@ export default function RegisterPage() {
         upiQrUrl,
         tagline,
         address,
+        honeypot,
+        botToken,
       });
 
       if (!res.ok) {
@@ -377,6 +382,11 @@ export default function RegisterPage() {
         )}
 
         <form onSubmit={handleFinish}>
+          <BotProtectionFields
+            honeypot={honeypot}
+            onHoneypotChange={setHoneypot}
+            onBotTokenReady={setBotToken}
+          />
           <Stepper
             step={step}
             completedSteps={completedSteps}

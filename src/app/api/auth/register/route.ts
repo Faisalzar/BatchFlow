@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { verifyBotAndCsrf } from '@/lib/bot-protection';
 import { reportSystemError } from '@/lib/error-monitor';
 import { getFirstPasswordError } from '@/lib/password';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
@@ -11,6 +12,7 @@ import {
   getClientIp,
   RATE_LIMIT_POLICIES,
 } from '@/lib/rate-limit';
+import { sanitizeSafeUrl, stripControlChars } from '@/lib/sanitize';
 import { getSupabaseEnv, isSupabaseConfigured } from '@/lib/supabase/config';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { createUuid, generateInviteCode, slugify } from '@/lib/utils';
@@ -37,6 +39,9 @@ const TutorRegisterSchema = z.object({
   upiQrUrl: z.string().trim().max(600_000).optional().default(''),
   tagline: z.string().trim().max(240).optional().default(''),
   address: z.string().trim().max(320).optional().default(''),
+  honeypot: z.string().max(120).optional(),
+  botToken: z.string().max(512).optional(),
+  turnstileToken: z.string().max(2048).optional(),
 });
 
 const ParentRegisterSchema = z.object({
@@ -46,6 +51,9 @@ const ParentRegisterSchema = z.object({
   email: z.string().trim().email('Please enter a valid email address.').max(160),
   password: z.string().min(8).max(128),
   inviteCode: z.string().trim().min(3, 'Please enter your class invite code.').max(32),
+  honeypot: z.string().max(120).optional(),
+  botToken: z.string().max(512).optional(),
+  turnstileToken: z.string().max(2048).optional(),
 });
 
 const RegisterSchema = z.discriminatedUnion('mode', [
@@ -110,11 +118,32 @@ export async function POST(req: NextRequest) {
     }
 
     const data = parsed.data;
+    const botCheck = await verifyBotAndCsrf({
+      req,
+      honeypot: data.honeypot,
+      botToken: data.botToken,
+      turnstileToken: data.turnstileToken,
+    });
+    if (!botCheck.ok) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { ok: false, code: botCheck.code, error: botCheck.error },
+          { status: botCheck.status }
+        ),
+        rl
+      );
+    }
+
     const supabaseConfigured = isSupabaseConfigured();
     const { url, anonKey } = getSupabaseEnv();
     const admin = getSupabaseAdminClient();
 
     if (data.mode === 'tutor') {
+      data.ownerName = stripControlChars(data.ownerName);
+      data.className = stripControlChars(data.className);
+      data.upiQrUrl = sanitizeSafeUrl(data.upiQrUrl, { allowDataImage: true, allowRelative: false });
+      data.tagline = stripControlChars(data.tagline);
+      data.address = stripControlChars(data.address);
       const phoneErr = getMobilePhoneError(data.phone, {
         required: true,
         label: 'Mobile / WhatsApp number',

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { verifyBotAndCsrf } from '@/lib/bot-protection';
 import { reportSystemError } from '@/lib/error-monitor';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 import {
@@ -9,6 +10,7 @@ import {
   getClientIp,
   RATE_LIMIT_POLICIES,
 } from '@/lib/rate-limit';
+import { stripControlChars } from '@/lib/sanitize';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { getSupabaseAdminClient, getSupabaseServerClient } from '@/lib/supabase/server';
 import { createUuid } from '@/lib/utils';
@@ -23,6 +25,9 @@ const InquiryPayloadSchema = z.object({
   level: z.string().trim().min(1, 'Please select a batch / standard.').max(80),
   preferredSlot: z.string().trim().min(1).max(60),
   message: z.string().trim().max(1500).optional().default(''),
+  honeypot: z.string().max(120).optional(),
+  botToken: z.string().max(512).optional(),
+  turnstileToken: z.string().max(2048).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -51,6 +56,22 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const botCheck = await verifyBotAndCsrf({
+      req,
+      honeypot: parsed.data.honeypot,
+      botToken: parsed.data.botToken,
+      turnstileToken: parsed.data.turnstileToken,
+    });
+    if (!botCheck.ok) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { ok: false, code: botCheck.code, error: botCheck.error },
+          { status: botCheck.status }
+        ),
+        rl
+      );
+    }
+
     const body = parsed.data;
     const phoneErr = getMobilePhoneError(body.phone, {
       required: true,
@@ -67,12 +88,12 @@ export async function POST(req: NextRequest) {
     const inquiryRow = {
       id: createUuid(),
       tuition_id: body.tuitionId,
-      contact_name: body.contactName,
+      contact_name: stripControlChars(body.contactName),
       phone: cleanPhone,
-      student_name: body.studentName,
-      level: body.level,
-      preferred_slot: body.preferredSlot,
-      message: body.message,
+      student_name: stripControlChars(body.studentName),
+      level: stripControlChars(body.level),
+      preferred_slot: stripControlChars(body.preferredSlot),
+      message: stripControlChars(body.message),
       status: 'new' as const,
       created_at: new Date().toISOString(),
     };
@@ -94,7 +115,6 @@ export async function POST(req: NextRequest) {
 
     const { error } = await client.from('inquiries').insert(inquiryRow);
     if (error) {
-      // Fallback to local if local-only class UUID was previewed
       return attachRateLimitHeaders(
         NextResponse.json({ ok: false, error: error.message }, { status: 400 }),
         rl
@@ -102,7 +122,7 @@ export async function POST(req: NextRequest) {
     }
 
     return attachRateLimitHeaders(
-      NextResponse.json({ ok: true, mode: 'supabase', inquiry: inquiryRow }, { status: 201 }),
+      NextResponse.json({ ok: true, mode: 'supabase', inquiryId: inquiryRow.id }, { status: 201 }),
       rl
     );
   } catch (err) {

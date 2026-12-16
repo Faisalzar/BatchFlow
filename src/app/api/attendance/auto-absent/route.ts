@@ -1,5 +1,13 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { verifySameOriginRequest } from '@/lib/bot-protection';
 import { addDaysISO, getLocalISODate, WORKSPACE_TIMEZONE } from '@/lib/attendance-eod';
+import {
+  attachRateLimitHeaders,
+  checkDistributedRateLimit,
+  createRateLimitResponse,
+  getClientIp,
+  RATE_LIMIT_POLICIES,
+} from '@/lib/rate-limit';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import {
@@ -16,7 +24,22 @@ export const runtime = 'nodejs';
  * Uses keyset cursor reads through the caller's own RLS-enforced Supabase session
  * so parents strictly receive ONLY rows belonging to their linked children (`parent_id = auth.uid()`).
  */
-export async function POST() {
+export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const rl = await checkDistributedRateLimit(
+    `api:auto_absent:${ip}`,
+    RATE_LIMIT_POLICIES.api_global
+  );
+  if (!rl.allowed) return createRateLimitResponse(rl);
+
+  const csrf = verifySameOriginRequest(req);
+  if (!csrf.ok) {
+    return attachRateLimitHeaders(
+      NextResponse.json({ ok: false, error: csrf.error }, { status: 403 }),
+      rl
+    );
+  }
+
   if (!isSupabaseConfigured()) {
     return NextResponse.json(
       { ok: false, error: 'Supabase not configured.' },
@@ -107,12 +130,15 @@ export async function POST() {
     ? finalization.inserted.filter((r) => allowedIds.has(r.student_id))
     : finalization.inserted;
 
-  return NextResponse.json({
-    ok: true,
-    windowStart: floorDay,
-    inserted: filteredInserted,
-    recentAttendance: recentAttPage.rows.sort((a, b) =>
-      b.attendance_date.localeCompare(a.attendance_date)
-    ),
-  });
+  return attachRateLimitHeaders(
+    NextResponse.json({
+      ok: true,
+      windowStart: floorDay,
+      inserted: filteredInserted,
+      recentAttendance: recentAttPage.rows.sort((a, b) =>
+        b.attendance_date.localeCompare(a.attendance_date)
+      ),
+    }),
+    rl
+  );
 }

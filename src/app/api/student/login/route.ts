@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { verifyBotAndCsrf } from '@/lib/bot-protection';
+import { verifySaltedSecret } from '@/lib/crypto';
 import { reportSystemError } from '@/lib/error-monitor';
 import {
   attachRateLimitHeaders,
@@ -7,14 +10,42 @@ import {
   getClientIp,
   RATE_LIMIT_POLICIES,
 } from '@/lib/rate-limit';
-import { getSupabaseServerClient } from '@/lib/supabase/server';
+import { getSupabaseAdminClient, getSupabaseServerClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import {
+  isSecureCookieContext,
   sha256Hex,
   signStudentSession,
   STUDENT_COOKIE_NAME,
 } from '@/lib/student-session';
 import { StudentPortalIdentity } from '@/types/database';
+
+const StudentLoginSchema = z.object({
+  studentCode: z.string().trim().min(2).max(32),
+  pin: z.string().trim().regex(/^\d{4}$/, 'Please enter a valid 4-digit PIN.'),
+  honeypot: z.string().max(120).optional(),
+  botToken: z.string().max(512).optional(),
+  turnstileToken: z.string().max(2048).optional(),
+  localCandidate: z
+    .object({
+      id: z.string().max(80),
+      tuition_id: z.string().max(80),
+      full_name: z.string().max(120),
+      level: z.string().max(80),
+      stream_or_board: z.string().max(80).nullable(),
+      usual_slot: z.string().max(40),
+      student_code: z.string().max(32),
+      student_pin_hash: z.string().max(256).nullable(),
+      student_portal_enabled: z.boolean(),
+      streak_days: z.number(),
+      stars_count: z.number(),
+      tuition_name: z.string().max(160),
+      tuition_slug: z.string().max(120),
+      tuition_is_active: z.boolean().optional(),
+    })
+    .nullable()
+    .optional(),
+});
 
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req);
@@ -30,31 +61,9 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = (await req.json()) as {
-      studentCode?: string;
-      pin?: string;
-      localCandidate?: {
-        id: string;
-        tuition_id: string;
-        full_name: string;
-        level: string;
-        stream_or_board: string | null;
-        usual_slot: string;
-        student_code: string;
-        student_pin_hash: string | null;
-        student_portal_enabled: boolean;
-        streak_days: number;
-        stars_count: number;
-        tuition_name: string;
-        tuition_slug: string;
-        tuition_is_active?: boolean;
-      } | null;
-    };
-
-    const studentCode = (body.studentCode ?? '').trim().toUpperCase();
-    const pin = (body.pin ?? '').trim();
-
-    if (!studentCode || !/^\d{4}$/.test(pin)) {
+    const raw = await req.json().catch(() => null);
+    const parsed = StudentLoginSchema.safeParse(raw);
+    if (!parsed.success) {
       return attachRateLimitHeaders(
         NextResponse.json(
           { error: 'Please enter a valid Student ID and 4-digit PIN.' },
@@ -63,6 +72,26 @@ export async function POST(req: NextRequest) {
         ipLimit
       );
     }
+
+    const body = parsed.data;
+    const botCheck = await verifyBotAndCsrf({
+      req,
+      honeypot: body.honeypot,
+      botToken: body.botToken,
+      turnstileToken: body.turnstileToken,
+    });
+    if (!botCheck.ok) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { error: botCheck.error, code: botCheck.code },
+          { status: botCheck.status }
+        ),
+        ipLimit
+      );
+    }
+
+    const studentCode = body.studentCode.trim().toUpperCase();
+    const pin = body.pin.trim();
 
     // Account-level PIN brute-force protection across all IPs (max 6 tries / 5 mins per Student ID)
     const pinAccountLimit = await checkDistributedRateLimit(
@@ -77,33 +106,88 @@ export async function POST(req: NextRequest) {
     }
 
     const pinHash = await sha256Hex(pin);
+    const useSecureCookie = isSecureCookieContext(req);
 
     // 1. Live Supabase Auth Lookup via SECURITY DEFINER RPC (zero fees exposed)
     if (isSupabaseConfigured()) {
       const supabase = await getSupabaseServerClient();
-      if (supabase) {
+      const admin = getSupabaseAdminClient();
+      let identity: StudentPortalIdentity | null = null;
+
+      if (admin) {
+        const { data: rpcPinData, error: rpcPinErr } = await admin.rpc('verify_student_portal_pin', {
+          p_student_code: studentCode,
+          p_raw_pin: pin,
+          p_legacy_sha256: pinHash,
+        });
+        if (!rpcPinErr && rpcPinData) {
+          identity = rpcPinData as StudentPortalIdentity;
+        }
+      }
+
+      if (!identity && supabase) {
         const { data, error } = await supabase.rpc('verify_student_portal_login', {
           p_student_code: studentCode,
           p_pin_hash: pinHash,
         });
-
         if (!error && data) {
-          const identity = data as StudentPortalIdentity;
-          const token = await signStudentSession({
-            studentId: identity.id,
-            tuitionId: identity.tuition_id,
-            studentCode: identity.student_code,
-            mode: 'supabase',
-          });
-          const res = NextResponse.json({ student: identity, mode: 'supabase' });
-          res.cookies.set(STUDENT_COOKIE_NAME, token, {
-            httpOnly: true,
-            sameSite: 'lax',
-            path: '/',
-            maxAge: 60 * 60 * 24 * 7,
-          });
-          return attachRateLimitHeaders(res, ipLimit);
+          identity = data as StudentPortalIdentity;
         }
+      }
+
+      // Fallback check for salted scrypt/pgcrypto hashed PINs via privileged server lookup
+      if (!identity && admin) {
+        const { data: stuRec } = await admin
+          .from('students')
+          .select('id, tuition_id, full_name, level, stream_or_board, usual_slot, student_code, student_pin_hash, streak_days, stars_count, student_portal_enabled, is_active, tuitions(name, slug, is_active)')
+          .eq('student_code', studentCode)
+          .eq('is_active', true)
+          .eq('student_portal_enabled', true)
+          .maybeSingle();
+
+        const joinedTuition = Array.isArray(stuRec?.tuitions)
+          ? (stuRec.tuitions[0] as { name?: string; slug?: string; is_active?: boolean } | undefined)
+          : (stuRec?.tuitions as { name?: string; slug?: string; is_active?: boolean } | null | undefined);
+
+        if (
+          stuRec &&
+          joinedTuition?.is_active !== false &&
+          stuRec.student_pin_hash &&
+          verifySaltedSecret(pin, String(stuRec.student_pin_hash))
+        ) {
+          identity = {
+            id: stuRec.id as string,
+            tuition_id: stuRec.tuition_id as string,
+            full_name: stuRec.full_name as string,
+            level: stuRec.level as string,
+            stream_or_board: (stuRec.stream_or_board as string | null) ?? null,
+            usual_slot: stuRec.usual_slot as string,
+            student_code: stuRec.student_code as string,
+            streak_days: Number(stuRec.streak_days ?? 0),
+            stars_count: Number(stuRec.stars_count ?? 0),
+            tuition_name: joinedTuition?.name ?? 'BatchFlow Tuition',
+            tuition_slug: joinedTuition?.slug ?? '',
+          };
+        }
+      }
+
+      if (identity) {
+        const token = await signStudentSession({
+          studentId: identity.id,
+          tuitionId: identity.tuition_id,
+          studentCode: identity.student_code,
+          mode: 'supabase',
+        });
+        const res = NextResponse.json({ student: identity, mode: 'supabase' });
+        res.cookies.set(STUDENT_COOKIE_NAME, token, {
+          httpOnly: true,
+          sameSite: 'lax',
+          secure: useSecureCookie,
+          priority: 'high',
+          path: '/',
+          maxAge: 60 * 60 * 24 * 7,
+        });
+        return attachRateLimitHeaders(res, ipLimit);
       }
     }
 
@@ -119,7 +203,8 @@ export async function POST(req: NextRequest) {
       if (
         cand.student_code.toUpperCase() === studentCode &&
         cand.student_portal_enabled &&
-        cand.student_pin_hash === pinHash
+        cand.student_pin_hash &&
+        (cand.student_pin_hash === pinHash || verifySaltedSecret(pin, cand.student_pin_hash))
       ) {
         const identity: StudentPortalIdentity = {
           id: cand.id,
@@ -144,6 +229,8 @@ export async function POST(req: NextRequest) {
         res.cookies.set(STUDENT_COOKIE_NAME, token, {
           httpOnly: true,
           sameSite: 'lax',
+          secure: useSecureCookie,
+          priority: 'high',
           path: '/',
           maxAge: 60 * 60 * 24 * 7,
         });

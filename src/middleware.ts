@@ -8,10 +8,16 @@ import {
   type RateLimitPolicy,
 } from '@/lib/rate-limit';
 
+const SCANNER_UA_RE =
+  /(sqlmap|nikto|nessus|masscan|zgrab|gobuster|dirbuster|nuclei|acunetix|wpscan|havij|ffuf|feroxbuster|metasploit|hydra)/i;
+
+const BLOCKED_PROBE_PATH_RE =
+  /^\/(\.env|\.git|wp-admin|wp-login|phpmyadmin|phpinfo|\.DS_Store|\.htaccess|xmlrpc\.php)/i;
+
 function pickEdgePolicy(pathname: string): RateLimitPolicy | null {
-  // Cron endpoint uses strict CRON_SECRET bearer authentication instead of IP throttling
   if (pathname.startsWith('/api/cron/')) return null;
 
+  if (pathname.startsWith('/api/auth/login')) return RATE_LIMIT_POLICIES.auth_login;
   if (pathname.startsWith('/api/student/login')) return RATE_LIMIT_POLICIES.student_login;
   if (pathname.startsWith('/api/auth/forgot-password')) return RATE_LIMIT_POLICIES.forgot_password;
   if (pathname.startsWith('/api/auth/register')) return RATE_LIMIT_POLICIES.auth_register;
@@ -26,29 +32,63 @@ function pickEdgePolicy(pathname: string): RateLimitPolicy | null {
   if (pathname.startsWith('/api/push/')) return RATE_LIMIT_POLICIES.push;
   if (pathname.startsWith('/api/client-error')) return RATE_LIMIT_POLICIES.client_error;
   if (pathname.startsWith('/api/admin/')) return RATE_LIMIT_POLICIES.admin_alerts;
-  if (pathname.startsWith('/api/health')) return RATE_LIMIT_POLICIES.health;
+  if (pathname.startsWith('/api/health') || pathname.startsWith('/api/bot-challenge')) {
+    return RATE_LIMIT_POLICIES.health;
+  }
   return RATE_LIMIT_POLICIES.api_global;
 }
 
+function isLocalHostname(hostHeader: string): boolean {
+  const host = hostHeader.split(':')[0]?.toLowerCase() ?? '';
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+}
+
 export function middleware(req: NextRequest) {
-  const { pathname } = req.nextUrl;
-  const policy = pickEdgePolicy(pathname);
+  const { pathname, search } = req.nextUrl;
+  const host = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || req.headers.get('host') || '';
+  const proto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
 
-  if (!policy) {
-    return NextResponse.next();
+  // 1. Force HTTPS on all hosted traffic when behind reverse proxy (never break local localhost dev/tests)
+  if (proto === 'http' && host && !isLocalHostname(host)) {
+    const httpsUrl = new URL(`https://${host}${pathname}${search}`);
+    return NextResponse.redirect(httpsUrl, 308);
   }
 
-  const ip = getClientIp(req);
-  const decision = checkMemoryRateLimit(`edge:${policy.name}:${ip}`, policy);
-
-  if (!decision.allowed) {
-    return createRateLimitResponse(decision);
+  // 2. Block common secret-file / CMS exploit scanners immediately
+  if (BLOCKED_PROBE_PATH_RE.test(pathname)) {
+    return new NextResponse('Not Found', { status: 404 });
   }
 
-  const res = NextResponse.next();
-  return attachRateLimitHeaders(res, decision);
+  // 3. Block known automated vulnerability scanner User-Agents
+  const ua = req.headers.get('user-agent') || '';
+  if (SCANNER_UA_RE.test(ua)) {
+    return NextResponse.json(
+      { ok: false, code: 'BOT_BLOCKED', error: 'Automated scanner requests are not permitted.' },
+      { status: 403 }
+    );
+  }
+
+  // 4. API Route Rate Limiting
+  if (pathname.startsWith('/api/')) {
+    const policy = pickEdgePolicy(pathname);
+    if (!policy) {
+      return NextResponse.next();
+    }
+
+    const ip = getClientIp(req);
+    const decision = checkMemoryRateLimit(`edge:${policy.name}:${ip}`, policy);
+
+    if (!decision.allowed) {
+      return createRateLimitResponse(decision);
+    }
+
+    const res = NextResponse.next();
+    return attachRateLimitHeaders(res, decision);
+  }
+
+  return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/api/:path*'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
 };

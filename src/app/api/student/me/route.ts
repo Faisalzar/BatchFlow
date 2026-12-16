@@ -5,12 +5,41 @@ import { finalizeAutoAbsentForTuition, getSupabaseAdminClient } from '@/lib/supa
 import { STUDENT_COOKIE_NAME, verifyStudentSession } from '@/lib/student-session';
 import { StudentPortalBundle } from '@/types/database';
 
+function trimStudentBundle(bundle: StudentPortalBundle): StudentPortalBundle {
+  const safeStudent = {
+    id: bundle.student.id,
+    tuition_id: bundle.student.tuition_id,
+    full_name: bundle.student.full_name,
+    level: bundle.student.level,
+    stream_or_board: bundle.student.stream_or_board,
+    usual_slot: bundle.student.usual_slot,
+    student_code: bundle.student.student_code,
+    streak_days: bundle.student.streak_days,
+    stars_count: bundle.student.stars_count,
+    tuition_name: bundle.student.tuition_name ?? '',
+    tuition_slug: bundle.student.tuition_slug ?? '',
+    ...(bundle.student.joined_at ? { joined_at: bundle.student.joined_at } : {}),
+  };
+
+  return {
+    ...bundle,
+    student: safeStudent,
+  };
+}
+
 export async function GET(req: NextRequest) {
   const token = req.cookies.get(STUDENT_COOKIE_NAME)?.value;
   const session = await verifyStudentSession(token);
   if (!session) {
     return NextResponse.json({ authenticated: false }, { status: 401 });
   }
+
+  const trimmedSession = {
+    studentId: session.studentId,
+    tuitionId: session.tuitionId,
+    studentCode: session.studentCode,
+    mode: session.mode,
+  };
 
   if (session.mode === 'supabase' && isSupabaseConfigured()) {
     const supabase = await getSupabaseServerClient();
@@ -54,12 +83,12 @@ export async function GET(req: NextRequest) {
       } catch {
         // Optional enrichment only
       }
-      // Defensive guarantee: strictly return non-financial fields only
+
       return NextResponse.json({
         authenticated: true,
         mode: 'supabase',
-        session,
-        bundle,
+        session: trimmedSession,
+        bundle: trimStudentBundle(bundle),
       });
     }
   }
@@ -67,6 +96,6 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     authenticated: true,
     mode: session.mode,
-    session,
+    session: trimmedSession,
   });
 }

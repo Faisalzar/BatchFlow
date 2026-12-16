@@ -54,6 +54,7 @@ import { getSupabaseBrowserClient } from './supabase/client';
 import { isSupabaseConfigured } from './supabase/config';
 import { getFirstPasswordError } from './password';
 import { getMobilePhoneError, sanitizePhoneInput } from './phone';
+import { validateUploadedFileBytes } from './file-validation';
 import {
   computeNetMonthlyFee,
   formatBillingMonthLabel,
@@ -462,6 +463,8 @@ export interface RegisterTutorInput {
   upiQrUrl?: string;
   tagline?: string;
   address?: string;
+  honeypot?: string;
+  botToken?: string;
 }
 
 export interface AddStudentInput {
@@ -574,7 +577,10 @@ async function fetchStudentsForSession(
       .select('*')
       .eq('tuition_id', tid)
       .order('created_at', { ascending: true });
-    return (res.data as Student[]) ?? [];
+    return ((res.data as Student[]) ?? []).map((s) => ({
+      ...s,
+      student_pin_hash: null,
+    }));
   }
 
   const nonFee = await supabase
@@ -599,7 +605,12 @@ async function fetchStudentsForSession(
     .select('*')
     .eq('tuition_id', tid)
     .order('created_at', { ascending: true });
-  return maskStudentFinancialsForRestrictedStaff((fallback.data as Student[]) ?? []);
+  return maskStudentFinancialsForRestrictedStaff(
+    ((fallback.data as Student[]) ?? []).map((s) => ({
+      ...s,
+      student_pin_hash: null,
+    }))
+  );
 }
 
 interface DataContextValue {
@@ -651,6 +662,8 @@ interface DataContextValue {
   loginAccount: (input: {
     email: string;
     password: string;
+    honeypot?: string;
+    botToken?: string;
   }) => Promise<{ ok: boolean; role?: string; error?: string }>;
   registerParentAccount: (input: {
     fullName: string;
@@ -658,6 +671,8 @@ interface DataContextValue {
     email: string;
     password: string;
     inviteCode: string;
+    honeypot?: string;
+    botToken?: string;
   }) => Promise<{
     ok: boolean;
     error?: string;
@@ -894,6 +909,8 @@ interface DataContextValue {
     level: string;
     preferredSlot: string;
     message: string;
+    honeypot?: string;
+    botToken?: string;
   }) => Promise<{ ok: boolean; error?: string }>;
   updateInquiryStatus: (inquiryId: string, status: InquiryStatus) => Promise<void>;
   convertInquiryToStudent: (
@@ -2522,7 +2539,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         }
 
         // Network fallback to direct browser signup if route was temporarily unreachable
-        const { password: rawPassword, ...pendingSetupWithoutPassword } = normalizedInput;
+        const {
+          password: rawPassword,
+          honeypot: _dropHp,
+          botToken: _dropBt,
+          ...pendingSetupWithoutPassword
+        } = normalizedInput;
+        void _dropHp;
+        void _dropBt;
         const compactMetaSetup: PendingTutorSetup = {
           ...pendingSetupWithoutPassword,
           slug: cleanSlug,
@@ -2678,11 +2702,52 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     async ({
       email,
       password,
+      honeypot,
+      botToken,
     }: {
       email: string;
       password: string;
+      honeypot?: string;
+      botToken?: string;
     }): Promise<{ ok: boolean; role?: string; error?: string }> => {
       const cleanEmail = email.trim().toLowerCase();
+
+      const apiRes = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: cleanEmail,
+          password,
+          ...(honeypot ? { honeypot } : {}),
+          ...(botToken ? { botToken } : {}),
+        }),
+      }).catch(() => null);
+
+      if (apiRes) {
+        const json = (await apiRes.json().catch(() => null)) as {
+          ok?: boolean;
+          mode?: 'supabase' | 'local';
+          role?: string;
+          error?: string;
+          session?: { access_token: string; refresh_token: string };
+        } | null;
+
+        if (!apiRes.ok || !json?.ok) {
+          return { ok: false, error: json?.error || 'Invalid email or password.' };
+        }
+
+        if (supabaseEnabled && json.session?.access_token && json.session?.refresh_token) {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+          await supabase.auth.setSession({
+            access_token: json.session.access_token,
+            refresh_token: json.session.refresh_token,
+          });
+          await loadSupabaseSession();
+          return { ok: true, role: json.role ?? 'tutor' };
+        }
+      }
+
       if (supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
         if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
@@ -2854,6 +2919,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       email: string;
       password: string;
       inviteCode: string;
+      honeypot?: string;
+      botToken?: string;
     }): Promise<{
       ok: boolean;
       error?: string;
@@ -2895,6 +2962,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             email: cleanEmail,
             password: input.password,
             inviteCode: input.inviteCode.trim().toUpperCase(),
+            ...(input.honeypot ? { honeypot: input.honeypot } : {}),
+            ...(input.botToken ? { botToken: input.botToken } : {}),
           }),
         }).catch(() => null);
 
@@ -6331,6 +6400,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       level: string;
       preferredSlot: string;
       message: string;
+      honeypot?: string;
+      botToken?: string;
     }): Promise<{ ok: boolean; error?: string }> => {
       const phoneErr = getMobilePhoneError(input.phone, {
         required: true,
@@ -6369,6 +6440,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           level: input.level,
           preferredSlot: input.preferredSlot,
           message: input.message,
+          ...(input.honeypot ? { honeypot: input.honeypot } : {}),
+          ...(input.botToken ? { botToken: input.botToken } : {}),
         }),
       }).catch(() => null);
 
@@ -6726,27 +6799,42 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const uploadMediaFile = useCallback(
     async (file: File, bucket: 'tuition-assets' | 'homework-media'): Promise<string | null> => {
-      if (file.type === 'application/pdf' && file.size > 10 * 1024 * 1024) {
-        toast.error('PDF files must be under 10 MB.');
+      const allowPdf = bucket === 'homework-media';
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error('Uploaded files must be under 10 MB.');
         return null;
       }
 
-      const prepared = file.type.startsWith('image/')
-        ? await compressImageFile(
-            file,
-            bucket === 'tuition-assets' ? 1400 : 1280,
-            bucket === 'tuition-assets' ? 0.84 : 0.72
-          )
-        : file;
+      const rawBytes = new Uint8Array(await file.arrayBuffer());
+      const validation = validateUploadedFileBytes(rawBytes, {
+        allowPdf,
+        declaredMime: file.type,
+        fileName: file.name,
+        maxBytes: 10 * 1024 * 1024,
+      });
+      if (!validation.ok) {
+        toast.error(validation.error);
+        return null;
+      }
+
+      const prepared =
+        validation.mimeType !== 'application/pdf'
+          ? await compressImageFile(
+              file,
+              bucket === 'tuition-assets' ? 1400 : 1280,
+              bucket === 'tuition-assets' ? 0.84 : 0.72
+            )
+          : file;
 
       if (session.mode === 'supabase' && supabaseEnabled && activeTuition) {
         const supabase = getSupabaseBrowserClient();
         if (supabase) {
-          const ext = prepared.name.split('.').pop() || (file.type === 'application/pdf' ? 'pdf' : 'jpg');
-          const path = `${activeTuition.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+          const safeExt = validation.mimeType === 'application/pdf' ? 'pdf' : 'jpg';
+          const path = `${activeTuition.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${safeExt}`;
           const { error } = await supabase.storage.from(bucket).upload(path, prepared, {
-            contentType: prepared.type || 'image/jpeg',
-            upsert: true,
+            contentType:
+              validation.mimeType === 'application/pdf' ? 'application/pdf' : prepared.type || 'image/jpeg',
+            upsert: false,
           });
           if (!error) {
             const { data } = supabase.storage.from(bucket).getPublicUrl(path);

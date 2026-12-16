@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { ClickSpark, DotGrid, Magnet, SpotlightCard } from '@/components/reactbits';
+import { BotProtectionFields } from '@/components/ui/BotProtectionFields';
 import { useClassora } from '@/lib/data-provider';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 import { Tuition } from '@/types/database';
@@ -47,6 +48,8 @@ export function MiniSiteClient({
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const submitLockRef = useRef(false);
+  const [honeypot, setHoneypot] = useState('');
+  const [botToken, setBotToken] = useState('');
 
   useEffect(() => {
     if (initialTuition) {
@@ -94,6 +97,8 @@ export function MiniSiteClient({
         level,
         preferredSlot,
         message,
+        honeypot,
+        botToken,
       });
       if (!res.ok) {
         toast.error(res.error || 'Could not submit inquiry.');
@@ -322,6 +327,11 @@ export function MiniSiteClient({
                   </p>
 
                   <form onSubmit={handleInquiry} className="mt-5 space-y-3.5">
+                    <BotProtectionFields
+                      honeypot={honeypot}
+                      onHoneypotChange={setHoneypot}
+                      onBotTokenReady={setBotToken}
+                    />
                     <div>
                       <label className="block text-xs font-semibold mb-1">Parent / Contact Name *</label>
                       <input

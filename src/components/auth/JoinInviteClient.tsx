@@ -18,6 +18,7 @@ import { AuthRedirectGuard } from '@/components/auth/AuthRedirectGuard';
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle } from '@/components/providers/ThemeProvider';
 import { ClickSpark, DotGrid, Magnet } from '@/components/reactbits';
+import { BotProtectionFields } from '@/components/ui/BotProtectionFields';
 import { StrongPasswordField } from '@/components/ui/StrongPasswordField';
 import { useClassora } from '@/lib/data-provider';
 import { getFirstPasswordError } from '@/lib/password';
@@ -46,6 +47,8 @@ export function JoinInviteClient({
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const submitLockRef = useRef(false);
+  const [honeypot, setHoneypot] = useState('');
+  const [botToken, setBotToken] = useState('');
   const [alreadyRegisteredError, setAlreadyRegisteredError] = useState<string | null>(null);
   const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -124,6 +127,8 @@ export function JoinInviteClient({
         email,
         password,
         inviteCode: activeCode,
+        honeypot,
+        botToken,
       });
       if (!res.ok) {
         const msg = res.error || 'Could not join class.';
@@ -272,6 +277,11 @@ export function JoinInviteClient({
                 )}
 
                 <form onSubmit={handleSubmit} className="space-y-3.5">
+                  <BotProtectionFields
+                    honeypot={honeypot}
+                    onHoneypotChange={setHoneypot}
+                    onBotTokenReady={setBotToken}
+                  />
                   <div>
                     <label className="block text-xs font-semibold mb-1">Parent / Guardian Name *</label>
                     <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2.5 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/15 transition-all">

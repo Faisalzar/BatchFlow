@@ -23,6 +23,7 @@ import { toast } from 'sonner';
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { BlurText, ClickSpark, Magnet, SpotlightCard } from '@/components/reactbits';
+import { BotProtectionFields } from '@/components/ui/BotProtectionFields';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { getDashboardPathForRole } from '@/lib/auth-routes';
 import { useClassora } from '@/lib/data-provider';
@@ -94,6 +95,8 @@ export default function ContactPage() {
   const [submittedResult, setSubmittedResult] = useState<SubmittedContactResult | null>(null);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const [honeypot, setHoneypot] = useState('');
+  const [botToken, setBotToken] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -164,6 +167,8 @@ export default function ContactPage() {
           topic,
           instituteName: instituteName.trim(),
           message: message.trim(),
+          ...(honeypot ? { honeypot } : {}),
+          ...(botToken ? { botToken } : {}),
         }),
       });
 
@@ -580,6 +585,11 @@ export default function ContactPage() {
                     onSubmit={handleSubmit}
                     className="space-y-4"
                   >
+                    <BotProtectionFields
+                      honeypot={honeypot}
+                      onHoneypotChange={setHoneypot}
+                      onBotTokenReady={setBotToken}
+                    />
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="space-y-1">
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-[#1D4ED8] dark:text-[#3B82F6]">

@@ -1,0 +1,155 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
+import { z } from 'zod';
+import { verifyBotAndCsrf } from '@/lib/bot-protection';
+import { reportSystemError } from '@/lib/error-monitor';
+import {
+  attachRateLimitHeaders,
+  checkDistributedRateLimit,
+  createRateLimitResponse,
+  getClientIp,
+  RATE_LIMIT_POLICIES,
+} from '@/lib/rate-limit';
+import { getSupabaseEnv, isSupabaseConfigured } from '@/lib/supabase/config';
+import { getSupabaseAdminClient } from '@/lib/supabase/server';
+
+export const runtime = 'nodejs';
+
+const LoginPayloadSchema = z.object({
+  email: z.string().trim().email('Please enter a valid email address.').max(160),
+  password: z.string().min(1, 'Password is required.').max(256),
+  honeypot: z.string().max(120).optional(),
+  botToken: z.string().max(512).optional(),
+  turnstileToken: z.string().max(2048).optional(),
+});
+
+export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const ipLimit = await checkDistributedRateLimit(
+    `api:auth_login:${ip}`,
+    RATE_LIMIT_POLICIES.auth_login
+  );
+  if (!ipLimit.allowed) {
+    return createRateLimitResponse(
+      ipLimit,
+      'Too many login attempts from your IP. Please wait a few minutes before retrying.'
+    );
+  }
+
+  try {
+    const raw = await req.json().catch(() => null);
+    const parsed = LoginPayloadSchema.safeParse(raw);
+    if (!parsed.success) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { ok: false, error: parsed.error.issues[0]?.message || 'Invalid login credentials.' },
+          { status: 400 }
+        ),
+        ipLimit
+      );
+    }
+
+    const { password, honeypot, botToken, turnstileToken } = parsed.data;
+    const cleanEmail = parsed.data.email.trim().toLowerCase();
+
+    const botCheck = await verifyBotAndCsrf({
+      req,
+      honeypot,
+      botToken,
+      turnstileToken,
+    });
+    if (!botCheck.ok) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { ok: false, code: botCheck.code, error: botCheck.error },
+          { status: botCheck.status }
+        ),
+        ipLimit
+      );
+    }
+
+    // Per-email credential stuffing protection across distributed IPs (max 5 failed attempts / 10 mins)
+    const acctLimit = await checkDistributedRateLimit(
+      `api:auth_login_acct:${cleanEmail}`,
+      RATE_LIMIT_POLICIES.auth_login_account
+    );
+    if (!acctLimit.allowed) {
+      return createRateLimitResponse(
+        acctLimit,
+        'Too many login attempts for this account. Wait a few minutes or use Forgot Password.'
+      );
+    }
+
+    if (!isSupabaseConfigured()) {
+      return attachRateLimitHeaders(
+        NextResponse.json({
+          ok: true,
+          mode: 'local',
+        }),
+        ipLimit
+      );
+    }
+
+    const { url, anonKey } = getSupabaseEnv();
+    const anonClient = createClient(url, anonKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+
+    const { data, error } = await anonClient.auth.signInWithPassword({
+      email: cleanEmail,
+      password,
+    });
+
+    if (error || !data.user || !data.session) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { ok: false, error: 'Invalid email or password.' },
+          { status: 401 }
+        ),
+        ipLimit
+      );
+    }
+
+    const admin = getSupabaseAdminClient();
+    const authedClient =
+      admin ||
+      createClient(url, anonKey, {
+        auth: { autoRefreshToken: false, persistSession: false },
+        global: { headers: { Authorization: `Bearer ${data.session.access_token}` } },
+      });
+
+    const { data: prof } = await authedClient
+      .from('profiles')
+      .select('role')
+      .eq('id', data.user.id)
+      .maybeSingle();
+
+    return attachRateLimitHeaders(
+      NextResponse.json({
+        ok: true,
+        mode: 'supabase',
+        role: (prof?.role as string) ?? 'tutor',
+        session: {
+          access_token: data.session.access_token,
+          refresh_token: data.session.refresh_token,
+        },
+      }),
+      ipLimit
+    );
+  } catch (err) {
+    await reportSystemError({
+      severity: 'critical',
+      source: 'api_route',
+      route: '/api/auth/login',
+      message: err instanceof Error ? err.message : 'Unexpected login error',
+      stack: err instanceof Error ? err.stack : '',
+    });
+    return attachRateLimitHeaders(
+      NextResponse.json(
+        { ok: false, error: 'Unable to sign in right now.' },
+        { status: 500 }
+      ),
+      ipLimit
+    );
+  }
+}

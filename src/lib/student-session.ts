@@ -1,3 +1,5 @@
+import { isSupabaseConfigured } from '@/lib/supabase/config';
+
 export const STUDENT_COOKIE_NAME = 'classora_student_session';
 
 export interface StudentSessionPayload {
@@ -8,11 +10,28 @@ export interface StudentSessionPayload {
   exp: number;
 }
 
+const RUNTIME_SESSION_KEY = '__batchflowStudentSessionRuntimeSecret';
+
 function getSecret(): string {
-  return (
-    process.env.STUDENT_SESSION_SECRET?.trim() ||
-    'classora-local-dev-student-session-secret-key-32chars'
-  );
+  const envSecret = process.env.STUDENT_SESSION_SECRET?.trim();
+  if (envSecret && envSecret.length >= 16) {
+    return envSecret;
+  }
+
+  if (process.env.VERCEL === '1' && isSupabaseConfigured()) {
+    throw new Error('STUDENT_SESSION_SECRET is required in production.');
+  }
+
+  // Ephemeral runtime secret avoids static hardcoded credentials in source code
+  const g = globalThis as Record<string, unknown>;
+  if (typeof g[RUNTIME_SESSION_KEY] !== 'string' || !(g[RUNTIME_SESSION_KEY] as string).length) {
+    const bytes = new Uint8Array(32);
+    crypto.getRandomValues(bytes);
+    g[RUNTIME_SESSION_KEY] = Array.from(bytes)
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  return g[RUNTIME_SESSION_KEY] as string;
 }
 
 function toBase64Url(bytes: Uint8Array): string {
@@ -90,4 +109,13 @@ export async function sha256Hex(value: string): Promise<string> {
   return Array.from(new Uint8Array(buf))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+}
+
+export function isSecureCookieContext(req: {
+  headers: { get(name: string): string | null };
+  nextUrl?: { protocol?: string };
+}): boolean {
+  if (process.env.VERCEL === '1') return true;
+  if (req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() === 'https') return true;
+  return req.nextUrl?.protocol === 'https:';
 }

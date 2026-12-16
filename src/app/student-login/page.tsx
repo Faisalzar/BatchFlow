@@ -17,6 +17,7 @@ import { AuthRedirectGuard } from '@/components/auth/AuthRedirectGuard';
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle } from '@/components/providers/ThemeProvider';
 import { ClickSpark, Magnet, Waves } from '@/components/reactbits';
+import { BotProtectionFields } from '@/components/ui/BotProtectionFields';
 import { submitStudentPortalLogin } from '@/lib/student-auth-client';
 
 function StudentLoginContent() {
@@ -30,6 +31,8 @@ function StudentLoginContent() {
   const [studentCode, setStudentCode] = useState('');
   const [pin, setPin] = useState('');
   const [loading, setLoading] = useState(false);
+  const [honeypot, setHoneypot] = useState('');
+  const [botToken, setBotToken] = useState('');
 
   useEffect(() => {
     setTab(initialTabParam === 'access' ? 'access' : 'login');
@@ -37,7 +40,7 @@ function StudentLoginContent() {
 
   const performLogin = async (code: string, pinVal: string) => {
     setLoading(true);
-    const res = await submitStudentPortalLogin(code, pinVal);
+    const res = await submitStudentPortalLogin(code, pinVal, { honeypot, botToken });
     setLoading(false);
     if (!res.ok) {
       toast.error(res.error || 'Invalid Student ID or PIN.');
@@ -72,6 +75,11 @@ function StudentLoginContent() {
 
         <div className="mx-auto w-full max-w-md my-8">
           <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white/95 dark:bg-[#121215]/95 p-6 sm:p-8 shadow-editorial backdrop-blur-xl">
+            <BotProtectionFields
+              honeypot={honeypot}
+              onHoneypotChange={setHoneypot}
+              onBotTokenReady={setBotToken}
+            />
             <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-1 mb-5">
               <button
                 type="button"

@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { z } from 'zod';
+import { verifyBotAndCsrf } from '@/lib/bot-protection';
+import { resolveServerSecret } from '@/lib/crypto';
 import { reportSystemError } from '@/lib/error-monitor';
 import { sendTransactionalEmail } from '@/lib/mailer';
 import { getFirstPasswordError } from '@/lib/password';
@@ -17,12 +20,22 @@ import { getSupabaseServerClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
 
+const ForgotPasswordSchema = z.object({
+  action: z.enum(['request', 'verify']),
+  channel: z.enum(['email', 'phone']).optional(),
+  identifier: z.string().max(160).optional(),
+  portal: z.enum(['tutor', 'parent']).optional(),
+  resetToken: z.string().max(1024).optional(),
+  email: z.string().max(160).optional(),
+  otp: z.string().max(16).optional(),
+  newPassword: z.string().max(128).optional(),
+  honeypot: z.string().max(120).optional(),
+  botToken: z.string().max(512).optional(),
+  turnstileToken: z.string().max(2048).optional(),
+});
+
 function getSigningSecret(): string {
-  return (
-    process.env.STUDENT_SESSION_SECRET?.trim() ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-    'batchflow-local-dev-reset-secret-change-in-prod'
-  );
+  return resolveServerSecret(['STUDENT_SESSION_SECRET', 'SUPABASE_SERVICE_ROLE_KEY']);
 }
 
 function sha256(val: string): string {
@@ -113,19 +126,33 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = (await req.json().catch(() => null)) as {
-      action?: 'request' | 'verify';
-      channel?: 'email' | 'phone';
-      identifier?: string;
-      portal?: 'tutor' | 'parent';
-      resetToken?: string;
-      email?: string;
-      otp?: string;
-      newPassword?: string;
-    } | null;
+    const raw = await req.json().catch(() => null);
+    const parsed = ForgotPasswordSchema.safeParse(raw);
+    if (!parsed.success) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { ok: false, error: parsed.error.issues[0]?.message || 'Missing or invalid parameters.' },
+          { status: 400 }
+        ),
+        rl
+      );
+    }
 
-    if (!body?.action) {
-      return NextResponse.json({ ok: false, error: 'Missing action.' }, { status: 400 });
+    const body = parsed.data;
+    const botCheck = await verifyBotAndCsrf({
+      req,
+      honeypot: body.honeypot,
+      botToken: body.botToken,
+      turnstileToken: body.turnstileToken,
+    });
+    if (!botCheck.ok) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { ok: false, code: botCheck.code, error: botCheck.error },
+          { status: botCheck.status }
+        ),
+        rl
+      );
     }
 
     const supabaseConfigured = isSupabaseConfigured();

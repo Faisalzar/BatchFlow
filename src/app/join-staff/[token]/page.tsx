@@ -7,6 +7,7 @@ import { CheckCircle2, Lock, ShieldCheck, UserCheck, Users } from 'lucide-react'
 import { toast } from 'sonner';
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle } from '@/components/providers/ThemeProvider';
+import { BotProtectionFields } from '@/components/ui/BotProtectionFields';
 import { StrongPasswordField } from '@/components/ui/StrongPasswordField';
 import { useClassora } from '@/lib/data-provider';
 import { getFirstPasswordError } from '@/lib/password';
@@ -46,6 +47,8 @@ export default function JoinStaffInvitePage({
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [honeypot, setHoneypot] = useState('');
+  const [botToken, setBotToken] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -85,7 +88,7 @@ export default function JoinStaffInvitePage({
 
     if (mode === 'signin') {
       setSubmitting(true);
-      const loginRes = await loginAccount({ email: email.trim(), password });
+      const loginRes = await loginAccount({ email: email.trim(), password, honeypot, botToken });
       if (!loginRes.ok) {
         setSubmitting(false);
         toast.error(loginRes.error || 'Could not sign in.');
@@ -99,6 +102,8 @@ export default function JoinStaffInvitePage({
           mode: 'link_current',
           fullName: fullName.trim(),
           phone: phone.trim(),
+          ...(honeypot ? { honeypot } : {}),
+          ...(botToken ? { botToken } : {}),
         }),
       });
       const linkJson = (await linkRes.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
@@ -141,6 +146,8 @@ export default function JoinStaffInvitePage({
         email: email.trim(),
         phone: phone.trim(),
         password,
+        ...(honeypot ? { honeypot } : {}),
+        ...(botToken ? { botToken } : {}),
       }),
     });
     const json = (await res.json().catch(() => null)) as {
@@ -156,7 +163,7 @@ export default function JoinStaffInvitePage({
       return;
     }
 
-    const loginRes = await loginAccount({ email: email.trim(), password });
+    const loginRes = await loginAccount({ email: email.trim(), password, honeypot, botToken });
     setSubmitting(false);
     if (loginRes.ok) {
       toast.success(`Welcome to ${invite.tuitionName}!`);
@@ -286,6 +293,11 @@ export default function JoinStaffInvitePage({
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-4">
+                <BotProtectionFields
+                  honeypot={honeypot}
+                  onHoneypotChange={setHoneypot}
+                  onBotTokenReady={setBotToken}
+                />
                 {mode === 'signup' && (
                   <div className="grid sm:grid-cols-2 gap-3">
                     <div>

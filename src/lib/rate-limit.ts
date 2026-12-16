@@ -17,6 +17,8 @@ export interface RateLimitDecision {
 }
 
 export const RATE_LIMIT_POLICIES: Record<string, RateLimitPolicy> = {
+  auth_login: { name: 'auth_login', maxRequests: 8, windowSeconds: 300 },
+  auth_login_account: { name: 'auth_login_account', maxRequests: 5, windowSeconds: 600 },
   student_login: { name: 'student_login', maxRequests: 10, windowSeconds: 60 },
   student_pin_account: { name: 'student_pin_account', maxRequests: 6, windowSeconds: 300 },
   forgot_password: { name: 'forgot_password', maxRequests: 6, windowSeconds: 300 },
