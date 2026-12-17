@@ -604,12 +604,12 @@ export default function ContactPage() {
       </a>
 
       {/* Floating Glass Translucent Navigation Bar (B7 + Nested Radius: rounded-2xl / p-2 -> rounded-lg) */}
-      <div className="sticky top-0 z-40 pt-4 px-4 sm:px-6 pointer-events-none">
+      <div className="sticky top-0 z-40 pt-4 px-3 sm:px-6 pointer-events-none">
         <header className="pointer-events-auto mx-auto flex max-w-5xl items-center justify-between gap-2 rounded-2xl border border-[#E4E4E7] dark:border-[#313131] bg-white/80 dark:bg-[#181818]/85 backdrop-blur-xl p-2">
-          <div className="flex items-center gap-4 min-w-0">
+          <div className="flex items-center gap-4 shrink-0">
             <Link
               href="/"
-              className="shrink-0 rounded-lg px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+              className="shrink-0 rounded-lg py-1 sm:px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
             >
               <ClassoraLogo size="sm" subtitle="Tuition & Coaching OS" hideSubtitleOnMobile />
             </Link>
@@ -643,7 +643,7 @@ export default function ContactPage() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <ThemeToggle />
+            <ThemeToggle className="origin-right scale-90 sm:scale-100" />
             {!isAuthenticatedUser && (
               <Link
                 href="/login"
@@ -654,7 +654,7 @@ export default function ContactPage() {
             )}
             <Link
               href={isAuthenticatedUser ? dashboardHref : '/register'}
-              className={`${TEXT_STYLE.buttonSm} inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-3 py-2 text-white transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2`}
+              className="text-xs sm:text-sm font-semibold leading-5 inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-2 sm:px-3 py-1 sm:py-2 text-white transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
             >
               <span>{isAuthenticatedUser ? 'Dashboard' : 'Start free'}</span>
               <ArrowRight size={16} weight="regular" className="hidden sm:inline" />
@@ -802,17 +802,23 @@ export default function ContactPage() {
 
               <Hairline />
 
-              <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-2">
+              <div className="grid grid-cols-1 gap-2">
                 <a
                   href={`https://wa.me/${SUPPORT_WHATSAPP_DIGITS}?text=${encodeURIComponent(
                     'Hello BatchFlow Support, I would like guidance launching my coaching workspace.'
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`${TEXT_STYLE.caption4} flex items-center justify-center sm:justify-start gap-2 rounded-lg border border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] px-3 py-2 text-[#09090B] dark:text-[#FFFFFF] hover:bg-[#F4F4F5] dark:hover:bg-[#272727] transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]`}
+                  className={`${TEXT_STYLE.caption4} flex items-center justify-between gap-2 rounded-lg border border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] px-3 py-2 text-[#09090B] dark:text-[#FFFFFF] hover:bg-[#F4F4F5] dark:hover:bg-[#272727] transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]`}
                 >
-                  <WhatsappLogo size={16} weight="regular" className="text-[#16A34A] dark:text-[#4CC38A] shrink-0" />
-                  <span className="font-mono-num">{SUPPORT_PHONE_DISPLAY}</span>
+                  <span className="flex items-center gap-2">
+                    <WhatsappLogo size={16} weight="regular" className="text-[#16A34A] dark:text-[#4CC38A] shrink-0" />
+                    <span className="font-mono-num">{SUPPORT_PHONE_DISPLAY}</span>
+                  </span>
+                  <span className={`${TEXT_STYLE.caption5} inline-flex items-center gap-1 text-[#52525B] dark:text-[#A1A1AA]`}>
+                    <span>Open WhatsApp</span>
+                    <ArrowRight size={14} weight="regular" />
+                  </span>
                 </a>
 
                 <div className="flex items-center justify-between gap-2 rounded-lg border border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] px-3 py-2 min-w-0">
