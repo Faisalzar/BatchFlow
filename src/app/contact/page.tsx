@@ -66,7 +66,7 @@ interface BatchScaleOption {
 const TOPIC_PRESETS: TopicPreset[] = [
   {
     id: 'launch',
-    label: 'New class launch',
+    label: 'New launch',
     topicValue: 'New Coaching Class Onboarding',
     checklist: [
       'Workspace URL and invite code generated',
@@ -77,7 +77,7 @@ const TOPIC_PRESETS: TopicPreset[] = [
   },
   {
     id: 'upgrade',
-    label: 'Pro or Institute plan',
+    label: 'Pro or Institute',
     topicValue: 'Pro / Institute Plan Upgrade',
     checklist: [
       'Student capacity expansion reviewed',
@@ -99,7 +99,7 @@ const TOPIC_PRESETS: TopicPreset[] = [
   },
   {
     id: 'access',
-    label: 'Parent or student access',
+    label: 'Portal access',
     topicValue: 'Parent / Student Access Help',
     checklist: [
       'Tutor invite code and student 4-digit PIN verified',
@@ -110,7 +110,7 @@ const TOPIC_PRESETS: TopicPreset[] = [
   },
   {
     id: 'support',
-    label: 'Technical support',
+    label: 'Tech support',
     topicValue: 'Technical Support',
     checklist: [
       'Workspace state and recent activity inspected',
@@ -444,8 +444,8 @@ export default function ContactPage() {
     <div className="min-h-screen flex flex-col bg-[#F5F7FA] dark:bg-[#0B0D14] text-[#111827] dark:text-[#EEF0F5]">
       {/* Quiet Editorial Header */}
       <header className="sticky top-0 z-40 border-b border-black/[0.08] dark:border-white/[0.08] bg-white/90 dark:bg-[#0B0D14]/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="shrink-0">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
+          <Link href="/" className="shrink-0 min-w-0">
             <ClassoraLogo size="sm" subtitle="Tuition & Coaching OS" hideSubtitleOnMobile />
           </Link>
 
@@ -470,7 +470,7 @@ export default function ContactPage() {
             </span>
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <ThemeToggle />
             {!isAuthenticatedUser && (
               <Link
@@ -482,17 +482,17 @@ export default function ContactPage() {
             )}
             <Link
               href={isAuthenticatedUser ? dashboardHref : '/register'}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 text-sm font-medium text-white transition-colors whitespace-nowrap"
+              className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-3 sm:px-4 text-xs sm:text-sm font-medium text-white transition-colors whitespace-nowrap"
             >
               <span>{isAuthenticatedUser ? 'Dashboard' : 'Start free'}</span>
-              <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
+              <ArrowRight className="hidden sm:inline h-4 w-4" strokeWidth={1.5} />
             </Link>
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
-              className="md:hidden inline-flex h-9 w-9 items-center justify-center rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#11141C] text-[#111827] dark:text-[#EEF0F5] hover:bg-[#ECEFF4] dark:hover:bg-[#1A1E28] transition-colors cursor-pointer"
+              className="md:hidden inline-flex h-8 w-8 items-center justify-center rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#11141C] text-[#111827] dark:text-[#EEF0F5] hover:bg-[#ECEFF4] dark:hover:bg-[#1A1E28] transition-colors cursor-pointer"
             >
               {mobileMenuOpen ? (
                 <X className="h-4 w-4" strokeWidth={1.5} />
@@ -554,15 +554,15 @@ export default function ContactPage() {
         </AnimatePresence>
       </header>
 
-      <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-10">
+      <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6">
         {/* Compact Grounded Intro Band (keeps composer + primary action inside 900px desktop fold) */}
         <motion.section
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, ease: EASE_OUT }}
-          className="grid gap-6 lg:grid-cols-12 items-end pb-6 border-b border-black/[0.08] dark:border-white/[0.08]"
+          className="grid gap-5 lg:grid-cols-12 items-end pb-5 border-b border-black/[0.08] dark:border-white/[0.08]"
         >
-          <div className="lg:col-span-7 space-y-3">
+          <div className="lg:col-span-7 space-y-2">
             <Link
               href="/"
               className="inline-flex items-center gap-2 text-xs font-medium text-[#4B5565] dark:text-[#A3A9B8] hover:text-[#111827] dark:hover:text-[#EEF0F5] transition-colors"
@@ -571,18 +571,18 @@ export default function ContactPage() {
               <span>Back to home</span>
             </Link>
 
-            <h1 className="text-3xl sm:text-4xl font-medium tracking-[-0.025em] leading-[1.12] text-[#111827] dark:text-[#EEF0F5]">
+            <h1 className="text-2xl sm:text-[32px] font-medium tracking-[-0.025em] leading-[1.14] text-[#111827] dark:text-[#EEF0F5]">
               Direct setup and support for your coaching class
             </h1>
 
-            <p className="max-w-xl text-sm sm:text-base text-[#4B5565] dark:text-[#A3A9B8] leading-relaxed">
+            <p className="max-w-xl text-sm text-[#4B5565] dark:text-[#A3A9B8] leading-relaxed">
               Reach the BatchFlow founder and onboarding desk directly to launch batches, migrate student registers, or resolve portal access.
             </p>
           </div>
 
           {/* Right Desk Status + Direct Contact Strip */}
-          <div className="lg:col-span-5 rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#11141C] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-black/[0.06] dark:border-white/[0.06]">
+          <div className="lg:col-span-5 rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#11141C] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-black/[0.06] dark:border-white/[0.06]">
               <span className="inline-flex items-center gap-2 text-xs font-medium text-[#111827] dark:text-[#EEF0F5] font-mono-num">
                 <span
                   className={`h-2 w-2 rounded-full ${
@@ -596,23 +596,23 @@ export default function ContactPage() {
               </span>
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-2">
               <a
                 href={`https://wa.me/${SUPPORT_WHATSAPP_DIGITS}?text=${encodeURIComponent(
                   'Hello BatchFlow Support, I would like help setting up my coaching workspace.'
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-11 items-center justify-between gap-2 rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] px-3 text-xs font-medium text-[#111827] dark:text-[#EEF0F5] hover:border-[#16A34A]/50 transition-colors"
+                className="flex h-10 items-center justify-between gap-2 rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] px-3 text-xs font-medium text-[#111827] dark:text-[#EEF0F5] hover:border-[#16A34A]/50 transition-colors whitespace-nowrap"
               >
-                <span className="flex items-center gap-2 min-w-0">
+                <span className="flex items-center gap-2">
                   <WhatsAppIcon className="h-4 w-4 shrink-0 text-[#16A34A] dark:text-[#4CC38A]" />
-                  <span className="font-mono-num truncate">{SUPPORT_PHONE_DISPLAY}</span>
+                  <span className="font-mono-num">{SUPPORT_PHONE_DISPLAY}</span>
                 </span>
                 <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#6B7487]" strokeWidth={1.5} />
               </a>
 
-              <div className="flex h-11 items-center justify-between gap-2 rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] px-3">
+              <div className="flex h-10 items-center justify-between gap-2 rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] px-3 min-w-0">
                 <a
                   href={`mailto:${SUPPORT_EMAIL}?subject=BatchFlow%20Inquiry`}
                   className="flex items-center gap-2 min-w-0 text-xs font-medium text-[#111827] dark:text-[#EEF0F5] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] transition-colors"
@@ -649,7 +649,7 @@ export default function ContactPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, delay: 0.06, ease: EASE_OUT }}
-            className="lg:col-span-7 rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#11141C] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] scroll-mt-20"
+            className="lg:col-span-7 rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#11141C] p-5 sm:p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] scroll-mt-20"
           >
             <AnimatePresence mode="wait">
               {submittedResult ? (
@@ -740,7 +740,7 @@ export default function ContactPage() {
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.2, ease: EASE_OUT }}
                   onSubmit={handleSubmit}
-                  className="space-y-5"
+                  className="space-y-4"
                 >
                   <BotProtectionFields
                     honeypot={honeypot}
@@ -939,7 +939,7 @@ export default function ContactPage() {
                     </label>
                     <textarea
                       id="contact-message"
-                      rows={3}
+                      rows={2}
                       required
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
