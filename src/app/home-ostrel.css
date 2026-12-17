@@ -527,7 +527,7 @@
   .ost-hand-stage {
     position: relative;
     margin: 20px 16px 0;
-    height: 252px;
+    height: 272px;
     border-radius: 24px;
     border: 1px solid var(--ost-border-soft);
     background: radial-gradient(circle at 60% 35%, rgba(190, 18, 60, 0.1), rgba(255, 255, 255, 0.56));
@@ -542,7 +542,7 @@
     position: relative;
     left: auto;
     bottom: auto;
-    margin: -50px auto 0;
+    margin: -26px auto 0;
     width: 266px;
     height: 355px;
   }
