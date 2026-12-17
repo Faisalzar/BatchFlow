@@ -1,0 +1,180 @@
+/* Scoped studio styling for /contact — leaves global site untouched until approved */
+.contact-studio {
+  font-family: var(--font-space), ui-sans-serif, system-ui, sans-serif;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.contact-studio h1,
+.contact-studio h2,
+.contact-studio .font-display {
+  font-family: var(--font-syne), var(--font-space), ui-sans-serif, sans-serif;
+}
+
+.contact-studio .font-tech {
+  font-family: var(--font-space), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Studio Precision Cursor (Desktop fine pointer only; preserves I-beam inside text inputs) */
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
+  .has-studio-cursor,
+  .has-studio-cursor a,
+  .has-studio-cursor button,
+  .has-studio-cursor [role="button"],
+  .has-studio-cursor [role="radio"] {
+    cursor: none !important;
+  }
+
+  .has-studio-cursor input,
+  .has-studio-cursor textarea,
+  .has-studio-cursor select {
+    cursor: text !important;
+  }
+}
+
+/* Machined Studio Buttons (MotionSites Surfaces & Buttons §3 + §4) */
+.bf-btn-roll {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 7px 7px 7px 22px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: -0.015em;
+  transition: transform 220ms var(--ease-out-quint), background-color 280ms ease, box-shadow 280ms ease, border-color 280ms ease;
+}
+
+.bf-btn-roll::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(112deg, transparent 22%, rgba(255, 255, 255, 0.36) 50%, transparent 78%);
+  transform: translateX(-130%);
+  transition: transform 620ms var(--ease-out-expo);
+}
+
+.bf-btn-roll:hover::after,
+.bf-btn-roll:focus-visible::after {
+  transform: translateX(130%);
+}
+
+.bf-btn-roll:active {
+  transform: scale(0.97);
+}
+
+.bf-btn-roll__window {
+  display: block;
+  height: 20px;
+  overflow: hidden;
+}
+
+.bf-btn-roll__track {
+  display: flex;
+  flex-direction: column;
+  transition: transform 460ms var(--ease-out-expo);
+}
+
+.bf-btn-roll__track > span {
+  display: block;
+  height: 20px;
+  white-space: nowrap;
+}
+
+.bf-btn-roll:hover .bf-btn-roll__track,
+.bf-btn-roll:focus-visible .bf-btn-roll__track {
+  transform: translateY(-50%);
+}
+
+.bf-btn-roll__chip {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: transform 420ms var(--ease-out-expo), background-color 250ms ease;
+}
+
+.bf-btn-roll:hover .bf-btn-roll__chip,
+.bf-btn-roll:focus-visible .bf-btn-roll__chip {
+  transform: scale(1.06);
+}
+
+.bf-btn-roll__chip svg {
+  transition: transform 420ms var(--ease-out-expo);
+}
+
+.bf-btn-roll:hover .bf-btn-roll__chip svg,
+.bf-btn-roll:focus-visible .bf-btn-roll__chip svg {
+  transform: rotate(-45deg);
+}
+
+/* Specular diagonal sheen button overlay for secondary & action hardware buttons */
+.bf-btn-sweep {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  transition: transform 200ms var(--ease-out-quint), background-color 240ms ease, border-color 240ms ease, box-shadow 260ms ease, color 220ms ease;
+}
+
+.bf-btn-sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 24%, rgba(255, 255, 255, 0.24) 50%, transparent 76%);
+  transform: translateX(-135%);
+  transition: transform 620ms var(--ease-out-expo);
+}
+
+.bf-btn-sweep:hover::after,
+.bf-btn-sweep:focus-visible::after {
+  transform: translateX(135%);
+}
+
+.bf-btn-sweep:active {
+  transform: scale(0.97);
+}
+
+/* Click pulse expanding halo spawned by StudioCursor */
+@keyframes studio-click-ring {
+  from {
+    opacity: 0.72;
+    transform: translate3d(-50%, -50%, 0) scale(0.35);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale(1.85);
+  }
+}
+
+.studio-click-ring {
+  position: fixed;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 95;
+  animation: studio-click-ring 540ms var(--ease-out-expo) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bf-btn-roll::after,
+  .bf-btn-roll__track,
+  .bf-btn-roll__chip,
+  .bf-btn-roll__chip svg,
+  .bf-btn-sweep::after,
+  .studio-click-ring {
+    transition: none !important;
+    animation: none !important;
+  }
+}
