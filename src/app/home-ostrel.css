@@ -25,7 +25,72 @@
   --ost-border-soft: rgba(136, 19, 55, 0.14);
   --ease-ost: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  font-family: var(--font-inter-tight), var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+}
+
+.home-ostrel h1,
+.home-ostrel h2,
+.home-ostrel h3,
+.home-ostrel .ost-h1,
+.home-ostrel .ost-statement {
+  font-family: var(--font-display), var(--font-body), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Aura-Inspired Specular Liquid-Glass Card Treatment (Light + Dark Ruby Editorial) */
+.ruby-liquid-glass {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.78) 0%, rgba(250, 241, 243, 0.54) 100%);
+  backdrop-filter: blur(16px) saturate(1.18);
+  -webkit-backdrop-filter: blur(16px) saturate(1.18);
+  border: none;
+  box-shadow:
+    0 20px 44px -20px rgba(38, 9, 18, 0.14),
+    inset 0 1px 1px rgba(255, 255, 255, 0.92);
+}
+
+.ruby-liquid-glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.35px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(190, 18, 60, 0.16) 24%,
+    rgba(190, 18, 60, 0.04) 50%,
+    rgba(190, 18, 60, 0.14) 76%,
+    rgba(255, 255, 255, 0.82) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.dark .home-ostrel .ruby-liquid-glass,
+.ruby-liquid-glass--dark {
+  background: linear-gradient(150deg, rgba(47, 12, 23, 0.74) 0%, rgba(22, 4, 10, 0.62) 100%);
+  backdrop-filter: blur(18px) saturate(1.22);
+  -webkit-backdrop-filter: blur(18px) saturate(1.22);
+  box-shadow:
+    0 24px 52px -18px rgba(0, 0, 0, 0.6),
+    inset 0 1px 1px rgba(255, 255, 255, 0.16);
+}
+
+.dark .home-ostrel .ruby-liquid-glass::before,
+.ruby-liquid-glass--dark::before {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.44) 0%,
+    rgba(253, 164, 175, 0.16) 20%,
+    rgba(255, 255, 255, 0.02) 44%,
+    rgba(255, 255, 255, 0.02) 60%,
+    rgba(253, 164, 175, 0.16) 82%,
+    rgba(255, 255, 255, 0.36) 100%
+  );
 }
 
 .dark .home-ostrel {
@@ -352,17 +417,43 @@
   width: calc(26.8 * var(--u));
   height: calc(19.2 * var(--u));
   border-radius: calc(1.2 * var(--u));
-  background: var(--ost-card-bg);
+  background: linear-gradient(145deg, rgba(47, 12, 23, 0.86) 0%, rgba(24, 5, 11, 0.76) 100%);
+  backdrop-filter: blur(16px) saturate(1.18);
+  -webkit-backdrop-filter: blur(16px) saturate(1.18);
   color: var(--ost-card-text);
-  border: 1px solid rgba(253, 164, 175, 0.18);
+  border: none;
   padding: calc(1.4 * var(--u)) calc(1.5 * var(--u));
-  box-shadow: 0 calc(1.8 * var(--u)) calc(3.2 * var(--u)) rgba(36, 9, 18, 0.28);
+  box-shadow:
+    0 calc(1.8 * var(--u)) calc(3.2 * var(--u)) rgba(20, 4, 9, 0.34),
+    inset 0 1px 1px rgba(255, 255, 255, 0.16);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
   transform-style: preserve-3d;
   will-change: transform;
+}
+
+.ost-fcard::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.4px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.45) 0%,
+    rgba(253, 164, 175, 0.18) 20%,
+    rgba(255, 255, 255, 0) 42%,
+    rgba(255, 255, 255, 0) 60%,
+    rgba(253, 164, 175, 0.15) 82%,
+    rgba(255, 255, 255, 0.38) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
 }
 
 .ost-fcard-glare {
@@ -391,12 +482,13 @@
 }
 
 /* =====================================================================
-   SECTION 2: DEEP OXBLOOD ABOUT US + METALLIC HORIZON BAND
+   SECTION 2: DEEP OXBLOOD ABOUT US MANIFESTO
    ===================================================================== */
 .ost-about {
   background: var(--ost-oxblood);
   color: var(--ost-cream);
-  padding-top: clamp(56px, calc(8 * var(--u)), 110px);
+  padding: clamp(60px, calc(8 * var(--u)), 112px) 0;
+  border-bottom: 1px solid rgba(248, 235, 238, 0.12);
   text-align: center;
 }
 
@@ -468,32 +560,7 @@
   margin-left: 0.04em;
 }
 
-.ost-bronze-panel {
-  position: relative;
-  width: 100%;
-  height: clamp(120px, calc(20 * var(--u)), 220px);
-  margin-top: clamp(48px, calc(10 * var(--u)), 110px);
-  border-radius: 22px 22px 0 0;
-  overflow: hidden;
-  background:
-    linear-gradient(180deg, rgba(20, 4, 9, 0.55) 0%, rgba(20, 4, 9, 0) 24%, rgba(20, 4, 9, 0) 76%, rgba(20, 4, 9, 0.65) 100%),
-    linear-gradient(100deg, #5c2734 0%, #31121c 18%, #3b1723 34%, #8f4155 54%, #df9fae 74%, #9c4a5e 88%, #b97585 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ost-bronze-streak {
-  position: absolute;
-  top: -30%;
-  bottom: -30%;
-  left: var(--streak-x, 50%);
-  width: 28%;
-  transform: translateX(-50%) skewX(-24deg);
-  background: linear-gradient(90deg, transparent, rgba(255, 232, 238, 0.36), transparent);
-  filter: blur(24px);
-  pointer-events: none;
-}
+/* End of Section 2 Manifesto Styles */
 
 /* Mobile Responsive Override (<= 1023px clean editorial card-framed mobile flow) */
 @media (max-width: 1023px) {

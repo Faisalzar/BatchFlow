@@ -94,7 +94,6 @@ export function HomeOstrelClient() {
   const wordRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const statsRowRef = useRef<HTMLDivElement | null>(null);
   const statRefs = useRef<(HTMLSpanElement | null)[]>([]);
-  const bronzeStreakRef = useRef<HTMLDivElement | null>(null);
 
   const navItems = useMemo(
     () => [
@@ -1046,19 +1045,6 @@ export function HomeOstrelClient() {
             <p className="mt-2 text-sm sm:text-base text-[#C6AAB1]">Commission on Student UPI Fees</p>
           </div>
         </div>
-
-        {/* Metallic Ruby-Bronze Horizon Sheen Band */}
-        <div
-          className="ost-bronze-panel"
-          onPointerMove={(e) => {
-            if (!bronzeStreakRef.current) return;
-            const r = e.currentTarget.getBoundingClientRect();
-            const pct = 20 + ((e.clientX - r.left) / r.width) * 60;
-            bronzeStreakRef.current.style.setProperty('--streak-x', `${pct.toFixed(1)}%`);
-          }}
-        >
-          <div ref={bronzeStreakRef} className="ost-bronze-streak" />
-        </div>
       </section>
 
       {/* ================================================================
@@ -1127,7 +1113,7 @@ export function HomeOstrelClient() {
               transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
               className="lg:col-span-7"
             >
-              <div className="rounded-3xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#1D070F] shadow-editorial overflow-hidden">
+              <div className="ruby-liquid-glass rounded-3xl overflow-hidden">
                 <div className="grid grid-cols-1 sm:grid-cols-12">
                   {/* Deep Oxblood Sidebar Rail (Compact Horizontal Nav on Mobile < sm) */}
                   <div className="sm:col-span-4 md:col-span-3 bg-[#260912] text-rose-100 p-3.5 flex flex-col justify-between gap-3 sm:min-h-[340px]">
@@ -1298,7 +1284,7 @@ export function HomeOstrelClient() {
           </div>
 
           {/* Interactive Live Product Preview Sandbox (Tab Switcher + Clickable Attendance + Donut) */}
-          <div className="rounded-3xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#1D070F] p-5 sm:p-8 shadow-editorial grid gap-8 lg:grid-cols-12 items-center">
+          <div className="ruby-liquid-glass rounded-3xl p-5 sm:p-8 grid gap-8 lg:grid-cols-12 items-center">
             <div className="lg:col-span-5 space-y-4">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-300/60 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 px-3 py-1 text-xs font-semibold text-[#BE123C] dark:text-rose-300">
                 Interactive Workflow Sandbox
@@ -1558,7 +1544,7 @@ export function HomeOstrelClient() {
 
           <div className="grid gap-5 md:grid-cols-3">
             {/* Tutor Portal */}
-            <div className="rounded-3xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#260912] p-6 flex flex-col justify-between gap-5">
+            <div className="ruby-liquid-glass rounded-3xl p-6 flex flex-col justify-between gap-5 transition-transform duration-300 hover:-translate-y-1">
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#FFE4E6] dark:bg-rose-950 text-[#BE123C] dark:text-rose-300">
@@ -1599,7 +1585,7 @@ export function HomeOstrelClient() {
             </div>
 
             {/* Parent Portal */}
-            <div className="rounded-3xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#260912] p-6 flex flex-col justify-between gap-5">
+            <div className="ruby-liquid-glass rounded-3xl p-6 flex flex-col justify-between gap-5 transition-transform duration-300 hover:-translate-y-1">
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#ECFDF5] dark:bg-emerald-950 text-[#059669] dark:text-emerald-300">
@@ -1640,7 +1626,7 @@ export function HomeOstrelClient() {
             </div>
 
             {/* Student Portal */}
-            <div className="rounded-3xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#260912] p-6 flex flex-col justify-between gap-5">
+            <div className="ruby-liquid-glass rounded-3xl p-6 flex flex-col justify-between gap-5 transition-transform duration-300 hover:-translate-y-1">
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#FFE4E6] dark:bg-rose-950 text-[#BE123C] dark:text-rose-300">
@@ -1774,10 +1760,10 @@ export function HomeOstrelClient() {
             {pricingPlans.map((plan) => (
               <div
                 key={plan.name}
-                className={`relative rounded-3xl p-6 sm:p-7 flex flex-col justify-between transition-all ${
+                className={`relative rounded-3xl p-6 sm:p-7 flex flex-col justify-between transition-transform duration-300 hover:-translate-y-1 ${
                   plan.highlight
-                    ? 'bg-[#260912] text-[#FDF2F4] border-2 border-[#BE123C] shadow-editorial'
-                    : 'bg-[#FAF5F5] dark:bg-[#260912]/60 border border-rose-950/15 dark:border-rose-200/15 text-[#1B0D11] dark:text-white'
+                    ? 'ruby-liquid-glass ruby-liquid-glass--dark text-[#FDF2F4] ring-1 ring-[#FB7185]/40'
+                    : 'ruby-liquid-glass text-[#1B0D11] dark:text-white'
                 }`}
               >
                 {plan.highlight && (
@@ -1864,7 +1850,7 @@ export function HomeOstrelClient() {
             {testimonials.map((t) => (
               <div
                 key={t.name}
-                className="rounded-3xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912] p-5 flex flex-col justify-between gap-4"
+                className="ruby-liquid-glass rounded-3xl p-5 flex flex-col justify-between gap-4 transition-transform duration-300 hover:-translate-y-1"
               >
                 <div className="space-y-2">
                   <span className="font-ost-italic text-3xl leading-none text-[#BE123C]/50">“</span>
@@ -1887,63 +1873,83 @@ export function HomeOstrelClient() {
         </div>
       </section>
 
-      {/* Bottom Deep Oxblood CTA Banner with Pill CTAs */}
-      <section className="bg-[#260912] border-t border-rose-200/10 py-16 px-4 sm:px-6 text-[#FDF2F4]">
-        <div className="mx-auto max-w-4xl text-center space-y-5">
-          <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight">
-            Ready to simplify your class management?
-          </h2>
-          <p className="text-sm sm:text-base text-rose-200/80 max-w-2xl mx-auto">
-            Start using BatchFlow today — multi-tenant, zero commission fees, and tailored for Indian tuition &amp; coaching institutes.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <Magnet>
-              <Link
-                href="/register"
-                data-cursor="flame"
-                className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-[#260912] shadow-md hover:bg-rose-50 transition-colors"
-              >
-                Start Free <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Magnet>
-            <Link
-              href="/contact"
-              data-cursor="cta"
-              className="inline-flex items-center gap-2 rounded-full border border-rose-200/25 bg-white/10 px-6 py-3 text-sm font-semibold text-white hover:bg-white/20 transition-colors"
-            >
-              <Users className="h-4 w-4" /> Contact Support
-            </Link>
+      {/* Unified Deep Oxblood Liquid-Glass Closing Section + Architectural Footer */}
+      <footer className="bg-[#260912] border-t border-rose-200/12 text-[#FDF2F4]">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-14 sm:pt-20 pb-12">
+          <div className="ruby-liquid-glass ruby-liquid-glass--dark rounded-[28px] px-6 py-12 sm:px-12 sm:py-16 text-center">
+            <div
+              className="pointer-events-none absolute inset-0 opacity-45"
+              style={{
+                background:
+                  'radial-gradient(600px circle at 50% 0%, rgba(251, 113, 133, 0.22), transparent 70%)',
+              }}
+            />
+
+            <div className="relative z-10 max-w-2xl mx-auto space-y-5">
+              <h2 className="text-3xl sm:text-5xl font-semibold tracking-tight leading-[1.04]">
+                Ready to simplify your{' '}
+                <span className="font-ost-italic font-normal text-[#FDA4AF]">class management?</span>
+              </h2>
+              <p className="text-sm sm:text-base text-rose-100/75 max-w-xl mx-auto leading-relaxed">
+                Start using BatchFlow today — multi-tenant, zero commission fees, and tailored for Indian tuition &amp; coaching institutes.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <Magnet>
+                  <ClickSpark sparkColor={['#FFFFFF', '#FDA4AF', '#E11D48']} sparkCount={10}>
+                    <Link
+                      href={isAuthenticatedUser ? dashboardHref : '/register'}
+                      data-cursor="flame"
+                      className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-[#260912] shadow-md hover:bg-rose-50 transition-colors"
+                    >
+                      <span>{isAuthenticatedUser ? 'Open My Dashboard' : 'Start Free'}</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </ClickSpark>
+                </Magnet>
+                <Link
+                  href="/contact"
+                  data-cursor="cta"
+                  className="inline-flex items-center gap-2 rounded-full border border-rose-200/25 bg-white/[0.06] px-6 py-3 text-sm font-semibold text-white hover:bg-white/[0.14] transition-colors"
+                >
+                  <Users className="h-4 w-4" />
+                  <span>Contact Support</span>
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
-      </section>
 
-      {/* Footer */}
-      <footer className="bg-[#FAF5F5] dark:bg-[#140409] border-t border-rose-950/10 dark:border-rose-200/10 px-4 sm:px-6 py-8">
-        <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-[#5E454C] dark:text-rose-200/75">
-          <div className="flex items-center gap-3">
-            <ClassoraLogo size="sm" variant="ruby" />
-            <span className="hidden sm:inline">·</span>
-            <span className="inline-flex items-center gap-1 text-xs">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#059669]" />
-              Strict Multi-Tenant RLS Isolation
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-4 text-xs">
-            <Link href="/register" className="hover:text-[#BE123C] dark:hover:text-white">
-              Tutor Sign Up
-            </Link>
-            <Link href="/join" className="hover:text-[#BE123C] dark:hover:text-white">
-              Parent Join (Invite Code)
-            </Link>
-            <Link href="/login" className="hover:text-[#BE123C] dark:hover:text-white">
-              Tutor / Parent Login
-            </Link>
-            <Link href="/student-login" className="hover:text-[#BE123C] dark:hover:text-white">
-              Student Login (ID &amp; PIN)
-            </Link>
-            <Link href="/contact" className="hover:text-[#BE123C] dark:hover:text-white font-semibold">
-              Contact Us
-            </Link>
+        <div className="border-t border-rose-200/10 px-4 sm:px-6 py-7">
+          <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-rose-200/75">
+            <div className="flex items-center gap-3">
+              <ClassoraLogo
+                size="sm"
+                variant="ruby"
+                className="[&_div>span:first-child]:!text-white [&_div>span:first-child>span]:!text-[#FB7185]"
+              />
+              <span className="hidden sm:inline text-rose-200/30">·</span>
+              <span className="inline-flex items-center gap-1.5 text-xs text-rose-200/80">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#34D399]" />
+                Strict Multi-Tenant RLS Isolation
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5 text-xs">
+              <Link href="/register" className="hover:text-white transition-colors">
+                Tutor Sign Up
+              </Link>
+              <Link href="/join" className="hover:text-white transition-colors">
+                Parent Join (Invite Code)
+              </Link>
+              <Link href="/login" className="hover:text-white transition-colors">
+                Tutor / Parent Login
+              </Link>
+              <Link href="/student-login" className="hover:text-white transition-colors">
+                Student Login (ID &amp; PIN)
+              </Link>
+              <Link href="/contact" className="text-[#FDA4AF] hover:text-white font-semibold transition-colors">
+                Contact Us
+              </Link>
+            </div>
           </div>
         </div>
       </footer>

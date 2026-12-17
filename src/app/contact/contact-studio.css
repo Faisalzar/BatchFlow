@@ -1,35 +1,34 @@
-/* Scoped Fluxora Ember Studio styling for /contact (utility-first Contact layout using React Bits) */
-.contact-ember {
-  --ember-ground: #2a0b02;
-  --ember-deep: #120400;
-  --ember-flame: #ff3d00;
-  --ember-lit: #ff8a1f;
-  --ember-glass: rgba(56, 20, 6, 0.44);
-  --ease-flux: cubic-bezier(0.16, 1, 0.3, 1);
+/* Scoped Ruby Editorial + Specular Liquid-Glass styles for /contact */
+.contact-ruby {
+  --ruby-ground: #ebe3e2;
+  --ruby-oxblood: #260912;
+  --ruby-accent: #be123c;
+  --ruby-bright: #e11d48;
+  --ruby-rose: #fb7185;
+  --ease-ruby: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  font-family: var(--font-inter), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--font-body), ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
-.contact-ember h1,
-.contact-ember h2,
-.contact-ember h3,
-.contact-ember .font-flux-display {
-  font-family: var(--font-inter-tight), var(--font-inter), system-ui, sans-serif;
+.contact-ruby h1,
+.contact-ruby h2,
+.contact-ruby h3,
+.contact-ruby .font-ruby-display {
+  font-family: var(--font-display), var(--font-body), ui-sans-serif, system-ui, sans-serif;
 }
 
-.contact-ember .font-flux-italic {
+.contact-ruby .font-ruby-italic {
   font-family: var(--font-instrument-italic), Georgia, serif;
   font-style: italic;
   font-weight: 400;
 }
 
-/* Desktop Precision Ember Cursor (disables cleanly on touch and inside form inputs) */
+/* Desktop Precision Ruby Reticle Cursor */
 @media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
   .has-studio-cursor,
   .has-studio-cursor a,
   .has-studio-cursor button,
   .has-studio-cursor [role='button'],
-  .has-studio-cursor [role='option'],
   .has-studio-cursor [role='radio'] {
     cursor: none !important;
   }
@@ -41,21 +40,74 @@
   }
 }
 
-/* Asymmetric Warm Ember Atmospheric Horizon across top of Contact Page */
-.contact-ember-horizon {
+/* Subtle Ruby Atmospheric Horizon */
+.contact-ruby-horizon {
   background:
-    radial-gradient(65% 85% at 86% 6%, rgba(255, 61, 0, 0.22) 0%, rgba(255, 138, 31, 0.08) 42%, transparent 72%),
-    radial-gradient(45% 60% at 12% 18%, rgba(255, 92, 0, 0.1) 0%, transparent 65%);
+    radial-gradient(62% 80% at 86% 6%, rgba(190, 18, 60, 0.12) 0%, rgba(251, 113, 133, 0.06) 44%, transparent 72%),
+    radial-gradient(45% 58% at 10% 18%, rgba(190, 18, 60, 0.06) 0%, transparent 66%);
 }
 
-.dark .contact-ember-horizon {
+.dark .contact-ruby-horizon {
   background:
-    radial-gradient(68% 90% at 84% 4%, rgba(255, 61, 0, 0.32) 0%, rgba(255, 138, 31, 0.14) 40%, transparent 72%),
-    radial-gradient(50% 65% at 14% 12%, rgba(92, 24, 4, 0.45) 0%, transparent 68%);
+    radial-gradient(65% 85% at 85% 4%, rgba(225, 29, 72, 0.22) 0%, rgba(190, 18, 60, 0.1) 42%, transparent 72%),
+    radial-gradient(48% 60% at 14% 12%, rgba(76, 15, 34, 0.45) 0%, transparent 68%);
 }
 
-/* Molten Flame Pill CTA with Rotating White Arrow Dot */
-.flux-btn-flame {
+/* Aura-Inspired Specular Liquid-Glass Surface */
+.ruby-liquid-glass {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.8) 0%, rgba(250, 241, 243, 0.56) 100%);
+  backdrop-filter: blur(18px) saturate(1.18);
+  -webkit-backdrop-filter: blur(18px) saturate(1.18);
+  border: none;
+  box-shadow:
+    0 22px 48px -20px rgba(38, 9, 18, 0.14),
+    inset 0 1px 1px rgba(255, 255, 255, 0.94);
+}
+
+.ruby-liquid-glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.35px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(190, 18, 60, 0.16) 24%,
+    rgba(190, 18, 60, 0.04) 50%,
+    rgba(190, 18, 60, 0.14) 76%,
+    rgba(255, 255, 255, 0.84) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.dark .contact-ruby .ruby-liquid-glass {
+  background: linear-gradient(150deg, rgba(47, 12, 23, 0.72) 0%, rgba(20, 4, 9, 0.58) 100%);
+  box-shadow:
+    0 24px 52px -18px rgba(0, 0, 0, 0.65),
+    inset 0 1px 1px rgba(255, 255, 255, 0.16);
+}
+
+.dark .contact-ruby .ruby-liquid-glass::before {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.44) 0%,
+    rgba(253, 164, 175, 0.16) 20%,
+    rgba(255, 255, 255, 0.02) 44%,
+    rgba(255, 255, 255, 0.02) 60%,
+    rgba(253, 164, 175, 0.16) 82%,
+    rgba(255, 255, 255, 0.36) 100%
+  );
+}
+
+/* Ruby Capsule Pill Primary CTA */
+.ruby-pill-cta {
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -64,85 +116,56 @@
   gap: 12px;
   min-height: 48px;
   padding: 6px 6px 6px 22px;
-  border-radius: 999px;
-  background: linear-gradient(96deg, var(--ember-flame) 0%, var(--ember-lit) 100%);
+  border-radius: 9999px;
+  background: linear-gradient(96deg, #be123c 0%, #e11d48 100%);
   color: #ffffff;
   font-weight: 600;
   font-size: 14.5px;
   letter-spacing: -0.015em;
-  box-shadow: 0 14px 36px rgba(255, 61, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.32);
-  transition: transform 280ms var(--ease-flux), box-shadow 280ms var(--ease-flux);
+  box-shadow: 0 14px 34px rgba(190, 18, 60, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 260ms var(--ease-ruby), box-shadow 260ms var(--ease-ruby);
 }
 
-.flux-btn-flame::after {
+.ruby-pill-cta::after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.34) 50%, transparent 80%);
+  background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.3) 50%, transparent 80%);
   transform: translateX(-130%);
-  transition: transform 620ms var(--ease-flux);
+  transition: transform 620ms var(--ease-ruby);
 }
 
-.flux-btn-flame:hover {
+.ruby-pill-cta:hover {
   transform: translateY(-2px);
-  box-shadow: 0 20px 48px rgba(255, 61, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  box-shadow: 0 20px 44px rgba(225, 29, 72, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.38);
 }
 
-.flux-btn-flame:hover::after {
+.ruby-pill-cta:hover::after {
   transform: translateX(130%);
 }
 
-.flux-btn-flame:active {
+.ruby-pill-cta:active {
   transform: scale(0.97);
 }
 
-.flux-btn-flame__dot {
+.ruby-pill-cta__dot {
   width: 36px;
   height: 36px;
-  border-radius: 999px;
+  border-radius: 9999px;
   background: #ffffff;
-  color: #1a0600;
+  color: #1b0d11;
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  transition: transform 360ms var(--ease-flux);
+  transition: transform 340ms var(--ease-ruby);
 }
 
-.flux-btn-flame:hover .flux-btn-flame__dot {
+.ruby-pill-cta:hover .ruby-pill-cta__dot {
   transform: scale(1.06) rotate(-45deg);
 }
 
-/* Machined Specular Sweep Pill */
-.flux-sweep {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  transition: transform 220ms var(--ease-flux), background-color 240ms ease, border-color 240ms ease, box-shadow 240ms ease, color 200ms ease;
-}
-
-.flux-sweep::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(115deg, transparent 24%, rgba(255, 255, 255, 0.22) 50%, transparent 76%);
-  transform: translateX(-135%);
-  transition: transform 620ms var(--ease-flux);
-}
-
-.flux-sweep:hover::after,
-.flux-sweep:focus-visible::after {
-  transform: translateX(135%);
-}
-
-.flux-sweep:active {
-  transform: scale(0.97);
-}
-
-/* Click halo pulse emitted by StudioCursor */
 @keyframes studio-click-ring {
   from {
     opacity: 0.78;
@@ -161,15 +184,13 @@
   border-radius: 999px;
   pointer-events: none;
   z-index: 95;
-  animation: studio-click-ring 540ms var(--ease-flux) forwards;
+  animation: studio-click-ring 540ms var(--ease-ruby) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .flux-btn-flame,
-  .flux-btn-flame::after,
-  .flux-btn-flame__dot,
-  .flux-sweep,
-  .flux-sweep::after,
+  .ruby-pill-cta,
+  .ruby-pill-cta::after,
+  .ruby-pill-cta__dot,
   .studio-click-ring {
     transition: none !important;
     animation: none !important;
