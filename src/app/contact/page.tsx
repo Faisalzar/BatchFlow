@@ -975,7 +975,7 @@ export default function ContactPage() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.15 }}
               transition={{ duration: 0.6, ease: EASE_OUT }}
-              className="lg:col-span-5 flex"
+              className="lg:col-span-5 min-w-0 max-w-full flex"
             >
               <SpotlightCard
                 theme={isDark ? 'dark' : 'light'}
@@ -989,12 +989,12 @@ export default function ContactPage() {
                 grain={0.04}
                 style={cardSurfaceStyle}
                 data-cursor="card"
-                className="w-full !p-6 sm:!p-8 backdrop-blur-2xl flex flex-col justify-between gap-7"
+                className="min-w-0 w-full !p-5 sm:!p-8 backdrop-blur-2xl flex flex-col justify-between gap-7"
               >
-                <div className="space-y-6">
+                <div className="min-w-0 space-y-6">
                   {/* Card Hardware Header */}
-                  <div className="flex items-start justify-between gap-3 border-b border-[#09090B]/[0.08] dark:border-white/[0.1] pb-5">
-                    <div className="space-y-2">
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#09090B]/[0.08] dark:border-white/[0.1] pb-5">
+                    <div className="min-w-0 space-y-2">
                       <div className="inline-flex items-center gap-2 rounded-full border border-[#1D4ED8]/25 dark:border-[#60A5FA]/30 bg-[#1D4ED8]/[0.08] dark:bg-[#3B82F6]/[0.14] px-3 py-1">
                         <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8] dark:bg-[#60A5FA]" />
                         <span className="text-[10px] font-mono-num font-semibold uppercase tracking-[0.16em] text-[#1D4ED8] dark:text-[#93C5FD]">
@@ -1081,10 +1081,10 @@ export default function ContactPage() {
                       </ul>
                     </div>
 
-                    <div className="border-t border-[#09090B]/[0.08] dark:border-white/[0.09] pt-3.5 space-y-2 text-xs font-mono-num">
-                      <div className="flex items-center justify-between gap-2">
+                    <div className="border-t border-[#09090B]/[0.08] dark:border-white/[0.09] pt-3.5 space-y-2 text-xs font-mono-num min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 min-w-0">
                         <span className="text-[#52525B] dark:text-[#94A3B8]">Recipient</span>
-                        <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex items-center gap-2 min-w-0 max-w-full">
                           <span className="text-[#09090B] dark:text-white truncate">{SUPPORT_EMAIL}</span>
                           <button
                             type="button"
@@ -1101,13 +1101,13 @@ export default function ContactPage() {
                           </button>
                         </div>
                       </div>
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 min-w-0">
                         <span className="text-[#52525B] dark:text-[#94A3B8]">Scale & rate</span>
-                        <span className="text-[#09090B] dark:text-white text-right">
+                        <span className="text-[#09090B] dark:text-white sm:text-right">
                           {activeScale.rangeLabel} · {activeScale.priceLabel}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 min-w-0">
                         <span className="text-[#52525B] dark:text-[#94A3B8]">Dispatch route</span>
                         <span className="text-[#16A34A] dark:text-[#4ADE80]">
                           {emailConfigured === false ? 'Admin Inbox + WhatsApp ready' : 'Email + Admin Inbox synced'}
@@ -1163,7 +1163,7 @@ export default function ContactPage() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.15 }}
               transition={{ duration: 0.6, delay: 0.08, ease: EASE_OUT }}
-              className="lg:col-span-7 flex"
+              className="lg:col-span-7 min-w-0 max-w-full flex"
             >
               <SpotlightCard
                 theme={isDark ? 'dark' : 'light'}
@@ -1177,7 +1177,7 @@ export default function ContactPage() {
                 grain={0.04}
                 style={cardSurfaceStyle}
                 data-cursor="card"
-                className="w-full !p-6 sm:!p-8 backdrop-blur-2xl"
+                className="min-w-0 w-full !p-5 sm:!p-8 backdrop-blur-2xl"
               >
                 <AnimatePresence mode="wait">
                   {submittedResult ? (
@@ -1302,8 +1302,8 @@ export default function ContactPage() {
                       </div>
 
                       {/* Recessed Input Slots Row 1 */}
-                      <div className="grid gap-5 sm:grid-cols-2">
-                        <div className="space-y-1.5">
+                      <div className="grid gap-5 sm:grid-cols-2 min-w-0">
+                        <div className="min-w-0 space-y-1.5">
                           <label
                             htmlFor="contact-name"
                             className="block text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#52525B] dark:text-[#94A3B8]"
@@ -1331,7 +1331,7 @@ export default function ContactPage() {
                           )}
                         </div>
 
-                        <div className="space-y-1.5">
+                        <div className="min-w-0 space-y-1.5">
                           <div className="flex items-center justify-between gap-2">
                             <label
                               htmlFor="contact-phone"
@@ -1378,8 +1378,8 @@ export default function ContactPage() {
                       </div>
 
                       {/* Recessed Input Slots Row 2 */}
-                      <div className="grid gap-5 sm:grid-cols-2">
-                        <div className="space-y-1.5">
+                      <div className="grid gap-5 sm:grid-cols-2 min-w-0">
+                        <div className="min-w-0 space-y-1.5">
                           <label
                             htmlFor="contact-email"
                             className="block text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#52525B] dark:text-[#94A3B8]"
@@ -1406,7 +1406,7 @@ export default function ContactPage() {
                           )}
                         </div>
 
-                        <div className="space-y-1.5">
+                        <div className="min-w-0 space-y-1.5">
                           <div className="flex items-center justify-between gap-2">
                             <label
                               htmlFor="contact-institute"
@@ -1492,7 +1492,15 @@ export default function ContactPage() {
                           <span>Multi-tenant isolated inbox · Direct founder review</span>
                         </span>
 
-                        <Magnet padding={40} magnetStrength={5} maxOffset={5} tilt={2.5} scale={1.015}>
+                        <Magnet
+                          wrapperClassName="w-full sm:w-auto max-w-full"
+                          style={{ display: 'block' }}
+                          padding={40}
+                          magnetStrength={5}
+                          maxOffset={5}
+                          tilt={2.5}
+                          scale={1.015}
+                        >
                           <ClickSpark
                             className="!h-auto w-full sm:w-auto inline-flex"
                             sparkColor={['#93C5FD', '#FFFFFF', '#3B82F6']}
@@ -1511,7 +1519,7 @@ export default function ContactPage() {
                               glareColor="#93C5FD"
                               glareOpacity={0.42}
                               borderColor="transparent"
-                              className="w-full sm:w-auto"
+                              className="w-full sm:w-auto !flex"
                             >
                               <button
                                 type="submit"
@@ -1697,7 +1705,7 @@ export default function ContactPage() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.2 }}
                   transition={{ duration: 0.6, delay: idx * 0.1, ease: EASE_OUT }}
-                  className="flex"
+                  className="flex min-w-0"
                 >
                   <SpotlightCard
                     theme={isDark ? 'dark' : 'light'}
@@ -1709,7 +1717,7 @@ export default function ContactPage() {
                     grain={0.04}
                     style={cardSurfaceStyle}
                     data-cursor="card"
-                    className="group w-full !p-7 backdrop-blur-2xl flex flex-col justify-between gap-7"
+                    className="group min-w-0 w-full !p-6 sm:!p-7 backdrop-blur-2xl flex flex-col justify-between gap-7"
                   >
                     <div className="space-y-6">
                       <div className="flex items-center justify-between gap-3">
@@ -1749,7 +1757,7 @@ export default function ContactPage() {
         >
           <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-start">
             {/* Left Sticky Spotlight Panel */}
-            <div className="lg:col-span-5 lg:sticky lg:top-24 self-start">
+            <div className="lg:col-span-5 lg:sticky lg:top-24 self-start min-w-0">
               <SpotlightCard
                 theme={isDark ? 'dark' : 'light'}
                 shape="beam"
@@ -1760,7 +1768,7 @@ export default function ContactPage() {
                 grain={0.04}
                 style={cardSurfaceStyle}
                 data-cursor="card"
-                className="!p-6 sm:!p-8 backdrop-blur-2xl space-y-6"
+                className="min-w-0 !p-5 sm:!p-8 backdrop-blur-2xl space-y-6"
               >
                 <div className="space-y-3">
                   <div className="flex items-center gap-2.5">
@@ -1828,7 +1836,7 @@ export default function ContactPage() {
             </div>
 
             {/* Right Interactive Sculpted FAQ Cards */}
-            <div className="lg:col-span-7 space-y-3.5">
+            <div className="lg:col-span-7 min-w-0 space-y-3.5">
               {CONTACT_FAQS.map((item, idx) => {
                 const open = openFaqIdx === idx;
                 return (
