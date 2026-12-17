@@ -431,7 +431,7 @@ export function HomeOstrelClient() {
   ];
 
   return (
-    <div className="home-ostrel min-h-screen bg-[#EBE3E2] dark:bg-[#140409] text-[#1B0D11] dark:text-[#FDF2F4]">
+    <div className="home-ostrel overflow-x-clip min-h-screen bg-[#EBE3E2] dark:bg-[#140409] text-[#1B0D11] dark:text-[#FDF2F4]">
       <StudioCursor isDark={theme === 'dark'} accent="ruby" />
 
       {/* ================================================================
