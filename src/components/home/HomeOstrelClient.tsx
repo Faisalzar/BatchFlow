@@ -1000,7 +1000,7 @@ export function HomeOstrelClient() {
           className="mx-auto max-w-5xl px-6 mt-16 sm:mt-24 grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#F8EBEE]/30"
         >
           <div className="py-6 sm:py-2 sm:px-6">
-            <div className="font-mono-num text-4xl sm:text-5xl font-medium tracking-tight text-[#FDF2F4]">
+            <div className="tabular-nums text-4xl sm:text-5xl font-medium tracking-tight text-[#FDF2F4]">
               <span
                 ref={(el) => {
                   statRefs.current[0] = el;
@@ -1015,7 +1015,7 @@ export function HomeOstrelClient() {
           </div>
 
           <div className="py-6 sm:py-2 sm:px-6">
-            <div className="font-mono-num text-4xl sm:text-5xl font-medium tracking-tight text-[#FDF2F4]">
+            <div className="tabular-nums text-4xl sm:text-5xl font-medium tracking-tight text-[#FDF2F4]">
               <span
                 ref={(el) => {
                   statRefs.current[1] = el;
@@ -1030,7 +1030,7 @@ export function HomeOstrelClient() {
           </div>
 
           <div className="py-6 sm:py-2 sm:px-6">
-            <div className="font-mono-num text-4xl sm:text-5xl font-medium tracking-tight text-[#FDF2F4]">
+            <div className="tabular-nums text-4xl sm:text-5xl font-medium tracking-tight text-[#FDF2F4]">
               ₹
               <span
                 ref={(el) => {
@@ -1766,22 +1766,24 @@ export function HomeOstrelClient() {
                     : 'ruby-liquid-glass text-[#1B0D11] dark:text-white'
                 }`}
               >
-                {plan.highlight && (
-                  <span className="absolute -top-3 right-6 rounded-full bg-[#E11D48] px-3 py-1 text-[11px] font-semibold text-white shadow-sm inline-flex items-center gap-1">
-                    <Sparkles className="h-3 w-3" /> Most Popular
-                  </span>
-                )}
                 <div>
-                  <h3 className="text-lg font-semibold">{plan.name}</h3>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-lg font-semibold">{plan.name}</h3>
+                    {plan.highlight && (
+                      <span className="rounded-full bg-[#E11D48] px-3 py-1 text-[11px] font-semibold text-white shadow-sm inline-flex items-center gap-1 shrink-0">
+                        <Sparkles className="h-3 w-3" /> Most Popular
+                      </span>
+                    )}
+                  </div>
                   <p
-                    className={`text-xs mt-1 ${
+                    className={`text-xs mt-1.5 ${
                       plan.highlight ? 'text-rose-200/80' : 'text-[#5E454C] dark:text-rose-200/70'
                     }`}
                   >
                     {plan.desc}
                   </p>
                   <div className="mt-5 flex items-baseline gap-1">
-                    <span className="font-mono-num text-4xl font-bold">{plan.price}</span>
+                    <span className="text-4xl font-bold tabular-nums tracking-tight">{plan.price}</span>
                     <span
                       className={`text-sm ${
                         plan.highlight ? 'text-rose-200/75' : 'text-[#765F66] dark:text-rose-200/65'
