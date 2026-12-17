@@ -8,15 +8,26 @@ type CursorVariant = 'default' | 'cta' | 'flame' | 'wa' | 'card' | 'detent' | 't
  * Optical desktop crosshair + damped magnetic outer reticle themed in Warm Ember accents (#FF3D00 / #FF8A1F).
  * Disables cleanly on touch/coarse screens and when prefers-reduced-motion is enabled.
  */
-export function StudioCursor({ isDark }: { isDark: boolean }) {
+export function StudioCursor({
+  isDark,
+  accent = 'ember',
+}: {
+  isDark: boolean;
+  accent?: 'ember' | 'ruby';
+}) {
   const pipRef = useRef<HTMLDivElement | null>(null);
   const ringRef = useRef<HTMLDivElement | null>(null);
   const badgeRef = useRef<HTMLSpanElement | null>(null);
   const darkRef = useRef(isDark);
+  const accentRef = useRef(accent);
 
   useEffect(() => {
     darkRef.current = isDark;
   }, [isDark]);
+
+  useEffect(() => {
+    accentRef.current = accent;
+  }, [accent]);
 
   useEffect(() => {
     const canRun = window.matchMedia?.(
@@ -44,15 +55,28 @@ export function StudioCursor({ isDark }: { isDark: boolean }) {
 
     const applyAppearance = () => {
       const dark = darkRef.current;
+      const isRuby = accentRef.current === 'ruby';
       let scale = 1;
-      let borderCol = dark ? 'rgba(255, 138, 31, 0.58)' : 'rgba(255, 61, 0, 0.52)';
+      let borderCol = isRuby
+        ? dark
+          ? 'rgba(251, 113, 133, 0.62)'
+          : 'rgba(190, 18, 60, 0.54)'
+        : dark
+          ? 'rgba(255, 138, 31, 0.58)'
+          : 'rgba(255, 61, 0, 0.52)';
       let bgCol = 'transparent';
       let rot = 0;
 
       if (variant === 'flame' || variant === 'cta') {
         scale = 1.5;
-        borderCol = '#FF8A1F';
-        bgCol = variant === 'flame' ? 'rgba(255, 61, 0, 0.16)' : 'rgba(255, 138, 31, 0.12)';
+        borderCol = isRuby ? '#E11D48' : '#FF8A1F';
+        bgCol = isRuby
+          ? variant === 'flame'
+            ? 'rgba(225, 29, 72, 0.14)'
+            : 'rgba(190, 18, 60, 0.1)'
+          : variant === 'flame'
+            ? 'rgba(255, 61, 0, 0.16)'
+            : 'rgba(255, 138, 31, 0.12)';
         rot = 45;
       } else if (variant === 'wa') {
         scale = 1.44;
@@ -61,11 +85,17 @@ export function StudioCursor({ isDark }: { isDark: boolean }) {
         rot = 45;
       } else if (variant === 'detent') {
         scale = 1.24;
-        borderCol = '#FF8A1F';
-        bgCol = 'rgba(255, 138, 31, 0.08)';
+        borderCol = isRuby ? '#FB7185' : '#FF8A1F';
+        bgCol = isRuby ? 'rgba(251, 113, 133, 0.09)' : 'rgba(255, 138, 31, 0.08)';
       } else if (variant === 'card') {
         scale = 1.32;
-        borderCol = dark ? 'rgba(255, 255, 255, 0.34)' : 'rgba(42, 11, 2, 0.25)';
+        borderCol = isRuby
+          ? dark
+            ? 'rgba(253, 164, 175, 0.45)'
+            : 'rgba(136, 19, 55, 0.34)'
+          : dark
+            ? 'rgba(255, 255, 255, 0.34)'
+            : 'rgba(42, 11, 2, 0.25)';
       } else if (variant === 'text') {
         scale = 0.45;
         borderCol = 'transparent';
@@ -159,6 +189,7 @@ export function StudioCursor({ isDark }: { isDark: boolean }) {
       pressed = true;
       ensureLoop();
 
+      const isRuby = accentRef.current === 'ruby';
       const pulse = document.createElement('div');
       pulse.className = 'studio-click-ring';
       pulse.style.left = `${e.clientX}px`;
@@ -166,7 +197,9 @@ export function StudioCursor({ isDark }: { isDark: boolean }) {
       pulse.style.border =
         variant === 'wa'
           ? '1.5px solid rgba(34, 197, 94, 0.85)'
-          : '1.5px solid rgba(255, 138, 31, 0.85)';
+          : isRuby
+            ? '1.5px solid rgba(225, 29, 72, 0.85)'
+            : '1.5px solid rgba(255, 138, 31, 0.85)';
       document.body.appendChild(pulse);
       window.setTimeout(() => pulse.remove(), 580);
     };
@@ -196,6 +229,13 @@ export function StudioCursor({ isDark }: { isDark: boolean }) {
     };
   }, []);
 
+  const tickClass = accent === 'ruby' ? 'bg-[#E11D48]/80' : 'bg-[#FF8A1F]/80';
+  const badgeBgClass = accent === 'ruby' ? 'bg-[#260912]' : 'bg-[#180600]';
+  const pipColorClass =
+    accent === 'ruby'
+      ? 'bg-[#E11D48] shadow-[0_0_12px_rgba(225,29,72,0.8)]'
+      : 'bg-[#FF8A1F] shadow-[0_0_12px_rgba(255,61,0,0.85)]';
+
   return (
     <div aria-hidden="true" className="hidden lg:block pointer-events-none">
       {/* Orbital Magnetic Reticle Ring */}
@@ -203,18 +243,18 @@ export function StudioCursor({ isDark }: { isDark: boolean }) {
         ref={ringRef}
         className="fixed left-0 top-0 z-[94] h-10 w-10 rounded-full border-[1.5px] opacity-0 will-change-transform transition-[width,height,border-color,background-color,opacity] duration-200 flex items-center justify-center"
       >
-        <span className="absolute -top-[3px] left-1/2 -translate-x-1/2 h-1.5 w-[1.5px] rounded-full bg-[#FF8A1F]/80" />
-        <span className="absolute -bottom-[3px] left-1/2 -translate-x-1/2 h-1.5 w-[1.5px] rounded-full bg-[#FF8A1F]/80" />
+        <span className={`absolute -top-[3px] left-1/2 -translate-x-1/2 h-1.5 w-[1.5px] rounded-full ${tickClass}`} />
+        <span className={`absolute -bottom-[3px] left-1/2 -translate-x-1/2 h-1.5 w-[1.5px] rounded-full ${tickClass}`} />
         <span
           ref={badgeRef}
-          className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[9px] font-mono-num font-semibold uppercase tracking-[0.16em] bg-[#180600] text-white border border-white/15 opacity-0 shadow-md"
+          className={`absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[9px] font-mono-num font-semibold uppercase tracking-[0.16em] text-white border border-white/15 opacity-0 shadow-md ${badgeBgClass}`}
         />
       </div>
 
       {/* Crisp Optical Center Core */}
       <div
         ref={pipRef}
-        className="fixed left-0 top-0 z-[95] h-2 w-2 rounded-full opacity-0 will-change-transform transition-opacity duration-150 bg-[#FF8A1F] shadow-[0_0_12px_rgba(255,61,0,0.85)]"
+        className={`fixed left-0 top-0 z-[95] h-2 w-2 rounded-full opacity-0 will-change-transform transition-opacity duration-150 ${pipColorClass}`}
       />
     </div>
   );
