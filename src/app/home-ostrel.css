@@ -440,13 +440,14 @@
 }
 
 .ost-cluster-tile {
-  width: 0.66em;
-  height: 0.66em;
-  border-radius: 0.18em;
-  display: inline-grid;
-  place-items: center;
-  margin-left: -0.18em;
-  font-size: 0.85em;
+  width: 0.68em;
+  height: 0.68em;
+  border-radius: 0.16em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: -0.16em;
+  box-shadow: 0 4px 12px rgba(20, 4, 9, 0.25);
   transition: transform 0.35s var(--ease-ost), margin 0.35s var(--ease-ost);
 }
 
@@ -521,13 +522,19 @@
     font-size: clamp(2.25rem, 9.5vw, 3.4rem);
   }
 
+  .ost-hand-stage {
+    overflow: hidden;
+    border-bottom: 1px solid var(--ost-wire);
+    margin-top: 12px;
+  }
+
   .ost-hand-wrap {
     position: relative;
     left: auto;
     bottom: auto;
-    margin: 12px auto 0;
-    width: min(320px, 84vw);
-    height: min(426px, 112vw);
+    margin: 0 auto -6px;
+    width: min(310px, 82vw);
+    height: min(413px, 110vw);
   }
 
   .ost-info-block {

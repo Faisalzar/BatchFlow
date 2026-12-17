@@ -815,16 +815,18 @@ export function HomeOstrelClient() {
         </div>
 
         {/* Layer 6: Photographic Hand Holding Burgundy & Rose-Gold Fountain Pen */}
-        <div ref={handWrapRef} className="ost-hand-wrap">
-          <div ref={handTiltRef} className="w-full h-full">
-            <ChromaHandPen className="ost-hand-canvas" />
+        <div className="ost-hand-stage">
+          <div ref={handWrapRef} className="ost-hand-wrap">
+            <div ref={handTiltRef} className="w-full h-full">
+              <ChromaHandPen className="ost-hand-canvas" />
+            </div>
           </div>
         </div>
 
         {/* Layer 7: Bottom-Left Two-Tone Editorial /Info/ Block */}
         <div ref={infoRef} className="ost-info-block">
           <div className="inline-flex items-center gap-1.5 font-mono-num text-[11px] uppercase tracking-wider text-[var(--ost-muted)]">
-            <span>✻</span>
+            <AsteriskGlyph className="h-3 w-3 text-[#BE123C] dark:text-[#FB7185]" />
             <span>/Info/</span>
           </div>
           <p className="ost-info-para">
@@ -956,7 +958,7 @@ export function HomeOstrelClient() {
          ================================================================ */}
       <section className="ost-about">
         <div className="ost-about-pill font-mono-num uppercase tracking-wider">
-          <span>✻</span>
+          <AsteriskGlyph className="h-3.5 w-3.5 text-[#BE123C]" />
           <span>About BatchFlow</span>
         </div>
 
@@ -964,13 +966,13 @@ export function HomeOstrelClient() {
           <span className="ost-st-word is-lit">BatchFlow</span>
           <span className="ost-tile-cluster" data-cursor="cta" aria-hidden="true">
             <span className="ost-cluster-tile ost-cluster-tile--1 bg-[#3F1824] text-[#FDA4AF]">
-              ✻
+              <AsteriskGlyph className="h-[0.42em] w-[0.42em]" />
             </span>
             <span className="ost-cluster-tile ost-cluster-tile--2 bg-[#BE123C] text-white">
-              ✻
+              <AsteriskGlyph className="h-[0.42em] w-[0.42em]" />
             </span>
             <span className="ost-cluster-tile ost-cluster-tile--3 bg-[#F8EBEE] text-[#260912]">
-              ✻
+              <AsteriskGlyph className="h-[0.42em] w-[0.42em]" />
             </span>
           </span>{' '}
           {MANIFESTO_WORDS.map((word, idx) => (
