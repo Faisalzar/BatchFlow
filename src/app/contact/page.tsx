@@ -12,14 +12,16 @@ import {
   Clock,
   Copy,
   EnvelopeSimple,
+  List,
   PaperPlaneTilt,
   ShieldCheck,
-  Users,
   WhatsappLogo,
+  X,
 } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { ClassoraLogo } from '@/components/brand/Logo';
-import { ThemeToggle } from '@/components/providers/ThemeProvider';
+import { KineticWaveField } from '@/components/contact/KineticWaveField';
+import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { BotProtectionFields } from '@/components/ui/BotProtectionFields';
 import { getLocalTimeHHMM, WORKSPACE_TIMEZONE } from '@/lib/attendance-eod';
 import { getDashboardPathForRole } from '@/lib/auth-routes';
@@ -30,25 +32,6 @@ const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 const SUPPORT_EMAIL = 'zariwalafaisal@gmail.com';
 const SUPPORT_WHATSAPP_DIGITS = '918879606491';
 const SUPPORT_PHONE_DISPLAY = '+91 88796 06491';
-
-/**
- * Reusable named typography tokens from the project design scale.
- */
-const TEXT_STYLE = {
-  heading1: 'text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-[-0.025em] leading-[1.06]',
-  heading3: 'text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-[-0.02em] leading-[1.15]',
-  heading5: 'text-xl sm:text-2xl font-semibold tracking-[-0.015em] leading-[1.3]',
-  title2: 'text-lg font-medium leading-[1.55]',
-  title3: 'text-base font-medium leading-6',
-  title4: 'text-sm font-medium leading-5',
-  body3: 'text-base font-normal leading-6',
-  body5: 'text-sm font-medium leading-5',
-  body6: 'text-sm font-normal leading-5',
-  buttonMd: 'text-base font-semibold leading-6',
-  buttonSm: 'text-sm font-semibold leading-5',
-  caption4: 'text-xs font-medium leading-4',
-  caption5: 'text-xs font-normal leading-4',
-} as const;
 
 interface SubmittedContactResult {
   ticketId: string;
@@ -73,9 +56,11 @@ interface TopicPreset {
 
 interface BatchScaleOption {
   id: 'free' | 'pro' | 'institute';
+  shortLabel: string;
   rangeLabel: string;
   planLabel: string;
   priceLabel: string;
+  waveEnergy: number;
   summary: string;
 }
 
@@ -145,23 +130,29 @@ const TOPIC_PRESETS: TopicPreset[] = [
 const BATCH_SCALES: BatchScaleOption[] = [
   {
     id: 'free',
+    shortLabel: '<= 20',
     rangeLabel: 'Up to 20 students',
     planLabel: 'Free tier',
     priceLabel: '₹0 / month',
+    waveEnergy: 0.36,
     summary: 'Independent tutors running one batch with attendance, cash and UPI fees, and parent updates',
   },
   {
     id: 'pro',
+    shortLabel: '21 – 200',
     rangeLabel: '21 to 200 students',
     planLabel: 'Pro tier',
     priceLabel: '₹999 / month',
+    waveEnergy: 0.64,
     summary: 'Growing classes using full fee reminders, homework photos, timed quizzes, and branded report PDFs',
   },
   {
     id: 'institute',
+    shortLabel: '200+',
     rangeLabel: '200 plus students',
     planLabel: 'Institute tier',
     priceLabel: '₹2,999 / month',
+    waveEnergy: 0.96,
     summary: 'Large centers running staff permissions, QR door check in kiosks, and custom onboarding',
   },
 ];
@@ -171,18 +162,18 @@ const SESSION_FORMATS = ['Morning batch', 'Evening batch', 'Weekly tests', 'Stud
 const ONBOARDING_STEPS = [
   {
     step: '01',
-    title: 'Request lands on the founder desk',
-    desc: 'Every message receives a reference ticket and routes straight to zariwalafaisal@gmail.com and our Admin Inbox.',
+    title: 'Request lands directly on the founder desk',
+    desc: 'Every submission receives a tracked reference ID and routes immediately to zariwalafaisal@gmail.com and the Admin Inbox.',
   },
   {
     step: '02',
-    title: 'Batch structure reviewed by a person',
-    desc: 'We verify your standards, batch timings, student migration format, and recommended tier capacity.',
+    title: 'Batch architecture calibrated to your classes',
+    desc: 'We verify standards from KG to Jr. College, Morning and Evening batch slots, register import format, and quota headroom.',
   },
   {
     step: '03',
-    title: 'Workspace goes live the same day',
-    desc: 'Direct zero commission UPI QR fee collection, attendance rolls, and WhatsApp notices run immediately.',
+    title: 'Zero-commission workspace launches the same day',
+    desc: 'Direct parent UPI QR receipts, 1-tap attendance, EOD automation, and parent WhatsApp notices go live cleanly.',
   },
 ];
 
@@ -222,8 +213,8 @@ function computeIstDeskState(hhmm: string | null): { isOpen: boolean; statusText
   if (!hhmm) {
     return {
       isOpen: true,
-      statusText: 'Desk hours · 9:00 AM to 9:00 PM IST',
-      etaText: 'Same day response on WhatsApp and email',
+      statusText: 'Desk hours · 9:00 AM – 9:00 PM IST',
+      etaText: 'Same day response on WhatsApp & email',
     };
   }
   const hour = Number.parseInt(hhmm.slice(0, 2), 10);
@@ -241,12 +232,51 @@ function computeIstDeskState(hhmm: string | null): { isOpen: boolean; statusText
       };
 }
 
-function Hairline() {
-  return <div aria-hidden="true" className="h-px w-full bg-[#E4E4E7] dark:bg-[#313131]" />;
+function buildLiveWhatsAppLink(res: SubmittedContactResult): string {
+  const lines = [
+    `Hello BatchFlow team (${res.ticketId}),`,
+    '',
+    `Topic: ${res.topic}`,
+    `Name: ${res.name}`,
+    `Mobile: +91 ${res.phone}`,
+    `Email: ${res.email}`,
+    ...(res.instituteName ? [`Class: ${res.instituteName}`] : []),
+    '',
+    res.message,
+  ].join('\n');
+  return `https://wa.me/${SUPPORT_WHATSAPP_DIGITS}?text=${encodeURIComponent(lines)}`;
+}
+
+function buildGmailComposeLink(res: SubmittedContactResult): string {
+  const subject = `[BatchFlow ${res.ticketId}] ${res.topic} — ${res.instituteName || res.name}`;
+  const body = [
+    `Reference: ${res.ticketId}`,
+    `Name: ${res.name}`,
+    `Mobile: +91 ${res.phone}`,
+    `Email: ${res.email}`,
+    ...(res.instituteName ? [`Coaching class: ${res.instituteName}`] : []),
+    `Topic: ${res.topic}`,
+    '',
+    res.message,
+  ].join('\n');
+  return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(res.recipientEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+function buildMailtoLink(res: SubmittedContactResult): string {
+  const subject = `[BatchFlow ${res.ticketId}] ${res.topic}`;
+  const body = [
+    `Name: ${res.name}`,
+    `Mobile: +91 ${res.phone}`,
+    `Email: ${res.email}`,
+    ...(res.instituteName ? [`Class: ${res.instituteName}`] : []),
+    '',
+    res.message,
+  ].join('\n');
+  return `mailto:${res.recipientEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
 /**
- * Scroll-driven tagline reveal (IntersectionObserver, word-by-word base curve, reduced-motion safe).
+ * Scroll-driven editorial word cascade respecting reduced motion without hiding fallback copy.
  */
 function TaglineRevealSection() {
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -255,20 +285,19 @@ function TaglineRevealSection() {
 
   useEffect(() => {
     if (prefersReducedMotion) return;
-
     const node = sectionRef.current;
     if (!node) return;
 
     const timerIds: number[] = [];
     let hasTriggered = false;
 
-    const triggerWordCascade = () => {
+    const runWave = () => {
       if (hasTriggered) return;
       hasTriggered = true;
       TAGLINE_WORDS.forEach((_, idx) => {
         const id = window.setTimeout(() => {
           setRevealedCount((prev) => Math.max(prev, idx + 1));
-        }, idx * 45);
+        }, idx * 36);
         timerIds.push(id);
       });
     };
@@ -276,13 +305,12 @@ function TaglineRevealSection() {
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          triggerWordCascade();
+          runWave();
           observer.disconnect();
         }
       },
-      { threshold: 0.25 }
+      { threshold: 0.2 }
     );
-
     observer.observe(node);
 
     return () => {
@@ -292,27 +320,29 @@ function TaglineRevealSection() {
   }, [prefersReducedMotion]);
 
   return (
-    <section ref={sectionRef} className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-5xl">
-        <div className="max-w-[680px]">
-          <p className={`${TEXT_STYLE.heading3} text-balance`}>
-            {TAGLINE_WORDS.map((word, idx) => {
-              const active = prefersReducedMotion || idx < revealedCount;
-              return (
-                <span
-                  key={`${word}-${idx}`}
-                  className={`inline-block mr-[0.28em] transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                    active
-                      ? 'opacity-100 text-[#09090B] dark:text-[#FFFFFF]'
-                      : 'opacity-30 text-[#09090B] dark:text-[#FFFFFF]'
-                  }`}
-                >
-                  {word}
-                </span>
-              );
-            })}
-          </p>
-        </div>
+    <section
+      ref={sectionRef}
+      className="py-16 sm:py-24 px-5 sm:px-8 lg:px-12 border-t border-[#09090B]/[0.08] dark:border-white/[0.08]"
+    >
+      <div className="max-w-3xl">
+        <p className="text-[11px] font-mono-num uppercase tracking-[0.18em] text-[#52525B] dark:text-[#94A3B8] mb-5">
+          Architecture Promise
+        </p>
+        <p className="text-2xl sm:text-3xl lg:text-[2.25rem] font-medium tracking-[-0.028em] leading-[1.2] text-balance text-[#09090B] dark:text-[#F8FAFC]">
+          {TAGLINE_WORDS.map((word, idx) => {
+            const visible = prefersReducedMotion || idx < revealedCount;
+            return (
+              <span
+                key={`${word}-${idx}`}
+                className={`inline-block mr-[0.26em] transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  visible ? 'opacity-100' : 'opacity-25'
+                }`}
+              >
+                {word}
+              </span>
+            );
+          })}
+        </p>
       </div>
     </section>
   );
@@ -320,11 +350,14 @@ function TaglineRevealSection() {
 
 export default function ContactPage() {
   const { ready, currentUser } = useClassora();
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const prefersReducedMotion = useReducedMotion();
+
   const isAuthenticatedUser = ready && Boolean(currentUser);
   const dashboardHref = isAuthenticatedUser ? getDashboardPathForRole(currentUser?.role) : '/tutor';
 
-  // Form & setup workbench state
+  // Form & workspace calibration state
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -333,18 +366,26 @@ export default function ContactPage() {
   const [selectedPresetId, setSelectedPresetId] = useState<string>('launch');
   const [selectedScaleId, setSelectedScaleId] = useState<BatchScaleOption['id']>('pro');
   const [selectedFormats, setSelectedFormats] = useState<string[]>(['Morning batch', 'Evening batch']);
+  const [formErrors, setFormErrors] = useState<{
+    name?: string;
+    phone?: string;
+    email?: string;
+    message?: string;
+  }>({});
 
   // UI & transport state
   const [submitting, setSubmitting] = useState(false);
   const [emailConfigured, setEmailConfigured] = useState<boolean | null>(null);
   const [submittedResult, setSubmittedResult] = useState<SubmittedContactResult | null>(null);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
-  const [copiedKey, setCopiedKey] = useState<'email' | 'slip' | null>(null);
+  const [copiedKey, setCopiedKey] = useState<'email' | 'ticket' | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
   const [istTimeHHMM, setIstTimeHHMM] = useState<string | null>(null);
   const [honeypot, setHoneypot] = useState('');
   const [botToken, setBotToken] = useState('');
+
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -400,499 +441,599 @@ export default function ContactPage() {
     );
   };
 
-  const formattedDispatchPreview = useMemo(() => {
-    const lines = [
-      'BatchFlow Onboarding and Support Request',
-      `Topic: ${activePreset.topicValue}`,
-      `Batch Scale: ${activeScale.rangeLabel} (${activeScale.planLabel})`,
-      selectedFormats.length > 0 ? `Focus: ${selectedFormats.join(', ')}` : null,
-      name.trim() ? `From: ${name.trim()}` : null,
-      instituteName.trim() ? `Class: ${instituteName.trim()}` : null,
-      phone ? `WhatsApp: +91 ${phone}` : null,
-      email.trim() ? `Email: ${email.trim()}` : null,
-      '',
-      message.trim() || 'Write your setup question in the composer to prepare this summary.',
-    ].filter((line) => line !== null);
-    return lines.join('\n');
-  }, [activePreset.topicValue, activeScale, selectedFormats, name, instituteName, phone, email, message]);
+  const focusDispatchConsole = (scaleId?: BatchScaleOption['id']) => {
+    if (scaleId) {
+      setSelectedScaleId(scaleId);
+      setSelectedPresetId('upgrade');
+    }
+    const target = document.getElementById('setup-desk');
+    target?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
+    window.setTimeout(() => {
+      nameInputRef.current?.focus({ preventScroll: true });
+    }, prefersReducedMotion ? 20 : 420);
+  };
 
-  const copyText = async (key: 'email' | 'slip', text: string, label: string) => {
+  const copyValue = async (text: string, key: 'email' | 'ticket', label: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedKey(key);
       toast.success(`${label} copied`);
-      window.setTimeout(() => {
-        setCopiedKey((prev) => (prev === key ? null : prev));
-      }, 2000);
+      window.setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2200);
     } catch {
-      toast.info(text);
-    }
-  };
-
-  const focusSetupComposer = () => {
-    const el = document.getElementById('setup-workbench');
-    if (el) el.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
-    const nameInput = document.getElementById('contact-name') as HTMLInputElement | null;
-    if (nameInput) {
-      window.setTimeout(() => nameInput.focus(), 250);
+      toast.error('Copy failed. Please highlight and copy manually.');
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
-      toast.error('Full name is required to dispatch your inquiry.');
-      return;
+    const cleanName = name.trim();
+    const cleanPhone = sanitizePhoneInput(phone);
+    const cleanEmail = email.trim();
+    const cleanInstitute = instituteName.trim();
+    const cleanMessage = message.trim();
+
+    const nextErrors: typeof formErrors = {};
+    if (!cleanName) {
+      nextErrors.name = 'Enter your full name.';
     }
-    const phoneErr = getMobilePhoneError(phone, {
-      required: true,
-      label: 'WhatsApp or mobile number',
-    });
+    const phoneErr = getMobilePhoneError(cleanPhone, { required: true });
     if (phoneErr) {
-      toast.error(phoneErr);
-      return;
+      nextErrors.phone = phoneErr;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      toast.error('Enter a valid email address so our team can reply.');
-      return;
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      nextErrors.email = 'Enter a valid email address.';
     }
-    if (message.trim().length < 8) {
-      toast.error('Add at least 8 characters describing your batch or question.');
+    if (cleanMessage.length < 8) {
+      nextErrors.message = 'Add at least 8 characters describing your batch or question.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFormErrors(nextErrors);
+      const firstErr = Object.values(nextErrors)[0];
+      if (firstErr) toast.error(firstErr);
       return;
     }
 
-    const enrichedMessage = [
-      message.trim(),
-      '',
-      `Selected batch size: ${activeScale.rangeLabel} (${activeScale.planLabel})`,
-      selectedFormats.length > 0 ? `Setup priorities: ${selectedFormats.join(', ')}` : null,
-    ]
-      .filter(Boolean)
-      .join('\n');
-
+    setFormErrors({});
     setSubmitting(true);
+
+    const contextHeader = [
+      `[Plan Scale: ${activeScale.planLabel} (${activeScale.rangeLabel} · ${activeScale.priceLabel})]`,
+      ...(selectedFormats.length > 0 ? [`[Focus: ${selectedFormats.join(', ')}]`] : []),
+    ].join(' ');
+    const compiledMessage = `${contextHeader}\n\n${cleanMessage}`;
+
     try {
-      const res = await fetch('/api/contact', {
+      const response = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: name.trim(),
-          phone: sanitizePhoneInput(phone),
-          email: email.trim(),
+          name: cleanName,
+          phone: cleanPhone,
+          email: cleanEmail,
           topic: activePreset.topicValue,
-          instituteName: instituteName.trim(),
-          message: enrichedMessage,
-          ...(honeypot ? { honeypot } : {}),
-          ...(botToken ? { botToken } : {}),
+          instituteName: cleanInstitute || undefined,
+          message: compiledMessage,
+          honeypot,
+          botToken,
         }),
       });
+      const data = await response.json();
 
-      const data = (await res.json().catch(() => null)) as {
-        ok?: boolean;
-        error?: string;
-        ticketId?: string;
-        emailDelivered?: boolean;
-        savedToDb?: boolean;
-        recipientEmail?: string;
-      } | null;
-
-      if (!res.ok || !data?.ok || !data.ticketId) {
-        toast.error(data?.error || 'Could not dispatch message. Verify fields or try WhatsApp.');
+      if (!response.ok || !data?.ok) {
+        toast.error(data?.error || 'Could not dispatch your setup inquiry.');
         setSubmitting(false);
         return;
       }
 
-      const nextResult: SubmittedContactResult = {
-        ticketId: data.ticketId,
-        name: name.trim(),
-        phone: sanitizePhoneInput(phone),
-        email: email.trim(),
+      const result: SubmittedContactResult = {
+        ticketId: data.ticketId || `BF-${Date.now().toString(36).toUpperCase()}`,
+        name: cleanName,
+        phone: cleanPhone,
+        email: cleanEmail,
         topic: activePreset.topicValue,
-        instituteName: instituteName.trim(),
-        message: enrichedMessage,
+        instituteName: cleanInstitute,
+        message: compiledMessage,
         emailDelivered: Boolean(data.emailDelivered),
         savedToDb: Boolean(data.savedToDb),
         recipientEmail: data.recipientEmail || SUPPORT_EMAIL,
       };
-
-      setSubmittedResult(nextResult);
-
-      if (nextResult.emailDelivered) {
-        toast.success(`Inquiry dispatched to ${nextResult.recipientEmail} (${nextResult.ticketId})`);
-      } else if (nextResult.savedToDb) {
-        toast.success(`Inquiry saved to Admin Inbox (${nextResult.ticketId})`);
-      } else {
-        toast.info(`Reference ${nextResult.ticketId} prepared for direct WhatsApp or Gmail dispatch`);
-      }
+      setSubmittedResult(result);
+      toast.success(
+        result.emailDelivered
+          ? `Ticket ${result.ticketId} dispatched to founder inbox`
+          : `Ticket ${result.ticketId} saved to Admin Inbox`
+      );
     } catch {
-      toast.error('Network request failed. Check your connection or open WhatsApp directly.');
+      toast.error('Network issue while sending inquiry. Please try WhatsApp directly below.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const buildLiveWhatsAppLink = (ticket?: SubmittedContactResult) => {
-    const body = ticket
-      ? [
-          `BatchFlow Setup Request (${ticket.ticketId})`,
-          `Name: ${ticket.name}`,
-          `WhatsApp: +91 ${ticket.phone}`,
-          `Email: ${ticket.email}`,
-          `Topic: ${ticket.topic}`,
-          ticket.instituteName ? `Institute: ${ticket.instituteName}` : null,
-          `Message: ${ticket.message}`,
-        ]
-          .filter(Boolean)
-          .join('\n')
-      : formattedDispatchPreview;
-    return `https://wa.me/${SUPPORT_WHATSAPP_DIGITS}?text=${encodeURIComponent(body)}`;
-  };
-
-  const buildGmailComposeLink = (ticket?: SubmittedContactResult) => {
-    const subject = ticket
-      ? `[${ticket.ticketId}] ${ticket.topic} — ${ticket.name}`
-      : `${activePreset.topicValue} (${activeScale.rangeLabel})`;
-    const body = ticket
-      ? [
-          `Name: ${ticket.name}`,
-          `WhatsApp: +91 ${ticket.phone}`,
-          `Reply email: ${ticket.email}`,
-          ticket.instituteName ? `Class name: ${ticket.instituteName}` : null,
-          '',
-          'Message:',
-          ticket.message,
-        ]
-          .filter((line) => line !== null)
-          .join('\n')
-      : formattedDispatchPreview;
-    return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
-      SUPPORT_EMAIL
-    )}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-  };
-
-  const buildMailtoLink = (ticket?: SubmittedContactResult) => {
-    const subject = ticket
-      ? `[${ticket.ticketId}] ${ticket.topic} — ${ticket.name}`
-      : `${activePreset.topicValue} — BatchFlow Inquiry`;
-    const body = ticket
-      ? `Name: ${ticket.name}\nPhone: +91 ${ticket.phone}\nEmail: ${ticket.email}${
-          ticket.instituteName ? `\nInstitute: ${ticket.instituteName}` : ''
-        }\n\n${ticket.message}`
-      : formattedDispatchPreview;
-    return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(
-      body
-    )}`;
-  };
-
-  const navMobileLinks = [
-    { label: 'Home', href: '/' },
-    { label: 'Setup desk', href: '#setup-workbench' },
-    { label: 'How it works', href: '#how-onboarding-works' },
-    { label: 'Questions', href: '#contact-faq' },
-    { label: 'Tutor and parent login', href: '/login' },
-    { label: 'Student PIN portal', href: '/student-login' },
-  ];
+  const quickWhatsAppDirect = useMemo(() => {
+    const quickText = [
+      'Hello BatchFlow team,',
+      `Topic: ${activePreset.topicValue}`,
+      `Batch scale: ${activeScale.rangeLabel} (${activeScale.priceLabel})`,
+      ...(instituteName.trim() ? [`Class: ${instituteName.trim()}`] : []),
+      ...(selectedFormats.length ? [`Focus: ${selectedFormats.join(', ')}`] : []),
+    ].join('\n');
+    return `https://wa.me/${SUPPORT_WHATSAPP_DIGITS}?text=${encodeURIComponent(quickText)}`;
+  }, [activePreset.topicValue, activeScale.priceLabel, activeScale.rangeLabel, instituteName, selectedFormats]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFAFA] dark:bg-[#000000] text-[#09090B] dark:text-[#FFFFFF]">
-      {/* Accessibility Skip Link */}
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-lg focus:bg-[#1D4ED8] focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
-      >
-        Skip to content
-      </a>
+    <div className="relative min-h-screen overflow-x-clip bg-[#EEF2F7] dark:bg-[#030508] text-[#09090B] dark:text-[#F8FAFC] transition-[background-color,color] duration-300">
+      {/* Live OGL WebGL Ambient Backdrop — Fixed Full Hero Horizon */}
+      <div className="fixed inset-x-0 top-0 h-[100svh] z-0 pointer-events-none">
+        <KineticWaveField intensity={activeScale.waveEnergy} isDark={isDark} className="w-full h-full" />
+        {/* Smooth bottom fade into page ground so transition out of the hero horizon stays effortless */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-b from-transparent via-[#EEF2F7]/75 to-[#EEF2F7] dark:via-[#030508]/80 dark:to-[#030508]"
+        />
+      </div>
 
-      {/* Floating Glass Translucent Navigation Bar (B7 + Nested Radius: rounded-2xl / p-2 -> rounded-lg) */}
-      <div className="sticky top-0 z-40 pt-4 px-3 sm:px-6 pointer-events-none">
-        <header className="pointer-events-auto mx-auto flex max-w-5xl items-center justify-between gap-2 rounded-2xl border border-[#E4E4E7] dark:border-[#313131] bg-white/80 dark:bg-[#181818]/85 backdrop-blur-xl p-2">
-          <div className="flex items-center gap-4 shrink-0">
+      {/* Floating Liquid-Glass Header (MotionSites 3-Column Spec) */}
+      <header className="sticky top-0 z-40 px-4 sm:px-6 lg:px-8 pt-4">
+        <div className="mx-auto max-w-[1360px] flex items-center justify-between gap-3">
+          {/* Left: Liquid-Glass Brand Pill */}
+          <Link
+            href="/"
+            aria-label="BatchFlow Home"
+            className="relative group inline-flex items-center gap-2.5 rounded-full px-3.5 py-2 min-h-[44px] bg-white/70 dark:bg-white/[0.04] backdrop-blur-md border border-[#09090B]/[0.1] dark:border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.6)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition-[transform,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+          >
+            <ClassoraLogo size="sm" subtitle="Tuition & Coaching OS" hideSubtitleOnMobile />
+          </Link>
+
+          {/* Center: Desktop Liquid-Glass Navigation Rail */}
+          <nav
+            aria-label="Contact page sections"
+            className="hidden md:inline-flex items-center gap-1 rounded-full p-1.5 bg-white/70 dark:bg-white/[0.04] backdrop-blur-md border border-[#09090B]/[0.1] dark:border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+          >
             <Link
               href="/"
-              className="shrink-0 rounded-lg py-1 sm:px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+              className="rounded-full px-3.5 py-1.5 min-h-[34px] inline-flex items-center gap-1.5 text-[13px] font-medium text-[#3F3F46] dark:text-[#CBD5E1] hover:text-[#09090B] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.08] transition-[background-color,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
             >
-              <ClassoraLogo size="sm" subtitle="Tuition & Coaching OS" hideSubtitleOnMobile />
+              <ArrowLeft size={13} weight="bold" className="shrink-0" />
+              <span>Home</span>
             </Link>
+            <a
+              href="#setup-desk"
+              className="rounded-full px-3.5 py-1.5 min-h-[34px] inline-flex items-center text-[13px] font-medium text-[#3F3F46] dark:text-[#CBD5E1] hover:text-[#09090B] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.08] transition-[background-color,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+            >
+              Console
+            </a>
+            <a
+              href="#workflow"
+              className="rounded-full px-3.5 py-1.5 min-h-[34px] inline-flex items-center text-[13px] font-medium text-[#3F3F46] dark:text-[#CBD5E1] hover:text-[#09090B] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.08] transition-[background-color,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+            >
+              Workflow
+            </a>
+            <a
+              href="#faq"
+              className="rounded-full px-3.5 py-1.5 min-h-[34px] inline-flex items-center text-[13px] font-medium text-[#3F3F46] dark:text-[#CBD5E1] hover:text-[#09090B] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.08] transition-[background-color,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+            >
+              Answers
+            </a>
+          </nav>
 
-            <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-1">
-              <Link
-                href="/"
-                className={`${TEXT_STYLE.title4} rounded-lg px-3 py-2 text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FFFFFF] hover:bg-[#F4F4F5] dark:hover:bg-[#272727] transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]`}
-              >
-                Home
-              </Link>
-              <a
-                href="#setup-workbench"
-                className={`${TEXT_STYLE.title4} rounded-lg px-3 py-2 text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FFFFFF] hover:bg-[#F4F4F5] dark:hover:bg-[#272727] transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]`}
-              >
-                Setup desk
-              </a>
-              <a
-                href="#contact-faq"
-                className={`${TEXT_STYLE.title4} rounded-lg px-3 py-2 text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FFFFFF] hover:bg-[#F4F4F5] dark:hover:bg-[#272727] transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]`}
-              >
-                Questions
-              </a>
-              <span
-                aria-current="page"
-                className={`${TEXT_STYLE.title4} rounded-lg px-3 py-2 bg-[#F4F4F5] dark:bg-[#272727] text-[#09090B] dark:text-[#FFFFFF]`}
-              >
-                Contact
-              </span>
-            </nav>
-          </div>
+          {/* Right: Theme Switch + Primary Launch CTA + Mobile Drawer Button */}
+          <div className="flex items-center gap-2.5">
+            <div className="rounded-full p-1 bg-white/70 dark:bg-white/[0.04] backdrop-blur-md border border-[#09090B]/[0.1] dark:border-white/[0.14]">
+              <ThemeToggle />
+            </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <ThemeToggle className="origin-right scale-90 sm:scale-100" />
-            {!isAuthenticatedUser && (
-              <Link
-                href="/login"
-                className={`${TEXT_STYLE.title4} hidden sm:inline-flex items-center rounded-lg px-3 py-2 text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FFFFFF] transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]`}
-              >
-                Log in
-              </Link>
-            )}
             <Link
               href={isAuthenticatedUser ? dashboardHref : '/register'}
-              className="text-xs sm:text-sm font-semibold leading-5 inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-2 sm:px-3 py-1 sm:py-2 text-white transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+              className="hidden sm:inline-flex items-center gap-2 rounded-full min-h-[44px] px-5 py-2.5 text-[13px] font-semibold bg-[#09090B] text-white hover:bg-[#1D4ED8] dark:bg-white dark:text-[#05070B] dark:hover:bg-[#DBEAFE] transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
             >
-              <span>{isAuthenticatedUser ? 'Dashboard' : 'Start free'}</span>
-              <ArrowRight size={16} weight="regular" className="hidden sm:inline" />
+              <span>{isAuthenticatedUser ? 'Open portal' : 'Start free'}</span>
+              <ArrowRight size={14} weight="bold" className="shrink-0" />
             </Link>
 
-            {/* Animated Two-Line Menu Toggle (B7) */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
-              className="md:hidden relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] text-[#09090B] dark:text-[#FFFFFF] transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/75 dark:bg-white/[0.06] backdrop-blur-md border border-[#09090B]/[0.12] dark:border-white/[0.16] text-[#09090B] dark:text-white transition-[transform,background-color] duration-200 active:scale-[0.95] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
             >
-              <span
-                aria-hidden="true"
-                className={`absolute h-[1.5px] w-4 bg-current transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  mobileMenuOpen ? 'rotate-45 translate-y-0' : '-translate-y-1'
-                }`}
-              />
-              <span
-                aria-hidden="true"
-                className={`absolute h-[1.5px] w-4 bg-current transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  mobileMenuOpen ? '-rotate-45 translate-y-0' : 'translate-y-1'
-                }`}
-              />
+              {mobileMenuOpen ? <X size={18} weight="bold" /> : <List size={18} weight="bold" />}
             </button>
           </div>
-        </header>
-      </div>
+        </div>
+      </header>
 
-      {/* Full-Height Mobile Navigation Panel (B7 staggered entrance capped <=400ms) */}
+      {/* Full-Screen Frosted Mobile Drawer Overlay (Animated + Escape dismissible) */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: prefersReducedMotion ? 0.15 : 0.3, ease: EASE_OUT }}
-            className="md:hidden fixed inset-0 z-30 bg-[#FAFAFA]/95 dark:bg-[#000000]/95 backdrop-blur-2xl pt-24 px-6 pb-8 flex flex-col justify-between"
+            transition={{ duration: 0.22, ease: EASE_OUT }}
+            className="fixed inset-0 z-50 md:hidden flex flex-col justify-between bg-[#EEF2F7]/95 dark:bg-[#030508]/95 backdrop-blur-2xl p-6"
           >
-            <nav aria-label="Mobile navigation" className="flex flex-col gap-3">
-              {navMobileLinks.map((item, idx) => {
-                const delaySec = Math.min(idx * 0.06, 0.36);
-                const sharedClass = `${TEXT_STYLE.heading5} flex items-center justify-between rounded-2xl border border-[#E4E4E7] dark:border-[#313131] bg-white dark:bg-[#181818] px-4 py-4 text-[#09090B] dark:text-[#FFFFFF] transition-colors duration-300 active:scale-[0.98]`;
-                const inner = (
-                  <>
-                    <span>{item.label}</span>
-                    <ArrowRight size={16} weight="regular" className="text-[#52525B] dark:text-[#A1A1AA]" />
-                  </>
-                );
-                return (
-                  <motion.div
-                    key={item.href}
-                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.45, delay: prefersReducedMotion ? 0 : delaySec, ease: EASE_OUT }}
-                  >
-                    {item.href.startsWith('#') ? (
-                      <a
-                        href={item.href}
-                        onClick={() => setMobileMenuOpen(false)}
-                        className={sharedClass}
-                      >
-                        {inner}
-                      </a>
-                    ) : (
-                      <Link
-                        href={item.href}
-                        onClick={() => setMobileMenuOpen(false)}
-                        className={sharedClass}
-                      >
-                        {inner}
-                      </Link>
-                    )}
-                  </motion.div>
-                );
-              })}
+            <div className="flex items-center justify-between">
+              <ClassoraLogo size="sm" />
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close navigation menu"
+                className="inline-flex items-center justify-center w-11 h-11 rounded-full border border-[#09090B]/15 dark:border-white/20 text-[#09090B] dark:text-white cursor-pointer"
+              >
+                <X size={20} weight="bold" />
+              </button>
+            </div>
+
+            <nav aria-label="Mobile menu" className="flex flex-col divide-y divide-[#09090B]/10 dark:divide-white/10">
+              <Link
+                href="/"
+                onClick={() => setMobileMenuOpen(false)}
+                className="py-5 text-2xl font-medium tracking-[-0.02em] text-[#09090B] dark:text-white flex items-center justify-between"
+              >
+                <span>Back to Home</span>
+                <ArrowLeft size={20} />
+              </Link>
+              <a
+                href="#setup-desk"
+                onClick={() => setMobileMenuOpen(false)}
+                className="py-5 text-2xl font-medium tracking-[-0.02em] text-[#09090B] dark:text-white flex items-center justify-between"
+              >
+                <span>Setup Console</span>
+                <ArrowRight size={20} />
+              </a>
+              <a
+                href="#workflow"
+                onClick={() => setMobileMenuOpen(false)}
+                className="py-5 text-2xl font-medium tracking-[-0.02em] text-[#09090B] dark:text-white flex items-center justify-between"
+              >
+                <span>Onboarding Workflow</span>
+                <ArrowRight size={20} />
+              </a>
+              <a
+                href="#faq"
+                onClick={() => setMobileMenuOpen(false)}
+                className="py-5 text-2xl font-medium tracking-[-0.02em] text-[#09090B] dark:text-white flex items-center justify-between"
+              >
+                <span>Questions & Tiers</span>
+                <ArrowRight size={20} />
+              </a>
             </nav>
 
             <div className="space-y-3">
-              <p className={`${TEXT_STYLE.caption5} text-[#52525B] dark:text-[#A1A1AA]`}>
-                Direct setup hours: 9:00 AM to 9:00 PM IST · {SUPPORT_PHONE_DISPLAY}
-              </p>
+              <Link
+                href={isAuthenticatedUser ? dashboardHref : '/register'}
+                onClick={() => setMobileMenuOpen(false)}
+                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full bg-[#09090B] text-white dark:bg-white dark:text-[#05070B] text-sm font-semibold"
+              >
+                <span>{isAuthenticatedUser ? 'Go to dashboard' : 'Launch free workspace'}</span>
+                <ArrowRight size={16} weight="bold" />
+              </Link>
+              <div className="flex items-center justify-between text-xs font-mono-num text-[#52525B] dark:text-[#94A3B8] pt-2">
+                <Link href="/login" onClick={() => setMobileMenuOpen(false)} className="py-2 underline">
+                  Tutor & Parent Login
+                </Link>
+                <Link href="/student-login" onClick={() => setMobileMenuOpen(false)} className="py-2 underline">
+                  Student PIN
+                </Link>
+              </div>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      <main id="main-content" className="flex-1 w-full">
-        {/* Hero Section (A2 Above the Fold + B5 Hero Heading Gradient + 680px cap) */}
-        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-6 pb-8 sm:pt-12 sm:pb-12">
-          <div className="grid gap-8 lg:grid-cols-12 items-end">
-            <div className="lg:col-span-7 space-y-4">
-              <Link
-                href="/"
-                className={`${TEXT_STYLE.caption4} inline-flex items-center gap-2 text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FFFFFF] transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded`}
-              >
-                <ArrowLeft size={16} weight="regular" />
-                <span>Back to home</span>
-              </Link>
-
-              <h1
-                className={`${TEXT_STYLE.heading1} max-w-[680px] text-balance bg-gradient-to-r from-[#000000] to-[#666666] dark:from-[#FFFFFF] dark:to-[#9B9B9B] bg-clip-text text-transparent`}
-              >
-                Coaching onboarding
-                <br />
-                built around your batches
-              </h1>
-
-              <p className={`${TEXT_STYLE.title2} max-w-[680px] text-pretty text-[#52525B] dark:text-[#A1A1AA]`}>
-                Launch Morning and Evening batches, zero commission UPI fee receipts, and parent portal access directly with our founder desk.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-4 pt-2">
-                <button
-                  type="button"
-                  onClick={focusSetupComposer}
-                  className={`${TEXT_STYLE.buttonMd} inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-3 py-2 text-white transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2`}
-                >
-                  <span>Request class setup</span>
-                  <ArrowRight size={16} weight="regular" />
-                </button>
-
-                <span className={`${TEXT_STYLE.caption4} text-[#52525B] dark:text-[#A1A1AA] font-mono-num`}>
-                  Replies 9:00 AM to 9:00 PM IST · {SUPPORT_PHONE_DISPLAY}
-                </span>
-              </div>
+      {/* Main Architectural Rail Container (Vertical 1px Studio Bounds) */}
+      <main className="relative z-10 mx-auto max-w-[1360px] border-x border-[#09090B]/[0.08] dark:border-white/[0.08]">
+        {/* SECTION 1 — Agent Wave Theatrical Opening Fold */}
+        <section className="relative min-h-[calc(100svh-84px)] flex flex-col justify-between px-5 sm:px-8 lg:px-12 pt-10 sm:pt-16 pb-0">
+          {/* Top Coordinate Telemetry Strip (Unboxed — No Pill Clutter) */}
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#09090B]/[0.08] dark:border-white/[0.1] pb-5">
+            <div className="flex items-center gap-2.5 text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#3F3F46] dark:text-[#CBD5E1]">
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 rounded-full shrink-0 ${
+                  deskState.isOpen ? 'bg-[#16A34A]' : 'bg-[#D97706]'
+                }`}
+              />
+              <span>{deskState.statusText}</span>
             </div>
 
-            {/* Proof & Direct Desk Card (rounded-2xl p-4 -> inner rounded-lg = 16 - 8/8 clean) */}
-            <div className="lg:col-span-5 rounded-2xl border border-[#E4E4E7] dark:border-[#313131] bg-white dark:bg-[#181818] p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className={`${TEXT_STYLE.caption4} inline-flex items-center gap-2 font-mono-num text-[#09090B] dark:text-[#FFFFFF]`}>
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      deskState.isOpen ? 'bg-[#16A34A] dark:bg-[#4CC38A]' : 'bg-[#D97706]'
-                    }`}
-                  />
-                  {deskState.statusText}
+            <div className="flex flex-wrap items-center gap-5 text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#52525B] dark:text-[#94A3B8]">
+              <span>0% UPI FEE</span>
+              <span aria-hidden="true" className="opacity-40">/</span>
+              <span>SAME-DAY SETUP</span>
+              <span aria-hidden="true" className="hidden sm:inline opacity-40">/</span>
+              <span className="hidden sm:inline">{SUPPORT_PHONE_DISPLAY}</span>
+            </div>
+          </div>
+
+          {/* Center-Lower Editorial Headline & Direct CTA Stage */}
+          <div className="my-auto py-12 sm:py-16 lg:py-20 max-w-4xl">
+            <motion.h1
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, ease: EASE_OUT }}
+              className="text-[clamp(2.45rem,5.7vw,4.9rem)] font-medium tracking-[-0.04em] leading-[0.98] text-[#09090B] dark:text-white"
+            >
+              Run every batch{' '}
+              <span className="block text-[#52525B] dark:text-[#94A3B8]">without commission.</span>
+            </motion.h1>
+
+            <motion.p
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, delay: 0.08, ease: EASE_OUT }}
+              className="mt-6 max-w-[44ch] text-base sm:text-lg leading-[1.6] text-[#3F3F46] dark:text-[#CBD5E1]"
+            >
+              Speak directly with the BatchFlow onboarding desk. Launch your tuition workspace, bring over active registers, or calibrate capacity to 200+ students in one session.
+            </motion.p>
+
+            <motion.div
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, delay: 0.14, ease: EASE_OUT }}
+              className="mt-8 flex flex-wrap items-center gap-3.5"
+            >
+              <button
+                type="button"
+                onClick={() => focusDispatchConsole()}
+                className="min-h-[48px] inline-flex items-center gap-2.5 rounded-full bg-[#09090B] hover:bg-[#1D4ED8] dark:bg-white dark:hover:bg-[#DBEAFE] text-white dark:text-[#05070B] px-6 py-3 text-sm font-semibold transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+              >
+                <span>Configure setup inquiry</span>
+                <ArrowRight size={16} weight="bold" className="shrink-0" />
+              </button>
+
+              <a
+                href={quickWhatsAppDirect}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[48px] inline-flex items-center gap-2.5 rounded-full px-5 py-3 text-sm font-medium bg-white/75 dark:bg-white/[0.06] backdrop-blur-md border border-[#09090B]/[0.12] dark:border-white/[0.18] text-[#09090B] dark:text-white hover:bg-white dark:hover:bg-white/[0.12] transition-[background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]"
+              >
+                <WhatsappLogo size={18} weight="fill" className="text-[#16A34A] dark:text-[#4ADE80] shrink-0" />
+                <span>WhatsApp {SUPPORT_PHONE_DISPLAY}</span>
+              </a>
+            </motion.div>
+          </div>
+
+          {/* Bottom Interactive Wave Calibrator Dock (Drives Live OGL Shader + Pre-Selects Plan Scale) */}
+          <div className="border-t border-[#09090B]/[0.1] dark:border-white/[0.12] bg-white/65 dark:bg-[#05070B]/70 backdrop-blur-xl -mx-5 sm:-mx-8 lg:-mx-12 px-5 sm:px-8 lg:px-12 py-5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
+                <span className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#52525B] dark:text-[#94A3B8] shrink-0">
+                  Calibrate capacity
                 </span>
-                <span className={`${TEXT_STYLE.caption5} text-[#52525B] dark:text-[#A1A1AA]`}>
-                  {deskState.etaText}
-                </span>
+
+                <div
+                  role="radiogroup"
+                  aria-label="Student batch size selector"
+                  className="inline-flex flex-wrap items-center gap-1.5 rounded-full p-1 bg-[#E2E8F0]/70 dark:bg-white/[0.05] border border-[#09090B]/[0.08] dark:border-white/[0.1]"
+                >
+                  {BATCH_SCALES.map((scale) => {
+                    const active = scale.id === selectedScaleId;
+                    return (
+                      <button
+                        key={scale.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setSelectedScaleId(scale.id)}
+                        className={`relative min-h-[38px] rounded-full px-4 py-1.5 text-xs font-mono-num font-medium transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
+                          active
+                            ? 'text-white dark:text-[#05070B]'
+                            : 'text-[#3F3F46] dark:text-[#CBD5E1] hover:text-[#09090B] dark:hover:text-white'
+                        }`}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="heroScaleThumb"
+                            transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+                            className="absolute inset-0 rounded-full bg-[#09090B] dark:bg-white"
+                          />
+                        )}
+                        <span className="relative z-10 flex items-center gap-1.5">
+                          <span>{scale.shortLabel}</span>
+                          <span className="opacity-70">{scale.priceLabel}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              <Hairline />
-
-              <div className="grid grid-cols-1 gap-2">
-                <a
-                  href={`https://wa.me/${SUPPORT_WHATSAPP_DIGITS}?text=${encodeURIComponent(
-                    'Hello BatchFlow Support, I would like guidance launching my coaching workspace.'
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`${TEXT_STYLE.caption4} flex items-center justify-between gap-2 rounded-lg border border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] px-3 py-2 text-[#09090B] dark:text-[#FFFFFF] hover:bg-[#F4F4F5] dark:hover:bg-[#272727] transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]`}
-                >
-                  <span className="flex items-center gap-2">
-                    <WhatsappLogo size={16} weight="regular" className="text-[#16A34A] dark:text-[#4CC38A] shrink-0" />
-                    <span className="font-mono-num">{SUPPORT_PHONE_DISPLAY}</span>
-                  </span>
-                  <span className={`${TEXT_STYLE.caption5} inline-flex items-center gap-1 text-[#52525B] dark:text-[#A1A1AA]`}>
-                    <span>Open WhatsApp</span>
-                    <ArrowRight size={14} weight="regular" />
-                  </span>
-                </a>
-
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] px-3 py-2 min-w-0">
-                  <a
-                    href={`mailto:${SUPPORT_EMAIL}?subject=BatchFlow%20Setup%20Inquiry`}
-                    className={`${TEXT_STYLE.caption4} flex items-center gap-2 min-w-0 text-[#09090B] dark:text-[#FFFFFF] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded`}
-                  >
-                    <EnvelopeSimple size={16} weight="regular" className="text-[#52525B] dark:text-[#A1A1AA] shrink-0" />
-                    <span className="font-mono-num truncate">{SUPPORT_EMAIL}</span>
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => void copyText('email', SUPPORT_EMAIL, 'Email address')}
-                    aria-label="Copy support email"
-                    className={`${TEXT_STYLE.caption4} inline-flex shrink-0 items-center gap-1 rounded border border-[#E4E4E7] dark:border-[#313131] bg-white dark:bg-[#181818] px-2 py-1 text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FFFFFF] transition-colors duration-300 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]`}
-                  >
-                    {copiedKey === 'email' ? (
-                      <Check size={14} weight="regular" className="text-[#16A34A] dark:text-[#4CC38A]" />
-                    ) : (
-                      <Copy size={14} weight="regular" />
-                    )}
-                    <span>{copiedKey === 'email' ? 'Copied' : 'Copy'}</span>
-                  </button>
-                </div>
+              <div className="flex flex-wrap items-center justify-between lg:justify-end gap-4 text-xs font-mono-num text-[#3F3F46] dark:text-[#CBD5E1]">
+                <span>
+                  Recommended: <strong className="font-semibold text-[#09090B] dark:text-white">{activeScale.planLabel}</strong> ({activeScale.rangeLabel})
+                </span>
+                <span className="text-[#1D4ED8] dark:text-[#60A5FA] font-semibold">₹0 UPI gateway fee</span>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Primary Product Hero Visual: Interactive Setup Workbench + Live Coaching Dossier */}
+        {/* SECTION 2 — Unified Monolithic Spatial Dispatch Console (Architectural Split Plane — Zero Box Clutter) */}
         <section
-          id="setup-workbench"
-          className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-12 scroll-mt-24"
+          id="setup-desk"
+          className="scroll-mt-24 border-t border-[#09090B]/[0.08] dark:border-white/[0.1] bg-[#F8FAFC]/88 dark:bg-[#070A10]/90 backdrop-blur-xl"
         >
-          <div className="grid gap-6 lg:grid-cols-12 items-start">
-            {/* Left 7 Columns — Studio Composer (rounded-3xl p-4 sm:p-6) */}
-            <div
-              id="contact-form"
-              className="lg:col-span-7 rounded-3xl border border-[#E4E4E7] dark:border-[#313131] bg-white dark:bg-[#181818] p-4 sm:p-6 scroll-mt-24"
-            >
+          <div className="grid lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#09090B]/[0.08] dark:divide-white/[0.09]">
+            {/* LEFT 5 COLS — Tactile Intent Calibrator & Live Routing Manifest */}
+            <aside className="lg:col-span-5 p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-8">
+              <div className="space-y-6">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#52525B] dark:text-[#94A3B8]">
+                      Step 01 · Routing Preset
+                    </p>
+                    <h2 className="mt-1.5 text-xl sm:text-2xl font-medium tracking-[-0.025em] text-[#09090B] dark:text-white">
+                      {activePreset.topicValue}
+                    </h2>
+                  </div>
+                  <span className="text-[11px] font-mono-num uppercase tracking-[0.12em] text-[#1D4ED8] dark:text-[#60A5FA] shrink-0 pt-1">
+                    {activeScale.planLabel}
+                  </span>
+                </div>
+
+                {/* Hairline Intent Rows (Impeccable Index Row Pattern) */}
+                <div className="divide-y divide-[#09090B]/[0.08] dark:divide-white/[0.08] border-y border-[#09090B]/[0.08] dark:border-white/[0.08]">
+                  {TOPIC_PRESETS.map((preset) => {
+                    const selected = preset.id === selectedPresetId;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => setSelectedPresetId(preset.id)}
+                        className={`w-full min-h-[46px] py-3 px-2 flex items-center justify-between gap-3 text-left transition-[background-color,color] duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
+                          selected
+                            ? 'text-[#09090B] dark:text-white bg-[#1D4ED8]/[0.06] dark:bg-[#3B82F6]/[0.12]'
+                            : 'text-[#52525B] dark:text-[#94A3B8] hover:text-[#09090B] dark:hover:text-white hover:bg-black/[0.02] dark:hover:bg-white/[0.02]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            aria-hidden="true"
+                            className={`h-4 w-0.5 rounded-full transition-colors duration-200 shrink-0 ${
+                              selected ? 'bg-[#1D4ED8] dark:bg-[#60A5FA]' : 'bg-transparent'
+                            }`}
+                          />
+                          <span className="text-sm font-medium truncate">{preset.label}</span>
+                        </div>
+                        <ArrowRight
+                          size={14}
+                          weight={selected ? 'bold' : 'regular'}
+                          className={`shrink-0 transition-transform duration-200 ${
+                            selected ? 'translate-x-0.5 text-[#1D4ED8] dark:text-[#60A5FA]' : 'opacity-40'
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Selected Preset Checklist */}
+                <div className="space-y-2.5">
+                  <p className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#52525B] dark:text-[#94A3B8]">
+                    Included with this track
+                  </p>
+                  <ul className="space-y-2">
+                    {activePreset.checklist.map((item) => (
+                      <li
+                        key={item}
+                        className="flex items-start gap-2.5 text-sm leading-relaxed text-[#3F3F46] dark:text-[#CBD5E1]"
+                      >
+                        <Check size={15} weight="bold" className="text-[#16A34A] dark:text-[#4ADE80] shrink-0 mt-1" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Live Transmission Manifest */}
+                <div className="border-t border-[#09090B]/[0.08] dark:border-white/[0.08] pt-5 space-y-2.5 text-xs font-mono-num">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#52525B] dark:text-[#94A3B8]">Founder desk</span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-[#09090B] dark:text-white truncate">{SUPPORT_EMAIL}</span>
+                      <button
+                        type="button"
+                        onClick={() => copyValue(SUPPORT_EMAIL, 'email', 'Founder email')}
+                        aria-label="Copy founder email address"
+                        className="min-h-[30px] px-2 inline-flex items-center gap-1 rounded border border-[#09090B]/15 dark:border-white/15 text-[#3F3F46] dark:text-[#CBD5E1] hover:text-[#09090B] dark:hover:text-white transition-colors duration-200 cursor-pointer shrink-0"
+                      >
+                        {copiedKey === 'email' ? (
+                          <Check size={12} weight="bold" className="text-[#16A34A]" />
+                        ) : (
+                          <Copy size={12} />
+                        )}
+                        <span>{copiedKey === 'email' ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#52525B] dark:text-[#94A3B8]">Scale plan</span>
+                    <span className="text-[#09090B] dark:text-white text-right">
+                      {activeScale.rangeLabel} · {activeScale.priceLabel}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#52525B] dark:text-[#94A3B8]">Sender preview</span>
+                    <span className="text-[#09090B] dark:text-white truncate">
+                      {name.trim() || 'Tuitions & Coaching Owner'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#52525B] dark:text-[#94A3B8]">Dispatch route</span>
+                    <span className="text-[#16A34A] dark:text-[#4ADE80]">
+                      {emailConfigured === false ? 'Admin Inbox + WhatsApp ready' : 'Email + Admin Inbox synced'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom Hardware Direct Contacts */}
+              <div className="border-t border-[#09090B]/[0.08] dark:border-white/[0.08] pt-5 flex flex-wrap items-center gap-3">
+                <a
+                  href={quickWhatsAppDirect}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 min-w-[160px] min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold px-3 py-2 transition-[background-color,transform] duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]"
+                >
+                  <WhatsappLogo size={16} weight="fill" className="shrink-0" />
+                  <span>WhatsApp Desk</span>
+                </a>
+                <a
+                  href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`[BatchFlow] ${activePreset.topicValue}`)}`}
+                  className="flex-1 min-w-[160px] min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg border border-[#09090B]/15 dark:border-white/15 bg-white/70 dark:bg-white/[0.04] text-[#09090B] dark:text-white hover:bg-white dark:hover:bg-white/[0.08] text-xs font-semibold px-3 py-2 transition-[background-color,transform] duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+                >
+                  <EnvelopeSimple size={16} weight="regular" className="shrink-0" />
+                  <span>Email Desk</span>
+                </a>
+              </div>
+            </aside>
+
+            {/* RIGHT 7 COLS — Borderless Architectural Composer / Live Ticket Handoff */}
+            <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10">
               <AnimatePresence mode="wait">
                 {submittedResult ? (
                   <motion.div
-                    key="submitted-panel"
-                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+                    key="receipt-view"
+                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
-                    transition={{ duration: 0.4, ease: EASE_OUT }}
+                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+                    transition={{ duration: 0.35, ease: EASE_OUT }}
                     className="space-y-6"
                   >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="space-y-1">
-                        <p className={`${TEXT_STYLE.caption4} font-mono-num text-[#52525B] dark:text-[#A1A1AA]`}>
-                          Reference {submittedResult.ticketId}
-                        </p>
-                        <h2 className={`${TEXT_STYLE.heading5} text-[#09090B] dark:text-[#FFFFFF]`}>
+                    <div className="flex items-start justify-between gap-4 border-b border-[#09090B]/[0.08] dark:border-white/[0.1] pb-5">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#16A34A] dark:text-[#4ADE80]">
+                            Dispatch Confirmed · {submittedResult.ticketId}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => copyValue(submittedResult.ticketId, 'ticket', 'Ticket ID')}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#09090B]/15 dark:border-white/15 text-[11px] font-mono-num text-[#52525B] dark:text-[#94A3B8] hover:text-[#09090B] dark:hover:text-white cursor-pointer"
+                          >
+                            {copiedKey === 'ticket' ? <Check size={11} /> : <Copy size={11} />}
+                            <span>{copiedKey === 'ticket' ? 'Copied' : 'Copy'}</span>
+                          </button>
+                        </div>
+                        <h3 className="mt-2 text-2xl font-medium tracking-[-0.025em] text-[#09090B] dark:text-white">
                           {submittedResult.emailDelivered
-                            ? `Request dispatched for ${submittedResult.name}`
+                            ? `Sent straight to the founder desk for ${submittedResult.name}`
                             : submittedResult.savedToDb
-                              ? 'Request saved in BatchFlow Admin Inbox'
-                              : 'Setup summary prepared for handoff'}
-                        </h2>
+                              ? `Logged in Admin Inbox for ${submittedResult.name}`
+                              : `Dispatch ticket ready for ${submittedResult.name}`}
+                        </h3>
                       </div>
-                      <CheckCircle size={24} weight="regular" className="text-[#16A34A] dark:text-[#4CC38A] shrink-0" />
+                      <CheckCircle size={28} weight="fill" className="text-[#16A34A] dark:text-[#4ADE80] shrink-0" />
                     </div>
 
-                    <Hairline />
-
-                    <p className={`${TEXT_STYLE.body6} text-pretty text-[#52525B] dark:text-[#A1A1AA]`}>
+                    <p className="text-sm sm:text-base leading-relaxed text-[#3F3F46] dark:text-[#CBD5E1] max-w-[60ch]">
                       {submittedResult.emailDelivered
-                        ? `Your setup request for ${submittedResult.topic} has been delivered to ${submittedResult.recipientEmail}. Replies go directly to ${submittedResult.email} or +91 ${submittedResult.phone}.`
-                        : submittedResult.savedToDb
-                          ? `Logged under ${submittedResult.topic} in our Admin Inbox. You can also send this exact ticket directly on WhatsApp or Gmail below.`
-                          : `Click WhatsApp, Gmail Web, or Mail App below to dispatch ticket ${submittedResult.ticketId} with your full details attached.`}
+                        ? `Your setup request for ${submittedResult.topic} has been delivered to ${submittedResult.recipientEmail}. Replies reach you at ${submittedResult.email} or +91 ${submittedResult.phone}.`
+                        : `Your inquiry ticket ${submittedResult.ticketId} is recorded under ${submittedResult.topic}. You can also forward this formatted slip over WhatsApp or Gmail below.`}
                     </p>
 
                     <div className="grid sm:grid-cols-3 gap-3">
@@ -900,59 +1041,52 @@ export default function ContactPage() {
                         href={buildLiveWhatsAppLink(submittedResult)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className={`${TEXT_STYLE.buttonSm} inline-flex items-center justify-center gap-2 rounded-lg bg-[#16A34A] hover:bg-[#15803D] px-3 py-2 text-white transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]`}
+                        className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#16A34A] hover:bg-[#15803D] px-4 py-2.5 text-sm font-semibold text-white transition-[background-color,transform] duration-200 active:scale-[0.97]"
                       >
-                        <WhatsappLogo size={16} weight="regular" />
+                        <WhatsappLogo size={17} weight="fill" className="shrink-0" />
                         <span>Send on WhatsApp</span>
                       </a>
-
                       <a
                         href={buildGmailComposeLink(submittedResult)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className={`${TEXT_STYLE.buttonSm} inline-flex items-center justify-center gap-2 rounded-lg border border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] px-3 py-2 text-[#09090B] dark:text-[#FFFFFF] hover:bg-[#F4F4F5] dark:hover:bg-[#272727] transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]`}
+                        className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-lg border border-[#09090B]/15 dark:border-white/15 bg-white/80 dark:bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-[#09090B] dark:text-white hover:bg-white dark:hover:bg-white/[0.08] transition-[background-color,transform] duration-200 active:scale-[0.97]"
                       >
-                        <EnvelopeSimple size={16} weight="regular" className="text-[#52525B] dark:text-[#A1A1AA]" />
+                        <EnvelopeSimple size={17} className="shrink-0" />
                         <span>Gmail Web</span>
                       </a>
-
                       <a
                         href={buildMailtoLink(submittedResult)}
-                        className={`${TEXT_STYLE.buttonSm} inline-flex items-center justify-center gap-2 rounded-lg border border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] px-3 py-2 text-[#09090B] dark:text-[#FFFFFF] hover:bg-[#F4F4F5] dark:hover:bg-[#272727] transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]`}
+                        className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-lg border border-[#09090B]/15 dark:border-white/15 bg-white/80 dark:bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-[#09090B] dark:text-white hover:bg-white dark:hover:bg-white/[0.08] transition-[background-color,transform] duration-200 active:scale-[0.97]"
                       >
-                        <PaperPlaneTilt size={16} weight="regular" className="text-[#52525B] dark:text-[#A1A1AA]" />
+                        <PaperPlaneTilt size={17} className="shrink-0" />
                         <span>Mail app</span>
                       </a>
                     </div>
 
-                    <Hairline />
-
-                    <div className="flex justify-end">
+                    <div className="border-t border-[#09090B]/[0.08] dark:border-white/[0.1] pt-5 flex justify-end">
                       <button
                         type="button"
                         onClick={() => {
                           setSubmittedResult(null);
-                          setName('');
-                          setPhone('');
-                          setEmail('');
-                          setInstituteName('');
                           setMessage('');
                         }}
-                        className={`${TEXT_STYLE.title4} text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded`}
+                        className="min-h-[44px] inline-flex items-center gap-2 rounded-full border border-[#09090B]/15 dark:border-white/15 px-5 py-2 text-xs font-semibold text-[#09090B] dark:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors duration-200 cursor-pointer"
                       >
-                        Prepare another inquiry
+                        <span>Send another inquiry</span>
                       </button>
                     </div>
                   </motion.div>
                 ) : (
                   <motion.form
-                    key="form-panel"
+                    key="composer-form"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    transition={{ duration: 0.3, ease: EASE_OUT }}
+                    transition={{ duration: 0.25, ease: EASE_OUT }}
                     onSubmit={handleSubmit}
-                    className="space-y-4"
+                    noValidate
+                    className="space-y-6"
                   >
                     <BotProtectionFields
                       honeypot={honeypot}
@@ -960,120 +1094,65 @@ export default function ContactPage() {
                       onBotTokenReady={setBotToken}
                     />
 
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#09090B]/[0.08] dark:border-white/[0.08] pb-4">
                       <div>
-                        <h2 className={`${TEXT_STYLE.heading5} text-[#09090B] dark:text-[#FFFFFF]`}>
-                          Tell us about your coaching class
-                        </h2>
-                        <p className={`${TEXT_STYLE.caption5} text-[#52525B] dark:text-[#A1A1AA] mt-1`}>
-                          Select your onboarding topic and batch scale to generate your live routing slip
+                        <p className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#52525B] dark:text-[#94A3B8]">
+                          Step 02 · Direct Composer
                         </p>
+                        <h3 className="mt-1 text-xl font-medium tracking-[-0.02em] text-[#09090B] dark:text-white">
+                          Tell us about your classes
+                        </h3>
                       </div>
-
-                      {emailConfigured === null ? (
-                        <div
-                          aria-label="Checking dispatch route"
-                          className="h-4 w-32 rounded bg-[#F4F4F5] dark:bg-[#272727]"
-                        />
-                      ) : (
-                        <span className={`${TEXT_STYLE.caption4} font-mono-num text-[#52525B] dark:text-[#A1A1AA]`}>
-                          {emailConfigured ? 'Direct email active' : 'Inbox routing ready'}
-                        </span>
-                      )}
+                      <span className="text-xs font-mono-num text-[#52525B] dark:text-[#94A3B8]">
+                        10-digit WhatsApp verified
+                      </span>
                     </div>
 
-                    {/* Topic Selector */}
-                    <div className="space-y-2">
-                      <label className={`${TEXT_STYLE.caption4} block text-[#52525B] dark:text-[#A1A1AA]`}>
-                        What do you need help with?
-                      </label>
-                      <div className="flex flex-wrap gap-2">
-                        {TOPIC_PRESETS.map((preset) => {
-                          const selected = preset.id === selectedPresetId;
-                          return (
-                            <button
-                              key={preset.id}
-                              type="button"
-                              onClick={() => setSelectedPresetId(preset.id)}
-                              className={`${TEXT_STYLE.caption4} rounded-lg border px-3 py-2 transition-[background-color,border-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
-                                selected
-                                  ? 'border-[#1D4ED8] dark:border-[#3B82F6] bg-[#1D4ED8] dark:bg-[#3B82F6] text-white'
-                                  : 'border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FFFFFF] hover:bg-[#F4F4F5] dark:hover:bg-[#272727]'
-                              }`}
-                            >
-                              {preset.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Student Scale Selector */}
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <label className={`${TEXT_STYLE.caption4} block text-[#52525B] dark:text-[#A1A1AA]`}>
-                          Student count
-                        </label>
-                        <span className={`${TEXT_STYLE.caption4} font-mono-num text-[#1D4ED8] dark:text-[#60A5FA]`}>
-                          Recommended: {activeScale.planLabel} ({activeScale.priceLabel})
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        {BATCH_SCALES.map((scale) => {
-                          const selected = scale.id === selectedScaleId;
-                          return (
-                            <button
-                              key={scale.id}
-                              type="button"
-                              onClick={() => setSelectedScaleId(scale.id)}
-                              className={`flex flex-col items-start gap-1 rounded-lg border px-3 py-2 text-left transition-[background-color,border-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
-                                selected
-                                  ? 'border-[#1D4ED8] dark:border-[#3B82F6] bg-[#EFF6FF] dark:bg-[#1F1F1F]'
-                                  : 'border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] hover:bg-[#F4F4F5] dark:hover:bg-[#272727]'
-                              }`}
-                            >
-                              <span className={`${TEXT_STYLE.caption4} font-mono-num text-[#09090B] dark:text-[#FFFFFF]`}>
-                                {scale.rangeLabel}
-                              </span>
-                              <span className={`${TEXT_STYLE.caption5} font-mono-num text-[#52525B] dark:text-[#A1A1AA]`}>
-                                {scale.priceLabel}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Input Grid */}
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="space-y-1">
-                        <label htmlFor="contact-name" className={`${TEXT_STYLE.caption4} block text-[#52525B] dark:text-[#A1A1AA]`}>
-                          Full name
+                    {/* Input Row 1 */}
+                    <div className="grid gap-5 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="contact-name"
+                          className="block text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#52525B] dark:text-[#94A3B8]"
+                        >
+                          Full name *
                         </label>
                         <input
+                          ref={nameInputRef}
                           id="contact-name"
                           type="text"
                           required
                           value={name}
-                          onChange={(e) => setName(e.target.value)}
+                          onChange={(e) => {
+                            setName(e.target.value);
+                            if (formErrors.name) setFormErrors((p) => ({ ...p, name: undefined }));
+                          }}
                           placeholder="Faisal Zariwala"
-                          className={`${TEXT_STYLE.body6} w-full rounded-lg border border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] px-3 py-2 text-[#09090B] dark:text-[#FFFFFF] placeholder:text-[#71717A] outline-none focus-visible:border-[#1D4ED8] focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/20 transition-colors duration-300`}
+                          aria-invalid={Boolean(formErrors.name)}
+                          className="w-full min-h-[46px] rounded-t-md border-b border-[#09090B]/20 dark:border-white/20 bg-black/[0.025] dark:bg-white/[0.035] px-3.5 py-2.5 text-sm text-[#09090B] dark:text-white placeholder:text-[#71717A] dark:placeholder:text-[#64748B] outline-none focus-visible:border-[#1D4ED8] dark:focus-visible:border-[#60A5FA] focus-visible:bg-black/[0.04] dark:focus-visible:bg-white/[0.06] transition-colors duration-200"
                         />
+                        {formErrors.name && (
+                          <p role="alert" className="text-xs text-[#BE123C] dark:text-[#FDA4AF]">
+                            {formErrors.name}
+                          </p>
+                        )}
                       </div>
 
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
-                          <label htmlFor="contact-phone" className={`${TEXT_STYLE.caption4} block text-[#52525B] dark:text-[#A1A1AA]`}>
-                            WhatsApp or mobile
+                          <label
+                            htmlFor="contact-phone"
+                            className="block text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#52525B] dark:text-[#94A3B8]"
+                          >
+                            WhatsApp / Mobile *
                           </label>
                           <span
-                            className={`${TEXT_STYLE.caption4} font-mono-num ${
+                            className={`text-[11px] font-mono-num font-semibold ${
                               phone.length === 10
-                                ? 'text-[#16A34A] dark:text-[#4CC38A]'
+                                ? 'text-[#16A34A] dark:text-[#4ADE80]'
                                 : phone.length > 0
                                   ? 'text-[#D97706]'
-                                  : 'text-[#71717A] dark:text-[#A1A1AA]'
+                                  : 'text-[#71717A] dark:text-[#64748B]'
                             }`}
                           >
                             {phone.length}/10
@@ -1086,37 +1165,63 @@ export default function ContactPage() {
                           maxLength={10}
                           required
                           value={phone}
-                          onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
-                          placeholder="Ten digit number"
-                          className={`${TEXT_STYLE.body6} font-mono-num w-full rounded-lg border border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] px-3 py-2 text-[#09090B] dark:text-[#FFFFFF] placeholder:text-[#71717A] outline-none focus-visible:border-[#1D4ED8] focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/20 transition-colors duration-300`}
+                          onChange={(e) => {
+                            const cleaned = sanitizePhoneInput(e.target.value);
+                            setPhone(cleaned);
+                            if (formErrors.phone && !getMobilePhoneError(cleaned, { required: true })) {
+                              setFormErrors((p) => ({ ...p, phone: undefined }));
+                            }
+                          }}
+                          placeholder="10-digit Indian mobile"
+                          aria-invalid={Boolean(formErrors.phone)}
+                          className="w-full min-h-[46px] rounded-t-md border-b border-[#09090B]/20 dark:border-white/20 bg-black/[0.025] dark:bg-white/[0.035] px-3.5 py-2.5 text-sm font-mono-num text-[#09090B] dark:text-white placeholder:text-[#71717A] dark:placeholder:text-[#64748B] outline-none focus-visible:border-[#1D4ED8] dark:focus-visible:border-[#60A5FA] focus-visible:bg-black/[0.04] dark:focus-visible:bg-white/[0.06] transition-colors duration-200"
                         />
+                        {formErrors.phone && (
+                          <p role="alert" className="text-xs text-[#BE123C] dark:text-[#FDA4AF]">
+                            {formErrors.phone}
+                          </p>
+                        )}
                       </div>
                     </div>
 
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="space-y-1">
-                        <label htmlFor="contact-email" className={`${TEXT_STYLE.caption4} block text-[#52525B] dark:text-[#A1A1AA]`}>
-                          Email address
+                    {/* Input Row 2 */}
+                    <div className="grid gap-5 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="contact-email"
+                          className="block text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#52525B] dark:text-[#94A3B8]"
+                        >
+                          Email address *
                         </label>
                         <input
                           id="contact-email"
                           type="email"
                           required
                           value={email}
-                          onChange={(e) => setEmail(e.target.value)}
+                          onChange={(e) => {
+                            setEmail(e.target.value);
+                            if (formErrors.email) setFormErrors((p) => ({ ...p, email: undefined }));
+                          }}
                           placeholder="you@example.com"
-                          className={`${TEXT_STYLE.body6} w-full rounded-lg border border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] px-3 py-2 text-[#09090B] dark:text-[#FFFFFF] placeholder:text-[#71717A] outline-none focus-visible:border-[#1D4ED8] focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/20 transition-colors duration-300`}
+                          aria-invalid={Boolean(formErrors.email)}
+                          className="w-full min-h-[46px] rounded-t-md border-b border-[#09090B]/20 dark:border-white/20 bg-black/[0.025] dark:bg-white/[0.035] px-3.5 py-2.5 text-sm text-[#09090B] dark:text-white placeholder:text-[#71717A] dark:placeholder:text-[#64748B] outline-none focus-visible:border-[#1D4ED8] dark:focus-visible:border-[#60A5FA] focus-visible:bg-black/[0.04] dark:focus-visible:bg-white/[0.06] transition-colors duration-200"
                         />
+                        {formErrors.email && (
+                          <p role="alert" className="text-xs text-[#BE123C] dark:text-[#FDA4AF]">
+                            {formErrors.email}
+                          </p>
+                        )}
                       </div>
 
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
-                          <label htmlFor="contact-institute" className={`${TEXT_STYLE.caption4} block text-[#52525B] dark:text-[#A1A1AA]`}>
+                          <label
+                            htmlFor="contact-institute"
+                            className="block text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#52525B] dark:text-[#94A3B8]"
+                          >
                             Coaching class name
                           </label>
-                          <span className={`${TEXT_STYLE.caption5} text-[#71717A] dark:text-[#A1A1AA]`}>
-                            Optional
-                          </span>
+                          <span className="text-[11px] text-[#71717A] dark:text-[#64748B]">Optional</span>
                         </div>
                         <input
                           id="contact-institute"
@@ -1124,411 +1229,321 @@ export default function ContactPage() {
                           value={instituteName}
                           onChange={(e) => setInstituteName(e.target.value)}
                           placeholder="Apex Coaching Classes"
-                          className={`${TEXT_STYLE.body6} w-full rounded-lg border border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] px-3 py-2 text-[#09090B] dark:text-[#FFFFFF] placeholder:text-[#71717A] outline-none focus-visible:border-[#1D4ED8] focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/20 transition-colors duration-300`}
+                          className="w-full min-h-[46px] rounded-t-md border-b border-[#09090B]/20 dark:border-white/20 bg-black/[0.025] dark:bg-white/[0.035] px-3.5 py-2.5 text-sm text-[#09090B] dark:text-white placeholder:text-[#71717A] dark:placeholder:text-[#64748B] outline-none focus-visible:border-[#1D4ED8] dark:focus-visible:border-[#60A5FA] focus-visible:bg-black/[0.04] dark:focus-visible:bg-white/[0.06] transition-colors duration-200"
                         />
                       </div>
                     </div>
 
-                    {/* Format Priorities */}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`${TEXT_STYLE.caption5} text-[#52525B] dark:text-[#A1A1AA] mr-1`}>
-                        Batch focus:
+                    {/* Batch Focus Hardware Keys */}
+                    <div className="space-y-2">
+                      <span className="block text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#52525B] dark:text-[#94A3B8]">
+                        Batch focus modules
                       </span>
-                      {SESSION_FORMATS.map((fmt) => {
-                        const active = selectedFormats.includes(fmt);
-                        return (
-                          <button
-                            key={fmt}
-                            type="button"
-                            onClick={() => toggleFormat(fmt)}
-                            className={`${TEXT_STYLE.caption4} inline-flex items-center gap-1 rounded-md border px-2 py-1 transition-[background-color,border-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
-                              active
-                                ? 'border-[#1D4ED8] dark:border-[#3B82F6] bg-[#EFF6FF] dark:bg-[#272727] text-[#1D4ED8] dark:text-[#60A5FA]'
-                                : 'border-[#E4E4E7] dark:border-[#313131] text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FFFFFF]'
-                            }`}
-                          >
-                            {active && <Check size={12} weight="regular" />}
-                            <span>{fmt}</span>
-                          </button>
-                        );
-                      })}
+                      <div className="flex flex-wrap gap-2">
+                        {SESSION_FORMATS.map((fmt) => {
+                          const active = selectedFormats.includes(fmt);
+                          return (
+                            <button
+                              key={fmt}
+                              type="button"
+                              onClick={() => toggleFormat(fmt)}
+                              className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-[background-color,border-color,color,transform] duration-200 active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
+                                active
+                                  ? 'border-[#1D4ED8] dark:border-[#60A5FA] bg-[#1D4ED8]/10 dark:bg-[#3B82F6]/20 text-[#1D4ED8] dark:text-[#93C5FD]'
+                                  : 'border-[#09090B]/15 dark:border-white/15 text-[#52525B] dark:text-[#94A3B8] hover:text-[#09090B] dark:hover:text-white'
+                              }`}
+                            >
+                              {active && <Check size={12} weight="bold" className="shrink-0" />}
+                              <span>{fmt}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
 
-                    <div className="space-y-1">
-                      <label htmlFor="contact-message" className={`${TEXT_STYLE.caption4} block text-[#52525B] dark:text-[#A1A1AA]`}>
-                        Message
+                    {/* Message Field */}
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="contact-message"
+                        className="block text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#52525B] dark:text-[#94A3B8]"
+                      >
+                        Message *
                       </label>
                       <textarea
                         id="contact-message"
-                        rows={3}
+                        rows={4}
                         required
                         value={message}
-                        onChange={(e) => setMessage(e.target.value)}
+                        onChange={(e) => {
+                          setMessage(e.target.value);
+                          if (formErrors.message && e.target.value.trim().length >= 8) {
+                            setFormErrors((p) => ({ ...p, message: undefined }));
+                          }
+                        }}
                         placeholder={activePreset.placeholderHint}
-                        className={`${TEXT_STYLE.body6} w-full rounded-lg border border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] p-3 text-[#09090B] dark:text-[#FFFFFF] placeholder:text-[#71717A] outline-none focus-visible:border-[#1D4ED8] focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/20 transition-colors duration-300`}
+                        aria-invalid={Boolean(formErrors.message)}
+                        className="w-full rounded-t-md border-b border-[#09090B]/20 dark:border-white/20 bg-black/[0.025] dark:bg-white/[0.035] p-3.5 text-sm leading-relaxed text-[#09090B] dark:text-white placeholder:text-[#71717A] dark:placeholder:text-[#64748B] outline-none focus-visible:border-[#1D4ED8] dark:focus-visible:border-[#60A5FA] focus-visible:bg-black/[0.04] dark:focus-visible:bg-white/[0.06] transition-colors duration-200"
                       />
+                      {formErrors.message && (
+                        <p role="alert" className="text-xs text-[#BE123C] dark:text-[#FDA4AF]">
+                          {formErrors.message}
+                        </p>
+                      )}
                     </div>
 
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-                      <span className={`${TEXT_STYLE.caption5} inline-flex items-center gap-2 text-[#52525B] dark:text-[#A1A1AA]`}>
-                        <ShieldCheck size={16} weight="regular" className="text-[#16A34A] dark:text-[#4CC38A] shrink-0" />
-                        <span>Direct team review with private isolated inbox</span>
+                    {/* Footer Security Note + Submit CTA */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-[#09090B]/[0.08] dark:border-white/[0.08] pt-5">
+                      <span className="inline-flex items-center gap-2 text-xs text-[#52525B] dark:text-[#94A3B8]">
+                        <ShieldCheck size={16} weight="fill" className="text-[#16A34A] dark:text-[#4ADE80] shrink-0" />
+                        <span>Multi-tenant isolated inbox · Direct founder review</span>
                       </span>
 
                       <button
                         type="submit"
                         disabled={submitting}
-                        className={`${TEXT_STYLE.buttonSm} inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-3 py-2 text-white transition-[background-color,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2`}
+                        className="min-h-[48px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-7 py-3 text-sm font-semibold text-white transition-[background-color,opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
                       >
-                        <PaperPlaneTilt size={16} weight="regular" className={submitting ? 'opacity-60' : ''} />
-                        <span>{submitting ? 'Dispatching inquiry' : 'Send setup request'}</span>
+                        <PaperPlaneTilt size={16} weight="bold" className="shrink-0" />
+                        <span>{submitting ? 'Dispatching inquiry...' : 'Send setup request'}</span>
                       </button>
                     </div>
                   </motion.form>
                 )}
               </AnimatePresence>
             </div>
-
-            {/* Right 5 Columns — Live Studio Dispatch Dossier (rounded-3xl p-4 sm:p-6) */}
-            <aside className="lg:col-span-5 rounded-3xl border border-[#E4E4E7] dark:border-[#313131] bg-white dark:bg-[#181818] p-4 sm:p-6 space-y-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className={`${TEXT_STYLE.caption4} font-mono-num text-[#52525B] dark:text-[#A1A1AA]`}>
-                    Live dispatch dossier
-                  </p>
-                  <h2 className={`${TEXT_STYLE.title3} text-[#09090B] dark:text-[#FFFFFF] mt-1`}>
-                    {activePreset.topicValue}
-                  </h2>
-                </div>
-                <span className={`${TEXT_STYLE.caption4} rounded-md border border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] px-2 py-1 font-mono-num text-[#1D4ED8] dark:text-[#60A5FA]`}>
-                  {activeScale.planLabel}
-                </span>
-              </div>
-
-              <Hairline />
-
-              {/* Nested Ledger Block: rounded-3xl parent + p-4 gap -> inner rounded-lg */}
-              <div className="rounded-lg border border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] p-4 space-y-3">
-                <div className="grid grid-cols-3 gap-2">
-                  <span className={`${TEXT_STYLE.caption5} text-[#52525B] dark:text-[#A1A1AA]`}>Recipient</span>
-                  <span className={`${TEXT_STYLE.caption4} col-span-2 font-mono-num text-[#09090B] dark:text-[#FFFFFF] text-right truncate`}>
-                    {SUPPORT_EMAIL}
-                  </span>
-
-                  <span className={`${TEXT_STYLE.caption5} text-[#52525B] dark:text-[#A1A1AA]`}>Sender</span>
-                  <span className={`${TEXT_STYLE.caption4} col-span-2 text-[#09090B] dark:text-[#FFFFFF] text-right truncate`}>
-                    {name.trim() || 'Prospective tuition owner'}
-                  </span>
-
-                  <span className={`${TEXT_STYLE.caption5} text-[#52525B] dark:text-[#A1A1AA]`}>Workspace</span>
-                  <span className={`${TEXT_STYLE.caption4} col-span-2 text-[#09090B] dark:text-[#FFFFFF] text-right truncate`}>
-                    {instituteName.trim() || 'Coaching class'}
-                  </span>
-
-                  <span className={`${TEXT_STYLE.caption5} text-[#52525B] dark:text-[#A1A1AA]`}>Scale</span>
-                  <span className={`${TEXT_STYLE.caption4} col-span-2 font-mono-num text-[#09090B] dark:text-[#FFFFFF] text-right`}>
-                    {activeScale.rangeLabel} · {activeScale.priceLabel}
-                  </span>
-                </div>
-
-                <Hairline />
-
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className={`${TEXT_STYLE.caption5} text-[#52525B] dark:text-[#A1A1AA]`}>
-                      Draft excerpt
-                    </span>
-                    <span className={`${TEXT_STYLE.caption5} font-mono-num text-[#52525B] dark:text-[#A1A1AA]`}>
-                      {message.trim().length} characters
-                    </span>
-                  </div>
-                  <p className={`${TEXT_STYLE.caption5} text-[#52525B] dark:text-[#A1A1AA] line-clamp-3 min-h-12`}>
-                    {message.trim() || activeScale.summary}
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <p className={`${TEXT_STYLE.caption4} text-[#09090B] dark:text-[#FFFFFF]`}>
-                  Preparation plan for this scope
-                </p>
-                <ul className="space-y-2">
-                  {activePreset.checklist.map((item, idx) => (
-                    <li key={item} className="flex items-start gap-3">
-                      <span className={`${TEXT_STYLE.caption4} font-mono-num text-[#1D4ED8] dark:text-[#60A5FA] shrink-0`}>
-                        0{idx + 1}
-                      </span>
-                      <span className={`${TEXT_STYLE.caption5} text-[#52525B] dark:text-[#A1A1AA]`}>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <Hairline />
-
-              <div className="space-y-2">
-                <p className={`${TEXT_STYLE.caption5} text-[#52525B] dark:text-[#A1A1AA]`}>
-                  Send this live draft directly
-                </p>
-                <div className="grid grid-cols-3 gap-2">
-                  <a
-                    href={buildLiveWhatsAppLink()}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`${TEXT_STYLE.caption4} inline-flex items-center justify-center gap-1 rounded-lg bg-[#16A34A] hover:bg-[#15803D] px-3 py-2 text-white transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]`}
-                  >
-                    <WhatsappLogo size={16} weight="regular" className="shrink-0" />
-                    <span>WhatsApp</span>
-                  </a>
-                  <a
-                    href={buildGmailComposeLink()}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`${TEXT_STYLE.caption4} inline-flex items-center justify-center gap-1 rounded-lg border border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] px-3 py-2 text-[#09090B] dark:text-[#FFFFFF] hover:bg-[#F4F4F5] dark:hover:bg-[#272727] transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]`}
-                  >
-                    <EnvelopeSimple size={16} weight="regular" className="text-[#52525B] dark:text-[#A1A1AA] shrink-0" />
-                    <span>Gmail</span>
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => void copyText('slip', formattedDispatchPreview, 'Dispatch dossier')}
-                    className={`${TEXT_STYLE.caption4} inline-flex items-center justify-center gap-1 rounded-lg border border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] px-3 py-2 text-[#09090B] dark:text-[#FFFFFF] hover:bg-[#F4F4F5] dark:hover:bg-[#272727] transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]`}
-                  >
-                    {copiedKey === 'slip' ? (
-                      <Check size={16} weight="regular" className="text-[#16A34A] dark:text-[#4CC38A] shrink-0" />
-                    ) : (
-                      <Copy size={16} weight="regular" className="text-[#52525B] dark:text-[#A1A1AA] shrink-0" />
-                    )}
-                    <span>{copiedKey === 'slip' ? 'Copied' : 'Copy slip'}</span>
-                  </button>
-                </div>
-              </div>
-            </aside>
           </div>
         </section>
 
-        {/* B11 Mandatory Word-by-Word Kinetic Tagline Reveal Band */}
+        {/* SECTION 3 — Tagline Reveal & Live Operations Telemetry Strip (Hairline Divided, Zero Boxes) */}
         <TaglineRevealSection />
 
-        {/* Argument & FAQ Sections (A2 Mid Page + Bottom Objection Handling) */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-[#09090B]/[0.08] dark:border-white/[0.08] divide-y lg:divide-y-0 divide-x divide-[#09090B]/[0.08] dark:divide-white/[0.08] bg-white/50 dark:bg-white/[0.02]">
+          <div className="p-6 sm:p-8 space-y-1.5">
+            <span className="block text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#52525B] dark:text-[#94A3B8]">
+              UPI Fee Cut
+            </span>
+            <p className="text-2xl sm:text-3xl font-medium font-mono-num tracking-[-0.03em] text-[#09090B] dark:text-white">
+              ₹0
+            </p>
+            <p className="text-xs text-[#52525B] dark:text-[#94A3B8]">100% settles to your bank account</p>
+          </div>
+
+          <div className="p-6 sm:p-8 space-y-1.5">
+            <span className="block text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#52525B] dark:text-[#94A3B8]">
+              Monthly Tiers
+            </span>
+            <p className="text-2xl sm:text-3xl font-medium font-mono-num tracking-[-0.03em] text-[#09090B] dark:text-white">
+              ₹0 · ₹999 · ₹2,999
+            </p>
+            <p className="text-xs text-[#52525B] dark:text-[#94A3B8]">20 · 200 · 200+ active students</p>
+          </div>
+
+          <div className="p-6 sm:p-8 space-y-1.5">
+            <span className="block text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#52525B] dark:text-[#94A3B8]">
+              IST Response Window
+            </span>
+            <p className="text-2xl sm:text-3xl font-medium font-mono-num tracking-[-0.03em] text-[#09090B] dark:text-white flex items-center gap-2">
+              <Clock size={22} className="text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
+              <span>9 AM – 9 PM</span>
+            </p>
+            <p className="text-xs text-[#52525B] dark:text-[#94A3B8]">{deskState.etaText}</p>
+          </div>
+
+          <div className="p-6 sm:p-8 space-y-1.5">
+            <span className="block text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#52525B] dark:text-[#94A3B8]">
+              Onboarding Turnaround
+            </span>
+            <p className="text-2xl sm:text-3xl font-medium font-mono-num tracking-[-0.03em] text-[#09090B] dark:text-white">
+              Same Day
+            </p>
+            <p className="text-xs text-[#52525B] dark:text-[#94A3B8]">Live invite link & student PINs</p>
+          </div>
+        </div>
+
+        {/* SECTION 4 — Architectural Onboarding Index (MotionSites Numbered Hairline List — NO 3 Identical Boxes) */}
         <section
-          id="how-onboarding-works"
-          className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-12 scroll-mt-24"
+          id="workflow"
+          className="scroll-mt-24 border-t border-[#09090B]/[0.08] dark:border-white/[0.08] px-5 sm:px-8 lg:px-12 py-16 sm:py-24"
         >
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="max-w-[680px] space-y-2">
-                <h2 className={`${TEXT_STYLE.heading3} text-balance text-[#09090B] dark:text-[#FFFFFF]`}>
-                  How onboarding works
-                </h2>
-                <p className={`${TEXT_STYLE.body3} text-pretty text-[#52525B] dark:text-[#A1A1AA]`}>
-                  Three predictable steps from inquiry to live classroom operations.
-                </p>
-              </div>
-              <span className={`${TEXT_STYLE.caption4} inline-flex items-center gap-2 font-mono-num text-[#52525B] dark:text-[#A1A1AA]`}>
-                <Clock size={16} weight="regular" />
-                <span>9:00 AM to 9:00 PM IST</span>
-              </span>
+          <div className="grid lg:grid-cols-12 gap-8 lg:gap-12">
+            <div className="lg:col-span-4 space-y-3">
+              <p className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#52525B] dark:text-[#94A3B8]">
+                Onboarding Protocol
+              </p>
+              <h2 className="text-3xl sm:text-4xl font-medium tracking-[-0.03em] leading-[1.1] text-[#09090B] dark:text-white">
+                How every ticket moves to live classes.
+              </h2>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-3 items-stretch">
+            <div className="lg:col-span-8 divide-y divide-[#09090B]/[0.08] dark:divide-white/[0.1] border-y border-[#09090B]/[0.08] dark:border-white/[0.1]">
               {ONBOARDING_STEPS.map((item) => (
-                <article
+                <div
                   key={item.step}
-                  className="rounded-2xl border border-[#E4E4E7] dark:border-[#313131] bg-white dark:bg-[#181818] p-6 flex flex-col justify-between gap-4"
+                  className="group py-6 sm:py-7 flex flex-col sm:flex-row sm:items-start gap-4 sm:gap-8"
                 >
-                  <div className="space-y-3">
-                    <span className={`${TEXT_STYLE.caption4} inline-block font-mono-num text-[#1D4ED8] dark:text-[#60A5FA]`}>
-                      Step {item.step}
-                    </span>
-                    <h3 className={`${TEXT_STYLE.title3} text-[#09090B] dark:text-[#FFFFFF]`}>
-                      {item.title}
+                  <span className="text-xs font-mono-num font-semibold tracking-[0.18em] text-[#1D4ED8] dark:text-[#60A5FA] shrink-0 pt-1">
+                    {item.step}
+                  </span>
+                  <div className="flex-1 space-y-1.5">
+                    <h3 className="text-lg sm:text-xl font-medium tracking-[-0.02em] text-[#09090B] dark:text-white flex items-center justify-between gap-4">
+                      <span>{item.title}</span>
+                      <ArrowRight
+                        size={16}
+                        className="text-[#71717A] group-hover:text-[#09090B] dark:group-hover:text-white transition-transform duration-200 group-hover:translate-x-1 shrink-0 hidden sm:block"
+                      />
                     </h3>
-                    <p className={`${TEXT_STYLE.body6} text-[#52525B] dark:text-[#A1A1AA]`}>
+                    <p className="text-sm sm:text-base leading-relaxed text-[#52525B] dark:text-[#94A3B8] max-w-[60ch]">
                       {item.desc}
                     </p>
                   </div>
-                </article>
+                </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Bottom 6-Question AEO FAQ + Final CTA Card */}
+        {/* SECTION 5 — Split Architectural FAQ + Quick Portal Access */}
         <section
-          id="contact-faq"
-          className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-16 scroll-mt-24"
+          id="faq"
+          className="scroll-mt-24 border-t border-[#09090B]/[0.08] dark:border-white/[0.08] px-5 sm:px-8 lg:px-12 py-16 sm:py-24 bg-white/40 dark:bg-white/[0.015]"
         >
-          <div className="grid gap-6 lg:grid-cols-12 items-start">
-            <div className="lg:col-span-8 rounded-2xl border border-[#E4E4E7] dark:border-[#313131] bg-white dark:bg-[#181818] p-4 sm:p-6 space-y-4">
-              <div className="space-y-1">
-                <h2 className={`${TEXT_STYLE.heading5} text-[#09090B] dark:text-[#FFFFFF]`}>
-                  Frequently asked questions
+          <div className="grid lg:grid-cols-12 gap-10 lg:gap-12">
+            {/* Left Sticky Spec & Quick Tier Estimators */}
+            <div className="lg:col-span-5 lg:sticky lg:top-24 self-start space-y-6">
+              <div className="space-y-3">
+                <p className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#52525B] dark:text-[#94A3B8]">
+                  Answers & Pricing
+                </p>
+                <h2 className="text-3xl sm:text-4xl font-medium tracking-[-0.03em] leading-[1.1] text-[#09090B] dark:text-white">
+                  Clear terms before you start.
                 </h2>
-                <p className={`${TEXT_STYLE.caption5} text-[#52525B] dark:text-[#A1A1AA]`}>
-                  Plain answers about fees, batch migration, parent portals, and support hours.
+                <p className="text-sm sm:text-base leading-relaxed text-[#52525B] dark:text-[#94A3B8] max-w-[40ch]">
+                  Pick a tier to preload your setup console, or jump straight to your portal login.
                 </p>
               </div>
 
-              <div className="space-y-3">
-                {CONTACT_FAQS.map((item, idx) => {
-                  const open = openFaqIdx === idx;
-                  return (
-                    <div
-                      key={item.q}
-                      className="rounded-lg border border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] p-4"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setOpenFaqIdx(open ? null : idx)}
-                        aria-expanded={open}
-                        className={`${TEXT_STYLE.title4} w-full flex items-center justify-between gap-3 text-left text-[#09090B] dark:text-[#FFFFFF] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded`}
-                      >
-                        <span>{item.q}</span>
-                        <CaretDown
-                          size={16}
-                          weight="regular"
-                          className={`shrink-0 text-[#52525B] dark:text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                            open ? 'rotate-180 text-[#1D4ED8] dark:text-[#60A5FA]' : ''
-                          }`}
-                        />
-                      </button>
-
-                      <AnimatePresence initial={false}>
-                        {open && (
-                          <motion.div
-                            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
-                            transition={{ duration: 0.3, ease: EASE_OUT }}
-                          >
-                            <p className={`${TEXT_STYLE.body6} pt-3 text-[#52525B] dark:text-[#A1A1AA]`}>
-                              {item.a}
-                            </p>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Risk Reversal & Final CTA Card */}
-            <aside className="lg:col-span-4 rounded-2xl border border-[#E4E4E7] dark:border-[#313131] bg-white dark:bg-[#181818] p-6 space-y-4">
-              <div className="space-y-2">
-                <Users size={24} weight="regular" className="text-[#1D4ED8] dark:text-[#60A5FA]" />
-                <h2 className={`${TEXT_STYLE.heading5} text-[#09090B] dark:text-[#FFFFFF]`}>
-                  Start free, switch when ready
-                </h2>
-                <p className={`${TEXT_STYLE.body6} text-[#52525B] dark:text-[#A1A1AA]`}>
-                  Begin with up to 20 active students at ₹0 with no credit card required, or request custom Institute provisioning above.
-                </p>
+              <div className="flex flex-wrap gap-2">
+                {BATCH_SCALES.map((scale) => (
+                  <button
+                    key={scale.id}
+                    type="button"
+                    onClick={() => focusDispatchConsole(scale.id)}
+                    className="min-h-[42px] inline-flex items-center gap-2 rounded-full border border-[#09090B]/15 dark:border-white/15 bg-white/75 dark:bg-white/[0.04] px-4 py-2 text-xs font-mono-num font-medium text-[#09090B] dark:text-white hover:border-[#1D4ED8] dark:hover:border-[#60A5FA] transition-[border-color,transform] duration-200 active:scale-[0.97] cursor-pointer"
+                  >
+                    <span>Estimate {scale.planLabel.replace(' tier', '')}</span>
+                    <span className="text-[#52525B] dark:text-[#94A3B8]">{scale.priceLabel}</span>
+                  </button>
+                ))}
               </div>
 
-              <Hairline />
-
-              <div className="space-y-3">
-                <button
-                  type="button"
-                  onClick={focusSetupComposer}
-                  className={`${TEXT_STYLE.buttonSm} inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-3 py-2 text-white transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]`}
-                >
-                  <span>Request class setup</span>
-                  <ArrowRight size={16} weight="regular" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedPresetId('upgrade');
-                    setSelectedScaleId('institute');
-                    focusSetupComposer();
-                  }}
-                  className={`${TEXT_STYLE.buttonSm} inline-flex w-full items-center justify-center rounded-lg border border-[#E4E4E7] dark:border-[#313131] bg-[#FAFAFA] dark:bg-[#1F1F1F] px-3 py-2 text-[#09090B] dark:text-[#FFFFFF] hover:bg-[#F4F4F5] dark:hover:bg-[#272727] transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]`}
-                >
-                  Estimate Institute plan
-                </button>
-              </div>
-
-              <Hairline />
-
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="border-t border-[#09090B]/[0.08] dark:border-white/[0.08] pt-5 flex flex-wrap items-center gap-6">
                 <Link
                   href="/login"
-                  className={`${TEXT_STYLE.caption4} text-[#1D4ED8] dark:text-[#60A5FA] hover:underline`}
+                  className="text-xs font-mono-num uppercase tracking-[0.12em] text-[#1D4ED8] dark:text-[#60A5FA] hover:underline py-1"
                 >
-                  Tutor and parent login
+                  Tutor & Parent Login →
                 </Link>
                 <Link
                   href="/student-login"
-                  className={`${TEXT_STYLE.caption4} text-[#1D4ED8] dark:text-[#60A5FA] hover:underline`}
+                  className="text-xs font-mono-num uppercase tracking-[0.12em] text-[#1D4ED8] dark:text-[#60A5FA] hover:underline py-1"
                 >
-                  Student PIN login
+                  Student PIN Login →
                 </Link>
               </div>
-            </aside>
+            </div>
+
+            {/* Right Hairline FAQ Accordion */}
+            <div className="lg:col-span-7 divide-y divide-[#09090B]/[0.08] dark:divide-white/[0.1] border-y border-[#09090B]/[0.08] dark:border-white/[0.1]">
+              {CONTACT_FAQS.map((item, idx) => {
+                const open = openFaqIdx === idx;
+                return (
+                  <div key={item.q} className="py-1">
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => setOpenFaqIdx(open ? null : idx)}
+                      className="w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+                    >
+                      <span className="text-base sm:text-lg font-medium tracking-[-0.015em] text-[#09090B] dark:text-white">
+                        {item.q}
+                      </span>
+                      <CaretDown
+                        size={18}
+                        className={`shrink-0 text-[#52525B] dark:text-[#94A3B8] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                          open ? 'rotate-180 text-[#1D4ED8] dark:text-[#60A5FA]' : ''
+                        }`}
+                      />
+                    </button>
+
+                    <AnimatePresence initial={false}>
+                      {open && (
+                        <motion.div
+                          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                          transition={{ duration: 0.2, ease: EASE_OUT }}
+                          className="pb-5 pr-8"
+                        >
+                          <p className="text-sm sm:text-base leading-relaxed text-[#52525B] dark:text-[#94A3B8] max-w-[64ch]">
+                            {item.a}
+                          </p>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </section>
-      </main>
 
-      {/* Ship-Complete Footer (B10: Privacy, Terms, and Navigation Links) */}
-      <footer className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 pb-8">
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-[#313131] bg-white dark:bg-[#181818] px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className={`${TEXT_STYLE.caption4} text-[#09090B] dark:text-[#FFFFFF]`}>BatchFlow</span>
-            <span className={`${TEXT_STYLE.caption5} text-[#52525B] dark:text-[#A1A1AA]`}>
-              Multi tenant tuition and coaching platform
+        {/* Quiet Single-Line Architectural Footer */}
+        <footer className="border-t border-[#09090B]/[0.08] dark:border-white/[0.1] px-5 sm:px-8 lg:px-12 py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <span className="font-semibold text-[#09090B] dark:text-white">BatchFlow</span>
+            <span className="text-[#52525B] dark:text-[#94A3B8]">
+              Multi-tenant tuition & coaching operating system
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4">
-            <Link
-              href="/"
-              className={`${TEXT_STYLE.caption5} text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FFFFFF] transition-colors duration-300`}
-            >
+          <div className="flex flex-wrap items-center gap-5 text-xs text-[#52525B] dark:text-[#94A3B8]">
+            <Link href="/" className="hover:text-[#09090B] dark:hover:text-white transition-colors duration-200 py-1">
               Home
             </Link>
-            <Link
-              href="/register"
-              className={`${TEXT_STYLE.caption5} text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FFFFFF] transition-colors duration-300`}
-            >
+            <Link href="/register" className="hover:text-[#09090B] dark:hover:text-white transition-colors duration-200 py-1">
               Tutor signup
             </Link>
-            <Link
-              href="/login"
-              className={`${TEXT_STYLE.caption5} text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FFFFFF] transition-colors duration-300`}
-            >
+            <Link href="/login" className="hover:text-[#09090B] dark:hover:text-white transition-colors duration-200 py-1">
               Login
             </Link>
             <button
               type="button"
               onClick={() => setLegalModal('privacy')}
-              className={`${TEXT_STYLE.caption5} text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FFFFFF] transition-colors duration-300 cursor-pointer`}
+              className="hover:text-[#09090B] dark:hover:text-white transition-colors duration-200 cursor-pointer py-1"
             >
               Privacy policy
             </button>
             <button
               type="button"
               onClick={() => setLegalModal('terms')}
-              className={`${TEXT_STYLE.caption5} text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FFFFFF] transition-colors duration-300 cursor-pointer`}
+              className="hover:text-[#09090B] dark:hover:text-white transition-colors duration-200 cursor-pointer py-1"
             >
               Terms of use
             </button>
           </div>
-        </div>
-      </footer>
+        </footer>
+      </main>
 
-      {/* Privacy & Terms Info Modal (No 404 or # dead links) */}
+      {/* Privacy & Terms Accessible Overlay */}
       <AnimatePresence>
         {legalModal && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.3, ease: EASE_OUT }}
+            transition={{ duration: 0.2, ease: EASE_OUT }}
             onClick={() => setLegalModal(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4"
           >
             <motion.div
               role="dialog"
@@ -1537,24 +1552,23 @@ export default function ContactPage() {
               initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
-              transition={{ duration: 0.3, ease: EASE_OUT }}
+              transition={{ duration: 0.22, ease: EASE_OUT }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg rounded-2xl border border-[#E4E4E7] dark:border-[#313131] bg-white dark:bg-[#181818] p-6 space-y-4"
+              className="w-full max-w-lg rounded-2xl border border-[#09090B]/15 dark:border-white/15 bg-white dark:bg-[#0D111A] p-6 sm:p-7 space-y-4 shadow-2xl"
             >
-              <div className="flex items-center justify-between gap-4">
-                <h2 className={`${TEXT_STYLE.heading5} text-[#09090B] dark:text-[#FFFFFF]`}>
+              <div className="flex items-center justify-between gap-4 border-b border-[#09090B]/[0.08] dark:border-white/[0.1] pb-4">
+                <h2 className="text-lg font-medium tracking-[-0.02em] text-[#09090B] dark:text-white">
                   {legalModal === 'privacy' ? 'Privacy summary' : 'Terms of service summary'}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setLegalModal(null)}
-                  className={`${TEXT_STYLE.caption4} rounded-lg border border-[#E4E4E7] dark:border-[#313131] px-3 py-1 text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FFFFFF] cursor-pointer`}
+                  className="min-h-[36px] rounded-full border border-[#09090B]/15 dark:border-white/15 px-3.5 py-1 text-xs font-medium text-[#52525B] dark:text-[#94A3B8] hover:text-[#09090B] dark:hover:text-white cursor-pointer"
                 >
                   Close
                 </button>
               </div>
-              <Hairline />
-              <p className={`${TEXT_STYLE.body6} text-[#52525B] dark:text-[#A1A1AA]`}>
+              <p className="text-sm leading-relaxed text-[#3F3F46] dark:text-[#CBD5E1]">
                 {legalModal === 'privacy'
                   ? 'Inquiries sent on this page are stored solely for responding to your coaching setup request and routing notifications to the BatchFlow founder inbox. Each tuition workspace isolates student, parent, attendance, and fee records with row level security.'
                   : 'Coaching classes keep ownership of student rosters, direct UPI QR collections, and uploaded materials. Free workspaces support up to 20 active students with optional upgrades to Pro or Institute plans.'}
