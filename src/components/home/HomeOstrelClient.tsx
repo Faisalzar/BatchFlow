@@ -27,7 +27,7 @@ import {
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { StudioCursor } from '@/components/contact/StudioCursor';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
-import { AnimatedContent, ClickSpark, Magnet, PillNav, type PillNavItem } from '@/components/reactbits';
+import { AnimatedContent, ClickSpark, GooeyNav, Magnet } from '@/components/reactbits';
 import { ChromaHandPen } from '@/components/home/ChromaHandPen';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { getDashboardPathForRole } from '@/lib/auth-routes';
@@ -61,7 +61,7 @@ export function HomeOstrelClient() {
   const dashboardHref = isAuthenticatedUser ? getDashboardPathForRole(currentUser?.role) : '/tutor';
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeHref, setActiveHref] = useState<string>('#portals');
+  const [activeNavIndex, setActiveNavIndex] = useState<number>(0);
   const suppressSpyUntilRef = useRef<number>(0);
 
   // Interactive Live Workflow Sandbox State (preserved from previous BatchFlow homepage)
@@ -96,22 +96,23 @@ export function HomeOstrelClient() {
   const statRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const bronzeStreakRef = useRef<HTMLDivElement | null>(null);
 
-  const pillItems: PillNavItem[] = useMemo(
+  const navItems = useMemo(
     () => [
-      { label: 'Dashboard', href: '#dashboard-showcase' },
-      { label: 'Portals', href: '#portals' },
-      { label: 'Workflows', href: '#features' },
-      { label: 'Pricing', href: '#pricing' },
+      { label: 'Dashboard', targetId: 'dashboard-showcase' },
+      { label: 'Portals', targetId: 'portals' },
+      { label: 'Workflows', targetId: 'features' },
+      { label: 'Pricing', targetId: 'pricing' },
     ],
     []
   );
 
   const scrollToSection = (sectionId: string) => {
     const cleanId = sectionId.replace(/^#/, '');
+    const idx = navItems.findIndex((i) => i.targetId === cleanId);
+    if (idx >= 0) setActiveNavIndex(idx);
     const el = document.getElementById(cleanId);
     if (el) {
       suppressSpyUntilRef.current = Date.now() + 700;
-      setActiveHref(`#${cleanId}`);
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
@@ -124,7 +125,8 @@ export function HomeOstrelClient() {
     const handleHashIfPresent = () => {
       const rawHash = window.location.hash.replace(/^#/, '');
       if (rawHash && sectionIds.includes(rawHash)) {
-        setActiveHref(`#${rawHash}`);
+        const idx = sectionIds.indexOf(rawHash);
+        if (idx >= 0) setActiveNavIndex(idx);
         suppressSpyUntilRef.current = Date.now() + 700;
         window.setTimeout(() => {
           document.getElementById(rawHash)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -147,17 +149,17 @@ export function HomeOstrelClient() {
       const atBottom =
         window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40;
       if (atBottom) {
-        setActiveHref('#pricing');
+        setActiveNavIndex(sectionIds.length - 1);
         return;
       }
-      let matched = '#dashboard-showcase';
-      for (const id of sectionIds) {
-        const el = document.getElementById(id);
+      let matched = 0;
+      for (let i = 0; i < sectionIds.length; i++) {
+        const el = document.getElementById(sectionIds[i]);
         if (el && el.getBoundingClientRect().top <= 200) {
-          matched = `#${id}`;
+          matched = i;
         }
       }
-      setActiveHref(matched);
+      setActiveNavIndex(matched);
     };
 
     const onSpyScroll = () => {
@@ -439,30 +441,31 @@ export function HomeOstrelClient() {
       <header className="sticky top-0 z-40 border-b border-rose-950/10 dark:border-rose-200/10 bg-[#EBE3E2]/85 dark:bg-[#140409]/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-4 px-4 sm:px-6 py-2.5">
           <Link href="/" className="shrink-0 min-w-0" data-cursor="cta">
-            <ClassoraLogo size="sm" subtitle="Tuition & Coaching OS" hideSubtitleOnMobile />
+            <ClassoraLogo size="sm" variant="ruby" subtitle="Tuition & Coaching OS" hideSubtitleOnMobile />
           </Link>
 
-          {/* Official React Bits PillNav replacing Ostrel corner menu */}
-          <div className="hidden lg:flex items-center justify-center">
-            <PillNav
-              items={pillItems}
-              activeHref={activeHref}
-              onItemClick={(item, _idx, e) => {
-                e.preventDefault();
-                if (item.href) scrollToSection(item.href);
+          {/* Official React Bits GooeyNav with Liquid Metaball & Particle Tab Switching */}
+          <div className="hidden lg:flex items-center justify-center rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/85 dark:bg-[#260912]/85 px-1.5 py-0.5 shadow-xs backdrop-blur-md">
+            <GooeyNav
+              items={navItems}
+              activeIndex={activeNavIndex}
+              onChange={(idx, item) => {
+                setActiveNavIndex(idx);
+                if (item.targetId) {
+                  scrollToSection(item.targetId);
+                }
               }}
               theme={theme === 'dark' ? 'dark' : 'light'}
-              hoverEffect="glide"
-              indicator="pill"
-              surface="glass"
+              frame={false}
               size="sm"
-              collapse="never"
-              highlightColor={theme === 'dark' ? '#E11D48' : '#BE123C'}
-              highlightTextColor="#FFFFFF"
-              barColor={
-                theme === 'dark' ? 'rgba(38, 9, 18, 0.72)' : 'rgba(255, 255, 255, 0.82)'
-              }
-              textColor={theme === 'dark' ? 'rgba(253, 242, 244, 0.75)' : '#52343D'}
+              color={theme === 'dark' ? '#E11D48' : '#BE123C'}
+              activeTextColor="#FFFFFF"
+              colors={['#BE123C', '#E11D48', '#FB7185', '#FDA4AF']}
+              particleCount={12}
+              spread={42}
+              gooeyness={0.46}
+              wobble={0.38}
+              hoverEffect={true}
             />
           </div>
 
@@ -548,17 +551,16 @@ export function HomeOstrelClient() {
             >
               <div className="mx-auto max-w-7xl px-4 py-3.5 space-y-3.5">
                 <div className="grid grid-cols-2 gap-2">
-                  {pillItems.map((item) => {
-                    const isActive = activeHref === item.href;
+                  {navItems.map((item, idx) => {
+                    const isActive = activeNavIndex === idx;
                     return (
                       <button
-                        key={item.label}
+                        key={item.targetId}
                         type="button"
                         onClick={() => {
+                          setActiveNavIndex(idx);
                           setMobileMenuOpen(false);
-                          window.setTimeout(() => {
-                            if (item.href) scrollToSection(item.href);
-                          }, 60);
+                          window.setTimeout(() => scrollToSection(item.targetId), 60);
                         }}
                         aria-current={isActive ? 'page' : undefined}
                         className={`flex items-center justify-between rounded-full px-4 py-2.5 text-xs font-semibold border transition-colors cursor-pointer ${
@@ -816,6 +818,10 @@ export function HomeOstrelClient() {
 
         {/* Layer 6: Photographic Hand Holding Burgundy & Rose-Gold Fountain Pen */}
         <div className="ost-hand-stage">
+          <div className="lg:hidden absolute left-4 top-3.5 z-10 inline-flex items-center gap-1.5 rounded-full border border-rose-950/10 dark:border-rose-200/15 bg-white/80 dark:bg-[#260912]/80 px-2.5 py-1 text-[10px] font-mono-num uppercase tracking-wider text-[#BE123C] dark:text-rose-300 backdrop-blur-sm">
+            <span>✻</span>
+            <span>Class Register OS</span>
+          </div>
           <div ref={handWrapRef} className="ost-hand-wrap">
             <div ref={handTiltRef} className="w-full h-full">
               <ChromaHandPen className="ost-hand-canvas" />
@@ -1122,18 +1128,23 @@ export function HomeOstrelClient() {
               className="lg:col-span-7"
             >
               <div className="rounded-3xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#1D070F] shadow-editorial overflow-hidden">
-                <div className="grid grid-cols-12">
-                  {/* Deep Oxblood Sidebar Rail */}
-                  <div className="col-span-4 sm:col-span-3 bg-[#260912] text-rose-100 p-3.5 flex flex-col justify-between min-h-[340px]">
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-2 px-1">
-                        <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#E11D48] text-[11px] font-bold text-white">
-                          B
+                <div className="grid grid-cols-1 sm:grid-cols-12">
+                  {/* Deep Oxblood Sidebar Rail (Compact Horizontal Nav on Mobile < sm) */}
+                  <div className="sm:col-span-4 md:col-span-3 bg-[#260912] text-rose-100 p-3.5 flex flex-col justify-between gap-3 sm:min-h-[340px]">
+                    <div className="space-y-3 sm:space-y-4">
+                      <div className="flex items-center justify-between sm:justify-start gap-2 px-1">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#E11D48] text-[11px] font-bold text-white">
+                            B
+                          </span>
+                          <span className="text-xs font-semibold text-white truncate">BatchFlow</span>
+                        </div>
+                        <span className="sm:hidden rounded-full bg-white/10 px-2.5 py-1 text-[10px] text-rose-200">
+                          ₹0 Cut
                         </span>
-                        <span className="text-xs font-semibold text-white truncate">BatchFlow</span>
                       </div>
 
-                      <div className="space-y-1 text-[11px]">
+                      <div className="flex flex-wrap sm:flex-col gap-1 text-[11px]">
                         {[
                           { label: 'Dashboard', active: true, icon: <LayoutDashboard className="h-3 w-3" /> },
                           { label: 'Students', active: false, icon: <Users className="h-3 w-3" /> },
@@ -1144,7 +1155,7 @@ export function HomeOstrelClient() {
                         ].map((row) => (
                           <div
                             key={row.label}
-                            className={`flex items-center gap-2 rounded-full px-2.5 py-1.5 transition-colors ${
+                            className={`flex items-center gap-1.5 sm:gap-2 rounded-full px-2.5 py-1.5 transition-colors ${
                               row.active
                                 ? 'bg-[#E11D48] text-white font-semibold shadow-xs'
                                 : 'text-rose-200/75'
@@ -1157,13 +1168,13 @@ export function HomeOstrelClient() {
                       </div>
                     </div>
 
-                    <div className="rounded-full bg-white/10 px-2.5 py-1.5 text-[10px] text-rose-200 text-center">
+                    <div className="hidden sm:block rounded-full bg-white/10 px-2.5 py-1.5 text-[10px] text-rose-200 text-center">
                       ₹0 Operational Cost
                     </div>
                   </div>
 
                   {/* Clean Ruby Editorial Workspace Panel */}
-                  <div className="col-span-8 sm:col-span-9 p-4 space-y-3.5 bg-[#FAF5F5]/75 dark:bg-[#19050B]">
+                  <div className="sm:col-span-8 md:col-span-9 p-4 space-y-3.5 bg-[#FAF5F5]/75 dark:bg-[#19050B]">
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-semibold text-[#1B0D11] dark:text-white">
                         Dashboard
@@ -1910,7 +1921,7 @@ export function HomeOstrelClient() {
       <footer className="bg-[#FAF5F5] dark:bg-[#140409] border-t border-rose-950/10 dark:border-rose-200/10 px-4 sm:px-6 py-8">
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-[#5E454C] dark:text-rose-200/75">
           <div className="flex items-center gap-3">
-            <ClassoraLogo size="sm" />
+            <ClassoraLogo size="sm" variant="ruby" />
             <span className="hidden sm:inline">·</span>
             <span className="inline-flex items-center gap-1 text-xs">
               <ShieldCheck className="h-3.5 w-3.5 text-[#059669]" />

@@ -495,7 +495,7 @@
   pointer-events: none;
 }
 
-/* Mobile Responsive Override (<= 1023px clean vertical stack) */
+/* Mobile Responsive Override (<= 1023px clean editorial card-framed mobile flow) */
 @media (max-width: 1023px) {
   .home-ostrel {
     --u: calc(100vw / 44);
@@ -504,37 +504,47 @@
   .ost-hero {
     min-height: 0;
     height: auto;
-    padding-bottom: 36px;
+    padding-bottom: 32px;
   }
 
+  .ost-wire-layer,
   .ost-chip-layer,
   .ost-node {
     display: none;
   }
 
   .ost-headline-block {
-    padding-top: 32px;
+    padding-top: 24px;
     padding-left: 16px;
     padding-right: 16px;
   }
 
   .ost-h1 {
-    font-size: clamp(2.25rem, 9.5vw, 3.4rem);
+    font-size: clamp(2.15rem, 9.2vw, 3.2rem);
+    line-height: 1;
   }
 
   .ost-hand-stage {
+    position: relative;
+    margin: 20px 16px 0;
+    height: 252px;
+    border-radius: 24px;
+    border: 1px solid var(--ost-border-soft);
+    background: radial-gradient(circle at 60% 35%, rgba(190, 18, 60, 0.1), rgba(255, 255, 255, 0.56));
     overflow: hidden;
-    border-bottom: 1px solid var(--ost-wire);
-    margin-top: 12px;
+  }
+
+  .dark .home-ostrel .ost-hand-stage {
+    background: radial-gradient(circle at 60% 35%, rgba(225, 29, 72, 0.22), rgba(38, 9, 18, 0.72));
   }
 
   .ost-hand-wrap {
     position: relative;
     left: auto;
     bottom: auto;
-    margin: 0 auto -6px;
-    width: min(310px, 82vw);
-    height: min(413px, 110vw);
+    margin: -50px auto 0;
+    width: 266px;
+    height: 355px;
   }
 
   .ost-info-block {
@@ -542,12 +552,13 @@
     left: auto;
     bottom: auto;
     width: auto;
-    padding: 20px 20px 0;
+    padding: 20px 18px 0;
   }
 
   .ost-info-para {
-    font-size: 1.35rem;
-    margin-top: 10px;
+    font-size: 1.25rem;
+    line-height: 1.25;
+    margin-top: 8px;
   }
 
   .ost-cards {
@@ -556,16 +567,16 @@
     bottom: auto;
     flex-direction: column;
     align-items: stretch;
-    padding: 22px 20px 0;
+    padding: 18px 16px 0;
     gap: 12px;
   }
 
   .ost-fcard {
     width: 100%;
     height: auto;
-    min-height: 158px;
+    min-height: 0;
     padding: 16px;
-    border-radius: 16px;
+    border-radius: 20px;
     gap: 12px;
   }
 }
