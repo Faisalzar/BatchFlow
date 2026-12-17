@@ -603,19 +603,16 @@ export default function ContactPage() {
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-10 items-center justify-between gap-2 rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] px-3 text-xs font-medium text-[#111827] dark:text-[#EEF0F5] hover:border-[#16A34A]/50 transition-colors whitespace-nowrap"
+                className="flex h-10 items-center justify-center sm:justify-start gap-2 rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] px-2.5 text-xs font-medium text-[#111827] dark:text-[#EEF0F5] hover:border-[#16A34A]/50 transition-colors whitespace-nowrap"
               >
-                <span className="flex items-center gap-2">
-                  <WhatsAppIcon className="h-4 w-4 shrink-0 text-[#16A34A] dark:text-[#4CC38A]" />
-                  <span className="font-mono-num">{SUPPORT_PHONE_DISPLAY}</span>
-                </span>
-                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#6B7487]" strokeWidth={1.5} />
+                <WhatsAppIcon className="h-4 w-4 shrink-0 text-[#16A34A] dark:text-[#4CC38A]" />
+                <span className="font-mono-num">{SUPPORT_PHONE_DISPLAY}</span>
               </a>
 
-              <div className="flex h-10 items-center justify-between gap-2 rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] px-3 min-w-0">
+              <div className="flex h-10 items-center justify-between gap-1.5 rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] px-2.5 min-w-0">
                 <a
                   href={`mailto:${SUPPORT_EMAIL}?subject=BatchFlow%20Inquiry`}
-                  className="flex items-center gap-2 min-w-0 text-xs font-medium text-[#111827] dark:text-[#EEF0F5] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] transition-colors"
+                  className="flex items-center gap-1.5 min-w-0 text-xs font-medium text-[#111827] dark:text-[#EEF0F5] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] transition-colors"
                 >
                   <Mail className="h-4 w-4 shrink-0 text-[#4B5565] dark:text-[#A3A9B8]" strokeWidth={1.5} />
                   <span className="font-mono-num truncate">{SUPPORT_EMAIL}</span>
@@ -624,7 +621,7 @@ export default function ContactPage() {
                   type="button"
                   onClick={() => void copyText('email', SUPPORT_EMAIL, 'Email address')}
                   aria-label="Copy support email"
-                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#11141C] px-2 text-xs text-[#4B5565] dark:text-[#A3A9B8] hover:text-[#111827] dark:hover:text-[#EEF0F5] transition-colors cursor-pointer"
+                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#11141C] px-1.5 text-xs text-[#4B5565] dark:text-[#A3A9B8] hover:text-[#111827] dark:hover:text-[#EEF0F5] transition-colors cursor-pointer"
                 >
                   {copiedKey === 'email' ? (
                     <Check className="h-3.5 w-3.5 text-[#16A34A]" strokeWidth={1.5} />
