@@ -1,12 +1,11 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   CaretDown,
   Check,
   CheckCircle,
@@ -18,16 +17,22 @@ import {
   Lightning,
   List,
   PaperPlaneTilt,
-  Receipt,
   ShieldCheck,
+  Sparkle,
+  Users,
   WhatsappLogo,
   X,
 } from '@phosphor-icons/react';
 import { toast } from 'sonner';
+import AnimatedList, { type AnimatedListItem } from '@/components/AnimatedList';
 import ClickSpark from '@/components/ClickSpark';
 import Counter from '@/components/Counter';
+import GlareHover from '@/components/GlareHover';
+import MagicBento, { type MagicBentoItem } from '@/components/MagicBento';
 import Magnet from '@/components/Magnet';
 import SpotlightCard from '@/components/SpotlightCard';
+import Stepper, { Step } from '@/components/Stepper';
+import TiltedCard from '@/components/TiltedCard';
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { StudioCursor } from '@/components/contact/StudioCursor';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
@@ -58,8 +63,9 @@ interface SubmittedContactResult {
 interface TopicPreset {
   id: string;
   label: string;
+  shortDesc: string;
+  tag: string;
   topicValue: string;
-  checklist: [string, string, string];
   placeholderHint: string;
 }
 
@@ -77,60 +83,45 @@ const TOPIC_PRESETS: TopicPreset[] = [
   {
     id: 'launch',
     label: 'New class launch',
+    shortDesc: 'Custom class URL, invite code, batch slots & UPI ID',
+    tag: '01',
     topicValue: 'New Coaching Class Onboarding',
-    checklist: [
-      'Generate custom class URL and parent invite code',
-      'Configure standards, Morning or Evening slots, and UPI ID',
-      'Issue initial student IDs and four digit login PINs',
-    ],
     placeholderHint:
       'Share your standards (KG to 10th, 11th & 12th, JEE / NEET), batch timings, or setup questions...',
   },
   {
     id: 'upgrade',
     label: 'Pro or Institute',
+    shortDesc: 'Student quota expansion, staff permissions & fees',
+    tag: '02',
     topicValue: 'Pro / Institute Plan Upgrade',
-    checklist: [
-      'Review student quota expansion and batch limits',
-      'Enable teaching staff permissions with fee privacy',
-      'Verify monthly installment plans and expense tracking',
-    ],
     placeholderHint:
       'Share expected student count, branch count, or custom plan questions...',
   },
   {
     id: 'migration',
     label: 'Student migration',
+    shortDesc: 'Move active paper/Excel rosters & parent numbers',
+    tag: '03',
     topicValue: 'Bulk Student Migration',
-    checklist: [
-      'Format your active student roster and parent numbers',
-      'Align enrollment dates so prior billing months stay clear',
-      'Verify automatic parent portal linking by mobile number',
-    ],
     placeholderHint:
       'Tell us roughly how many students and registers you plan to move over...',
   },
   {
     id: 'access',
     label: 'Portal access',
+    shortDesc: 'Parent mobile linkage, invite code & 4-digit PIN',
+    tag: '04',
     topicValue: 'Parent / Student Access Help',
-    checklist: [
-      'Verify coaching invite code and student access PIN',
-      'Check parent mobile linkage or account recovery OTP',
-      'Confirm attendance, fee ledger, and PDF views match',
-    ],
     placeholderHint:
       'Mention your coaching class name, mobile number, or sign in question...',
   },
   {
     id: 'support',
     label: 'Technical support',
+    shortDesc: 'Attendance, UPI receipt PDFs & WhatsApp alerts',
+    tag: '05',
     topicValue: 'Technical Support',
-    checklist: [
-      'Inspect workspace records and recent status logs',
-      'Test attendance marking, UPI receipt PDF, or alerts',
-      'Send step by step resolution on WhatsApp or email',
-    ],
     placeholderHint:
       'Describe which screen you were on and what you expected to happen...',
   },
@@ -153,7 +144,7 @@ const BATCH_SCALES: BatchScaleOption[] = [
     planLabel: 'Pro tier',
     priceLabel: '₹999 / month',
     priceNumeric: 999,
-    summary: 'Growing classes running full fee reminders, homework photos, quizzes & report PDFs',
+    summary: 'Growing classes using full fee reminders, homework photos, timed quizzes & PDFs',
   },
   {
     id: 'institute',
@@ -167,38 +158,6 @@ const BATCH_SCALES: BatchScaleOption[] = [
 ];
 
 const SESSION_FORMATS = ['Morning batch', 'Evening batch', 'Weekly tests', 'Study materials'] as const;
-
-const CAPABILITY_PARTNERS = [
-  { name: 'Attendance', icon: CheckCircle },
-  { name: '0% UPI Fees', icon: CurrencyInr },
-  { name: 'Report PDFs', icon: Receipt },
-  { name: 'Notes Vault', icon: BookOpen },
-  { name: 'WhatsApp', icon: WhatsappLogo },
-];
-
-const ONBOARDING_STEPS = [
-  {
-    step: '01',
-    icon: PaperPlaneTilt,
-    tag: 'DISPATCH',
-    title: 'Request lands directly on the founder desk',
-    desc: 'Every submission receives a tracked reference ID and routes straight to zariwalafaisal@gmail.com and our Admin Inbox.',
-  },
-  {
-    step: '02',
-    icon: Clock,
-    tag: 'CALIBRATE',
-    title: 'Batch architecture tailored to your standards',
-    desc: 'We verify standards from KG to Jr. College, Morning and Evening batch slots, register import format, and quota limits.',
-  },
-  {
-    step: '03',
-    icon: Lightning,
-    tag: 'GO LIVE',
-    title: 'Zero-commission workspace launches the same day',
-    desc: 'Direct parent UPI QR receipts, 1-tap attendance, EOD automation, and parent WhatsApp notices operate cleanly.',
-  },
-];
 
 const CONTACT_FAQS = [
   {
@@ -233,8 +192,6 @@ const AVATAR_DOTS = [
   { a: '#1f9ea8', b: '#63d6df' },
   { a: '#d8434b', b: '#ff8a8f' },
 ];
-
-const GHOST_BARS = [34, 52, 44, 70, 88];
 
 function computeIstDeskState(hhmm: string | null): { isOpen: boolean; statusText: string; etaText: string } {
   if (!hhmm) {
@@ -302,6 +259,14 @@ function buildMailtoLink(res: SubmittedContactResult): string {
   return `mailto:${res.recipientEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
+function getTopicIcon(id: string) {
+  if (id === 'upgrade') return <Sparkle size={16} weight="duotone" />;
+  if (id === 'migration') return <Users size={16} weight="duotone" />;
+  if (id === 'access') return <ShieldCheck size={16} weight="duotone" />;
+  if (id === 'support') return <Clock size={16} weight="duotone" />;
+  return <PaperPlaneTilt size={16} weight="duotone" />;
+}
+
 export default function ContactPage() {
   const { ready, currentUser } = useClassora();
   const { theme } = useTheme();
@@ -311,11 +276,7 @@ export default function ContactPage() {
   const isAuthenticatedUser = ready && Boolean(currentUser);
   const dashboardHref = isAuthenticatedUser ? getDashboardPathForRole(currentUser?.role) : '/tutor';
 
-  // Hero video playback readiness
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [videoReady, setVideoReady] = useState(false);
-
-  // Form & setup desk state
+  // Form & workspace state
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -344,20 +305,6 @@ export default function ContactPage() {
   const [botToken, setBotToken] = useState('');
 
   const nameInputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      video.pause();
-      setVideoReady(true);
-      return;
-    }
-
-    const playPromise = video.play();
-    if (playPromise?.catch) playPromise.catch(() => {});
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -414,17 +361,109 @@ export default function ContactPage() {
 
   const deskState = useMemo(() => computeIstDeskState(istTimeHHMM), [istTimeHHMM]);
 
-  // Warm Ember smoked glass (Dark) vs Warm Alabaster Paper (Light) card styling
-  const cardSurfaceStyle = useMemo(
+  // Fluxora-aligned custom CSS variable maps for React Bits components
+  const emberListStyle = useMemo(
+    () =>
+      (isDark
+        ? {
+            '--al-frame': 'rgba(42, 14, 5, 0.72)',
+            '--al-frame-edge': 'rgba(255, 138, 31, 0.16)',
+            '--al-frame-highlight': 'rgba(255, 255, 255, 0.08)',
+            '--al-tile': 'linear-gradient(180deg, rgba(66, 23, 8, 0.88) 0%, rgba(34, 10, 3, 0.92) 100%)',
+            '--al-tile-edge': 'rgba(255, 255, 255, 0.08)',
+            '--al-tile-highlight': 'rgba(255, 138, 31, 0.14)',
+            '--al-well': 'rgba(255, 255, 255, 0.06)',
+            '--al-ink': '#FFFFFF',
+            '--al-muted': 'rgba(255, 255, 255, 0.62)',
+          }
+        : {
+            '--al-frame': 'rgba(249, 241, 235, 0.92)',
+            '--al-frame-edge': 'rgba(42, 11, 2, 0.09)',
+            '--al-frame-highlight': 'rgba(255, 255, 255, 0.98)',
+            '--al-tile': 'linear-gradient(180deg, #FFFFFF 0%, #FAF2EC 100%)',
+            '--al-tile-edge': 'rgba(42, 11, 2, 0.09)',
+            '--al-ink': '#180600',
+            '--al-muted': 'rgba(87, 65, 55, 0.78)',
+          }) as unknown as CSSProperties,
+    [isDark]
+  );
+
+  const emberStepperStyle = useMemo(
+    () =>
+      (isDark
+        ? {
+            '--stepper-frame': 'rgba(42, 14, 5, 0.72)',
+            '--stepper-frame-edge': 'rgba(255, 138, 31, 0.16)',
+            '--stepper-frame-highlight': 'rgba(255, 255, 255, 0.08)',
+            '--stepper-tile': 'linear-gradient(180deg, rgba(72, 26, 9, 0.92) 0%, rgba(38, 12, 3, 0.95) 100%)',
+            '--stepper-tile-highlight': 'rgba(255, 138, 31, 0.16)',
+            '--stepper-well': 'rgba(255, 255, 255, 0.06)',
+            '--stepper-track': 'rgba(255, 255, 255, 0.12)',
+            '--stepper-ink': '#FFFFFF',
+            '--stepper-muted': 'rgba(255, 255, 255, 0.62)',
+          }
+        : {
+            '--stepper-frame': 'rgba(249, 241, 235, 0.92)',
+            '--stepper-frame-edge': 'rgba(42, 11, 2, 0.09)',
+            '--stepper-tile': 'linear-gradient(180deg, #FFFFFF 0%, #FAF2EC 100%)',
+            '--stepper-tile-edge': 'rgba(42, 11, 2, 0.09)',
+            '--stepper-well': 'rgba(42, 11, 2, 0.05)',
+            '--stepper-ink': '#180600',
+            '--stepper-muted': 'rgba(87, 65, 55, 0.75)',
+          }) as unknown as CSSProperties,
+    [isDark]
+  );
+
+  const emberBentoStyle = useMemo(
+    () =>
+      (isDark
+        ? {
+            '--mb-surface': 'linear-gradient(160deg, rgba(46, 15, 5, 0.92) 0%, rgba(20, 6, 2, 0.96) 100%)',
+            '--mb-edge': 'rgba(255, 138, 31, 0.14)',
+            '--mb-highlight': 'rgba(255, 255, 255, 0.07)',
+            '--mb-tile': 'linear-gradient(180deg, rgba(66, 23, 8, 0.85) 0%, rgba(36, 11, 3, 0.9) 100%)',
+            '--mb-tile-edge': 'rgba(255, 255, 255, 0.09)',
+            '--mb-tile-highlight': 'rgba(255, 138, 31, 0.15)',
+            '--mb-well': 'rgba(255, 255, 255, 0.04)',
+            '--mb-well-edge': 'rgba(255, 138, 31, 0.12)',
+            '--mb-ink': '#FFFFFF',
+            '--mb-muted': 'rgba(255, 255, 255, 0.68)',
+          }
+        : {
+            '--mb-surface': 'linear-gradient(180deg, #FFFFFF 0%, #FAF2EC 100%)',
+            '--mb-edge': 'rgba(42, 11, 2, 0.10)',
+            '--mb-tile': 'linear-gradient(180deg, #FFFFFF 0%, #FBF5F0 100%)',
+            '--mb-tile-edge': 'rgba(42, 11, 2, 0.09)',
+            '--mb-well': 'rgba(42, 11, 2, 0.03)',
+            '--mb-well-edge': 'rgba(42, 11, 2, 0.08)',
+            '--mb-ink': '#180600',
+            '--mb-muted': 'rgba(87, 65, 55, 0.78)',
+          }) as unknown as CSSProperties,
+    [isDark]
+  );
+
+  const spotlightSurfaceStyle = useMemo(
     () =>
       ({
-        '--spotlight-card-surface': isDark ? 'rgba(34, 11, 4, 0.72)' : 'rgba(255, 255, 255, 0.92)',
-        '--spotlight-card-border': isDark ? 'rgba(255, 255, 255, 0.13)' : 'rgba(42, 11, 2, 0.11)',
+        '--spotlight-card-surface': isDark ? 'rgba(34, 11, 4, 0.82)' : 'rgba(255, 255, 255, 0.94)',
+        '--spotlight-card-border': isDark ? 'rgba(255, 138, 31, 0.18)' : 'rgba(42, 11, 2, 0.11)',
         '--spotlight-card-shadow': isDark
           ? '0 26px 56px -24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.10)'
-          : '0 20px 44px -22px rgba(42, 11, 2, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95)',
-      }) as React.CSSProperties,
+          : '0 20px 44px -22px rgba(42, 11, 2, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.96)',
+      }) as CSSProperties,
     [isDark]
+  );
+
+  const topicListItems: AnimatedListItem[] = useMemo(
+    () =>
+      TOPIC_PRESETS.map((preset) => ({
+        id: preset.id,
+        icon: getTopicIcon(preset.id),
+        title: preset.label,
+        description: preset.shortDesc,
+        meta: preset.tag,
+      })),
+    []
   );
 
   const toggleFormat = (fmt: string) => {
@@ -444,6 +483,81 @@ export default function ContactPage() {
       nameInputRef.current?.focus({ preventScroll: true });
     }, prefersReducedMotion ? 20 : 420);
   };
+
+  const bentoItems: MagicBentoItem[] = useMemo(
+    () => [
+      ...BATCH_SCALES.map((scale) => {
+        const active = scale.id === selectedScaleId;
+        return {
+          id: `scale-${scale.id}`,
+          title: scale.planLabel,
+          onClick: () => focusDispatchConsole(scale.id),
+          content: (
+            <div className="flex flex-col justify-between h-full gap-3">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#FF3D00] dark:text-[#FF8A1F]">
+                  {scale.planLabel}
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-mono-num ${
+                    active
+                      ? 'bg-[#FF3D00] text-white'
+                      : 'border border-[#2A0B02]/15 dark:border-white/15 text-[#574137] dark:text-white/60'
+                  }`}
+                >
+                  {active ? 'Selected' : 'Select'}
+                </span>
+              </div>
+
+              <div className="flex items-baseline gap-1 font-flux-display">
+                <Counter
+                  value={scale.priceNumeric}
+                  prefix="₹"
+                  locale="en-IN"
+                  fontSize={28}
+                  fontWeight={600}
+                  textColor={isDark ? '#FFFFFF' : '#180600'}
+                  tabular
+                />
+                <span className="text-xs opacity-60">/month</span>
+              </div>
+
+              <div>
+                <p className="text-xs font-mono-num font-semibold">{scale.rangeLabel}</p>
+                <p className="text-xs opacity-70 mt-1 leading-snug">{scale.summary}</p>
+              </div>
+            </div>
+          ),
+        } satisfies MagicBentoItem;
+      }),
+      {
+        id: 'upi-cut',
+        icon: <CurrencyInr size={15} weight="bold" />,
+        label: '0% Commission',
+        title: 'Direct UPI Settlement',
+        description: 'Fees settle straight into your class bank account with zero gateway cut.',
+        visual: 'analytics',
+      },
+      {
+        id: 'same-day-rail',
+        icon: <Lightning size={15} weight="duotone" />,
+        label: '9 AM – 9 PM IST',
+        title: 'Same-Day Onboarding',
+        description: 'Every setup inquiry maps batches, invite links, and PINs today.',
+        visual: 'automation',
+      },
+      {
+        id: 'privacy-shield',
+        icon: <ShieldCheck size={15} weight="duotone" />,
+        label: 'Multi-Tenant RLS',
+        title: 'Isolated Records & Staff Lock',
+        description: 'Assistant teachers mark attendance without viewing fee totals.',
+        visual: 'security',
+      },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selectedScaleId, isDark]
+  );
 
   const copyValue = async (text: string, key: 'email' | 'ticket', label: string) => {
     try {
@@ -555,606 +669,389 @@ export default function ContactPage() {
   }, [activePreset.topicValue, activeScale.priceLabel, activeScale.rangeLabel, instituteName, selectedFormats]);
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-[#FCF7F3] dark:bg-[#120400] text-[#180600] dark:text-white transition-[background-color,color] duration-300">
-      {/* Warm Ember Optical Cursor Reticle (Desktop fine pointer >=1024px) */}
+    <div className="relative min-h-screen overflow-x-clip contact-ember-horizon bg-[#FCF7F3] dark:bg-[#120400] text-[#180600] dark:text-white transition-[background-color,color] duration-300">
+      {/* Warm Ember Desktop Cursor Reticle */}
       <StudioCursor isDark={isDark} />
 
-      {/* SECTION 1 — Fluxora-Style Ember Hero Theater + Outlined Capsule Navbar */}
-      <section className="flux-hero relative isolate min-h-[100svh] flex flex-col justify-between overflow-hidden text-white">
-        {/* Background Video + Asymmetric Warm Ember Scrims + Hairline Structural Guides */}
-        <div className="absolute inset-0 -z-10 pointer-events-none">
-          <video
-            ref={videoRef}
-            className={`flux-hero__video w-full h-full object-cover object-[68%_center] ${
-              videoReady ? 'is-ready' : ''
-            }`}
-            src="/hero-loop.mp4"
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="auto"
-            aria-hidden="true"
-            onCanPlay={() => setVideoReady(true)}
+      {/* Header Navigation — Outlined Soft-Chip Capsule Matching Site-Wide Fluxora System */}
+      <header className="relative z-30 mx-auto max-w-[1340px] flex items-center justify-between gap-4 px-5 sm:px-8 lg:px-12 pt-5 pb-4">
+        <Link
+          href="/"
+          aria-label="BatchFlow Home"
+          data-cursor="cta"
+          data-cursor-label="HOME"
+          className="inline-flex items-center shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F] rounded-xl"
+        >
+          <ClassoraLogo
+            size="sm"
+            subtitle="Tuition & Coaching OS"
+            hideSubtitleOnMobile
+            className={isDark ? '[&_div>span:first-child]:!text-white [&_div>span:first-child>span]:!text-[#FF8A1F]' : ''}
           />
-          <div aria-hidden="true" className="flux-hero__scrim absolute inset-0" />
-          <div
-            aria-hidden="true"
-            className="hidden md:flex absolute inset-0 justify-between px-[30%] pointer-events-none"
+        </Link>
+
+        {/* Outlined Capsule Nav where each item carries its own chip */}
+        <nav
+          aria-label="Contact sections"
+          className="hidden lg:block p-[5px] border border-[#2A0B02]/12 dark:border-white/[0.14] rounded-xl bg-white/75 dark:bg-[#1C0A02]/55 backdrop-blur-md"
+        >
+          <ul className="flex items-center gap-[3px] m-0 p-0 list-none">
+            <li>
+              <Link
+                href="/"
+                data-cursor="cta"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[13.5px] font-medium text-[#3F2A21] dark:text-white/85 bg-[#2A0B02]/[0.04] dark:bg-white/[0.05] hover:bg-[#2A0B02]/[0.09] dark:hover:bg-white/[0.14] transition-[background-color,color] duration-200"
+              >
+                <ArrowLeft size={13} weight="bold" />
+                <span>Home</span>
+              </Link>
+            </li>
+            <li>
+              <a
+                href="#setup-desk"
+                data-cursor="cta"
+                className="inline-flex items-center px-3.5 py-2 rounded-lg text-[13.5px] font-medium text-[#3F2A21] dark:text-white/85 bg-[#2A0B02]/[0.04] dark:bg-white/[0.05] hover:bg-[#2A0B02]/[0.09] dark:hover:bg-white/[0.14] transition-[background-color,color] duration-200"
+              >
+                Contact Desk
+              </a>
+            </li>
+            <li>
+              <a
+                href="#workflow"
+                data-cursor="cta"
+                className="inline-flex items-center px-3.5 py-2 rounded-lg text-[13.5px] font-medium text-[#3F2A21] dark:text-white/85 bg-[#2A0B02]/[0.04] dark:bg-white/[0.05] hover:bg-[#2A0B02]/[0.09] dark:hover:bg-white/[0.14] transition-[background-color,color] duration-200"
+              >
+                Onboarding
+              </a>
+            </li>
+            <li>
+              <a
+                href="#plans-bento"
+                data-cursor="cta"
+                className="inline-flex items-center px-3.5 py-2 rounded-lg text-[13.5px] font-medium text-[#3F2A21] dark:text-white/85 bg-[#2A0B02]/[0.04] dark:bg-white/[0.05] hover:bg-[#2A0B02]/[0.09] dark:hover:bg-white/[0.14] transition-[background-color,color] duration-200"
+              >
+                Plans & FAQ
+              </a>
+            </li>
+          </ul>
+        </nav>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          <ThemeToggle />
+
+          <ClickSpark
+            className="!w-auto !h-auto hidden sm:inline-flex"
+            sparkColor={['#FF8A1F', '#FF3D00', '#FFFFFF']}
+            shape="star"
+            sparkCount={7}
+            sparkSize={8}
+            sparkRadius={18}
           >
-            <span className="w-px bg-white/[0.055]" />
-            <span className="w-px bg-white/[0.055] ml-[14px]" />
-            <span className="w-px bg-white/[0.055]" />
-          </div>
+            <Link
+              href={isAuthenticatedUser ? dashboardHref : '/register'}
+              data-cursor="cta"
+              data-cursor-label="START"
+              className="flux-sweep inline-flex items-center gap-2 rounded-full min-h-[42px] px-5 py-2 text-[13.5px] font-semibold bg-[#180600] text-white hover:bg-[#3A1205] dark:bg-white dark:text-[#180600] dark:hover:bg-[#FFF4EC] shadow-[0_10px_26px_rgba(24,6,0,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]"
+            >
+              <span>{isAuthenticatedUser ? 'Open Portal' : 'Get Started'}</span>
+            </Link>
+          </ClickSpark>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-expanded={mobileMenuOpen}
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            className="lg:hidden grid place-items-center w-11 h-11 rounded-[10px] border border-[#2A0B02]/15 dark:border-white/[0.16] bg-white/80 dark:bg-[#1C0A02]/55 backdrop-blur-md text-[#180600] dark:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]"
+          >
+            {mobileMenuOpen ? <X size={19} weight="bold" /> : <List size={19} weight="bold" />}
+          </button>
         </div>
+      </header>
 
-        {/* Transparent Header Over Hero (Logo Left | Outlined Chip Capsule Center | White CTA + Switch Right) */}
-        <header className="relative z-30 flex items-center justify-between gap-4 px-5 sm:px-8 lg:px-12 pt-5 sm:pt-6">
-          <Link
-            href="/"
-            aria-label="BatchFlow Home"
-            data-cursor="cta"
-            data-cursor-label="HOME"
-            className="inline-flex items-center shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F] rounded-xl"
+      {/* Mobile Navigation Drawer */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.22, ease: EASE_OUT }}
+            className="fixed inset-x-3 top-[74px] z-50 lg:hidden rounded-[18px] border border-[#2A0B02]/15 dark:border-white/[0.14] bg-white/95 dark:bg-[#120500]/95 backdrop-blur-2xl p-5 shadow-2xl"
           >
-            <ClassoraLogo
-              size="sm"
-              subtitle="Tuition & Coaching OS"
-              hideSubtitleOnMobile
-              className="[&_div>span:first-child]:!text-white [&_div>span:first-child>span]:!text-[#FF8A1F] [&_div>span:nth-child(2)]:!text-white/65"
-            />
-          </Link>
-
-          {/* Outlined Capsule Nav where each item carries its own soft frosted chip */}
-          <nav
-            aria-label="Contact sections"
-            className="hidden lg:block p-[5px] border border-white/[0.14] rounded-xl bg-[#1C0A02]/38 backdrop-blur-md"
-          >
-            <ul className="flex items-center gap-[3px] m-0 p-0 list-none">
+            <ul className="m-0 mb-4 p-0 list-none grid gap-1">
               <li>
                 <Link
                   href="/"
-                  data-cursor="cta"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[13.5px] font-medium text-white/85 bg-white/[0.05] hover:bg-white/[0.14] hover:text-white transition-[background-color,color] duration-200"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-between px-3 py-3 rounded-[10px] text-base text-[#180600] dark:text-white/90 hover:bg-black/5 dark:hover:bg-white/[0.08]"
                 >
-                  <ArrowLeft size={13} weight="bold" />
                   <span>Home</span>
+                  <ArrowLeft size={16} />
                 </Link>
               </li>
               <li>
                 <a
                   href="#setup-desk"
-                  data-cursor="cta"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[13.5px] font-medium text-white/85 bg-white/[0.05] hover:bg-white/[0.14] hover:text-white transition-[background-color,color] duration-200"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-between px-3 py-3 rounded-[10px] text-base text-[#180600] dark:text-white/90 hover:bg-black/5 dark:hover:bg-white/[0.08]"
                 >
-                  <span>Setup Desk</span>
+                  <span>Contact Desk</span>
+                  <ArrowRight size={16} />
                 </a>
               </li>
               <li>
                 <a
                   href="#workflow"
-                  data-cursor="cta"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[13.5px] font-medium text-white/85 bg-white/[0.05] hover:bg-white/[0.14] hover:text-white transition-[background-color,color] duration-200"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-between px-3 py-3 rounded-[10px] text-base text-[#180600] dark:text-white/90 hover:bg-black/5 dark:hover:bg-white/[0.08]"
                 >
-                  <span>Workflow</span>
+                  <span>Onboarding</span>
+                  <ArrowRight size={16} />
                 </a>
               </li>
               <li>
                 <a
-                  href="#faq"
-                  data-cursor="cta"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[13.5px] font-medium text-white/85 bg-white/[0.05] hover:bg-white/[0.14] hover:text-white transition-[background-color,color] duration-200"
+                  href="#plans-bento"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-between px-3 py-3 rounded-[10px] text-base text-[#180600] dark:text-white/90 hover:bg-black/5 dark:hover:bg-white/[0.08]"
                 >
-                  <span>Answers</span>
+                  <span>Plans & FAQ</span>
+                  <ArrowRight size={16} />
                 </a>
               </li>
             </ul>
-          </nav>
 
-          {/* Right: Theme Switch + White Pill CTA + Mobile Drawer Trigger */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            <ThemeToggle />
-
-            <ClickSpark
-              className="!w-auto !h-auto hidden sm:inline-flex"
-              sparkColor={['#FF8A1F', '#FF3D00', '#FFFFFF']}
-              shape="star"
-              sparkCount={7}
-              sparkSize={8}
-              sparkRadius={18}
+            <Link
+              href={isAuthenticatedUser ? dashboardHref : '/register'}
+              onClick={() => setMobileMenuOpen(false)}
+              className="flux-btn-flame w-full justify-center"
             >
-              <Link
-                href={isAuthenticatedUser ? dashboardHref : '/register'}
-                data-cursor="cta"
-                data-cursor-label="START"
-                className="flux-sweep inline-flex items-center gap-2 rounded-full min-h-[42px] px-5 py-2 text-[13.5px] font-semibold bg-white text-[#180600] hover:bg-[#FFF4EC] shadow-[0_10px_26px_rgba(0,0,0,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]"
-              >
-                <span>{isAuthenticatedUser ? 'Open Portal' : 'Get Started'}</span>
-              </Link>
-            </ClickSpark>
+              <span>{isAuthenticatedUser ? 'Go to Portal' : 'Get Started Free'}</span>
+              <span className="flux-btn-flame__dot" aria-hidden="true">
+                <ArrowRight size={15} weight="bold" />
+              </span>
+            </Link>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* SECTION 1 — Immediate Compact Contact Header (Contact Form Renders Directly Above the Fold!) */}
+      <div className="mx-auto max-w-[1340px] px-5 sm:px-8 lg:px-12 pt-4 sm:pt-6 pb-6">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-[#2A0B02]/[0.1] dark:border-white/[0.1] pb-6">
+          <div className="max-w-2xl space-y-2.5">
+            <p className="flex items-center gap-2 text-[11.5px] font-mono-num uppercase tracking-[0.14em] text-[#574137] dark:text-white/60">
+              <Globe size={16} weight="duotone" className="text-[#FF3D00] dark:text-[#FF8A1F] shrink-0" />
+              <span>{deskState.statusText} · Founder & Onboarding Support</span>
+            </p>
+            <h1 className="font-flux-display text-[clamp(2.15rem,4.2vw,3.45rem)] font-semibold leading-[0.98] tracking-[-0.035em] text-[#180600] dark:text-white">
+              Direct contact for real{' '}
+              <em className="font-flux-italic font-normal text-[#FF3D00] dark:text-[#FF8A1F]">teachers</em>
+            </h1>
+          </div>
+
+          {/* Right Quick Proof + 1-Tap Direct Contacts */}
+          <div className="flex flex-wrap items-center gap-3.5">
+            <div className="flex items-center gap-2.5 mr-1">
+              <div className="flex" aria-hidden="true">
+                {AVATAR_DOTS.map((dot, idx) => (
+                  <i
+                    key={idx}
+                    className="w-7 h-7 rounded-full border-2 border-[#FCF7F3] dark:border-[#120400] first:ml-0 -ml-2"
+                    style={{
+                      background: `linear-gradient(140deg, ${dot.a}, ${dot.b})`,
+                    }}
+                  />
+                ))}
+              </div>
+              <span className="grid text-[10.5px] leading-[1.3] text-[#574137] dark:text-white/60">
+                <strong className="text-xs font-semibold text-[#180600] dark:text-white">Same-Day Setup</strong>
+                {deskState.etaText}
+              </span>
+            </div>
+
+            <a
+              href={quickWhatsAppDirect}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-cursor="wa"
+              data-cursor-label="WHATSAPP"
+              className="flux-sweep min-h-[44px] inline-flex items-center gap-2 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white px-4 py-2 text-xs font-semibold shadow-md"
+            >
+              <WhatsappLogo size={16} weight="fill" className="shrink-0" />
+              <span>{SUPPORT_PHONE_DISPLAY}</span>
+            </a>
 
             <button
               type="button"
-              onClick={() => setMobileMenuOpen((v) => !v)}
-              aria-expanded={mobileMenuOpen}
-              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              className="lg:hidden grid place-items-center w-11 h-11 rounded-[10px] border border-white/[0.16] bg-[#1C0A02]/45 backdrop-blur-md text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]"
+              onClick={() => copyValue(SUPPORT_EMAIL, 'email', 'Founder email')}
+              data-cursor="cta"
+              className="flux-sweep min-h-[44px] inline-flex items-center gap-2 rounded-full border border-[#2A0B02]/15 dark:border-white/15 bg-white/80 dark:bg-[#280D03]/60 px-4 py-2 text-xs font-mono-num text-[#180600] dark:text-white cursor-pointer"
             >
-              {mobileMenuOpen ? <X size={19} weight="bold" /> : <List size={19} weight="bold" />}
+              {copiedKey === 'email' ? (
+                <Check size={14} weight="bold" className="text-[#16A34A]" />
+              ) : (
+                <Copy size={14} />
+              )}
+              <span>{copiedKey === 'email' ? 'Copied email' : SUPPORT_EMAIL}</span>
             </button>
           </div>
-        </header>
-
-        {/* Mobile Ember Glass Navigation Sheet */}
-        <AnimatePresence>
-          {mobileMenuOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.22, ease: EASE_OUT }}
-              className="fixed inset-x-3 top-[74px] z-50 lg:hidden rounded-[18px] border border-white/[0.14] bg-[#120500]/95 backdrop-blur-2xl p-5 shadow-2xl"
-            >
-              <ul className="m-0 mb-4 p-0 list-none grid gap-1">
-                <li>
-                  <Link
-                    href="/"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center justify-between px-3 py-3 rounded-[10px] text-base text-white/90 hover:bg-white/[0.08]"
-                  >
-                    <span>Home</span>
-                    <ArrowLeft size={16} />
-                  </Link>
-                </li>
-                <li>
-                  <a
-                    href="#setup-desk"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center justify-between px-3 py-3 rounded-[10px] text-base text-white/90 hover:bg-white/[0.08]"
-                  >
-                    <span>Setup Desk</span>
-                    <ArrowRight size={16} />
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#workflow"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center justify-between px-3 py-3 rounded-[10px] text-base text-white/90 hover:bg-white/[0.08]"
-                  >
-                    <span>Workflow</span>
-                    <ArrowRight size={16} />
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#faq"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center justify-between px-3 py-3 rounded-[10px] text-base text-white/90 hover:bg-white/[0.08]"
-                  >
-                    <span>Answers</span>
-                    <ArrowRight size={16} />
-                  </a>
-                </li>
-              </ul>
-
-              <Link
-                href={isAuthenticatedUser ? dashboardHref : '/register'}
-                onClick={() => setMobileMenuOpen(false)}
-                className="flux-btn-flame w-full justify-center"
-              >
-                <span>{isAuthenticatedUser ? 'Go to Portal' : 'Get Started Free'}</span>
-                <span className="flux-btn-flame__dot" aria-hidden="true">
-                  <ArrowRight size={15} weight="bold" />
-                </span>
-              </Link>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Center Hero Grid (Asymmetric Left Copy + Right Low-Opacity Atmospheric Ghost Telemetry) */}
-        <div className="relative z-20 flex-1 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.58fr)] items-center gap-10 px-5 sm:px-8 lg:px-12 py-10 sm:py-12">
-          <div className="max-w-[660px]">
-            {/* Hairline Coordinate Note */}
-            <p className="flux-anim-note flex items-center gap-2.5 pt-3.5 border-t border-white/[0.09] w-fit max-w-[340px] text-[11.5px] leading-[1.45] text-white/55">
-              <Globe size={20} weight="light" className="shrink-0 text-white/65" />
-              <span>
-                {deskState.statusText}
-                <br />
-                Direct Indian Coaching Onboarding Desk
-              </span>
-            </p>
-
-            {/* Three-Line Tight Display Headline + One-Word Instrument Serif Italic Gesture */}
-            <h1 className="flux-anim-title mt-6 font-flux-display text-[clamp(2.7rem,6.1vw,5.7rem)] font-semibold leading-[0.92] tracking-[-0.035em] text-white drop-shadow-[0_6px_40px_rgba(0,0,0,0.45)]">
-              Tuition Setup
-              <br />
-              Crafted for All
-              <br />
-              Real <em className="font-flux-italic tracking-[-0.005em] text-white">Teachers</em>
-            </h1>
-
-            <p className="flux-anim-sub mt-5 max-w-[44ch] text-[15.5px] leading-[1.6] text-white/75">
-              Launch your zero-commission workspace, migrate paper or Excel registers, or scale past 200+ students with founder-direct onboarding.
-            </p>
-
-            {/* Primary Molten Flame Pill + Overlapping Gradient Dots Proof + Direct WhatsApp Pill */}
-            <div className="flux-anim-cta mt-7 flex flex-wrap items-center gap-4 sm:gap-5">
-              <Magnet padding={42} magnetStrength={5} maxOffset={6} tilt={3} scale={1.015}>
-                <ClickSpark
-                  className="!w-auto !h-auto inline-flex"
-                  sparkColor={['#FF3D00', '#FF8A1F', '#FFF3E8']}
-                  shape="star"
-                  sparkCount={9}
-                  sparkSize={10}
-                  sparkRadius={22}
-                  ring
-                  glow={0.6}
-                >
-                  <button
-                    type="button"
-                    data-cursor="flame"
-                    data-cursor-label="SETUP"
-                    onClick={() => focusDispatchConsole()}
-                    className="flux-btn-flame cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]"
-                  >
-                    <span>Configure Inquiry</span>
-                    <span className="flux-btn-flame__dot" aria-hidden="true">
-                      <ArrowRight size={15} weight="bold" />
-                    </span>
-                  </button>
-                </ClickSpark>
-              </Magnet>
-
-              <a
-                href={quickWhatsAppDirect}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-cursor="wa"
-                data-cursor-label="WHATSAPP"
-                className="flux-sweep min-h-[48px] inline-flex items-center gap-2 rounded-full border border-white/[0.18] bg-[#280D03]/55 backdrop-blur-md px-5 py-2.5 text-sm font-medium text-white hover:border-[#22C55E]/70 hover:bg-[#143018]/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E]"
-              >
-                <WhatsappLogo size={18} weight="fill" className="text-[#4ADE80] shrink-0" />
-                <span>{SUPPORT_PHONE_DISPLAY}</span>
-              </a>
-
-              <div className="flex items-center gap-2.5">
-                <div className="flex" aria-hidden="true">
-                  {AVATAR_DOTS.map((dot, idx) => (
-                    <i
-                      key={idx}
-                      className="w-7 h-7 rounded-full border-2 border-[#160700]/85 first:ml-0 -ml-2"
-                      style={{
-                        background: `linear-gradient(140deg, ${dot.a}, ${dot.b})`,
-                      }}
-                    />
-                  ))}
-                </div>
-                <span className="grid text-[10px] leading-[1.35] text-white/50">
-                  <strong className="text-xs font-medium text-white/90">KG to 12th & JEE/NEET</strong>
-                  Same-Day IST Support
-                </span>
-              </div>
-            </div>
-
-            {/* Twin Smoked-Ember Stat Cards (Exact Fluxora Asterisk + Hairline Rule Geometry) */}
-            <ul className="flux-anim-stats flex flex-wrap gap-3.5 mt-8 p-0 list-none">
-              <li
-                data-cursor="card"
-                className="relative grid content-between w-[205px] min-h-[126px] p-[18px] rounded-[16px] border border-white/[0.14] bg-[#381406]/[0.44] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.09)] flex-1 sm:flex-none"
-              >
-                <span aria-hidden="true" className="absolute top-3.5 right-4 text-[15px] text-white/45">
-                  *
-                </span>
-                <span className="font-flux-display text-[clamp(1.7rem,2.4vw,2.25rem)] font-medium leading-none tracking-[-0.03em] text-white">
-                  ₹0
-                </span>
-                <span className="text-[11.5px] text-white/55">UPI commission · 100% yours</span>
-                <span aria-hidden="true" className="absolute right-4 bottom-[22px] w-3.5 h-px bg-white/30" />
-              </li>
-
-              <li
-                data-cursor="card"
-                className="relative grid content-between w-[205px] min-h-[126px] p-[18px] rounded-[16px] border border-white/[0.14] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] flex-1 sm:flex-none"
-                style={{
-                  background: 'linear-gradient(150deg, rgba(120, 30, 4, 0.54), rgba(48, 14, 2, 0.52))',
-                }}
-              >
-                <span aria-hidden="true" className="absolute top-3.5 right-4 text-[15px] text-white/45">
-                  *
-                </span>
-                <span className="font-flux-display text-[clamp(1.7rem,2.4vw,2.25rem)] font-medium leading-none tracking-[-0.03em] text-white">
-                  Same Day
-                </span>
-                <span className="text-[11.5px] text-white/55">Invite link & student PINs</span>
-                <span aria-hidden="true" className="absolute right-4 bottom-[22px] w-3.5 h-px bg-white/30" />
-              </li>
-            </ul>
-          </div>
-
-          {/* Right Atmospheric Low-Opacity Ghost Panel (>=1120px / xl) */}
-          <aside className="hidden xl:block justify-self-end self-start mt-10 max-w-[325px] text-white/[0.28]" aria-hidden="true">
-            <div className="flex items-end gap-[18px]">
-              <div className="flex items-end gap-[5px] h-[74px]">
-                {GHOST_BARS.map((pct, idx) => (
-                  <span key={idx} className="w-[9px] rounded-t-[2px] bg-white/50" style={{ height: `${pct}%` }} />
-                ))}
-              </div>
-              <p className="text-[11px] leading-[1.4]">
-                <strong className="block font-flux-display text-[22px] font-semibold tracking-[-0.03em] text-white/55">
-                  100%
-                </strong>
-                Direct Bank
-                <br />
-                Settlement
-              </p>
-            </div>
-            <h2 className="mt-7 font-flux-display text-[22px] font-medium tracking-[-0.02em] text-white/40">
-              Built for Indian Batches
-            </h2>
-            <p className="mt-2 text-[12.5px] leading-[1.6]">
-              Morning and evening attendance rolls, UPI QR fee tracking, homework photo checks, and instant parent report cards.
-            </p>
-          </aside>
         </div>
+      </div>
 
-        {/* Bottom Hero Band: Large Subtle Watermark + Capability Wordmark Row */}
-        <div className="flux-anim-foot relative z-20 flex flex-col md:flex-row md:items-end justify-between gap-5 px-5 sm:px-8 lg:px-12 pb-6 sm:pb-7">
-          <span
-            aria-hidden="true"
-            className="hidden sm:block font-flux-display text-[clamp(2.8rem,7.2vw,6.2rem)] font-bold leading-[0.8] tracking-[-0.05em] text-white/[0.055] select-none"
-          >
-            BATCHFLOW
-          </span>
-
-          <div className="md:text-right">
-            <span className="block mb-3 text-[11.5px] text-white/45">Every coaching workflow ready</span>
-            <ul className="flex flex-wrap items-center gap-4 sm:gap-7 m-0 p-0 list-none">
-              {CAPABILITY_PARTNERS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <li
-                    key={item.name}
-                    className="inline-flex items-center gap-1.5 text-[14px] sm:text-[15px] font-medium tracking-[-0.01em] text-white/85"
-                  >
-                    <Icon size={16} weight="regular" className="text-[#FF8A1F] shrink-0" />
-                    <span>{item.name}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      {/* SECTION 2 — Redesigned Ember Studio Setup Desk (Clean Horizontal Tier Strip + Balanced 5/7 Split) */}
-      <section
+      {/* SECTION 2 — Primary Above-the-Fold Contact Console (React Bits TiltedCard + AnimatedList + SpotlightCard Form) */}
+      <main
         id="setup-desk"
-        className="scroll-mt-10 relative z-20 mx-auto max-w-[1320px] px-4 sm:px-8 lg:px-12 py-14 sm:py-20 space-y-8"
+        className="scroll-mt-8 mx-auto max-w-[1340px] px-4 sm:px-8 lg:px-12 pb-14"
       >
-        {/* Top Row: Compact Section Header + 3 Sculpted Horizontal Capacity Cards (Removes Left Sidebar Bloat!) */}
-        <div className="space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div>
-              <p className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#FF3D00] dark:text-[#FF8A1F]">
-                Step 01 · Choose Student Strength
-              </p>
-              <h2 className="mt-1.5 font-flux-display text-2xl sm:text-3xl font-semibold tracking-[-0.03em] text-[#180600] dark:text-white">
-                Calibrate your coaching <em className="font-flux-italic font-normal">capacity</em>
-              </h2>
-            </div>
-            <span className="text-xs font-mono-num text-[#574137] dark:text-white/60">
-              Free up to 20 · Pro ₹999 · Institute ₹2,999
-            </span>
-          </div>
+        <div className="grid gap-6 lg:grid-cols-12 items-start">
+          {/* LEFT 5 COLS: React Bits TiltedCard (Interactive 3D Flip Contact Pass) + React Bits AnimatedList (Beveled Topic Selector) */}
+          <div className="lg:col-span-5 min-w-0 space-y-5">
+            {/* React Bits TiltedCard: 3D Glare Contact Pass (Click to Flip to Live Rates!) */}
+            <div data-cursor="card" data-cursor-label="FLIP PASS">
+              <TiltedCard
+                containerWidth="100%"
+                containerHeight={218}
+                imageWidth="100%"
+                imageHeight={218}
+                radius={22}
+                rotateAmplitude={9}
+                scaleOnHover={1.015}
+                glare={0.44}
+                glareColor="#FF8A1F"
+                gyroscope
+                flipOnClick
+                altText="BatchFlow Founder Direct Contact Pass — click to flip for transparent batch pricing"
+                backContent={
+                  <div
+                    className="h-full w-full p-5 sm:p-6 flex flex-col justify-between text-white"
+                    style={{
+                      background: 'linear-gradient(145deg, #3A1305 0%, #160601 100%)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#FF8A1F]">
+                        Transparent Tiers · 0% UPI Cut
+                      </span>
+                      <span className="text-xs font-mono-num text-white/50">Click to return ↻</span>
+                    </div>
 
-          {/* 3 Horizontal Fluxora-Style Smoked Stat Selector Cards */}
-          <div
-            role="radiogroup"
-            aria-label="Student batch size selector"
-            className="grid grid-cols-1 md:grid-cols-3 gap-4"
-          >
-            {BATCH_SCALES.map((scale) => {
-              const selected = scale.id === selectedScaleId;
-              return (
-                <button
-                  key={scale.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  data-cursor="detent"
-                  onClick={() => setSelectedScaleId(scale.id)}
-                  className={`flux-sweep relative text-left rounded-[18px] p-5 border transition-[border-color,background-color,box-shadow] duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F] ${
-                    selected
-                      ? isDark
-                        ? 'border-[#FF8A1F] bg-[#381406]/80 shadow-[0_14px_34px_-12px_rgba(255,61,0,0.45),inset_0_1px_0_rgba(255,255,255,0.16)]'
-                        : 'border-[#FF3D00] bg-white shadow-[0_14px_34px_-12px_rgba(255,61,0,0.22)]'
-                      : isDark
-                        ? 'border-white/[0.12] bg-[#240B03]/65 hover:border-white/25'
-                        : 'border-[#2A0B02]/[0.1] bg-white/85 hover:border-[#2A0B02]/25'
-                  }`}
+                    <div className="grid grid-cols-3 gap-2.5 text-left">
+                      {BATCH_SCALES.map((scale) => (
+                        <div
+                          key={scale.id}
+                          className="rounded-xl border border-white/12 bg-black/25 p-2.5"
+                        >
+                          <span className="block text-[10px] font-mono-num text-white/55 uppercase">
+                            {scale.planLabel.replace(' tier', '')}
+                          </span>
+                          <span className="block font-flux-display text-base font-semibold text-white mt-0.5">
+                            ₹{scale.priceNumeric.toLocaleString('en-IN')}
+                          </span>
+                          <span className="block text-[10px] font-mono-num text-[#FF8A1F]">
+                            {scale.shortLabel}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <p className="text-[11px] font-mono-num text-white/60">
+                      9:00 AM – 9:00 PM IST · Same-day invite link & student PINs
+                    </p>
+                  </div>
+                }
+              >
+                <div
+                  className="h-full w-full p-5 sm:p-6 flex flex-col justify-between text-white"
+                  style={{
+                    background:
+                      'radial-gradient(110% 100% at 95% 5%, rgba(255, 90, 20, 0.34) 0%, rgba(44, 15, 5, 0.94) 48%, #140501 100%)',
+                  }}
                 >
-                  {/* Top Molten Flame Indicator Line when Active */}
-                  <span
-                    aria-hidden="true"
-                    className={`absolute inset-x-5 top-0 h-[2px] rounded-full transition-opacity duration-200 ${
-                      selected
-                        ? 'opacity-100 bg-gradient-to-r from-[#FF3D00] to-[#FF8A1F]'
-                        : 'opacity-0'
-                    }`}
-                  />
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <span className="text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#574137] dark:text-white/55">
-                        {scale.planLabel}
+                      <span className="inline-flex items-center gap-1.5 text-[10.5px] font-mono-num uppercase tracking-[0.16em] text-[#FF8A1F]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#4ADE80]" />
+                        <span>Direct Founder Desk</span>
                       </span>
-                      <div className="mt-1 flex items-baseline gap-1 font-flux-display text-2xl font-semibold text-[#180600] dark:text-white">
-                        <Counter
-                          value={scale.priceNumeric}
-                          prefix="₹"
-                          locale="en-IN"
-                          fontSize={24}
-                          fontWeight={600}
-                          textColor={isDark ? '#FFFFFF' : '#180600'}
-                          tabular
-                        />
-                        <span className="text-xs font-normal text-[#574137] dark:text-white/55">/mo</span>
-                      </div>
+                      <p className="mt-1 font-flux-display text-xl sm:text-2xl font-semibold tracking-[-0.02em]">
+                        {SUPPORT_PHONE_DISPLAY}
+                      </p>
                     </div>
-                    <span
-                      aria-hidden="true"
-                      className={`text-sm font-mono-num ${
-                        selected ? 'text-[#FF3D00] dark:text-[#FF8A1F]' : 'text-[#574137]/45 dark:text-white/30'
-                      }`}
+                    <span className="text-sm font-mono-num text-white/45">*</span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 text-xs font-mono-num text-white/80">
+                    <span className="truncate">{SUPPORT_EMAIL}</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        copyValue(SUPPORT_EMAIL, 'email', 'Founder email');
+                      }}
+                      className="rounded-md border border-white/20 bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[11px] text-white shrink-0 cursor-pointer"
                     >
-                      *
-                    </span>
+                      {copiedKey === 'email' ? 'Copied ✓' : 'Copy'}
+                    </button>
                   </div>
 
-                  <p className="mt-2.5 text-xs font-mono-num font-semibold text-[#180600] dark:text-white/90">
-                    {scale.rangeLabel}
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-[#574137] dark:text-white/60">
-                    {scale.summary}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Balanced 5 / 7 Split Setup Desk (Compact & Airy — Zero Bloat) */}
-        <div className="grid gap-6 lg:grid-cols-12 items-stretch">
-          {/* LEFT 5 COLS — Topic Selector Pills + Scope + Direct Channel Buttons */}
-          <div className="lg:col-span-5 min-w-0 flex">
-            <SpotlightCard
-              theme={isDark ? 'dark' : 'light'}
-              shape="beam"
-              spotlightColor="#FF8A1F"
-              intensity={isDark ? 0.22 : 0.14}
-              spotlightSize={320}
-              borderGlow={0.95}
-              proximity={100}
-              flare
-              grain={0.03}
-              style={cardSurfaceStyle}
-              data-cursor="card"
-              className="min-w-0 w-full !p-6 sm:!p-7 backdrop-blur-2xl flex flex-col justify-between gap-6"
-            >
-              <div className="space-y-5 min-w-0">
-                <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#2A0B02]/[0.09] dark:border-white/[0.1] pb-4">
-                  <div className="min-w-0">
-                    <span className="text-[11px] font-mono-num uppercase tracking-[0.15em] text-[#FF3D00] dark:text-[#FF8A1F]">
-                      Step 02 · Setup Track
-                    </span>
-                    <h3 className="mt-1 font-flux-display text-xl font-semibold tracking-[-0.02em] text-[#180600] dark:text-white">
-                      {activePreset.topicValue}
-                    </h3>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#16A34A]/30 bg-[#16A34A]/10 px-2.5 py-1 text-[10.5px] font-mono-num text-[#15803D] dark:text-[#4ADE80] shrink-0">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" />
-                    <span>{deskState.isOpen ? 'IST Open' : 'Queued'}</span>
-                  </span>
-                </div>
-
-                {/* Clean Horizontal Wrapping Topic Pills */}
-                <div className="flex flex-wrap gap-2">
-                  {TOPIC_PRESETS.map((preset) => {
-                    const selected = preset.id === selectedPresetId;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        data-cursor="detent"
-                        onClick={() => setSelectedPresetId(preset.id)}
-                        className={`flux-sweep min-h-[38px] rounded-full border px-3.5 py-1.5 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F] ${
-                          selected
-                            ? 'border-[#FF3D00] bg-gradient-to-r from-[#FF3D00]/15 to-[#FF8A1F]/15 text-[#B42B00] dark:text-[#FFB067] font-semibold'
-                            : 'border-[#2A0B02]/12 dark:border-white/14 bg-black/[0.02] dark:bg-white/[0.04] text-[#574137] dark:text-white/70 hover:text-[#180600] dark:hover:text-white'
-                        }`}
-                      >
-                        {preset.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Airy 3-Point Included Checklist (No Nested Box Clutter!) */}
-                <div className="space-y-2.5 pt-1">
-                  <p className="text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#574137] dark:text-white/50">
-                    What happens on this track
-                  </p>
-                  <ul className="space-y-2.5">
-                    {activePreset.checklist.map((item) => (
-                      <li
-                        key={item}
-                        className="flex items-start gap-2.5 text-sm leading-relaxed text-[#3F2A21] dark:text-white/80"
-                      >
-                        <Check size={15} weight="bold" className="text-[#FF3D00] dark:text-[#FF8A1F] shrink-0 mt-1" />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* Direct Line Spec Rows */}
-                <div className="border-t border-[#2A0B02]/[0.09] dark:border-white/[0.1] pt-4 space-y-2 text-xs font-mono-num">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[#574137] dark:text-white/55">Founder inbox</span>
-                    <div className="flex items-center gap-2 min-w-0 max-w-full">
-                      <span className="text-[#180600] dark:text-white truncate">{SUPPORT_EMAIL}</span>
-                      <button
-                        type="button"
-                        onClick={() => copyValue(SUPPORT_EMAIL, 'email', 'Founder email')}
-                        aria-label="Copy founder email address"
-                        className="min-h-[28px] px-2 inline-flex items-center gap-1 rounded-md border border-[#2A0B02]/15 dark:border-white/15 bg-white/80 dark:bg-white/[0.06] text-[#180600] dark:text-white cursor-pointer shrink-0 active:scale-95"
-                      >
-                        {copiedKey === 'email' ? (
-                          <Check size={11} weight="bold" className="text-[#16A34A]" />
-                        ) : (
-                          <Copy size={11} />
-                        )}
-                        <span>{copiedKey === 'email' ? 'Copied' : 'Copy'}</span>
-                      </button>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[#574137] dark:text-white/55">Selected tier</span>
-                    <span className="text-[#180600] dark:text-white">
-                      {activeScale.planLabel} · {activeScale.priceLabel}
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/12">
+                    <a
+                      href={quickWhatsAppDirect}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#16A34A] hover:bg-[#15803D] px-3 py-1.5 text-[11px] font-semibold text-white"
+                    >
+                      <WhatsappLogo size={14} weight="fill" />
+                      <span>WhatsApp Chat</span>
+                    </a>
+                    <span className="text-[11px] font-mono-num text-white/55">
+                      Click pass to flip ↻
                     </span>
                   </div>
                 </div>
+              </TiltedCard>
+            </div>
+
+            {/* React Bits AnimatedList: Authentic Machined Beveled Topic Selector */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[11px] font-mono-num uppercase tracking-[0.15em] text-[#FF3D00] dark:text-[#FF8A1F]">
+                  Select Inquiry Track
+                </span>
+                <span className="text-[11px] font-mono-num text-[#574137] dark:text-white/55">
+                  ↑↓ or click
+                </span>
               </div>
 
-              {/* Paired Direct Channel Buttons */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#2A0B02]/[0.08] dark:border-white/[0.09]">
-                <a
-                  href={quickWhatsAppDirect}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-cursor="wa"
-                  data-cursor-label="WHATSAPP"
-                  className="flux-sweep min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold px-4 py-2.5 shadow-[0_10px_24px_-8px_rgba(22,163,74,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]"
-                >
-                  <WhatsappLogo size={16} weight="fill" className="shrink-0" />
-                  <span>WhatsApp Desk</span>
-                </a>
-
-                <a
-                  href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`[BatchFlow] ${activePreset.topicValue}`)}`}
-                  data-cursor="cta"
-                  className="flux-sweep min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full border border-[#2A0B02]/15 dark:border-white/16 bg-white/80 dark:bg-white/[0.06] text-[#180600] dark:text-white hover:bg-white dark:hover:bg-white/[0.12] text-xs font-semibold px-4 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]"
-                >
-                  <EnvelopeSimple size={16} className="shrink-0" />
-                  <span>Email Desk</span>
-                </a>
-              </div>
-            </SpotlightCard>
+              <AnimatedList
+                items={topicListItems}
+                initialSelectedIndex={0}
+                selectOnHover={false}
+                enableArrowNavigation
+                animation="pop"
+                showGradients={false}
+                displayScrollbar={false}
+                frame
+                theme={isDark ? 'dark' : 'light'}
+                accentColor="#FF6A00"
+                radius={22}
+                gap={6}
+                width="100%"
+                maxHeight={360}
+                style={emberListStyle}
+                onItemSelect={(item) => {
+                  if (item && typeof item === 'object' && item.id) {
+                    setSelectedPresetId(String(item.id));
+                  }
+                }}
+              />
+            </div>
           </div>
 
-          {/* RIGHT 7 COLS — Clean Warm Ember Direct Composer Card */}
-          <div className="lg:col-span-7 min-w-0 flex">
+          {/* RIGHT 7 COLS: React Bits SpotlightCard Composer — Ready to Type Immediately at y=0 */}
+          <div className="lg:col-span-7 min-w-0">
             <SpotlightCard
               theme={isDark ? 'dark' : 'light'}
               shape="beam"
@@ -1162,12 +1059,12 @@ export default function ContactPage() {
               intensity={isDark ? 0.22 : 0.14}
               spotlightSize={360}
               borderGlow={0.95}
-              proximity={100}
+              proximity={110}
               flare
               grain={0.03}
-              style={cardSurfaceStyle}
+              style={spotlightSurfaceStyle}
               data-cursor="card"
-              className="min-w-0 w-full !p-6 sm:!p-7 backdrop-blur-2xl"
+              className="min-w-0 w-full !p-6 sm:!p-8 backdrop-blur-2xl"
             >
               <AnimatePresence mode="wait">
                 {submittedResult ? (
@@ -1177,67 +1074,65 @@ export default function ContactPage() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
                     transition={{ duration: 0.35, ease: EASE_OUT }}
-                    className="space-y-6 h-full flex flex-col justify-between"
+                    className="space-y-6"
                   >
-                    <div className="space-y-5">
-                      <div className="flex items-start justify-between gap-4 border-b border-[#2A0B02]/[0.09] dark:border-white/[0.1] pb-5">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#16A34A]/35 bg-[#16A34A]/10 px-3 py-1 text-[10.5px] font-mono-num font-semibold uppercase tracking-[0.14em] text-[#15803D] dark:text-[#4ADE80]">
-                              Ticket Confirmed · {submittedResult.ticketId}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => copyValue(submittedResult.ticketId, 'ticket', 'Ticket ID')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#2A0B02]/15 dark:border-white/15 text-[11px] font-mono-num text-[#574137] dark:text-white/75 cursor-pointer"
-                            >
-                              {copiedKey === 'ticket' ? <Check size={11} /> : <Copy size={11} />}
-                              <span>{copiedKey === 'ticket' ? 'Copied' : 'Copy'}</span>
-                            </button>
-                          </div>
-                          <h3 className="mt-3 font-flux-display text-2xl font-semibold tracking-[-0.025em] text-[#180600] dark:text-white">
-                            {submittedResult.emailDelivered
-                              ? `Sent straight to founder desk for ${submittedResult.name}`
-                              : `Saved under ${submittedResult.topic} for ${submittedResult.name}`}
-                          </h3>
+                    <div className="flex items-start justify-between gap-4 border-b border-[#2A0B02]/[0.09] dark:border-white/[0.1] pb-5">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#16A34A]/35 bg-[#16A34A]/10 px-3 py-1 text-[10.5px] font-mono-num font-semibold uppercase tracking-[0.14em] text-[#15803D] dark:text-[#4ADE80]">
+                            Ticket Confirmed · {submittedResult.ticketId}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => copyValue(submittedResult.ticketId, 'ticket', 'Ticket ID')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#2A0B02]/15 dark:border-white/15 text-[11px] font-mono-num text-[#574137] dark:text-white/75 cursor-pointer"
+                          >
+                            {copiedKey === 'ticket' ? <Check size={11} /> : <Copy size={11} />}
+                            <span>{copiedKey === 'ticket' ? 'Copied' : 'Copy'}</span>
+                          </button>
                         </div>
-                        <CheckCircle size={30} weight="fill" className="text-[#16A34A] dark:text-[#4ADE80] shrink-0" />
+                        <h2 className="mt-3 font-flux-display text-2xl font-semibold tracking-[-0.025em] text-[#180600] dark:text-white">
+                          {submittedResult.emailDelivered
+                            ? `Sent straight to founder desk for ${submittedResult.name}`
+                            : `Saved under ${submittedResult.topic} for ${submittedResult.name}`}
+                        </h2>
                       </div>
+                      <CheckCircle size={30} weight="fill" className="text-[#16A34A] dark:text-[#4ADE80] shrink-0" />
+                    </div>
 
-                      <p className="text-sm sm:text-base leading-relaxed text-[#3F2A21] dark:text-white/80 max-w-[60ch]">
-                        {submittedResult.emailDelivered
-                          ? `Delivered to ${submittedResult.recipientEmail}. Replies reach you at ${submittedResult.email} or +91 ${submittedResult.phone}.`
-                          : `Ticket ${submittedResult.ticketId} is logged in Admin Inbox. You can also hand off this summary on WhatsApp or Gmail right below.`}
-                      </p>
+                    <p className="text-sm sm:text-base leading-relaxed text-[#3F2A21] dark:text-white/80 max-w-[60ch]">
+                      {submittedResult.emailDelivered
+                        ? `Delivered to ${submittedResult.recipientEmail}. Replies reach you at ${submittedResult.email} or +91 ${submittedResult.phone}.`
+                        : `Ticket ${submittedResult.ticketId} is logged in Admin Inbox. You can also forward this exact summary on WhatsApp or Gmail right below.`}
+                    </p>
 
-                      <div className="grid sm:grid-cols-3 gap-3">
-                        <a
-                          href={buildLiveWhatsAppLink(submittedResult)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          data-cursor="wa"
-                          className="flux-sweep min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full bg-[#16A34A] hover:bg-[#15803D] px-4 py-2.5 text-sm font-semibold text-white"
-                        >
-                          <WhatsappLogo size={17} weight="fill" className="shrink-0" />
-                          <span>Send WhatsApp</span>
-                        </a>
-                        <a
-                          href={buildGmailComposeLink(submittedResult)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flux-sweep min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full border border-[#2A0B02]/15 dark:border-white/16 bg-white/80 dark:bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-[#180600] dark:text-white"
-                        >
-                          <EnvelopeSimple size={17} className="shrink-0" />
-                          <span>Gmail Web</span>
-                        </a>
-                        <a
-                          href={buildMailtoLink(submittedResult)}
-                          className="flux-sweep min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full border border-[#2A0B02]/15 dark:border-white/16 bg-white/80 dark:bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-[#180600] dark:text-white"
-                        >
-                          <PaperPlaneTilt size={17} className="shrink-0" />
-                          <span>Mail app</span>
-                        </a>
-                      </div>
+                    <div className="grid sm:grid-cols-3 gap-3">
+                      <a
+                        href={buildLiveWhatsAppLink(submittedResult)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-cursor="wa"
+                        className="flux-sweep min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full bg-[#16A34A] hover:bg-[#15803D] px-4 py-2.5 text-sm font-semibold text-white"
+                      >
+                        <WhatsappLogo size={17} weight="fill" className="shrink-0" />
+                        <span>Send WhatsApp</span>
+                      </a>
+                      <a
+                        href={buildGmailComposeLink(submittedResult)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flux-sweep min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full border border-[#2A0B02]/15 dark:border-white/16 bg-white/80 dark:bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-[#180600] dark:text-white"
+                      >
+                        <EnvelopeSimple size={17} className="shrink-0" />
+                        <span>Gmail Web</span>
+                      </a>
+                      <a
+                        href={buildMailtoLink(submittedResult)}
+                        className="flux-sweep min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full border border-[#2A0B02]/15 dark:border-white/16 bg-white/80 dark:bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-[#180600] dark:text-white"
+                      >
+                        <PaperPlaneTilt size={17} className="shrink-0" />
+                        <span>Mail app</span>
+                      </a>
                     </div>
 
                     <div className="border-t border-[#2A0B02]/[0.09] dark:border-white/[0.1] pt-5 flex justify-end">
@@ -1270,21 +1165,78 @@ export default function ContactPage() {
                       onBotTokenReady={setBotToken}
                     />
 
+                    {/* Active Track + Form Headline */}
                     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#2A0B02]/[0.09] dark:border-white/[0.1] pb-4">
                       <div>
                         <span className="text-[11px] font-mono-num uppercase tracking-[0.15em] text-[#FF3D00] dark:text-[#FF8A1F]">
-                          Step 03 · Direct Message
+                          Track · {activePreset.topicValue}
                         </span>
-                        <h3 className="mt-1 font-flux-display text-xl font-semibold tracking-[-0.02em] text-[#180600] dark:text-white">
-                          Send your setup <em className="font-flux-italic font-normal">note</em>
-                        </h3>
+                        <h2 className="mt-1 font-flux-display text-2xl font-semibold tracking-[-0.025em] text-[#180600] dark:text-white">
+                          Send your setup <em className="font-flux-italic font-normal">message</em>
+                        </h2>
                       </div>
 
-                      <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/[0.08] px-2.5 py-1 text-[11px] font-mono-num text-[#15803D] dark:text-[#4ADE80]">
+                      <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/[0.08] px-3 py-1 text-[11px] font-mono-num text-[#15803D] dark:text-[#4ADE80]">
                         {emailConfigured === false ? 'Inbox routing ready' : '10-digit WhatsApp verified'}
                       </span>
                     </div>
 
+                    {/* Batch Student Capacity Selector Pill Bar */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#2A0B02]/[0.1] dark:border-white/[0.12] bg-black/[0.02] dark:bg-[#140501]/65 p-3">
+                      <div className="flex items-center gap-2 text-xs font-mono-num text-[#574137] dark:text-white/65 px-1">
+                        <span>Students:</span>
+                        <span className="font-semibold text-[#180600] dark:text-white">
+                          {activeScale.planLabel}
+                        </span>
+                        <span>(</span>
+                        <Counter
+                          value={activeScale.priceNumeric}
+                          prefix="₹"
+                          locale="en-IN"
+                          fontSize={12}
+                          fontWeight={600}
+                          textColor={isDark ? '#FF8A1F' : '#FF3D00'}
+                          tabular
+                        />
+                        <span>/mo)</span>
+                      </div>
+
+                      <div
+                        role="radiogroup"
+                        aria-label="Student batch size selector"
+                        data-cursor="detent"
+                        className="inline-flex items-center gap-1 rounded-full p-1 bg-black/[0.04] dark:bg-white/[0.06]"
+                      >
+                        {BATCH_SCALES.map((scale) => {
+                          const active = scale.id === selectedScaleId;
+                          return (
+                            <button
+                              key={scale.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={active}
+                              onClick={() => setSelectedScaleId(scale.id)}
+                              className={`relative min-h-[34px] whitespace-nowrap rounded-full px-3 py-1 text-xs font-mono-num font-medium transition-colors duration-200 cursor-pointer ${
+                                active
+                                  ? 'text-white dark:text-[#180600]'
+                                  : 'text-[#574137] dark:text-white/70 hover:text-[#180600] dark:hover:text-white'
+                              }`}
+                            >
+                              {active && (
+                                <motion.span
+                                  layoutId="composerScalePill"
+                                  transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                                  className="absolute inset-0 rounded-full bg-[#FF3D00] dark:bg-white"
+                                />
+                              )}
+                              <span className="relative z-10">{scale.shortLabel}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Input Grid Row 1 */}
                     <div className="grid gap-4 sm:grid-cols-2 min-w-0">
                       <div className="min-w-0 space-y-1.5">
                         <label
@@ -1305,7 +1257,7 @@ export default function ContactPage() {
                           }}
                           placeholder="Faisal Zariwala"
                           aria-invalid={Boolean(formErrors.name)}
-                          className="w-full min-h-[46px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/85 dark:bg-[#140500]/80 px-3.5 py-2.5 text-sm text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
+                          className="w-full min-h-[46px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/90 dark:bg-[#140500]/80 px-3.5 py-2.5 text-sm text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
                         />
                         {formErrors.name && (
                           <p role="alert" className="text-xs text-[#BE123C] dark:text-[#FDA4AF]">
@@ -1350,7 +1302,7 @@ export default function ContactPage() {
                           }}
                           placeholder="10-digit Indian mobile"
                           aria-invalid={Boolean(formErrors.phone)}
-                          className="w-full min-h-[46px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/85 dark:bg-[#140500]/80 px-3.5 py-2.5 text-sm font-mono-num text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
+                          className="w-full min-h-[46px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/90 dark:bg-[#140500]/80 px-3.5 py-2.5 text-sm font-mono-num text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
                         />
                         {formErrors.phone && (
                           <p role="alert" className="text-xs text-[#BE123C] dark:text-[#FDA4AF]">
@@ -1360,6 +1312,7 @@ export default function ContactPage() {
                       </div>
                     </div>
 
+                    {/* Input Grid Row 2 */}
                     <div className="grid gap-4 sm:grid-cols-2 min-w-0">
                       <div className="min-w-0 space-y-1.5">
                         <label
@@ -1379,7 +1332,7 @@ export default function ContactPage() {
                           }}
                           placeholder="you@example.com"
                           aria-invalid={Boolean(formErrors.email)}
-                          className="w-full min-h-[46px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/85 dark:bg-[#140500]/80 px-3.5 py-2.5 text-sm text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
+                          className="w-full min-h-[46px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/90 dark:bg-[#140500]/80 px-3.5 py-2.5 text-sm text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
                         />
                         {formErrors.email && (
                           <p role="alert" className="text-xs text-[#BE123C] dark:text-[#FDA4AF]">
@@ -1404,11 +1357,12 @@ export default function ContactPage() {
                           value={instituteName}
                           onChange={(e) => setInstituteName(e.target.value)}
                           placeholder="Apex Coaching Classes"
-                          className="w-full min-h-[46px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/85 dark:bg-[#140500]/80 px-3.5 py-2.5 text-sm text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
+                          className="w-full min-h-[46px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/90 dark:bg-[#140500]/80 px-3.5 py-2.5 text-sm text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
                         />
                       </div>
                     </div>
 
+                    {/* Batch Focus Pills */}
                     <div className="space-y-2">
                       <span className="block text-[11px] font-mono-num uppercase tracking-[0.12em] text-[#574137] dark:text-white/60">
                         Batch focus modules
@@ -1422,10 +1376,10 @@ export default function ContactPage() {
                               type="button"
                               data-cursor="detent"
                               onClick={() => toggleFormat(fmt)}
-                              className={`flux-sweep min-h-[38px] inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F] ${
+                              className={`flux-sweep min-h-[36px] inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F] ${
                                 active
                                   ? 'border-[#FF3D00] dark:border-[#FF8A1F] bg-[#FF3D00]/12 dark:bg-[#FF8A1F]/18 text-[#B42B00] dark:text-[#FFB067]'
-                                  : 'border-[#2A0B02]/12 dark:border-white/14 bg-white/65 dark:bg-white/[0.04] text-[#574137] dark:text-white/65 hover:text-[#180600] dark:hover:text-white'
+                                  : 'border-[#2A0B02]/12 dark:border-white/14 bg-white/75 dark:bg-white/[0.04] text-[#574137] dark:text-white/65 hover:text-[#180600] dark:hover:text-white'
                               }`}
                             >
                               {active && <Check size={12} weight="bold" className="shrink-0" />}
@@ -1436,6 +1390,7 @@ export default function ContactPage() {
                       </div>
                     </div>
 
+                    {/* Message */}
                     <div className="space-y-1.5">
                       <label
                         htmlFor="contact-message"
@@ -1456,7 +1411,7 @@ export default function ContactPage() {
                         }}
                         placeholder={activePreset.placeholderHint}
                         aria-invalid={Boolean(formErrors.message)}
-                        className="w-full rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/85 dark:bg-[#140500]/80 p-3.5 text-sm leading-relaxed text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
+                        className="w-full rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/90 dark:bg-[#140500]/80 p-3.5 text-sm leading-relaxed text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
                       />
                       {formErrors.message && (
                         <p role="alert" className="text-xs text-[#BE123C] dark:text-[#FDA4AF]">
@@ -1465,6 +1420,7 @@ export default function ContactPage() {
                       )}
                     </div>
 
+                    {/* Flame Gradient Submit Action */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-[#2A0B02]/[0.09] dark:border-white/[0.1] pt-4">
                       <span className="inline-flex items-center gap-2 text-xs text-[#574137] dark:text-white/65">
                         <ShieldCheck size={16} weight="fill" className="text-[#16A34A] dark:text-[#4ADE80] shrink-0" />
@@ -1511,193 +1467,195 @@ export default function ContactPage() {
             </SpotlightCard>
           </div>
         </div>
-      </section>
+      </main>
 
-      {/* SECTION 3 — Onboarding Protocol Cards (01 / 02 / 03 Ember Spotlight Grid) */}
+      {/* SECTION 3 — Guided Onboarding Using Authentic React Bits Stepper (Replaces Generic Step Boxes!) */}
       <section
         id="workflow"
-        className="scroll-mt-10 border-t border-[#2A0B02]/[0.08] dark:border-white/[0.08] mx-auto max-w-[1320px] px-4 sm:px-8 lg:px-12 py-16 sm:py-20"
+        className="scroll-mt-10 border-t border-[#2A0B02]/[0.08] dark:border-white/[0.08] mx-auto max-w-[1340px] px-4 sm:px-8 lg:px-12 py-14 sm:py-20"
       >
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-10">
-          <div>
+        <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+          <div className="lg:col-span-5 space-y-3">
             <p className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#FF3D00] dark:text-[#FF8A1F]">
               Onboarding Protocol
             </p>
-            <h2 className="mt-1.5 font-flux-display text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-[#180600] dark:text-white">
-              How every ticket moves to <em className="font-flux-italic font-normal">live</em> classes.
+            <h2 className="font-flux-display text-3xl sm:text-4xl font-semibold tracking-[-0.03em] leading-[1.08] text-[#180600] dark:text-white">
+              Three steps from ticket to <em className="font-flux-italic font-normal">live</em> classes.
             </h2>
+            <p className="text-sm sm:text-base leading-relaxed text-[#574137] dark:text-white/65 max-w-[44ch]">
+              Step through what happens the moment your inquiry reaches our founder onboarding desk.
+            </p>
           </div>
-          <p className="text-xs font-mono-num uppercase tracking-[0.14em] text-[#574137] dark:text-white/55">
-            01 Dispatch · 02 Calibrate · 03 Launch
-          </p>
-        </div>
 
-        <div className="grid gap-6 md:grid-cols-3">
-          {ONBOARDING_STEPS.map((item, idx) => {
-            const Icon = item.icon;
-            return (
-              <motion.div
-                key={item.step}
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 22 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.6, delay: idx * 0.09, ease: EASE_OUT }}
-                className="flex min-w-0"
-              >
-                <SpotlightCard
-                  theme={isDark ? 'dark' : 'light'}
-                  shape="beam"
-                  spotlightColor="#FF8A1F"
-                  intensity={isDark ? 0.22 : 0.14}
-                  borderGlow={0.9}
-                  flare
-                  grain={0.03}
-                  style={cardSurfaceStyle}
-                  data-cursor="card"
-                  className="group min-w-0 w-full !p-6 sm:!p-7 backdrop-blur-2xl flex flex-col justify-between gap-6"
-                >
-                  <div className="space-y-5">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="h-11 w-11 rounded-2xl grid place-items-center border border-[#FF3D00]/20 bg-[#FF3D00]/10 text-[#FF3D00] dark:text-[#FF8A1F]">
-                        <Icon size={20} weight="duotone" />
-                      </span>
-                      <span className="font-mono-num text-xs font-semibold tracking-[0.16em] text-[#574137] dark:text-white/55">
-                        {item.step} · {item.tag}
-                      </span>
-                    </div>
+          <div className="lg:col-span-7 min-w-0">
+            <Stepper
+              theme={isDark ? 'dark' : 'light'}
+              accentColor="#FF6A00"
+              orientation="horizontal"
+              indicator="numbers"
+              transition="slide"
+              linear={false}
+              completedSteps={[1, 2, 3]}
+              frame
+              radius={24}
+              width="100%"
+              style={emberStepperStyle}
+              backButtonText="Previous"
+              nextButtonText="Next step"
+              completeButtonText="Open form ↑"
+              onFinalStepCompleted={() => focusDispatchConsole()}
+            >
+              <Step title="Founder Dispatch" description="Tracked Ticket">
+                <div className="space-y-2 py-2">
+                  <h3 className="font-flux-display text-lg sm:text-xl font-semibold text-[#180600] dark:text-white">
+                    Every submission lands straight on the founder desk
+                  </h3>
+                  <p className="text-sm leading-relaxed text-[#574137] dark:text-white/70">
+                    Your inquiry receives a reference ticket ID, routes directly to <span className="font-mono-num font-medium">{SUPPORT_EMAIL}</span> and the Admin Inbox, and prepares an instant WhatsApp summary.
+                  </p>
+                </div>
+              </Step>
 
-                    <div className="space-y-2">
-                      <h3 className="font-flux-display text-lg sm:text-xl font-semibold tracking-[-0.02em] text-[#180600] dark:text-white">
-                        {item.title}
-                      </h3>
-                      <p className="text-sm leading-relaxed text-[#574137] dark:text-white/65">
-                        {item.desc}
-                      </p>
-                    </div>
-                  </div>
+              <Step title="Batch Calibration" description="Slots & Import">
+                <div className="space-y-2 py-2">
+                  <h3 className="font-flux-display text-lg sm:text-xl font-semibold text-[#180600] dark:text-white">
+                    Standards, timings, and registers verified by a human
+                  </h3>
+                  <p className="text-sm leading-relaxed text-[#574137] dark:text-white/70">
+                    We align your classes (KG–10th, 11th & 12th, JEE/NEET), Morning and Evening sessions, Excel/paper student roster import, and recommended capacity tier.
+                  </p>
+                </div>
+              </Step>
 
-                  <div className="h-px w-full bg-[#2A0B02]/[0.08] dark:bg-white/[0.1] overflow-hidden">
-                    <div className="h-full w-1/3 bg-gradient-to-r from-[#FF3D00] to-[#FF8A1F] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-[200%]" />
-                  </div>
-                </SpotlightCard>
-              </motion.div>
-            );
-          })}
+              <Step title="Same-Day Live" description="0% UPI Fees">
+                <div className="space-y-2 py-2">
+                  <h3 className="font-flux-display text-lg sm:text-xl font-semibold text-[#180600] dark:text-white">
+                    Workspace launches live the same day in IST
+                  </h3>
+                  <p className="text-sm leading-relaxed text-[#574137] dark:text-white/70">
+                    Receive your custom class link, parent invite code, and student 4-digit PINs—with direct zero-commission UPI QR fee tracking enabled immediately.
+                  </p>
+                </div>
+              </Step>
+            </Stepper>
+          </div>
         </div>
       </section>
 
-      {/* SECTION 4 — Answers, Quick Tier Estimators & Portal Links */}
+      {/* SECTION 4 — Interactive Plans & Promises Using Authentic React Bits MagicBento */}
+      <section
+        id="plans-bento"
+        className="scroll-mt-10 border-t border-[#2A0B02]/[0.08] dark:border-white/[0.08] mx-auto max-w-[1340px] px-4 sm:px-8 lg:px-12 py-14 sm:py-20 space-y-8"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#FF3D00] dark:text-[#FF8A1F]">
+              Capacity & Guarantees
+            </p>
+            <h2 className="mt-1.5 font-flux-display text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-[#180600] dark:text-white">
+              Click any plan to preload your <em className="font-flux-italic font-normal">setup</em>.
+            </h2>
+          </div>
+          <span className="text-xs font-mono-num text-[#574137] dark:text-white/55">
+            Free ₹0 · Pro ₹999 · Institute ₹2,999
+          </span>
+        </div>
+
+        <MagicBento
+          items={bentoItems}
+          columns={3}
+          rowHeight={196}
+          gap={14}
+          radius={22}
+          theme={isDark ? 'dark' : 'light'}
+          glowColor="255, 115, 29"
+          enableSpotlight
+          enableBorderGlow
+          enableStars
+          particleCount={10}
+          enableTilt
+          enableMagnetism
+          clickEffect
+          style={emberBentoStyle}
+        />
+      </section>
+
+      {/* SECTION 5 — Editorial Split Answers (Pure Hairline Architecture — Zero AI Box Grid) */}
       <section
         id="faq"
-        className="scroll-mt-10 border-t border-[#2A0B02]/[0.08] dark:border-white/[0.08] mx-auto max-w-[1320px] px-4 sm:px-8 lg:px-12 py-16 sm:py-20"
+        className="scroll-mt-10 border-t border-[#2A0B02]/[0.08] dark:border-white/[0.08] mx-auto max-w-[1340px] px-4 sm:px-8 lg:px-12 py-14 sm:py-20"
       >
-        <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-          <div className="lg:col-span-5 lg:sticky lg:top-8 self-start min-w-0">
-            <SpotlightCard
-              theme={isDark ? 'dark' : 'light'}
-              shape="beam"
-              spotlightColor="#FF8A1F"
-              intensity={isDark ? 0.22 : 0.14}
-              borderGlow={0.9}
-              flare
-              grain={0.03}
-              style={cardSurfaceStyle}
-              data-cursor="card"
-              className="min-w-0 !p-6 sm:!p-7 backdrop-blur-2xl space-y-5"
-            >
-              <div className="space-y-2.5">
-                <p className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#FF3D00] dark:text-[#FF8A1F]">
-                  Answers & Pricing
-                </p>
-                <h2 className="font-flux-display text-3xl font-semibold tracking-[-0.03em] leading-[1.1] text-[#180600] dark:text-white">
-                  Clear terms before you <em className="font-flux-italic font-normal">start</em>.
-                </h2>
-                <p className="text-sm leading-relaxed text-[#574137] dark:text-white/65">
-                  Preload a plan into your setup console or sign straight into your active class portal.
-                </p>
-              </div>
+        <div className="grid lg:grid-cols-12 gap-10 items-start">
+          <div className="lg:col-span-5 lg:sticky lg:top-8 space-y-5">
+            <div className="space-y-2.5">
+              <p className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#FF3D00] dark:text-[#FF8A1F]">
+                Questions & Portals
+              </p>
+              <h2 className="font-flux-display text-3xl font-semibold tracking-[-0.03em] leading-[1.1] text-[#180600] dark:text-white">
+                Clear answers before you <em className="font-flux-italic font-normal">launch</em>.
+              </h2>
+              <p className="text-sm sm:text-base leading-relaxed text-[#574137] dark:text-white/65 max-w-[40ch]">
+                Need an existing account instead? Jump directly to Tutor, Parent, or Student portals below.
+              </p>
+            </div>
 
-              <div className="space-y-2.5">
-                {BATCH_SCALES.map((scale) => (
-                  <button
-                    key={scale.id}
-                    type="button"
-                    data-cursor="detent"
-                    onClick={() => focusDispatchConsole(scale.id)}
-                    className="flux-sweep group w-full min-h-[44px] flex items-center justify-between gap-3 rounded-2xl border border-[#2A0B02]/12 dark:border-white/14 bg-black/[0.02] dark:bg-white/[0.04] hover:border-[#FF8A1F] px-4 py-2.5 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]"
-                  >
-                    <span className="text-xs font-mono-num font-semibold text-[#180600] dark:text-white">
-                      Estimate {scale.planLabel.replace(' tier', '')} ({scale.shortLabel})
-                    </span>
-                    <span className="inline-flex items-center gap-2 text-xs font-mono-num text-[#FF3D00] dark:text-[#FF8A1F]">
-                      <span>{scale.priceLabel}</span>
-                      <ArrowRight size={13} className="transition-transform duration-200 group-hover:translate-x-0.5" />
-                    </span>
-                  </button>
-                ))}
-              </div>
-
-              <div className="border-t border-[#2A0B02]/[0.08] dark:border-white/[0.1] pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="flex flex-wrap gap-3 pt-1">
+              <GlareHover
+                variant="streak"
+                mode="hover"
+                borderRadius="999px"
+                glareColor="#FF8A1F"
+                borderColor="transparent"
+              >
                 <Link
                   href="/login"
                   data-cursor="cta"
-                  className="flux-sweep min-h-[44px] inline-flex items-center justify-between gap-2 rounded-xl border border-[#2A0B02]/12 dark:border-white/14 bg-black/[0.02] dark:bg-white/[0.04] px-3.5 py-2 text-xs font-mono-num font-semibold text-[#180600] dark:text-white hover:border-[#FF8A1F]"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#2A0B02]/15 dark:border-white/16 bg-white/85 dark:bg-white/[0.06] px-4 py-2.5 text-xs font-mono-num font-semibold text-[#180600] dark:text-white"
                 >
-                  <span>Tutor / Parent</span>
+                  <span>Tutor & Parent Login</span>
                   <ArrowRight size={13} />
                 </Link>
+              </GlareHover>
+
+              <GlareHover
+                variant="streak"
+                mode="hover"
+                borderRadius="999px"
+                glareColor="#FF8A1F"
+                borderColor="transparent"
+              >
                 <Link
                   href="/student-login"
                   data-cursor="cta"
-                  className="flux-sweep min-h-[44px] inline-flex items-center justify-between gap-2 rounded-xl border border-[#2A0B02]/12 dark:border-white/14 bg-black/[0.02] dark:bg-white/[0.04] px-3.5 py-2 text-xs font-mono-num font-semibold text-[#180600] dark:text-white hover:border-[#FF8A1F]"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#2A0B02]/15 dark:border-white/16 bg-white/85 dark:bg-white/[0.06] px-4 py-2.5 text-xs font-mono-num font-semibold text-[#180600] dark:text-white"
                 >
-                  <span>Student PIN</span>
+                  <span>Student PIN Login</span>
                   <ArrowRight size={13} />
                 </Link>
-              </div>
-            </SpotlightCard>
+              </GlareHover>
+            </div>
           </div>
 
-          <div className="lg:col-span-7 min-w-0 space-y-3.5">
+          <div className="lg:col-span-7 divide-y divide-[#2A0B02]/[0.1] dark:divide-white/[0.1] border-y border-[#2A0B02]/[0.1] dark:border-white/[0.1]">
             {CONTACT_FAQS.map((item, idx) => {
               const open = openFaqIdx === idx;
               return (
-                <div
-                  key={item.q}
-                  data-cursor="card"
-                  className={`rounded-2xl border backdrop-blur-xl transition-[background-color,border-color,box-shadow] duration-200 ${
-                    open
-                      ? isDark
-                        ? 'border-[#FF8A1F]/55 bg-[#280D03]/85 shadow-[0_14px_34px_-16px_rgba(255,61,0,0.35)]'
-                        : 'border-[#FF3D00]/45 bg-white shadow-[0_14px_34px_-16px_rgba(255,61,0,0.16)]'
-                      : isDark
-                        ? 'border-white/[0.11] bg-[#1E0902]/70 hover:border-white/22'
-                        : 'border-[#2A0B02]/[0.1] bg-white/85 hover:border-[#2A0B02]/22'
-                  }`}
-                >
+                <div key={item.q}>
                   <button
                     type="button"
                     aria-expanded={open}
                     onClick={() => setOpenFaqIdx(open ? null : idx)}
-                    className="w-full min-h-[58px] px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F] rounded-2xl"
+                    className="w-full min-h-[58px] py-4 flex items-center justify-between gap-4 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]"
                   >
                     <span className="font-flux-display text-base sm:text-lg font-medium tracking-[-0.015em] text-[#180600] dark:text-white">
                       {item.q}
                     </span>
-                    <span
-                      className={`h-8 w-8 rounded-full grid place-items-center shrink-0 border transition-colors duration-200 ${
-                        open
-                          ? 'border-[#FF3D00]/40 bg-[#FF3D00]/10 text-[#FF3D00] dark:border-[#FF8A1F]/40 dark:bg-[#FF8A1F]/15 dark:text-[#FF8A1F]'
-                          : 'border-[#2A0B02]/12 dark:border-white/14 text-[#574137] dark:text-white/60'
+                    <CaretDown
+                      size={17}
+                      className={`shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        open ? 'rotate-180 text-[#FF3D00] dark:text-[#FF8A1F]' : 'text-[#574137] dark:text-white/55'
                       }`}
-                    >
-                      <CaretDown
-                        size={15}
-                        className={`transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                          open ? 'rotate-180' : ''
-                        }`}
-                      />
-                    </span>
+                    />
                   </button>
 
                   <AnimatePresence initial={false}>
@@ -1706,10 +1664,10 @@ export default function ContactPage() {
                         initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                        transition={{ duration: 0.22, ease: EASE_OUT }}
-                        className="px-5 sm:px-6 pb-5"
+                        transition={{ duration: 0.2, ease: EASE_OUT }}
+                        className="pb-5 pr-6"
                       >
-                        <p className="text-sm sm:text-base leading-relaxed text-[#574137] dark:text-white/70 max-w-[64ch] border-t border-[#2A0B02]/[0.08] dark:border-white/[0.08] pt-3.5">
+                        <p className="text-sm sm:text-base leading-relaxed text-[#574137] dark:text-white/70 max-w-[64ch]">
                           {item.a}
                         </p>
                       </motion.div>
@@ -1722,8 +1680,8 @@ export default function ContactPage() {
         </div>
       </section>
 
-      {/* Quiet Single-Line Footer */}
-      <footer className="border-t border-[#2A0B02]/[0.08] dark:border-white/[0.09] mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-12 py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+      {/* Minimal Architectural Footer */}
+      <footer className="border-t border-[#2A0B02]/[0.08] dark:border-white/[0.09] mx-auto max-w-[1340px] px-5 sm:px-8 lg:px-12 py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <span className="font-flux-display font-semibold text-[#180600] dark:text-white">BatchFlow</span>
           <span className="text-[#574137] dark:text-white/55">Multi-tenant tuition & coaching operating system</span>
@@ -1756,7 +1714,7 @@ export default function ContactPage() {
         </div>
       </footer>
 
-      {/* Accessible Privacy / Terms Overlay */}
+      {/* Privacy & Terms Accessible Dialog */}
       <AnimatePresence>
         {legalModal && (
           <motion.div
