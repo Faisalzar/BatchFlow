@@ -532,27 +532,118 @@ export default function ContactPage() {
       }),
       {
         id: 'upi-cut',
-        icon: <CurrencyInr size={15} weight="bold" />,
-        label: '0% Commission',
         title: 'Direct UPI Settlement',
-        description: 'Fees settle straight into your class bank account with zero gateway cut.',
-        visual: 'analytics',
+        content: (
+          <div className="flex flex-col justify-between h-full gap-3">
+            <div className="flex items-center justify-between gap-2 text-xs font-mono-num">
+              <span className="inline-flex items-center gap-1.5 text-[#FF3D00] dark:text-[#FF8A1F]">
+                <CurrencyInr size={14} weight="bold" />
+                <span>0% Commission</span>
+              </span>
+              <span className="text-[11px] opacity-60">UPI QR & Cash</span>
+            </div>
+
+            <div className="flex items-end gap-1.5 h-12 rounded-xl border border-[#2A0B02]/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] px-3 py-2">
+              {[42, 64, 58, 78, 92, 100].map((pct, i) => (
+                <span
+                  key={i}
+                  className="flex-1 rounded-sm"
+                  style={{
+                    height: `${pct}%`,
+                    background:
+                      i === 5
+                        ? 'linear-gradient(180deg, #FF8A1F 0%, #FF3D00 100%)'
+                        : isDark
+                          ? 'rgba(255, 138, 31, 0.28)'
+                          : 'rgba(255, 61, 0, 0.22)',
+                  }}
+                />
+              ))}
+            </div>
+
+            <div>
+              <h3 className="m-0 text-[15px] font-semibold tracking-[-0.01em]">
+                Direct UPI Settlement
+              </h3>
+              <p className="m-0 mt-1 text-xs opacity-70 leading-snug">
+                Parent fees settle straight into your class bank account with zero cut.
+              </p>
+            </div>
+          </div>
+        ),
       },
       {
         id: 'same-day-rail',
-        icon: <Lightning size={15} weight="duotone" />,
-        label: '9 AM – 9 PM IST',
         title: 'Same-Day Onboarding',
-        description: 'Every setup inquiry maps batches, invite links, and PINs today.',
-        visual: 'automation',
+        content: (
+          <div className="flex flex-col justify-between h-full gap-3">
+            <div className="flex items-center justify-between gap-2 text-xs font-mono-num">
+              <span className="inline-flex items-center gap-1.5 text-[#FF3D00] dark:text-[#FF8A1F]">
+                <Lightning size={14} weight="duotone" />
+                <span>9 AM – 9 PM IST</span>
+              </span>
+              <span className="text-[11px] text-[#16A34A] dark:text-[#4ADE80]">Active Desk</span>
+            </div>
+
+            <div className="flex items-center gap-1.5 text-[11px] font-mono-num">
+              <span className="rounded-lg border border-[#2A0B02]/12 dark:border-white/12 bg-black/[0.03] dark:bg-white/[0.05] px-2.5 py-1.5">
+                01 Ticket
+              </span>
+              <span className="opacity-40">→</span>
+              <span className="rounded-lg border border-[#2A0B02]/12 dark:border-white/12 bg-black/[0.03] dark:bg-white/[0.05] px-2.5 py-1.5">
+                02 Slots
+              </span>
+              <span className="opacity-40">→</span>
+              <span className="rounded-lg border border-[#FF8A1F]/40 bg-[#FF3D00]/15 px-2.5 py-1.5 text-[#FF3D00] dark:text-[#FF8A1F] font-semibold">
+                Live
+              </span>
+            </div>
+
+            <div>
+              <h3 className="m-0 text-[15px] font-semibold tracking-[-0.01em]">
+                Same-Day Onboarding
+              </h3>
+              <p className="m-0 mt-1 text-xs opacity-70 leading-snug">
+                Every inquiry maps standards, batches, invite links, and PINs today.
+              </p>
+            </div>
+          </div>
+        ),
       },
       {
         id: 'privacy-shield',
-        icon: <ShieldCheck size={15} weight="duotone" />,
-        label: 'Multi-Tenant RLS',
         title: 'Isolated Records & Staff Lock',
-        description: 'Assistant teachers mark attendance without viewing fee totals.',
-        visual: 'security',
+        content: (
+          <div className="flex flex-col justify-between h-full gap-3">
+            <div className="flex items-center justify-between gap-2 text-xs font-mono-num">
+              <span className="inline-flex items-center gap-1.5 text-[#FF3D00] dark:text-[#FF8A1F]">
+                <ShieldCheck size={14} weight="duotone" />
+                <span>Multi-Tenant RLS</span>
+              </span>
+              <span className="text-[11px] opacity-60">Role Locked</span>
+            </div>
+
+            <div className="space-y-1.5 text-[11px] font-mono-num">
+              <div className="flex items-center justify-between rounded-lg border border-[#2A0B02]/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.04] px-2.5 py-1.5">
+                <span>Parent Row Isolation</span>
+                <span className="text-[#16A34A] dark:text-[#4ADE80] font-semibold">ON</span>
+              </div>
+              <div className="flex items-center justify-between rounded-lg border border-[#2A0B02]/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.04] px-2.5 py-1.5">
+                <span>Assistant Fee Privacy</span>
+                <span className="text-[#16A34A] dark:text-[#4ADE80] font-semibold">LOCKED</span>
+              </div>
+            </div>
+
+            <div>
+              <h3 className="m-0 text-[15px] font-semibold tracking-[-0.01em]">
+                Isolated Class & Staff Access
+              </h3>
+              <p className="m-0 mt-1 text-xs opacity-70 leading-snug">
+                Assistant teachers mark attendance without viewing class fee totals.
+              </p>
+            </div>
+          </div>
+        ),
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -837,35 +928,35 @@ export default function ContactPage() {
       </AnimatePresence>
 
       {/* SECTION 1 — Immediate Compact Contact Header (Contact Form Renders Directly Above the Fold!) */}
-      <div className="mx-auto max-w-[1340px] px-5 sm:px-8 lg:px-12 pt-4 sm:pt-6 pb-6">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-[#2A0B02]/[0.1] dark:border-white/[0.1] pb-6">
-          <div className="max-w-2xl space-y-2.5">
-            <p className="flex items-center gap-2 text-[11.5px] font-mono-num uppercase tracking-[0.14em] text-[#574137] dark:text-white/60">
-              <Globe size={16} weight="duotone" className="text-[#FF3D00] dark:text-[#FF8A1F] shrink-0" />
+      <div className="mx-auto max-w-[1340px] px-5 sm:px-8 lg:px-12 pt-2 sm:pt-3 pb-4">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#2A0B02]/[0.1] dark:border-white/[0.1] pb-4">
+          <div className="space-y-1.5">
+            <p className="flex items-center gap-2 text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#574137] dark:text-white/60">
+              <Globe size={15} weight="duotone" className="text-[#FF3D00] dark:text-[#FF8A1F] shrink-0" />
               <span>{deskState.statusText} · Founder & Onboarding Support</span>
             </p>
-            <h1 className="font-flux-display text-[clamp(2.15rem,4.2vw,3.45rem)] font-semibold leading-[0.98] tracking-[-0.035em] text-[#180600] dark:text-white">
+            <h1 className="font-flux-display text-[clamp(1.95rem,3.4vw,3rem)] font-semibold leading-[1] tracking-[-0.035em] text-[#180600] dark:text-white">
               Direct contact for real{' '}
               <em className="font-flux-italic font-normal text-[#FF3D00] dark:text-[#FF8A1F]">teachers</em>
             </h1>
           </div>
 
-          {/* Right Quick Proof + 1-Tap Direct Contacts */}
-          <div className="flex flex-wrap items-center gap-3.5">
-            <div className="flex items-center gap-2.5 mr-1">
+          {/* Right Single-Line Quick Proof + Direct WhatsApp Pill */}
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2.5">
               <div className="flex" aria-hidden="true">
                 {AVATAR_DOTS.map((dot, idx) => (
                   <i
                     key={idx}
-                    className="w-7 h-7 rounded-full border-2 border-[#FCF7F3] dark:border-[#120400] first:ml-0 -ml-2"
+                    className="w-6 h-6 rounded-full border-2 border-[#FCF7F3] dark:border-[#120400] first:ml-0 -ml-1.5"
                     style={{
                       background: `linear-gradient(140deg, ${dot.a}, ${dot.b})`,
                     }}
                   />
                 ))}
               </div>
-              <span className="grid text-[10.5px] leading-[1.3] text-[#574137] dark:text-white/60">
-                <strong className="text-xs font-semibold text-[#180600] dark:text-white">Same-Day Setup</strong>
+              <span className="grid text-[10px] leading-[1.25] text-[#574137] dark:text-white/60">
+                <strong className="text-[11.5px] font-semibold text-[#180600] dark:text-white">Same-Day Setup</strong>
                 {deskState.etaText}
               </span>
             </div>
@@ -876,25 +967,11 @@ export default function ContactPage() {
               rel="noopener noreferrer"
               data-cursor="wa"
               data-cursor-label="WHATSAPP"
-              className="flux-sweep min-h-[44px] inline-flex items-center gap-2 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white px-4 py-2 text-xs font-semibold shadow-md"
+              className="flux-sweep min-h-[42px] inline-flex items-center gap-2 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white px-4 py-2 text-xs font-semibold shadow-md whitespace-nowrap"
             >
-              <WhatsappLogo size={16} weight="fill" className="shrink-0" />
+              <WhatsappLogo size={15} weight="fill" className="shrink-0" />
               <span>{SUPPORT_PHONE_DISPLAY}</span>
             </a>
-
-            <button
-              type="button"
-              onClick={() => copyValue(SUPPORT_EMAIL, 'email', 'Founder email')}
-              data-cursor="cta"
-              className="flux-sweep min-h-[44px] inline-flex items-center gap-2 rounded-full border border-[#2A0B02]/15 dark:border-white/15 bg-white/80 dark:bg-[#280D03]/60 px-4 py-2 text-xs font-mono-num text-[#180600] dark:text-white cursor-pointer"
-            >
-              {copiedKey === 'email' ? (
-                <Check size={14} weight="bold" className="text-[#16A34A]" />
-              ) : (
-                <Copy size={14} />
-              )}
-              <span>{copiedKey === 'email' ? 'Copied email' : SUPPORT_EMAIL}</span>
-            </button>
           </div>
         </div>
       </div>
@@ -902,7 +979,7 @@ export default function ContactPage() {
       {/* SECTION 2 — Primary Above-the-Fold Contact Console (React Bits TiltedCard + AnimatedList + SpotlightCard Form) */}
       <main
         id="setup-desk"
-        className="scroll-mt-8 mx-auto max-w-[1340px] px-4 sm:px-8 lg:px-12 pb-14"
+        className="scroll-mt-8 mx-auto max-w-[1340px] px-4 sm:px-8 lg:px-12 pb-12"
       >
         <div className="grid gap-6 lg:grid-cols-12 items-start">
           {/* LEFT 5 COLS: React Bits TiltedCard (Interactive 3D Flip Contact Pass) + React Bits AnimatedList (Beveled Topic Selector) */}
@@ -1064,7 +1141,7 @@ export default function ContactPage() {
               grain={0.03}
               style={spotlightSurfaceStyle}
               data-cursor="card"
-              className="min-w-0 w-full !p-6 sm:!p-8 backdrop-blur-2xl"
+              className="min-w-0 w-full !p-5 sm:!p-6 backdrop-blur-2xl"
             >
               <AnimatePresence mode="wait">
                 {submittedResult ? (
@@ -1157,7 +1234,7 @@ export default function ContactPage() {
                     transition={{ duration: 0.22, ease: EASE_OUT }}
                     onSubmit={handleSubmit}
                     noValidate
-                    className="space-y-5"
+                    className="space-y-3.5"
                   >
                     <BotProtectionFields
                       honeypot={honeypot}
@@ -1166,29 +1243,29 @@ export default function ContactPage() {
                     />
 
                     {/* Active Track + Form Headline */}
-                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#2A0B02]/[0.09] dark:border-white/[0.1] pb-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2A0B02]/[0.09] dark:border-white/[0.1] pb-3">
                       <div>
-                        <span className="text-[11px] font-mono-num uppercase tracking-[0.15em] text-[#FF3D00] dark:text-[#FF8A1F]">
+                        <span className="text-[10.5px] font-mono-num uppercase tracking-[0.15em] text-[#FF3D00] dark:text-[#FF8A1F]">
                           Track · {activePreset.topicValue}
                         </span>
-                        <h2 className="mt-1 font-flux-display text-2xl font-semibold tracking-[-0.025em] text-[#180600] dark:text-white">
+                        <h2 className="mt-0.5 font-flux-display text-xl sm:text-2xl font-semibold tracking-[-0.025em] text-[#180600] dark:text-white">
                           Send your setup <em className="font-flux-italic font-normal">message</em>
                         </h2>
                       </div>
 
-                      <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/[0.08] px-3 py-1 text-[11px] font-mono-num text-[#15803D] dark:text-[#4ADE80]">
+                      <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/[0.08] px-3 py-1 text-[10.5px] font-mono-num text-[#15803D] dark:text-[#4ADE80]">
                         {emailConfigured === false ? 'Inbox routing ready' : '10-digit WhatsApp verified'}
                       </span>
                     </div>
 
                     {/* Batch Student Capacity Selector Pill Bar */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#2A0B02]/[0.1] dark:border-white/[0.12] bg-black/[0.02] dark:bg-[#140501]/65 p-3">
-                      <div className="flex items-center gap-2 text-xs font-mono-num text-[#574137] dark:text-white/65 px-1">
-                        <span>Students:</span>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl border border-[#2A0B02]/[0.1] dark:border-white/[0.12] bg-black/[0.02] dark:bg-[#140501]/65 p-2.5">
+                      <div className="flex items-center gap-1.5 text-xs font-mono-num text-[#574137] dark:text-white/65 px-1">
+                        <span>Plan:</span>
                         <span className="font-semibold text-[#180600] dark:text-white">
                           {activeScale.planLabel}
                         </span>
-                        <span>(</span>
+                        <span>·</span>
                         <Counter
                           value={activeScale.priceNumeric}
                           prefix="₹"
@@ -1198,7 +1275,7 @@ export default function ContactPage() {
                           textColor={isDark ? '#FF8A1F' : '#FF3D00'}
                           tabular
                         />
-                        <span>/mo)</span>
+                        <span>/mo</span>
                       </div>
 
                       <div
@@ -1237,8 +1314,8 @@ export default function ContactPage() {
                     </div>
 
                     {/* Input Grid Row 1 */}
-                    <div className="grid gap-4 sm:grid-cols-2 min-w-0">
-                      <div className="min-w-0 space-y-1.5">
+                    <div className="grid gap-3.5 sm:grid-cols-2 min-w-0">
+                      <div className="min-w-0 space-y-1">
                         <label
                           htmlFor="contact-name"
                           className="block text-[11px] font-mono-num uppercase tracking-[0.12em] text-[#574137] dark:text-white/60"
@@ -1257,7 +1334,7 @@ export default function ContactPage() {
                           }}
                           placeholder="Faisal Zariwala"
                           aria-invalid={Boolean(formErrors.name)}
-                          className="w-full min-h-[46px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/90 dark:bg-[#140500]/80 px-3.5 py-2.5 text-sm text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
+                          className="w-full min-h-[42px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/90 dark:bg-[#140500]/80 px-3.5 py-2 text-sm text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
                         />
                         {formErrors.name && (
                           <p role="alert" className="text-xs text-[#BE123C] dark:text-[#FDA4AF]">
@@ -1266,7 +1343,7 @@ export default function ContactPage() {
                         )}
                       </div>
 
-                      <div className="min-w-0 space-y-1.5">
+                      <div className="min-w-0 space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <label
                             htmlFor="contact-phone"
@@ -1302,7 +1379,7 @@ export default function ContactPage() {
                           }}
                           placeholder="10-digit Indian mobile"
                           aria-invalid={Boolean(formErrors.phone)}
-                          className="w-full min-h-[46px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/90 dark:bg-[#140500]/80 px-3.5 py-2.5 text-sm font-mono-num text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
+                          className="w-full min-h-[42px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/90 dark:bg-[#140500]/80 px-3.5 py-2 text-sm font-mono-num text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
                         />
                         {formErrors.phone && (
                           <p role="alert" className="text-xs text-[#BE123C] dark:text-[#FDA4AF]">
@@ -1313,8 +1390,8 @@ export default function ContactPage() {
                     </div>
 
                     {/* Input Grid Row 2 */}
-                    <div className="grid gap-4 sm:grid-cols-2 min-w-0">
-                      <div className="min-w-0 space-y-1.5">
+                    <div className="grid gap-3.5 sm:grid-cols-2 min-w-0">
+                      <div className="min-w-0 space-y-1">
                         <label
                           htmlFor="contact-email"
                           className="block text-[11px] font-mono-num uppercase tracking-[0.12em] text-[#574137] dark:text-white/60"
@@ -1332,7 +1409,7 @@ export default function ContactPage() {
                           }}
                           placeholder="you@example.com"
                           aria-invalid={Boolean(formErrors.email)}
-                          className="w-full min-h-[46px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/90 dark:bg-[#140500]/80 px-3.5 py-2.5 text-sm text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
+                          className="w-full min-h-[42px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/90 dark:bg-[#140500]/80 px-3.5 py-2 text-sm text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
                         />
                         {formErrors.email && (
                           <p role="alert" className="text-xs text-[#BE123C] dark:text-[#FDA4AF]">
@@ -1341,7 +1418,7 @@ export default function ContactPage() {
                         )}
                       </div>
 
-                      <div className="min-w-0 space-y-1.5">
+                      <div className="min-w-0 space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <label
                             htmlFor="contact-institute"
@@ -1357,7 +1434,7 @@ export default function ContactPage() {
                           value={instituteName}
                           onChange={(e) => setInstituteName(e.target.value)}
                           placeholder="Apex Coaching Classes"
-                          className="w-full min-h-[46px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/90 dark:bg-[#140500]/80 px-3.5 py-2.5 text-sm text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
+                          className="w-full min-h-[42px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/90 dark:bg-[#140500]/80 px-3.5 py-2 text-sm text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
                         />
                       </div>
                     </div>
@@ -1391,7 +1468,7 @@ export default function ContactPage() {
                     </div>
 
                     {/* Message */}
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       <label
                         htmlFor="contact-message"
                         className="block text-[11px] font-mono-num uppercase tracking-[0.12em] text-[#574137] dark:text-white/60"
@@ -1400,7 +1477,7 @@ export default function ContactPage() {
                       </label>
                       <textarea
                         id="contact-message"
-                        rows={3}
+                        rows={2}
                         required
                         value={message}
                         onChange={(e) => {
@@ -1411,7 +1488,7 @@ export default function ContactPage() {
                         }}
                         placeholder={activePreset.placeholderHint}
                         aria-invalid={Boolean(formErrors.message)}
-                        className="w-full rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/90 dark:bg-[#140500]/80 p-3.5 text-sm leading-relaxed text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
+                        className="w-full rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/90 dark:bg-[#140500]/80 p-3 text-sm leading-relaxed text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
                       />
                       {formErrors.message && (
                         <p role="alert" className="text-xs text-[#BE123C] dark:text-[#FDA4AF]">
@@ -1421,7 +1498,7 @@ export default function ContactPage() {
                     </div>
 
                     {/* Flame Gradient Submit Action */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-[#2A0B02]/[0.09] dark:border-white/[0.1] pt-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#2A0B02]/[0.09] dark:border-white/[0.1] pt-3">
                       <span className="inline-flex items-center gap-2 text-xs text-[#574137] dark:text-white/65">
                         <ShieldCheck size={16} weight="fill" className="text-[#16A34A] dark:text-[#4ADE80] shrink-0" />
                         <span>Multi-tenant isolated inbox · Direct founder review</span>
@@ -1564,7 +1641,7 @@ export default function ContactPage() {
         <MagicBento
           items={bentoItems}
           columns={3}
-          rowHeight={196}
+          rowHeight={224}
           gap={14}
           radius={22}
           theme={isDark ? 'dark' : 'light'}
