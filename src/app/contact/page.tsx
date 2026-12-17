@@ -1,33 +1,38 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import confetti from 'canvas-confetti';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
-  Building2,
+  Check,
   CheckCircle2,
   ChevronDown,
   Clock,
   Copy,
   Loader2,
   Mail,
+  Menu,
   Send,
   ShieldCheck,
-  Sparkles,
-  UserCheck,
+  Users,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ClassoraLogo } from '@/components/brand/Logo';
-import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
-import { BlurText, ClickSpark, Magnet, SpotlightCard } from '@/components/reactbits';
+import { ThemeToggle } from '@/components/providers/ThemeProvider';
 import { BotProtectionFields } from '@/components/ui/BotProtectionFields';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import { getLocalTimeHHMM, WORKSPACE_TIMEZONE } from '@/lib/attendance-eod';
 import { getDashboardPathForRole } from '@/lib/auth-routes';
 import { useClassora } from '@/lib/data-provider';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
+
+const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const SUPPORT_EMAIL = 'zariwalafaisal@gmail.com';
+const SUPPORT_WHATSAPP_DIGITS = '918879606491';
+const SUPPORT_PHONE_DISPLAY = '+91 88796 06491';
 
 interface SubmittedContactResult {
   ticketId: string;
@@ -42,59 +47,185 @@ interface SubmittedContactResult {
   recipientEmail: string;
 }
 
-const CONTACT_FAQS = [
+interface TopicPreset {
+  id: string;
+  label: string;
+  topicValue: string;
+  checklist: [string, string, string];
+  placeholderHint: string;
+}
+
+interface BatchScaleOption {
+  id: 'free' | 'pro' | 'institute';
+  rangeLabel: string;
+  planLabel: string;
+  priceLabel: string;
+  summary: string;
+}
+
+const TOPIC_PRESETS: TopicPreset[] = [
   {
-    q: 'Does BatchFlow charge any commission on UPI student fees?',
-    a: 'Zero! Parents scan your direct UPI ID/QR code and money lands straight in your bank account with ₹0 payment gateway commission.',
+    id: 'launch',
+    label: 'New class launch',
+    topicValue: 'New Coaching Class Onboarding',
+    checklist: [
+      'Workspace URL and invite code generated',
+      'Standards, batch slots, and UPI ID configured',
+      'First parent invites and student PINs issued',
+    ],
+    placeholderHint: 'Mention your standards (KG–10th, 11th–12th, JEE/NEET), batch timings, or setup questions...',
   },
   {
-    q: 'Can our institute migrate existing KG–10th or 11th–12th batches cleanly?',
-    a: 'Yes. Create your workspace in 60 seconds, customize your levels or courses and Morning/Evening sessions, and our team helps bulk-prepare your setup on Pro or Institute tiers.',
+    id: 'upgrade',
+    label: 'Pro or Institute plan',
+    topicValue: 'Pro / Institute Plan Upgrade',
+    checklist: [
+      'Student capacity expansion reviewed',
+      'Co-teacher permissions and branch roles',
+      'Monthly fee installments and expense ledger check',
+    ],
+    placeholderHint: 'Share your expected active student strength, branches, or billing questions...',
   },
   {
-    q: 'How fast does WhatsApp or Email onboarding support respond?',
-    a: 'Messages submitted here or sent directly on WhatsApp (+91 88796 06491) are typically answered the same day between 9 AM and 9 PM IST.',
+    id: 'migration',
+    label: 'Student migration',
+    topicValue: 'Bulk Student Migration',
+    checklist: [
+      'Existing student roster and parent numbers prepared',
+      'Join dates aligned so past months stay excluded',
+      'Parent portal linking verified against mobile numbers',
+    ],
+    placeholderHint: 'Tell us roughly how many students and registers you want to bring over...',
+  },
+  {
+    id: 'access',
+    label: 'Parent or student access',
+    topicValue: 'Parent / Student Access Help',
+    checklist: [
+      'Tutor invite code and student 4-digit PIN verified',
+      'Parent phone link or password reset checked',
+      'Confirmed workspace visibility across portals',
+    ],
+    placeholderHint: 'Mention your coaching class name, registered number, or portal sign-in issue...',
+  },
+  {
+    id: 'support',
+    label: 'Technical support',
+    topicValue: 'Technical Support',
+    checklist: [
+      'Workspace state and recent activity inspected',
+      'Attendance, fee ledger, or PDF output checked',
+      'Direct follow-up on email or WhatsApp',
+    ],
+    placeholderHint: 'Describe what screen you were on and what happened...',
   },
 ];
+
+const BATCH_SCALES: BatchScaleOption[] = [
+  {
+    id: 'free',
+    rangeLabel: 'Up to 20 students',
+    planLabel: 'Free tier',
+    priceLabel: '₹0 / month',
+    summary: 'Single tutor workspace with attendance, cash/UPI fees, and parent portal',
+  },
+  {
+    id: 'pro',
+    rangeLabel: '21 – 200 students',
+    planLabel: 'Pro tier',
+    priceLabel: '₹999 / month',
+    summary: 'Full fee reminders, homework uploads, quiz attempts, and PDF reports',
+  },
+  {
+    id: 'institute',
+    rangeLabel: '200+ students',
+    planLabel: 'Institute tier',
+    priceLabel: '₹2,999 / month',
+    summary: 'Higher student quota, co-teacher permissions, QR door check-in, and priority onboarding',
+  },
+];
+
+const SESSION_FORMATS = ['Morning batch', 'Evening batch', 'Weekly tests', 'Study materials'] as const;
 
 const SUPPORT_STEPS = [
   {
     step: '01',
-    title: 'Instant Ticket & Inbox Dispatch',
-    desc: 'Validated inquiry routes straight to zariwalafaisal@gmail.com and the BatchFlow Admin Inbox.',
+    title: 'Validated dispatch',
+    desc: 'Your message gets a reference code and routes straight to zariwalafaisal@gmail.com and the Admin Inbox.',
   },
   {
     step: '02',
-    title: 'Personal Founder & Ops Review',
-    desc: 'Real help from our team on custom classes, Pro/Center upgrades, or parent portal access.',
+    title: 'Direct founder review',
+    desc: 'Real help from our setup team on custom classes, student limits, or parent portal linking.',
   },
   {
     step: '03',
-    title: 'Same-Day Workspace Launch',
-    desc: 'Get Morning/Evening batches, Cash + UPI ledgers, and automated receipts live fast.',
+    title: 'Same-day launch',
+    desc: 'Batches, direct zero-fee UPI QR receipts, and WhatsApp alerts go live in one session.',
   },
 ];
 
+const CONTACT_FAQS = [
+  {
+    q: 'Does BatchFlow take a commission on UPI student fees?',
+    a: 'No. Parents scan your direct UPI ID or QR code and the payment settles directly into your bank account with zero gateway fee.',
+  },
+  {
+    q: 'Can our coaching class migrate existing batches smoothly?',
+    a: 'Yes. You can create a workspace in under a minute, configure levels from KG to 10th, 11th–12th, JEE/NEET, or degree courses, and reach us here for bulk setup help.',
+  },
+  {
+    q: 'How fast does WhatsApp or Email onboarding support reply?',
+    a: 'Inquiries submitted on this page or sent to +91 88796 06491 are normally answered the same day between 9:00 AM and 9:00 PM IST.',
+  },
+];
+
+function computeIstDeskState(hhmm: string | null): { isOpen: boolean; statusText: string; etaText: string } {
+  if (!hhmm) {
+    return {
+      isOpen: true,
+      statusText: 'Desk hours · 9:00 AM – 9:00 PM IST',
+      etaText: 'Same-day reply on WhatsApp & Email',
+    };
+  }
+  const hour = Number.parseInt(hhmm.slice(0, 2), 10);
+  const isOpen = Number.isFinite(hour) && hour >= 9 && hour < 21;
+  return isOpen
+    ? {
+        isOpen: true,
+        statusText: `Desk open · ${hhmm} IST`,
+        etaText: 'Replies active until 9:00 PM IST',
+      }
+    : {
+        isOpen: false,
+        statusText: `After hours · ${hhmm} IST`,
+        etaText: 'Queued for 9:00 AM IST morning review',
+      };
+}
+
 export default function ContactPage() {
-  const { theme } = useTheme();
-  const spotlightTheme = theme === 'dark' ? 'dark' : 'light';
-  const spotlightTint = theme === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(29, 78, 216, 0.08)';
   const { ready, currentUser } = useClassora();
   const isAuthenticatedUser = ready && Boolean(currentUser);
   const dashboardHref = isAuthenticatedUser ? getDashboardPathForRole(currentUser?.role) : '/tutor';
 
-  // Form state
+  // Core inquiry state (synced identically with POST /api/contact schema)
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [topic, setTopic] = useState('New Coaching Class Onboarding');
   const [instituteName, setInstituteName] = useState('');
   const [message, setMessage] = useState('');
+  const [selectedPresetId, setSelectedPresetId] = useState<string>('launch');
+  const [selectedScaleId, setSelectedScaleId] = useState<BatchScaleOption['id']>('pro');
+  const [selectedFormats, setSelectedFormats] = useState<string[]>(['Morning batch', 'Evening batch']);
+
+  // UI & dispatch state
   const [submitting, setSubmitting] = useState(false);
   const [emailConfigured, setEmailConfigured] = useState<boolean | null>(null);
   const [submittedResult, setSubmittedResult] = useState<SubmittedContactResult | null>(null);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
-  const [copiedEmail, setCopiedEmail] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<'email' | 'slip' | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [istTimeHHMM, setIstTimeHHMM] = useState<string | null>(null);
   const [honeypot, setHoneypot] = useState('');
   const [botToken, setBotToken] = useState('');
 
@@ -115,20 +246,57 @@ export default function ContactPage() {
     };
   }, []);
 
-  const scrollToSection = (id: string) => {
-    const target = document.getElementById(id);
-    if (!target) return;
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  useEffect(() => {
+    const syncClock = () => setIstTimeHHMM(getLocalTimeHHMM(new Date(), WORKSPACE_TIMEZONE));
+    syncClock();
+    const timer = window.setInterval(syncClock, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const activePreset = useMemo(
+    () => TOPIC_PRESETS.find((p) => p.id === selectedPresetId) ?? TOPIC_PRESETS[0],
+    [selectedPresetId]
+  );
+
+  const activeScale = useMemo(
+    () => BATCH_SCALES.find((s) => s.id === selectedScaleId) ?? BATCH_SCALES[1],
+    [selectedScaleId]
+  );
+
+  const deskState = useMemo(() => computeIstDeskState(istTimeHHMM), [istTimeHHMM]);
+
+  const toggleFormat = (fmt: string) => {
+    setSelectedFormats((prev) =>
+      prev.includes(fmt) ? prev.filter((item) => item !== fmt) : [...prev, fmt]
+    );
   };
 
-  const handleCopyEmail = async () => {
+  const formattedDispatchPreview = useMemo(() => {
+    const lines = [
+      `BatchFlow Setup & Support Request`,
+      `Topic: ${activePreset.topicValue}`,
+      `Batch Scale: ${activeScale.rangeLabel} (${activeScale.planLabel})`,
+      selectedFormats.length > 0 ? `Focus: ${selectedFormats.join(', ')}` : null,
+      name.trim() ? `From: ${name.trim()}` : null,
+      instituteName.trim() ? `Class: ${instituteName.trim()}` : null,
+      phone ? `WhatsApp: +91 ${phone}` : null,
+      email.trim() ? `Email: ${email.trim()}` : null,
+      ``,
+      message.trim() || '(Write your question on the left to preview the full message)',
+    ].filter((line) => line !== null);
+    return lines.join('\n');
+  }, [activePreset.topicValue, activeScale, selectedFormats, name, instituteName, phone, email, message]);
+
+  const copyText = async (key: 'email' | 'slip', text: string, label: string) => {
     try {
-      await navigator.clipboard.writeText('zariwalafaisal@gmail.com');
-      setCopiedEmail(true);
-      toast.success('Copied zariwalafaisal@gmail.com');
-      setTimeout(() => setCopiedEmail(false), 2000);
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      toast.success(`${label} copied`);
+      window.setTimeout(() => {
+        setCopiedKey((prev) => (prev === key ? null : prev));
+      }, 2000);
     } catch {
-      toast.info('Email: zariwalafaisal@gmail.com');
+      toast.info(text);
     }
   };
 
@@ -155,6 +323,15 @@ export default function ContactPage() {
       return;
     }
 
+    const enrichedMessage = [
+      message.trim(),
+      `---`,
+      `Selected batch size: ${activeScale.rangeLabel} (${activeScale.planLabel})`,
+      selectedFormats.length > 0 ? `Setup priorities: ${selectedFormats.join(', ')}` : null,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
     setSubmitting(true);
     try {
       const res = await fetch('/api/contact', {
@@ -164,9 +341,9 @@ export default function ContactPage() {
           name: name.trim(),
           phone: sanitizePhoneInput(phone),
           email: email.trim(),
-          topic,
+          topic: activePreset.topicValue,
           instituteName: instituteName.trim(),
-          message: message.trim(),
+          message: enrichedMessage,
           ...(honeypot ? { honeypot } : {}),
           ...(botToken ? { botToken } : {}),
         }),
@@ -182,7 +359,7 @@ export default function ContactPage() {
       } | null;
 
       if (!res.ok || !data?.ok || !data.ticketId) {
-        toast.error(data?.error || 'Could not send message. Please try again.');
+        toast.error(data?.error || 'Could not dispatch message. Please try again.');
         setSubmitting(false);
         return;
       }
@@ -192,375 +369,353 @@ export default function ContactPage() {
         name: name.trim(),
         phone: sanitizePhoneInput(phone),
         email: email.trim(),
-        topic,
+        topic: activePreset.topicValue,
         instituteName: instituteName.trim(),
-        message: message.trim(),
+        message: enrichedMessage,
         emailDelivered: Boolean(data.emailDelivered),
         savedToDb: Boolean(data.savedToDb),
-        recipientEmail: data.recipientEmail || 'zariwalafaisal@gmail.com',
+        recipientEmail: data.recipientEmail || SUPPORT_EMAIL,
       };
 
       setSubmittedResult(nextResult);
 
       if (nextResult.emailDelivered) {
-        try {
-          confetti({ particleCount: 55, spread: 55, origin: { y: 0.7 } });
-        } catch {
-          // Ignore confetti errors
-        }
-        toast.success(`Message sent to ${nextResult.recipientEmail}! (${nextResult.ticketId})`);
+        toast.success(`Inquiry sent to ${nextResult.recipientEmail} (${nextResult.ticketId})`);
       } else if (nextResult.savedToDb) {
-        toast.success(`Saved to Admin Inbox (${nextResult.ticketId}). Use direct Gmail/WhatsApp below too!`);
+        toast.success(`Saved to Admin Inbox (${nextResult.ticketId})`);
       } else {
-        toast.info(`Message ready (${nextResult.ticketId}) — click Send via Gmail or WhatsApp below!`);
+        toast.info(`Reference ${nextResult.ticketId} ready for WhatsApp or Gmail dispatch`);
       }
     } catch {
-      toast.error('Network error while sending message. Please try again or use WhatsApp.');
+      toast.error('Network error while sending message. You can dispatch directly via WhatsApp below.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const buildWhatsAppTicketLink = (t: SubmittedContactResult) => {
-    const lines = [
-      `*BatchFlow Contact Request (${t.ticketId})*`,
-      `Name: ${t.name}`,
-      `WhatsApp: +91 ${t.phone}`,
-      `Email: ${t.email}`,
-      `Topic: ${t.topic}`,
-      t.instituteName ? `Institute: ${t.instituteName}` : null,
-      `Message: ${t.message}`,
-    ]
-      .filter(Boolean)
-      .join('\n');
-    return `https://wa.me/918879606491?text=${encodeURIComponent(lines)}`;
+  const buildLiveWhatsAppLink = (ticket?: SubmittedContactResult) => {
+    const body = ticket
+      ? [
+          `BatchFlow Contact Request (${ticket.ticketId})`,
+          `Name: ${ticket.name}`,
+          `WhatsApp: +91 ${ticket.phone}`,
+          `Email: ${ticket.email}`,
+          `Topic: ${ticket.topic}`,
+          ticket.instituteName ? `Institute: ${ticket.instituteName}` : null,
+          `Message: ${ticket.message}`,
+        ]
+          .filter(Boolean)
+          .join('\n')
+      : formattedDispatchPreview;
+    return `https://wa.me/${SUPPORT_WHATSAPP_DIGITS}?text=${encodeURIComponent(body)}`;
   };
 
-  const buildGmailComposeLink = (t: SubmittedContactResult) => {
-    const subject = `[${t.ticketId}] ${t.topic} — ${t.name}`;
-    const body = [
-      `Name: ${t.name}`,
-      `WhatsApp / Mobile: +91 ${t.phone}`,
-      `Reply Email: ${t.email}`,
-      t.instituteName ? `Class / Institute: ${t.instituteName}` : null,
-      ``,
-      `Message:`,
-      t.message,
-    ]
-      .filter((line) => line !== null)
-      .join('\n');
-    return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(t.recipientEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const buildGmailComposeLink = (ticket?: SubmittedContactResult) => {
+    const subject = ticket
+      ? `[${ticket.ticketId}] ${ticket.topic} — ${ticket.name}`
+      : `${activePreset.topicValue} (${activeScale.rangeLabel})`;
+    const body = ticket
+      ? [
+          `Name: ${ticket.name}`,
+          `WhatsApp / Mobile: +91 ${ticket.phone}`,
+          `Reply Email: ${ticket.email}`,
+          ticket.instituteName ? `Class / Institute: ${ticket.instituteName}` : null,
+          ``,
+          `Message:`,
+          ticket.message,
+        ]
+          .filter((line) => line !== null)
+          .join('\n')
+      : formattedDispatchPreview;
+    return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(SUPPORT_EMAIL)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };
 
-  const buildMailtoLink = (t: SubmittedContactResult) => {
-    const subject = `[${t.ticketId}] ${t.topic} — ${t.name}`;
-    const body = `Name: ${t.name}\nPhone: +91 ${t.phone}\nEmail: ${t.email}${t.instituteName ? `\nInstitute: ${t.instituteName}` : ''}\n\n${t.message}`;
-    return `mailto:${t.recipientEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const buildMailtoLink = (ticket?: SubmittedContactResult) => {
+    const subject = ticket
+      ? `[${ticket.ticketId}] ${ticket.topic} — ${ticket.name}`
+      : `${activePreset.topicValue} — BatchFlow Inquiry`;
+    const body = ticket
+      ? `Name: ${ticket.name}\nPhone: +91 ${ticket.phone}\nEmail: ${ticket.email}${ticket.instituteName ? `\nInstitute: ${ticket.instituteName}` : ''}\n\n${ticket.message}`
+      : formattedDispatchPreview;
+    return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };
 
   return (
-    <div className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] text-[#09090B] dark:text-zinc-50">
-      {/* Header */}
-      <header className="sticky top-0 z-40 border-b border-[#E4E4E7] dark:border-white/[0.08] bg-white/90 dark:bg-[#09090B]/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-4 px-3.5 sm:px-6 py-2.5">
+    <div className="min-h-screen flex flex-col bg-[#F5F7FA] dark:bg-[#0B0D14] text-[#111827] dark:text-[#EEF0F5]">
+      {/* Quiet Editorial Header */}
+      <header className="sticky top-0 z-40 border-b border-black/[0.08] dark:border-white/[0.08] bg-white/90 dark:bg-[#0B0D14]/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link href="/" className="shrink-0">
             <ClassoraLogo size="sm" subtitle="Tuition & Coaching OS" hideSubtitleOnMobile />
           </Link>
 
-          <nav className="hidden md:flex items-center gap-1 rounded-full border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-[#121215] p-1 text-xs font-semibold">
-            <Link
-              href="/"
-              className="rounded-full px-3.5 py-1.5 text-[#52525B] dark:text-zinc-300 hover:text-[#09090B] dark:hover:text-white transition-colors"
-            >
+          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#4B5565] dark:text-[#A3A9B8]">
+            <Link href="/" className="hover:text-[#111827] dark:hover:text-[#EEF0F5] transition-colors">
               Home
             </Link>
-            <button
-              type="button"
-              onClick={() => scrollToSection('contact-channels')}
-              className="rounded-full px-3.5 py-1.5 text-[#52525B] dark:text-zinc-300 hover:text-[#09090B] dark:hover:text-white transition-colors cursor-pointer"
+            <a
+              href="#desk-workbench"
+              className="hover:text-[#111827] dark:hover:text-[#EEF0F5] transition-colors"
             >
-              Channels
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('contact-form')}
-              className="rounded-full px-3.5 py-1.5 text-[#52525B] dark:text-zinc-300 hover:text-[#09090B] dark:hover:text-white transition-colors cursor-pointer"
+              Setup desk
+            </a>
+            <a
+              href="#contact-faq"
+              className="hover:text-[#111827] dark:hover:text-[#EEF0F5] transition-colors"
             >
-              Message Form
-            </button>
-            <span className="rounded-full bg-[#1D4ED8] dark:bg-[#3B82F6] px-3.5 py-1.5 text-white shadow-xs">
-              Contact Us
+              Questions
+            </a>
+            <span className="text-[#111827] dark:text-[#EEF0F5] border-b-2 border-[#1D4ED8] dark:border-[#3B82F6] py-1">
+              Contact
             </span>
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
             <ThemeToggle />
+            {!isAuthenticatedUser && (
+              <Link
+                href="/login"
+                className="hidden sm:inline-flex items-center px-2 py-1 text-sm font-medium text-[#4B5565] dark:text-[#A3A9B8] hover:text-[#111827] dark:hover:text-[#EEF0F5] transition-colors"
+              >
+                Log in
+              </Link>
+            )}
             <Link
               href={isAuthenticatedUser ? dashboardHref : '/register'}
-              className="inline-flex items-center gap-1 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm whitespace-nowrap"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 text-sm font-medium text-white transition-colors whitespace-nowrap"
             >
-              <span>{isAuthenticatedUser ? 'Dashboard' : 'Start Free'}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              <span>{isAuthenticatedUser ? 'Dashboard' : 'Start free'}</span>
+              <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
             </Link>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              className="md:hidden inline-flex h-9 w-9 items-center justify-center rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#11141C] text-[#111827] dark:text-[#EEF0F5] hover:bg-[#ECEFF4] dark:hover:bg-[#1A1E28] transition-colors cursor-pointer"
+            >
+              {mobileMenuOpen ? (
+                <X className="h-4 w-4" strokeWidth={1.5} />
+              ) : (
+                <Menu className="h-4 w-4" strokeWidth={1.5} />
+              )}
+            </button>
           </div>
         </div>
+
+        <AnimatePresence initial={false}>
+          {mobileMenuOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: EASE_OUT }}
+              className="md:hidden border-t border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#11141C] px-4 py-4 space-y-2"
+            >
+              <Link
+                href="/"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex h-10 items-center rounded-lg px-3 text-sm font-medium text-[#111827] dark:text-[#EEF0F5] hover:bg-[#ECEFF4] dark:hover:bg-[#1A1E28] transition-colors"
+              >
+                Home
+              </Link>
+              <a
+                href="#desk-workbench"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex h-10 items-center rounded-lg px-3 text-sm font-medium text-[#4B5565] dark:text-[#A3A9B8] hover:bg-[#ECEFF4] dark:hover:bg-[#1A1E28] transition-colors"
+              >
+                Setup desk &amp; live slip
+              </a>
+              <a
+                href="#contact-faq"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex h-10 items-center rounded-lg px-3 text-sm font-medium text-[#4B5565] dark:text-[#A3A9B8] hover:bg-[#ECEFF4] dark:hover:bg-[#1A1E28] transition-colors"
+              >
+                Quick answers
+              </a>
+              <div className="pt-2 border-t border-black/[0.08] dark:border-white/[0.08] grid grid-cols-2 gap-2">
+                <Link
+                  href="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="inline-flex h-10 items-center justify-center rounded-lg border border-black/[0.08] dark:border-white/[0.08] text-sm font-medium"
+                >
+                  Log in
+                </Link>
+                <Link
+                  href="/student-login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="inline-flex h-10 items-center justify-center rounded-lg border border-black/[0.08] dark:border-white/[0.08] text-sm font-medium"
+                >
+                  Student PIN login
+                </Link>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 sm:px-6 py-8 sm:py-12 space-y-10">
-        {/* Clean Editorial Header */}
+      <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-10">
+        {/* Compact Grounded Intro Band (keeps composer + primary action inside 900px desktop fold) */}
         <motion.section
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-          className="space-y-4 max-w-3xl"
+          transition={{ duration: 0.35, ease: EASE_OUT }}
+          className="grid gap-6 lg:grid-cols-12 items-end pb-6 border-b border-black/[0.08] dark:border-white/[0.08]"
         >
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="lg:col-span-7 space-y-3">
             <Link
               href="/"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#52525B] dark:text-zinc-400 hover:text-[#1D4ED8]"
+              className="inline-flex items-center gap-2 text-xs font-medium text-[#4B5565] dark:text-[#A3A9B8] hover:text-[#111827] dark:hover:text-[#EEF0F5] transition-colors"
             >
-              <ArrowLeft className="h-3.5 w-3.5" /> Back to Home
+              <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
+              <span>Back to home</span>
             </Link>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-3 py-1 text-[11px] font-semibold text-[#1D4ED8] dark:text-sky-300">
-              <Sparkles className="h-3.5 w-3.5" />
-              BatchFlow Support &amp; Onboarding
-            </span>
+
+            <h1 className="text-3xl sm:text-4xl font-medium tracking-[-0.025em] leading-[1.12] text-[#111827] dark:text-[#EEF0F5]">
+              Direct setup and support for your coaching class
+            </h1>
+
+            <p className="max-w-xl text-sm sm:text-base text-[#4B5565] dark:text-[#A3A9B8] leading-relaxed">
+              Reach the BatchFlow founder and onboarding desk directly to launch batches, migrate student registers, or resolve portal access.
+            </p>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.03em] leading-[1.1] text-[#09090B] dark:text-white">
-            <BlurText
-              as="span"
-              text="Questions, custom plans, or coaching setup?"
-              delay={0.04}
-            />{' '}
-            <span className="text-[#1D4ED8] dark:text-[#3B82F6]">Talk to us directly.</span>
-          </h1>
+          {/* Right Desk Status + Direct Contact Strip */}
+          <div className="lg:col-span-5 rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#11141C] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-black/[0.06] dark:border-white/[0.06]">
+              <span className="inline-flex items-center gap-2 text-xs font-medium text-[#111827] dark:text-[#EEF0F5] font-mono-num">
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    deskState.isOpen ? 'bg-[#16A34A] dark:bg-[#4CC38A]' : 'bg-[#D97706]'
+                  }`}
+                />
+                {deskState.statusText}
+              </span>
+              <span className="text-xs text-[#6B7487] dark:text-[#7A8296]">
+                {deskState.etaText}
+              </span>
+            </div>
 
-          <p className="text-sm sm:text-base text-[#52525B] dark:text-zinc-300 leading-relaxed">
-            Whether you teach a solo KG–10th batch or run a multi-stream JEE, NEET, or Degree coaching academy, reach our team directly for onboarding, Pro/Center plans, or parent &amp; student access support.
-          </p>
-        </motion.section>
-
-        {/* Clean Asymmetric 2-Column Workspace */}
-        <div className="grid gap-8 lg:grid-cols-12 items-start">
-          {/* Left 5 Columns — Direct Channels & Support Flow */}
-          <motion.div
-            id="contact-channels"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-            className="lg:col-span-5 space-y-4 scroll-mt-24"
-          >
-            <SpotlightCard
-              theme={spotlightTheme}
-              proximity={80}
-              ambient={true}
-              spotlightColor={spotlightTint}
-              className="!p-5 sm:!p-6 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] space-y-3"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 text-[#16A34A]">
-                  <WhatsAppIcon className="h-5 w-5" />
-                </div>
-                <span className="rounded-full bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-2.5 py-0.5 text-[10px] font-semibold text-[#059669] dark:text-emerald-300">
-                  Fastest Reply
-                </span>
-              </div>
-              <div>
-                <h2 className="text-base font-semibold text-[#09090B] dark:text-white">
-                  WhatsApp Priority Desk
-                </h2>
-                <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-1">
-                  Instant quotes for Pro &amp; Center limits, custom level setup, or workspace reactivation.
-                </p>
-              </div>
-              <p className="font-mono-num text-sm font-bold text-[#09090B] dark:text-white">
-                +91 88796 06491
-              </p>
+            <div className="grid sm:grid-cols-2 gap-3">
               <a
-                href={`https://wa.me/918879606491?text=${encodeURIComponent(
-                  'Hello BatchFlow Support, I have a question regarding BatchFlow.'
+                href={`https://wa.me/${SUPPORT_WHATSAPP_DIGITS}?text=${encodeURIComponent(
+                  'Hello BatchFlow Support, I would like help setting up my coaching workspace.'
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] hover:bg-[#16A34A] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
+                className="flex h-11 items-center justify-between gap-2 rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] px-3 text-xs font-medium text-[#111827] dark:text-[#EEF0F5] hover:border-[#16A34A]/50 transition-colors"
               >
-                <WhatsAppIcon className="h-3.5 w-3.5" />
-                Chat on WhatsApp →
+                <span className="flex items-center gap-2 min-w-0">
+                  <WhatsAppIcon className="h-4 w-4 shrink-0 text-[#16A34A] dark:text-[#4CC38A]" />
+                  <span className="font-mono-num truncate">{SUPPORT_PHONE_DISPLAY}</span>
+                </span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#6B7487]" strokeWidth={1.5} />
               </a>
-            </SpotlightCard>
 
-            <SpotlightCard
-              theme={spotlightTheme}
-              proximity={80}
-              ambient={true}
-              spotlightColor={spotlightTint}
-              className="!p-5 sm:!p-6 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] space-y-3"
-            >
-              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 text-[#1D4ED8] dark:text-sky-300">
-                <Mail className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="text-base font-semibold text-[#09090B] dark:text-white">
-                  Direct Founder Email
-                </h2>
-                <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-1">
-                  For institute onboarding, bulk student setup, billing invoices, and custom domains.
-                </p>
-              </div>
-              <p className="font-mono-num text-xs sm:text-sm font-bold text-[#09090B] dark:text-white break-all">
-                zariwalafaisal@gmail.com
-              </p>
-              <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+              <div className="flex h-11 items-center justify-between gap-2 rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] px-3">
                 <a
-                  href="mailto:zariwalafaisal@gmail.com?subject=BatchFlow%20Inquiry"
-                  className="text-[#1D4ED8] dark:text-[#3B82F6] hover:underline"
+                  href={`mailto:${SUPPORT_EMAIL}?subject=BatchFlow%20Inquiry`}
+                  className="flex items-center gap-2 min-w-0 text-xs font-medium text-[#111827] dark:text-[#EEF0F5] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] transition-colors"
                 >
-                  Send Email →
+                  <Mail className="h-4 w-4 shrink-0 text-[#4B5565] dark:text-[#A3A9B8]" strokeWidth={1.5} />
+                  <span className="font-mono-num truncate">{SUPPORT_EMAIL}</span>
                 </a>
                 <button
                   type="button"
-                  onClick={handleCopyEmail}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1 text-[#52525B] dark:text-zinc-300 hover:text-[#09090B] dark:hover:text-white cursor-pointer"
+                  onClick={() => void copyText('email', SUPPORT_EMAIL, 'Email address')}
+                  aria-label="Copy support email"
+                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#11141C] px-2 text-xs text-[#4B5565] dark:text-[#A3A9B8] hover:text-[#111827] dark:hover:text-[#EEF0F5] transition-colors cursor-pointer"
                 >
-                  <Copy className="h-3 w-3" /> {copiedEmail ? 'Copied!' : 'Copy'}
+                  {copiedKey === 'email' ? (
+                    <Check className="h-3.5 w-3.5 text-[#16A34A]" strokeWidth={1.5} />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  )}
+                  <span>{copiedKey === 'email' ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>
-            </SpotlightCard>
-
-            {/* Useful 3-Step Support SLA Card */}
-            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 sm:p-6 shadow-editorial space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-[#09090B] dark:text-white">
-                  How Support Works
-                </h2>
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#059669]">
-                  <Clock className="h-3.5 w-3.5" /> 9 AM – 9 PM IST
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                {SUPPORT_STEPS.map((item) => (
-                  <div key={item.step} className="flex items-start gap-3">
-                    <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 font-mono-num text-[10px] font-bold text-[#1D4ED8] dark:text-sky-300">
-                      {item.step}
-                    </span>
-                    <div>
-                      <p className="text-xs font-semibold text-[#09090B] dark:text-white">
-                        {item.title}
-                      </p>
-                      <p className="text-[11px] text-[#52525B] dark:text-zinc-400 leading-relaxed mt-0.5">
-                        {item.desc}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="pt-2 border-t border-[#E4E4E7] dark:border-white/[0.08] flex items-center gap-2 text-[11px] text-[#52525B] dark:text-zinc-400">
-                <Building2 className="h-3.5 w-3.5 text-[#1D4ED8] shrink-0" />
-                <span>200+ students? Ask for a custom Center tier quota.</span>
-              </div>
             </div>
-          </motion.div>
+          </div>
+        </motion.section>
 
-          {/* Right 7 Columns — Front-and-Center Message Form + FAQ */}
+        {/* Interactive Desk Workbench: 7-col Composer + 5-col Live Dispatch Slip */}
+        <section
+          id="desk-workbench"
+          className="grid gap-8 lg:grid-cols-12 items-start scroll-mt-20"
+        >
+          {/* Left 7 Columns — Focused Message Composer */}
           <motion.div
-            initial={{ opacity: 0, y: 16 }}
+            id="contact-form"
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
-            className="lg:col-span-7 space-y-6"
+            transition={{ duration: 0.35, delay: 0.06, ease: EASE_OUT }}
+            className="lg:col-span-7 rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#11141C] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] scroll-mt-20"
           >
-            <SpotlightCard
-              id="contact-form"
-              theme={spotlightTheme}
-              proximity={90}
-              ambient={true}
-              spotlightColor={spotlightTint}
-              className="!p-6 sm:!p-8 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] scroll-mt-24 overflow-visible"
-            >
-              <AnimatePresence mode="wait">
-                {submittedResult ? (
-                  <motion.div
-                    key="submitted-panel"
-                    initial={{ opacity: 0, scale: 0.98 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.98 }}
-                    transition={{ duration: 0.25 }}
-                    className="py-4 text-center space-y-5"
-                  >
-                    <div
-                      className={`mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl border ${
-                        submittedResult.emailDelivered
-                          ? 'bg-[#ECFDF5] dark:bg-emerald-950/60 border-[#A7F3D0] text-[#059669]'
-                          : 'bg-[#F0F9FF] dark:bg-sky-950/60 border-[#BAE6FD] text-[#1D4ED8]'
-                      }`}
-                    >
-                      <CheckCircle2 className="h-6 w-6" />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <p className="text-xs font-mono-num font-bold text-[#1D4ED8] dark:text-[#60A5FA] uppercase tracking-wider">
-                        Ticket {submittedResult.ticketId}
+            <AnimatePresence mode="wait">
+              {submittedResult ? (
+                <motion.div
+                  key="submitted-panel"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.25, ease: EASE_OUT }}
+                  className="py-4 space-y-6"
+                >
+                  <div className="flex items-start justify-between gap-4 pb-4 border-b border-black/[0.08] dark:border-white/[0.08]">
+                    <div className="space-y-1">
+                      <p className="text-xs font-mono-num text-[#6B7487] dark:text-[#7A8296]">
+                        Reference {submittedResult.ticketId}
                       </p>
-                      <h2 className="text-xl sm:text-2xl font-bold text-[#09090B] dark:text-white">
+                      <h2 className="text-2xl font-medium text-[#111827] dark:text-[#EEF0F5]">
                         {submittedResult.emailDelivered
-                          ? `Email delivered, ${submittedResult.name}!`
+                          ? `Message sent for ${submittedResult.name}`
                           : submittedResult.savedToDb
-                            ? `Saved in BatchFlow Inbox, ${submittedResult.name}!`
-                            : `Inquiry formatted & ready, ${submittedResult.name}!`}
+                            ? `Saved in BatchFlow Inbox`
+                            : `Inquiry formatted and ready`}
                       </h2>
-                      <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400 max-w-lg mx-auto leading-relaxed">
-                        {submittedResult.emailDelivered ? (
-                          <>
-                            Your message on <strong>{submittedResult.topic}</strong> has been emailed directly to{' '}
-                            <strong className="font-mono-num">{submittedResult.recipientEmail}</strong>. We&apos;ll reply to{' '}
-                            <strong className="font-mono-num">{submittedResult.email}</strong> or{' '}
-                            <strong className="font-mono-num">+91 {submittedResult.phone}</strong>.
-                          </>
-                        ) : (
-                          <>
-                            {submittedResult.savedToDb
-                              ? `Logged in BatchFlow Admin Inbox for ${submittedResult.topic}. Automatic email forwarding is currently waiting on server SMTP/Resend credentials — tap Gmail or WhatsApp below to dispatch your message immediately:`
-                              : `Automatic server email forwarding isn't enabled on this deployment yet. Click Gmail or WhatsApp below to send your pre-filled ${submittedResult.ticketId} message in one tap:`}
-                          </>
-                        )}
-                      </p>
                     </div>
+                    <CheckCircle2 className="h-6 w-6 shrink-0 text-[#16A34A] dark:text-[#4CC38A]" strokeWidth={1.5} />
+                  </div>
 
-                    <div className="flex flex-wrap justify-center gap-3 pt-1">
-                      <a
-                        href={buildGmailComposeLink(submittedResult)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs sm:text-sm font-semibold shadow-sm ${
-                          submittedResult.emailDelivered
-                            ? 'border border-[#E4E4E7] dark:border-white/10 hover:bg-[#F9F9FB] dark:hover:bg-zinc-900'
-                            : 'bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] text-white'
-                        }`}
-                      >
-                        <Mail className="h-4 w-4" />
-                        Send via Gmail Web →
-                      </a>
+                  <p className="text-sm text-[#4B5565] dark:text-[#A3A9B8] leading-relaxed">
+                    {submittedResult.emailDelivered
+                      ? `Your request regarding ${submittedResult.topic} has been dispatched directly to ${submittedResult.recipientEmail}. Reply updates go to ${submittedResult.email} or +91 ${submittedResult.phone}.`
+                      : submittedResult.savedToDb
+                        ? `Logged under ${submittedResult.topic} in the Admin Inbox. You can also open it directly in WhatsApp or Gmail below for immediate handoff.`
+                        : `Use WhatsApp, Gmail Web, or your mail client below to dispatch reference ${submittedResult.ticketId} directly.`}
+                  </p>
 
-                      <a
-                        href={buildWhatsAppTicketLink(submittedResult)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] hover:bg-[#16A34A] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm"
-                      >
-                        <WhatsAppIcon className="h-4 w-4" />
-                        Send Directly on WhatsApp →
-                      </a>
+                  <div className="grid sm:grid-cols-3 gap-3">
+                    <a
+                      href={buildLiveWhatsAppLink(submittedResult)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#16A34A] hover:bg-[#15803D] px-4 text-sm font-medium text-white transition-colors"
+                    >
+                      <WhatsAppIcon className="h-4 w-4" />
+                      <span>Send on WhatsApp</span>
+                    </a>
 
-                      <a
-                        href={buildMailtoLink(submittedResult)}
-                        className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2.5 text-xs sm:text-sm font-semibold hover:bg-[#F9F9FB] dark:hover:bg-zinc-900"
-                      >
-                        Open Email App
-                      </a>
-                    </div>
+                    <a
+                      href={buildGmailComposeLink(submittedResult)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] px-4 text-sm font-medium hover:bg-[#ECEFF4] dark:hover:bg-[#222736] transition-colors"
+                    >
+                      <Mail className="h-4 w-4 text-[#4B5565] dark:text-[#A3A9B8]" strokeWidth={1.5} />
+                      <span>Gmail Web</span>
+                    </a>
 
+                    <a
+                      href={buildMailtoLink(submittedResult)}
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] px-4 text-sm font-medium hover:bg-[#ECEFF4] dark:hover:bg-[#222736] transition-colors"
+                    >
+                      <Send className="h-4 w-4 text-[#4B5565] dark:text-[#A3A9B8]" strokeWidth={1.5} />
+                      <span>Mail App</span>
+                    </a>
+                  </div>
+
+                  <div className="pt-2 border-t border-black/[0.08] dark:border-white/[0.08] flex justify-end">
                     <button
                       type="button"
                       onClick={() => {
@@ -571,224 +726,500 @@ export default function ContactPage() {
                         setInstituteName('');
                         setMessage('');
                       }}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#52525B] hover:text-[#1D4ED8] cursor-pointer pt-2"
+                      className="text-xs font-medium text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer"
                     >
-                      Send Another Inquiry
+                      Send another inquiry
                     </button>
-                  </motion.div>
-                ) : (
-                  <motion.form
-                    key="form-panel"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    onSubmit={handleSubmit}
-                    className="space-y-4"
-                  >
-                    <BotProtectionFields
-                      honeypot={honeypot}
-                      onHoneypotChange={setHoneypot}
-                      onBotTokenReady={setBotToken}
-                    />
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="space-y-1">
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#1D4ED8] dark:text-[#3B82F6]">
-                          Send a Message
-                        </span>
-                        <h2 className="text-2xl font-bold text-[#09090B] dark:text-white">
-                          Tell us about your coaching class
-                        </h2>
-                      </div>
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.form
+                  key="form-panel"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2, ease: EASE_OUT }}
+                  onSubmit={handleSubmit}
+                  className="space-y-5"
+                >
+                  <BotProtectionFields
+                    honeypot={honeypot}
+                    onHoneypotChange={setHoneypot}
+                    onBotTokenReady={setBotToken}
+                  />
 
-                      {emailConfigured !== null && (
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold border ${
-                            emailConfigured
-                              ? 'bg-[#ECFDF5] dark:bg-emerald-950/60 border-[#A7F3D0] dark:border-emerald-800 text-[#059669] dark:text-emerald-300'
-                              : 'bg-[#F0F9FF] dark:bg-sky-950/60 border-[#BAE6FD] dark:border-sky-800 text-[#1D4ED8] dark:text-sky-300'
-                          }`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              emailConfigured ? 'bg-[#059669]' : 'bg-[#1D4ED8]'
-                            }`}
-                          />
-                          {emailConfigured
-                            ? 'Emails direct to zariwalafaisal@gmail.com'
-                            : 'Admin Inbox + Instant Gmail/WhatsApp'}
-                        </span>
-                      )}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-xl font-medium text-[#111827] dark:text-[#EEF0F5]">
+                        Tell us about your coaching class
+                      </h2>
+                      <p className="text-xs text-[#6B7487] dark:text-[#7A8296] mt-0.5">
+                        Pick your intent and batch size to prepare your live dispatch slip
+                      </p>
                     </div>
+                    {emailConfigured !== null && (
+                      <span className="text-xs font-mono-num text-[#6B7487] dark:text-[#7A8296]">
+                        {emailConfigured ? 'Direct email + Admin Inbox active' : 'Admin Inbox + 1-tap handoff'}
+                      </span>
+                    )}
+                  </div>
 
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div>
-                        <label className="block text-xs font-semibold mb-1">Your Full Name *</label>
-                        <input
-                          type="text"
-                          required
-                          value={name}
-                          onChange={(e) => setName(e.target.value)}
-                          placeholder="e.g., Faisal Zariwala"
-                          className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="block text-xs font-semibold">WhatsApp / Mobile *</label>
-                          <span
-                            className={`text-[10px] font-mono-num font-semibold ${
-                              phone.length === 10
-                                ? 'text-[#059669]'
-                                : phone.length > 0
-                                  ? 'text-[#B45309]'
-                                  : 'text-[#52525B]'
+                  {/* Quick Topic Intent Chips */}
+                  <div className="space-y-2">
+                    <label className="block text-xs font-medium text-[#4B5565] dark:text-[#A3A9B8]">
+                      What do you need help with?
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {TOPIC_PRESETS.map((preset) => {
+                        const selected = preset.id === selectedPresetId;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => setSelectedPresetId(preset.id)}
+                            className={`h-8 rounded-lg px-3 text-xs font-medium border transition-colors cursor-pointer ${
+                              selected
+                                ? 'bg-[#1D4ED8] dark:bg-[#3B82F6] border-transparent text-white'
+                                : 'bg-[#F5F7FA] dark:bg-[#1A1E28] border-black/[0.08] dark:border-white/[0.08] text-[#4B5565] dark:text-[#A3A9B8] hover:text-[#111827] dark:hover:text-[#EEF0F5]'
                             }`}
                           >
-                            {phone.length}/10 digits
-                          </span>
-                        </div>
-                        <input
-                          type="tel"
-                          inputMode="numeric"
-                          maxLength={10}
-                          required
-                          value={phone}
-                          onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
-                          placeholder="10-digit WhatsApp number"
-                          className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-mono-num outline-none focus:border-[#1D4ED8]"
-                        />
-                      </div>
+                            {preset.label}
+                          </button>
+                        );
+                      })}
                     </div>
+                  </div>
 
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div>
-                        <label className="block text-xs font-semibold mb-1">Email Address *</label>
-                        <input
-                          type="email"
-                          required
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="you@example.com"
-                          className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
-                        />
-                      </div>
+                  {/* Interactive Batch Size Selector */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="block text-xs font-medium text-[#4B5565] dark:text-[#A3A9B8]">
+                        Student count
+                      </label>
+                      <span className="text-xs font-mono-num text-[#1D4ED8] dark:text-[#60A5FA]">
+                        Recommended: {activeScale.planLabel} ({activeScale.priceLabel})
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {BATCH_SCALES.map((scale) => {
+                        const selected = scale.id === selectedScaleId;
+                        return (
+                          <button
+                            key={scale.id}
+                            type="button"
+                            onClick={() => setSelectedScaleId(scale.id)}
+                            className={`flex flex-col items-start rounded-lg border px-3 py-2 text-left transition-colors cursor-pointer ${
+                              selected
+                                ? 'border-[#1D4ED8] dark:border-[#3B82F6] bg-[#EFF6FF] dark:bg-[#1D4ED8]/15'
+                                : 'border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] hover:bg-[#ECEFF4] dark:hover:bg-[#222736]'
+                            }`}
+                          >
+                            <span className="text-xs font-medium text-[#111827] dark:text-[#EEF0F5] font-mono-num">
+                              {scale.rangeLabel}
+                            </span>
+                            <span className="text-xs text-[#6B7487] dark:text-[#7A8296] font-mono-num">
+                              {scale.priceLabel}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
 
-                      <div>
-                        <label className="block text-xs font-semibold mb-1">Topic / Request</label>
-                        <select
-                          value={topic}
-                          onChange={(e) => setTopic(e.target.value)}
-                          className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
-                        >
-                          <option value="New Coaching Class Onboarding">New Coaching Class Onboarding</option>
-                          <option value="Pro / Institute Plan Upgrade">Pro / Institute Plan Upgrade</option>
-                          <option value="Technical Support">Technical Support</option>
-                          <option value="Parent / Student Access Help">Parent / Student Access Help</option>
-                          <option value="General Partnership">General Partnership</option>
-                        </select>
-                      </div>
+                  {/* Contact Fields */}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="contact-name" className="block text-xs font-medium text-[#4B5565] dark:text-[#A3A9B8] mb-1">
+                        Full name
+                      </label>
+                      <input
+                        id="contact-name"
+                        type="text"
+                        required
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="Faisal Zariwala"
+                        className="h-10 w-full rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] px-3 text-sm text-[#111827] dark:text-[#EEF0F5] placeholder:text-[#6B7487] outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 transition-colors"
+                      />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold mb-1">
-                        Tuition / Institute Name (Optional)
+                      <div className="flex items-center justify-between mb-1">
+                        <label htmlFor="contact-phone" className="block text-xs font-medium text-[#4B5565] dark:text-[#A3A9B8]">
+                          WhatsApp or mobile
+                        </label>
+                        <span
+                          className={`text-xs font-mono-num ${
+                            phone.length === 10
+                              ? 'text-[#16A34A] dark:text-[#4CC38A]'
+                              : phone.length > 0
+                                ? 'text-[#D97706]'
+                                : 'text-[#6B7487] dark:text-[#7A8296]'
+                          }`}
+                        >
+                          {phone.length}/10
+                        </span>
+                      </div>
+                      <input
+                        id="contact-phone"
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        required
+                        value={phone}
+                        onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
+                        placeholder="10-digit number"
+                        className="h-10 w-full rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] px-3 text-sm font-mono-num text-[#111827] dark:text-[#EEF0F5] placeholder:text-[#6B7487] outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 transition-colors"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="contact-email" className="block text-xs font-medium text-[#4B5565] dark:text-[#A3A9B8] mb-1">
+                        Email address
                       </label>
                       <input
+                        id="contact-email"
+                        type="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        className="h-10 w-full rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] px-3 text-sm text-[#111827] dark:text-[#EEF0F5] placeholder:text-[#6B7487] outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 transition-colors"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label htmlFor="contact-institute" className="block text-xs font-medium text-[#4B5565] dark:text-[#A3A9B8]">
+                          Coaching class name
+                        </label>
+                        <span className="text-xs text-[#6B7487] dark:text-[#7A8296]">Optional</span>
+                      </div>
+                      <input
+                        id="contact-institute"
                         type="text"
                         value={instituteName}
                         onChange={(e) => setInstituteName(e.target.value)}
-                        placeholder="e.g., Apex Coaching Classes"
-                        className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
+                        placeholder="Apex Coaching Classes"
+                        className="h-10 w-full rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] px-3 text-sm text-[#111827] dark:text-[#EEF0F5] placeholder:text-[#6B7487] outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 transition-colors"
                       />
                     </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold mb-1">Message *</label>
-                      <textarea
-                        rows={4}
-                        required
-                        value={message}
-                        onChange={(e) => setMessage(e.target.value)}
-                        placeholder="Share student count, standards/batches (KG–10th, 11th–12th, NEET, College), or any question..."
-                        className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
-                      />
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                      <span className="inline-flex items-center gap-1.5 text-[11px] text-[#52525B] dark:text-zinc-400">
-                        <ShieldCheck className="h-3.5 w-3.5 text-[#059669]" />
-                        Isolated &amp; spam-free founder support
-                      </span>
-
-                      <Magnet>
-                        <ClickSpark sparkColor={['#1D4ED8', '#93C5FD']}>
-                          <button
-                            type="submit"
-                            disabled={submitting}
-                            className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-6 py-3 text-sm font-semibold text-white shadow-sm disabled:opacity-60 cursor-pointer"
-                          >
-                            {submitting ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <Send className="h-4 w-4" />
-                            )}
-                            {submitting ? 'Sending...' : 'Send Message'}
-                          </button>
-                        </ClickSpark>
-                      </Magnet>
-                    </div>
-                  </motion.form>
-                )}
-              </AnimatePresence>
-            </SpotlightCard>
-
-            {/* Clean Smooth FAQ Accordion */}
-            <div className="space-y-2.5">
-              <h2 className="text-base font-semibold text-[#09090B] dark:text-white flex items-center gap-2">
-                <UserCheck className="h-4 w-4 text-[#1D4ED8]" /> Quick Answers
-              </h2>
-              {CONTACT_FAQS.map((item, idx) => {
-                const open = openFaqIdx === idx;
-                return (
-                  <div
-                    key={item.q}
-                    className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] overflow-hidden"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setOpenFaqIdx(open ? null : idx)}
-                      className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer"
-                    >
-                      <span>{item.q}</span>
-                      <ChevronDown
-                        className={`h-4 w-4 shrink-0 text-[#52525B] transition-transform duration-200 ${
-                          open ? 'rotate-180 text-[#1D4ED8]' : ''
-                        }`}
-                      />
-                    </button>
-                    <AnimatePresence initial={false}>
-                      {open && (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: 'auto', opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.2, ease: 'easeOut' }}
-                          className="overflow-hidden"
-                        >
-                          <p className="px-4 pb-3.5 text-xs text-[#52525B] dark:text-zinc-400 leading-relaxed">
-                            {item.a}
-                          </p>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
                   </div>
-                );
-              })}
-            </div>
+
+                  {/* Optional Format Priorities */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-[#6B7487] dark:text-[#7A8296] mr-1">
+                      Setup priorities:
+                    </span>
+                    {SESSION_FORMATS.map((fmt) => {
+                      const active = selectedFormats.includes(fmt);
+                      return (
+                        <button
+                          key={fmt}
+                          type="button"
+                          onClick={() => toggleFormat(fmt)}
+                          className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs border transition-colors cursor-pointer ${
+                            active
+                              ? 'border-[#1D4ED8]/40 bg-[#EFF6FF] dark:bg-[#1D4ED8]/15 text-[#1D4ED8] dark:text-[#60A5FA]'
+                              : 'border-black/[0.08] dark:border-white/[0.08] text-[#6B7487] dark:text-[#7A8296] hover:text-[#111827] dark:hover:text-[#EEF0F5]'
+                          }`}
+                        >
+                          {active && <Check className="h-3 w-3" strokeWidth={1.75} />}
+                          <span>{fmt}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div>
+                    <label htmlFor="contact-message" className="block text-xs font-medium text-[#4B5565] dark:text-[#A3A9B8] mb-1">
+                      Message
+                    </label>
+                    <textarea
+                      id="contact-message"
+                      rows={3}
+                      required
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value)}
+                      placeholder={activePreset.placeholderHint}
+                      className="w-full rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] p-3 text-sm text-[#111827] dark:text-[#EEF0F5] placeholder:text-[#6B7487] outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 transition-colors"
+                    />
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                    <span className="inline-flex items-center gap-2 text-xs text-[#6B7487] dark:text-[#7A8296]">
+                      <ShieldCheck className="h-4 w-4 shrink-0 text-[#16A34A] dark:text-[#4CC38A]" strokeWidth={1.5} />
+                      <span>Direct team review · no automated drip mail</span>
+                    </span>
+
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="inline-flex h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-5 text-sm font-medium text-white transition-colors disabled:opacity-60 cursor-pointer"
+                    >
+                      {submitting ? (
+                        <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
+                      ) : (
+                        <Send className="h-4 w-4" strokeWidth={1.5} />
+                      )}
+                      <span>{submitting ? 'Dispatching' : 'Dispatch message'}</span>
+                    </button>
+                  </div>
+                </motion.form>
+              )}
+            </AnimatePresence>
           </motion.div>
-        </div>
+
+          {/* Right 5 Columns — Signature Moment: Live Dispatch & Setup Slip */}
+          <motion.aside
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: 0.12, ease: EASE_OUT }}
+            className="lg:col-span-5 rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#11141C] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-5"
+          >
+            <div className="flex items-start justify-between gap-3 pb-4 border-b border-black/[0.08] dark:border-white/[0.08]">
+              <div>
+                <p className="text-xs font-mono-num text-[#6B7487] dark:text-[#7A8296]">
+                  Live dispatch slip
+                </p>
+                <h2 className="text-base font-medium text-[#111827] dark:text-[#EEF0F5] mt-0.5">
+                  {activePreset.topicValue}
+                </h2>
+              </div>
+              <span className="rounded-md border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] px-2.5 py-1 text-xs font-mono-num font-medium text-[#1D4ED8] dark:text-[#60A5FA]">
+                {activeScale.planLabel}
+              </span>
+            </div>
+
+            {/* Tactile Coaching Register Slip Preview */}
+            <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] p-4 space-y-3">
+              <div className="grid grid-cols-3 gap-2 text-xs">
+                <span className="text-[#6B7487] dark:text-[#7A8296]">Recipient</span>
+                <span className="col-span-2 font-mono-num text-[#111827] dark:text-[#EEF0F5] text-right truncate">
+                  {SUPPORT_EMAIL}
+                </span>
+
+                <span className="text-[#6B7487] dark:text-[#7A8296]">Sender</span>
+                <span className="col-span-2 text-[#111827] dark:text-[#EEF0F5] text-right truncate">
+                  {name.trim() || 'Prospective tuition owner'}
+                </span>
+
+                <span className="text-[#6B7487] dark:text-[#7A8296]">Class</span>
+                <span className="col-span-2 text-[#111827] dark:text-[#EEF0F5] text-right truncate">
+                  {instituteName.trim() || 'Coaching workspace'}
+                </span>
+
+                <span className="text-[#6B7487] dark:text-[#7A8296]">Batch size</span>
+                <span className="col-span-2 font-mono-num text-[#111827] dark:text-[#EEF0F5] text-right">
+                  {activeScale.rangeLabel} · {activeScale.priceLabel}
+                </span>
+              </div>
+
+              <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.06] space-y-1">
+                <div className="flex items-center justify-between text-xs text-[#6B7487] dark:text-[#7A8296]">
+                  <span>Message preview</span>
+                  <span className="font-mono-num">{message.trim().length} chars</span>
+                </div>
+                <p className="text-xs text-[#4B5565] dark:text-[#A3A9B8] leading-relaxed line-clamp-3 min-h-12">
+                  {message.trim() || activeScale.summary}
+                </p>
+              </div>
+            </div>
+
+            {/* Matched Setup Checklist */}
+            <div className="space-y-3">
+              <p className="text-xs font-medium text-[#4B5565] dark:text-[#A3A9B8]">
+                What our team prepares for this request
+              </p>
+              <ul className="space-y-2">
+                {activePreset.checklist.map((item, idx) => (
+                  <li key={item} className="flex items-start gap-3 text-xs text-[#4B5565] dark:text-[#A3A9B8]">
+                    <span className="font-mono-num text-[#1D4ED8] dark:text-[#60A5FA] shrink-0">
+                      0{idx + 1}
+                    </span>
+                    <span className="leading-relaxed">{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Instant Handoff Actions Using Live Slip Context */}
+            <div className="pt-3 border-t border-black/[0.08] dark:border-white/[0.08] space-y-2">
+              <p className="text-xs text-[#6B7487] dark:text-[#7A8296]">
+                Prefer sending this draft directly
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                <a
+                  href={buildLiveWhatsAppLink()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] px-2.5 text-xs font-medium text-white transition-colors"
+                >
+                  <WhatsAppIcon className="h-3.5 w-3.5 shrink-0" />
+                  <span>WhatsApp</span>
+                </a>
+                <a
+                  href={buildGmailComposeLink()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] px-2.5 text-xs font-medium hover:bg-[#ECEFF4] dark:hover:bg-[#222736] transition-colors"
+                >
+                  <Mail className="h-3.5 w-3.5 shrink-0 text-[#4B5565] dark:text-[#A3A9B8]" strokeWidth={1.5} />
+                  <span>Gmail</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void copyText('slip', formattedDispatchPreview, 'Dispatch slip')}
+                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F7FA] dark:bg-[#1A1E28] px-2.5 text-xs font-medium hover:bg-[#ECEFF4] dark:hover:bg-[#222736] transition-colors cursor-pointer"
+                >
+                  {copiedKey === 'slip' ? (
+                    <Check className="h-3.5 w-3.5 shrink-0 text-[#16A34A]" strokeWidth={1.5} />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5 shrink-0 text-[#4B5565] dark:text-[#A3A9B8]" strokeWidth={1.5} />
+                  )}
+                  <span>{copiedKey === 'slip' ? 'Copied' : 'Copy slip'}</span>
+                </button>
+              </div>
+            </div>
+          </motion.aside>
+        </section>
+
+        {/* Bottom Balanced Grid: Support SLA Steps + FAQ Accordion */}
+        <section
+          id="contact-faq"
+          className="grid gap-8 lg:grid-cols-12 items-stretch pt-4 border-t border-black/[0.08] dark:border-white/[0.08] scroll-mt-20"
+        >
+          <div className="lg:col-span-5 rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#11141C] p-6 flex flex-col justify-between gap-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-medium text-[#111827] dark:text-[#EEF0F5]">
+                  How onboarding works
+                </h2>
+                <span className="inline-flex items-center gap-1.5 text-xs font-mono-num text-[#6B7487] dark:text-[#7A8296]">
+                  <Clock className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  9 AM – 9 PM IST
+                </span>
+              </div>
+
+              <div className="divide-y divide-black/[0.06] dark:divide-white/[0.06]">
+                {SUPPORT_STEPS.map((item) => (
+                  <div key={item.step} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+                    <span className="font-mono-num text-xs font-medium text-[#1D4ED8] dark:text-[#60A5FA] mt-0.5 shrink-0">
+                      {item.step}
+                    </span>
+                    <div>
+                      <p className="text-sm font-medium text-[#111827] dark:text-[#EEF0F5]">
+                        {item.title}
+                      </p>
+                      <p className="text-xs text-[#4B5565] dark:text-[#A3A9B8] leading-relaxed mt-0.5">
+                        {item.desc}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-2 text-xs text-[#4B5565] dark:text-[#A3A9B8]">
+              <span className="inline-flex items-center gap-2">
+                <Users className="h-4 w-4 shrink-0 text-[#4B5565] dark:text-[#A3A9B8]" strokeWidth={1.5} />
+                <span>Need multi-branch Institute pricing?</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedPresetId('upgrade');
+                  setSelectedScaleId('institute');
+                  document.getElementById('contact-form')?.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="text-xs font-medium text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer shrink-0"
+              >
+                Pre-fill quote
+              </button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#11141C] p-6 flex flex-col justify-between gap-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+            <div className="space-y-4">
+              <h2 className="text-base font-medium text-[#111827] dark:text-[#EEF0F5]">
+                Quick answers
+              </h2>
+              <div className="divide-y divide-black/[0.06] dark:divide-white/[0.06]">
+                {CONTACT_FAQS.map((item, idx) => {
+                  const open = openFaqIdx === idx;
+                  return (
+                    <div key={item.q} className="py-3 first:pt-0 last:pb-0">
+                      <button
+                        type="button"
+                        onClick={() => setOpenFaqIdx(open ? null : idx)}
+                        aria-expanded={open}
+                        className="w-full flex items-center justify-between gap-3 text-left text-sm font-medium text-[#111827] dark:text-[#EEF0F5] cursor-pointer"
+                      >
+                        <span>{item.q}</span>
+                        <ChevronDown
+                          className={`h-4 w-4 shrink-0 text-[#6B7487] transition-transform duration-200 ${
+                            open ? 'rotate-180 text-[#1D4ED8] dark:text-[#60A5FA]' : ''
+                          }`}
+                          strokeWidth={1.5}
+                        />
+                      </button>
+                      <AnimatePresence initial={false}>
+                        {open && (
+                          <motion.div
+                            initial={{ opacity: 0, y: -4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -4 }}
+                            transition={{ duration: 0.16, ease: EASE_OUT }}
+                          >
+                            <p className="pt-2 text-xs sm:text-sm text-[#4B5565] dark:text-[#A3A9B8] leading-relaxed">
+                              {item.a}
+                            </p>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B7487] dark:text-[#7A8296]">
+              <span>Already have an invite code or student PIN?</span>
+              <div className="flex items-center gap-4 font-medium">
+                <Link href="/login" className="text-[#1D4ED8] dark:text-[#60A5FA] hover:underline">
+                  Tutor &amp; Parent login
+                </Link>
+                <Link href="/student-login" className="text-[#1D4ED8] dark:text-[#60A5FA] hover:underline">
+                  Student PIN login
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
+
+      {/* Quiet Footer */}
+      <footer className="border-t border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#11141C]">
+        <div className="mx-auto flex max-w-7xl flex-col sm:flex-row items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 py-5 text-xs text-[#6B7487] dark:text-[#7A8296]">
+          <span>BatchFlow · Coaching &amp; tuition operations</span>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link href="/" className="hover:text-[#111827] dark:hover:text-[#EEF0F5] transition-colors">
+              Home
+            </Link>
+            <Link href="/register" className="hover:text-[#111827] dark:hover:text-[#EEF0F5] transition-colors">
+              Tutor signup
+            </Link>
+            <Link href="/login" className="hover:text-[#111827] dark:hover:text-[#EEF0F5] transition-colors">
+              Login
+            </Link>
+            <Link href="/student-login" className="hover:text-[#111827] dark:hover:text-[#EEF0F5] transition-colors">
+              Student portal
+            </Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
