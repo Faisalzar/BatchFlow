@@ -1,27 +1,38 @@
-/* Scoped studio styling for /contact — leaves global site untouched until approved */
-.contact-studio {
-  font-family: var(--font-space), ui-sans-serif, system-ui, sans-serif;
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+/* Scoped Fluxora-inspired Ember Studio stylesheet for /contact only */
+.contact-ember {
+  --ember-ground: #2a0b02;
+  --ember-deep: #120400;
+  --ember-flame: #ff3d00;
+  --ember-lit: #ff8a1f;
+  --ember-glass: rgba(56, 20, 6, 0.44);
+  --ember-glass-strong: rgba(34, 11, 3, 0.72);
+  --ember-hair: rgba(255, 255, 255, 0.14);
+  --ember-hair-soft: rgba(255, 255, 255, 0.08);
+  --ease-flux: cubic-bezier(0.16, 1, 0.3, 1);
+
+  font-family: var(--font-inter), system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
-.contact-studio h1,
-.contact-studio h2,
-.contact-studio .font-display {
-  font-family: var(--font-syne), var(--font-space), ui-sans-serif, sans-serif;
+.contact-ember h1,
+.contact-ember h2,
+.contact-ember h3,
+.contact-ember .font-flux-display {
+  font-family: var(--font-inter-tight), var(--font-inter), system-ui, sans-serif;
 }
 
-.contact-studio .font-tech {
-  font-family: var(--font-space), ui-sans-serif, system-ui, sans-serif;
+.contact-ember .font-flux-italic {
+  font-family: var(--font-instrument-italic), Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
 }
 
-/* Studio Precision Cursor (Desktop fine pointer only; preserves I-beam inside text inputs) */
+/* Desktop Precision Ember Cursor (disables smoothly on touch and inside form fields) */
 @media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
   .has-studio-cursor,
   .has-studio-cursor a,
   .has-studio-cursor button,
-  .has-studio-cursor [role="button"],
-  .has-studio-cursor [role="radio"] {
+  .has-studio-cursor [role='button'],
+  .has-studio-cursor [role='radio'] {
     cursor: none !important;
   }
 
@@ -32,8 +43,78 @@
   }
 }
 
-/* Machined Studio Buttons (MotionSites Surfaces & Buttons §3 + §4) */
-.bf-btn-roll {
+/* Asymmetric Hero Media Scrims matching Fluxora reference composition */
+.flux-hero {
+  background: linear-gradient(165deg, var(--ember-ground) 0%, var(--ember-deep) 70%);
+}
+
+.flux-hero__video {
+  opacity: 0;
+  transform: scale(1.04);
+  transition: opacity 1.1s var(--ease-flux), transform 2.4s var(--ease-flux);
+}
+
+.flux-hero__video.is-ready {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.flux-hero__scrim {
+  background:
+    linear-gradient(
+      96deg,
+      rgba(10, 3, 0, 0.92) 0%,
+      rgba(14, 4, 0, 0.68) 32%,
+      rgba(20, 6, 0, 0.18) 54%,
+      rgba(20, 6, 0, 0) 70%
+    ),
+    linear-gradient(
+      0deg,
+      rgba(9, 2, 0, 0.84) 0%,
+      rgba(9, 2, 0, 0.16) 28%,
+      rgba(0, 0, 0, 0) 46%
+    ),
+    linear-gradient(180deg, rgba(8, 2, 0, 0.56) 0%, rgba(0, 0, 0, 0) 24%);
+}
+
+/* Hero Stagger Entrance (always rests visible under prefers-reduced-motion) */
+@keyframes flux-rise {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.flux-anim-note,
+.flux-anim-title,
+.flux-anim-sub,
+.flux-anim-cta,
+.flux-anim-stats,
+.flux-anim-foot {
+  animation: flux-rise 0.95s var(--ease-flux) both;
+}
+.flux-anim-title {
+  animation-delay: 0.06s;
+}
+.flux-anim-sub {
+  animation-delay: 0.14s;
+}
+.flux-anim-cta {
+  animation-delay: 0.2s;
+}
+.flux-anim-stats {
+  animation-delay: 0.28s;
+}
+.flux-anim-foot {
+  animation-delay: 0.36s;
+}
+
+/* Molten Flame Gradient CTA + Rotating Arrow Tile */
+.flux-btn-flame {
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -41,119 +122,94 @@
   align-items: center;
   gap: 12px;
   min-height: 48px;
-  padding: 7px 7px 7px 22px;
+  padding: 6px 6px 6px 22px;
   border-radius: 999px;
+  background: linear-gradient(96deg, var(--ember-flame) 0%, var(--ember-lit) 100%);
+  color: #ffffff;
   font-weight: 600;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 14.5px;
   letter-spacing: -0.015em;
-  transition: transform 220ms var(--ease-out-quint), background-color 280ms ease, box-shadow 280ms ease, border-color 280ms ease;
+  box-shadow: 0 14px 40px rgba(255, 61, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  transition: transform 280ms var(--ease-flux), box-shadow 280ms var(--ease-flux);
 }
 
-.bf-btn-roll::after {
-  content: "";
+.flux-btn-flame::after {
+  content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(112deg, transparent 22%, rgba(255, 255, 255, 0.36) 50%, transparent 78%);
+  background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.32) 50%, transparent 80%);
   transform: translateX(-130%);
-  transition: transform 620ms var(--ease-out-expo);
+  transition: transform 620ms var(--ease-flux);
 }
 
-.bf-btn-roll:hover::after,
-.bf-btn-roll:focus-visible::after {
+.flux-btn-flame:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 20px 52px rgba(255, 61, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+.flux-btn-flame:hover::after {
   transform: translateX(130%);
 }
 
-.bf-btn-roll:active {
+.flux-btn-flame:active {
   transform: scale(0.97);
 }
 
-.bf-btn-roll__window {
-  display: block;
-  height: 20px;
-  overflow: hidden;
-}
-
-.bf-btn-roll__track {
-  display: flex;
-  flex-direction: column;
-  transition: transform 460ms var(--ease-out-expo);
-}
-
-.bf-btn-roll__track > span {
-  display: block;
-  height: 20px;
-  white-space: nowrap;
-}
-
-.bf-btn-roll:hover .bf-btn-roll__track,
-.bf-btn-roll:focus-visible .bf-btn-roll__track {
-  transform: translateY(-50%);
-}
-
-.bf-btn-roll__chip {
-  width: 34px;
-  height: 34px;
+.flux-btn-flame__dot {
+  width: 36px;
+  height: 36px;
   border-radius: 999px;
+  background: #ffffff;
+  color: #1a0600;
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  transition: transform 420ms var(--ease-out-expo), background-color 250ms ease;
+  transition: transform 360ms var(--ease-flux);
 }
 
-.bf-btn-roll:hover .bf-btn-roll__chip,
-.bf-btn-roll:focus-visible .bf-btn-roll__chip {
-  transform: scale(1.06);
+.flux-btn-flame:hover .flux-btn-flame__dot {
+  transform: scale(1.06) rotate(-45deg);
 }
 
-.bf-btn-roll__chip svg {
-  transition: transform 420ms var(--ease-out-expo);
-}
-
-.bf-btn-roll:hover .bf-btn-roll__chip svg,
-.bf-btn-roll:focus-visible .bf-btn-roll__chip svg {
-  transform: rotate(-45deg);
-}
-
-/* Specular diagonal sheen button overlay for secondary & action hardware buttons */
-.bf-btn-sweep {
+/* Machined Diagonal Specular Sweep for Secondary Pills */
+.flux-sweep {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  transition: transform 200ms var(--ease-out-quint), background-color 240ms ease, border-color 240ms ease, box-shadow 260ms ease, color 220ms ease;
+  transition: transform 220ms var(--ease-flux), background-color 260ms ease, border-color 260ms ease, box-shadow 260ms ease, color 220ms ease;
 }
 
-.bf-btn-sweep::after {
-  content: "";
+.flux-sweep::after {
+  content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(115deg, transparent 24%, rgba(255, 255, 255, 0.24) 50%, transparent 76%);
+  background: linear-gradient(115deg, transparent 24%, rgba(255, 255, 255, 0.22) 50%, transparent 76%);
   transform: translateX(-135%);
-  transition: transform 620ms var(--ease-out-expo);
+  transition: transform 620ms var(--ease-flux);
 }
 
-.bf-btn-sweep:hover::after,
-.bf-btn-sweep:focus-visible::after {
+.flux-sweep:hover::after,
+.flux-sweep:focus-visible::after {
   transform: translateX(135%);
 }
 
-.bf-btn-sweep:active {
+.flux-sweep:active {
   transform: scale(0.97);
 }
 
-/* Click pulse expanding halo spawned by StudioCursor */
+/* Click radial halo emitted by StudioCursor */
 @keyframes studio-click-ring {
   from {
-    opacity: 0.72;
-    transform: translate3d(-50%, -50%, 0) scale(0.35);
+    opacity: 0.78;
+    transform: translate3d(-50%, -50%, 0) scale(0.32);
   }
   to {
     opacity: 0;
-    transform: translate3d(-50%, -50%, 0) scale(1.85);
+    transform: translate3d(-50%, -50%, 0) scale(1.9);
   }
 }
 
@@ -164,17 +220,29 @@
   border-radius: 999px;
   pointer-events: none;
   z-index: 95;
-  animation: studio-click-ring 540ms var(--ease-out-expo) forwards;
+  animation: studio-click-ring 540ms var(--ease-flux) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bf-btn-roll::after,
-  .bf-btn-roll__track,
-  .bf-btn-roll__chip,
-  .bf-btn-roll__chip svg,
-  .bf-btn-sweep::after,
-  .studio-click-ring {
+  .flux-hero__video {
+    opacity: 1 !important;
+    transform: none !important;
     transition: none !important;
+  }
+  .flux-anim-note,
+  .flux-anim-title,
+  .flux-anim-sub,
+  .flux-anim-cta,
+  .flux-anim-stats,
+  .flux-anim-foot,
+  .studio-click-ring {
     animation: none !important;
+  }
+  .flux-btn-flame,
+  .flux-btn-flame::after,
+  .flux-btn-flame__dot,
+  .flux-sweep,
+  .flux-sweep::after {
+    transition: none !important;
   }
 }

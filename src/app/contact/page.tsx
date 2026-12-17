@@ -6,29 +6,29 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   CaretDown,
   Check,
   CheckCircle,
   Clock,
   Copy,
+  CurrencyInr,
   EnvelopeSimple,
+  Globe,
   Lightning,
   List,
   PaperPlaneTilt,
+  Receipt,
   ShieldCheck,
-  Sparkle,
-  Users,
   WhatsappLogo,
   X,
 } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import ClickSpark from '@/components/ClickSpark';
 import Counter from '@/components/Counter';
-import GlareHover from '@/components/GlareHover';
 import Magnet from '@/components/Magnet';
 import SpotlightCard from '@/components/SpotlightCard';
 import { ClassoraLogo } from '@/components/brand/Logo';
-import { KineticWaveField } from '@/components/contact/KineticWaveField';
 import { StudioCursor } from '@/components/contact/StudioCursor';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { BotProtectionFields } from '@/components/ui/BotProtectionFields';
@@ -58,7 +58,6 @@ interface SubmittedContactResult {
 interface TopicPreset {
   id: string;
   label: string;
-  code: string;
   topicValue: string;
   checklist: [string, string, string];
   placeholderHint: string;
@@ -71,7 +70,6 @@ interface BatchScaleOption {
   planLabel: string;
   priceLabel: string;
   priceNumeric: number;
-  waveEnergy: number;
   summary: string;
 }
 
@@ -79,7 +77,6 @@ const TOPIC_PRESETS: TopicPreset[] = [
   {
     id: 'launch',
     label: 'New class launch',
-    code: 'LAUNCH',
     topicValue: 'New Coaching Class Onboarding',
     checklist: [
       'Generate custom class URL and parent invite code',
@@ -92,7 +89,6 @@ const TOPIC_PRESETS: TopicPreset[] = [
   {
     id: 'upgrade',
     label: 'Pro or Institute',
-    code: 'SCALE',
     topicValue: 'Pro / Institute Plan Upgrade',
     checklist: [
       'Review student quota expansion and batch limits',
@@ -105,7 +101,6 @@ const TOPIC_PRESETS: TopicPreset[] = [
   {
     id: 'migration',
     label: 'Student migration',
-    code: 'IMPORT',
     topicValue: 'Bulk Student Migration',
     checklist: [
       'Format your active student roster and parent numbers',
@@ -118,7 +113,6 @@ const TOPIC_PRESETS: TopicPreset[] = [
   {
     id: 'access',
     label: 'Portal access',
-    code: 'ACCESS',
     topicValue: 'Parent / Student Access Help',
     checklist: [
       'Verify coaching invite code and student access PIN',
@@ -131,7 +125,6 @@ const TOPIC_PRESETS: TopicPreset[] = [
   {
     id: 'support',
     label: 'Technical support',
-    code: 'ASSIST',
     topicValue: 'Technical Support',
     checklist: [
       'Inspect workspace records and recent status logs',
@@ -151,8 +144,7 @@ const BATCH_SCALES: BatchScaleOption[] = [
     planLabel: 'Free tier',
     priceLabel: '₹0 / month',
     priceNumeric: 0,
-    waveEnergy: 0.36,
-    summary: 'Independent tutors running one batch with attendance, cash and UPI fees, and parent updates',
+    summary: 'Independent tutors starting one batch with cash & UPI fees and parent notices',
   },
   {
     id: 'pro',
@@ -161,8 +153,7 @@ const BATCH_SCALES: BatchScaleOption[] = [
     planLabel: 'Pro tier',
     priceLabel: '₹999 / month',
     priceNumeric: 999,
-    waveEnergy: 0.66,
-    summary: 'Growing classes using full fee reminders, homework photos, timed quizzes, and branded report PDFs',
+    summary: 'Growing classes running full fee reminders, homework photos, quizzes & report PDFs',
   },
   {
     id: 'institute',
@@ -171,12 +162,19 @@ const BATCH_SCALES: BatchScaleOption[] = [
     planLabel: 'Institute tier',
     priceLabel: '₹2,999 / month',
     priceNumeric: 2999,
-    waveEnergy: 0.98,
-    summary: 'Large centers running staff permissions, QR door check in kiosks, and custom onboarding',
+    summary: 'Large centers running staff permissions, QR door check in kiosks & onboarding',
   },
 ];
 
 const SESSION_FORMATS = ['Morning batch', 'Evening batch', 'Weekly tests', 'Study materials'] as const;
+
+const CAPABILITY_PARTNERS = [
+  { name: 'Attendance', icon: CheckCircle },
+  { name: '0% UPI Fees', icon: CurrencyInr },
+  { name: 'Report PDFs', icon: Receipt },
+  { name: 'Notes Vault', icon: BookOpen },
+  { name: 'WhatsApp', icon: WhatsappLogo },
+];
 
 const ONBOARDING_STEPS = [
   {
@@ -188,7 +186,7 @@ const ONBOARDING_STEPS = [
   },
   {
     step: '02',
-    icon: Users,
+    icon: Clock,
     tag: 'CALIBRATE',
     title: 'Batch architecture tailored to your standards',
     desc: 'We verify standards from KG to Jr. College, Morning and Evening batch slots, register import format, and quota limits.',
@@ -229,10 +227,14 @@ const CONTACT_FAQS = [
   },
 ];
 
-const TAGLINE_WORDS =
-  'Every attendance register, direct bank UPI receipt, and parent update belongs cleanly under your own coaching roof without middleman fees or manual paperwork'.split(
-    ' '
-  );
+const AVATAR_DOTS = [
+  { a: '#ff7a3d', b: '#ffb27a' },
+  { a: '#6f4bd8', b: '#a98cff' },
+  { a: '#1f9ea8', b: '#63d6df' },
+  { a: '#d8434b', b: '#ff8a8f' },
+];
+
+const GHOST_BARS = [34, 52, 44, 70, 88];
 
 function computeIstDeskState(hhmm: string | null): { isOpen: boolean; statusText: string; etaText: string } {
   if (!hhmm) {
@@ -300,87 +302,6 @@ function buildMailtoLink(res: SubmittedContactResult): string {
   return `mailto:${res.recipientEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
-function TaglineRevealSection() {
-  const sectionRef = useRef<HTMLElement | null>(null);
-  const prefersReducedMotion = useReducedMotion();
-  const [revealedCount, setRevealedCount] = useState(0);
-
-  useEffect(() => {
-    if (prefersReducedMotion) return;
-    const node = sectionRef.current;
-    if (!node) return;
-
-    const timerIds: number[] = [];
-    let hasTriggered = false;
-
-    const runWave = () => {
-      if (hasTriggered) return;
-      hasTriggered = true;
-      TAGLINE_WORDS.forEach((_, idx) => {
-        const id = window.setTimeout(() => {
-          setRevealedCount((prev) => Math.max(prev, idx + 1));
-        }, idx * 34);
-        timerIds.push(id);
-      });
-    };
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          runWave();
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.2 }
-    );
-    observer.observe(node);
-
-    return () => {
-      observer.disconnect();
-      timerIds.forEach((id) => window.clearTimeout(id));
-    };
-  }, [prefersReducedMotion]);
-
-  return (
-    <section
-      ref={sectionRef}
-      className="py-14 sm:py-20 px-5 sm:px-8 lg:px-12"
-    >
-      <div className="max-w-4xl">
-        <div className="flex items-center gap-2.5 mb-5">
-          <span className="h-1.5 w-6 rounded-full bg-[#1D4ED8] dark:bg-[#60A5FA]" />
-          <p className="text-[11px] font-mono-num uppercase tracking-[0.18em] text-[#52525B] dark:text-[#94A3B8]">
-            Architecture Promise
-          </p>
-        </div>
-        <p className="font-display text-2xl sm:text-3xl lg:text-[2.3rem] font-semibold tracking-[-0.03em] leading-[1.18] text-balance text-[#09090B] dark:text-white">
-          {TAGLINE_WORDS.map((word, idx) => {
-            const visible = prefersReducedMotion || idx < revealedCount;
-            return (
-              <span
-                key={`${word}-${idx}`}
-                className={`inline-block mr-[0.26em] transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  visible ? 'opacity-100' : 'opacity-25'
-                }`}
-              >
-                {word}
-              </span>
-            );
-          })}
-        </p>
-      </div>
-    </section>
-  );
-}
-
-function getPresetIcon(presetId: string) {
-  if (presetId === 'upgrade') return Sparkle;
-  if (presetId === 'migration') return Users;
-  if (presetId === 'access') return ShieldCheck;
-  if (presetId === 'support') return Clock;
-  return PaperPlaneTilt;
-}
-
 export default function ContactPage() {
   const { ready, currentUser } = useClassora();
   const { theme } = useTheme();
@@ -390,7 +311,11 @@ export default function ContactPage() {
   const isAuthenticatedUser = ready && Boolean(currentUser);
   const dashboardHref = isAuthenticatedUser ? getDashboardPathForRole(currentUser?.role) : '/tutor';
 
-  // Form & setup workbench state
+  // Hero video playback readiness
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [videoReady, setVideoReady] = useState(false);
+
+  // Form & setup desk state
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -421,6 +346,20 @@ export default function ContactPage() {
   const nameInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      video.pause();
+      setVideoReady(true);
+      return;
+    }
+
+    const playPromise = video.play();
+    if (playPromise?.catch) playPromise.catch(() => {});
+  }, []);
+
+  useEffect(() => {
     let active = true;
     fetch('/api/contact')
       .then((res) => (res.ok ? res.json() : null))
@@ -443,6 +382,13 @@ export default function ContactPage() {
     const timer = window.setInterval(syncClock, 30_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    document.body.style.overflow = mobileMenuOpen ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     if (!mobileMenuOpen && !legalModal) return;
@@ -468,15 +414,15 @@ export default function ContactPage() {
 
   const deskState = useMemo(() => computeIstDeskState(istTimeHHMM), [istTimeHHMM]);
 
-  // Unified translucent frosted crystal CSS variables for SpotlightCards
+  // Warm Ember smoked glass (Dark) vs Warm Alabaster Paper (Light) card styling
   const cardSurfaceStyle = useMemo(
     () =>
       ({
-        '--spotlight-card-surface': isDark ? 'rgba(9, 13, 24, 0.78)' : 'rgba(255, 255, 255, 0.84)',
-        '--spotlight-card-border': isDark ? 'rgba(255, 255, 255, 0.13)' : 'rgba(15, 23, 42, 0.10)',
+        '--spotlight-card-surface': isDark ? 'rgba(34, 11, 4, 0.72)' : 'rgba(255, 255, 255, 0.92)',
+        '--spotlight-card-border': isDark ? 'rgba(255, 255, 255, 0.13)' : 'rgba(42, 11, 2, 0.11)',
         '--spotlight-card-shadow': isDark
-          ? '0 26px 56px -24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.14)'
-          : '0 20px 44px -22px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95)',
+          ? '0 26px 56px -24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.10)'
+          : '0 20px 44px -22px rgba(42, 11, 2, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95)',
       }) as React.CSSProperties,
     [isDark]
   );
@@ -609,78 +555,109 @@ export default function ContactPage() {
   }, [activePreset.topicValue, activeScale.priceLabel, activeScale.rangeLabel, instituteName, selectedFormats]);
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-[#EEF2F7] dark:bg-[#020307] text-[#09090B] dark:text-[#F8FAFC] transition-[background-color,color] duration-300">
-      {/* Precision Desktop Optical Reticle Cursor */}
+    <div className="relative min-h-screen overflow-x-clip bg-[#FCF7F3] dark:bg-[#120400] text-[#180600] dark:text-white transition-[background-color,color] duration-300">
+      {/* Warm Ember Optical Cursor Reticle (Desktop fine pointer >=1024px) */}
       <StudioCursor isDark={isDark} />
 
-      {/* Live OGL WebGL Shader Stage — Reacts to Cursor Momentum & Click Shockwaves */}
-      <div className="fixed inset-x-0 top-0 h-[100svh] z-0 pointer-events-none">
-        <KineticWaveField intensity={activeScale.waveEnergy} isDark={isDark} className="w-full h-full" />
-        <div
-          aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-b from-transparent via-[#EEF2F7]/75 to-[#EEF2F7] dark:via-[#020307]/82 dark:to-[#020307]"
-        />
-      </div>
+      {/* SECTION 1 — Fluxora-Style Ember Hero Theater + Outlined Capsule Navbar */}
+      <section className="flux-hero relative isolate min-h-[100svh] flex flex-col justify-between overflow-hidden text-white">
+        {/* Background Video + Asymmetric Warm Ember Scrims + Hairline Structural Guides */}
+        <div className="absolute inset-0 -z-10 pointer-events-none">
+          <video
+            ref={videoRef}
+            className={`flux-hero__video w-full h-full object-cover object-[68%_center] ${
+              videoReady ? 'is-ready' : ''
+            }`}
+            src="/hero-loop.mp4"
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="auto"
+            aria-hidden="true"
+            onCanPlay={() => setVideoReady(true)}
+          />
+          <div aria-hidden="true" className="flux-hero__scrim absolute inset-0" />
+          <div
+            aria-hidden="true"
+            className="hidden md:flex absolute inset-0 justify-between px-[30%] pointer-events-none"
+          >
+            <span className="w-px bg-white/[0.055]" />
+            <span className="w-px bg-white/[0.055] ml-[14px]" />
+            <span className="w-px bg-white/[0.055]" />
+          </div>
+        </div>
 
-      {/* Floating Liquid-Glass Studio Header */}
-      <header className="sticky top-0 z-40 px-4 sm:px-6 lg:px-8 pt-4">
-        <div className="mx-auto max-w-[1360px] flex items-center justify-between gap-3">
-          {/* Left: Machined Glass Brand Pill */}
+        {/* Transparent Header Over Hero (Logo Left | Outlined Chip Capsule Center | White CTA + Switch Right) */}
+        <header className="relative z-30 flex items-center justify-between gap-4 px-5 sm:px-8 lg:px-12 pt-5 sm:pt-6">
           <Link
             href="/"
             aria-label="BatchFlow Home"
             data-cursor="cta"
             data-cursor-label="HOME"
-            className="bf-btn-sweep relative group inline-flex items-center gap-2.5 rounded-full px-3.5 py-2 min-h-[44px] bg-white/75 dark:bg-white/[0.05] backdrop-blur-xl border border-[#09090B]/[0.12] dark:border-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+            className="inline-flex items-center shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F] rounded-xl"
           >
-            <ClassoraLogo size="sm" subtitle="Tuition & Coaching OS" hideSubtitleOnMobile />
+            <ClassoraLogo
+              size="sm"
+              subtitle="Tuition & Coaching OS"
+              hideSubtitleOnMobile
+              className="[&_div>span:first-child]:!text-white [&_div>span:first-child>span]:!text-[#FF8A1F] [&_div>span:nth-child(2)]:!text-white/65"
+            />
           </Link>
 
-          {/* Center: Desktop Liquid-Glass Nav Capsule */}
+          {/* Outlined Capsule Nav where each item carries its own soft frosted chip */}
           <nav
-            aria-label="Contact page sections"
-            className="hidden md:inline-flex items-center gap-1 rounded-full p-1.5 bg-white/75 dark:bg-white/[0.05] backdrop-blur-xl border border-[#09090B]/[0.12] dark:border-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
+            aria-label="Contact sections"
+            className="hidden lg:block p-[5px] border border-white/[0.14] rounded-xl bg-[#1C0A02]/38 backdrop-blur-md"
           >
-            <Link
-              href="/"
-              data-cursor="cta"
-              className="rounded-full px-3.5 py-1.5 min-h-[34px] inline-flex items-center gap-1.5 text-[13px] font-medium text-[#3F3F46] dark:text-[#CBD5E1] hover:text-[#09090B] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.09] transition-[background-color,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
-            >
-              <ArrowLeft size={13} weight="bold" className="shrink-0" />
-              <span>Home</span>
-            </Link>
-            <a
-              href="#setup-desk"
-              data-cursor="cta"
-              className="rounded-full px-3.5 py-1.5 min-h-[34px] inline-flex items-center text-[13px] font-medium text-[#3F3F46] dark:text-[#CBD5E1] hover:text-[#09090B] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.09] transition-[background-color,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
-            >
-              Console
-            </a>
-            <a
-              href="#workflow"
-              data-cursor="cta"
-              className="rounded-full px-3.5 py-1.5 min-h-[34px] inline-flex items-center text-[13px] font-medium text-[#3F3F46] dark:text-[#CBD5E1] hover:text-[#09090B] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.09] transition-[background-color,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
-            >
-              Workflow
-            </a>
-            <a
-              href="#faq"
-              data-cursor="cta"
-              className="rounded-full px-3.5 py-1.5 min-h-[34px] inline-flex items-center text-[13px] font-medium text-[#3F3F46] dark:text-[#CBD5E1] hover:text-[#09090B] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.09] transition-[background-color,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
-            >
-              Answers
-            </a>
+            <ul className="flex items-center gap-[3px] m-0 p-0 list-none">
+              <li>
+                <Link
+                  href="/"
+                  data-cursor="cta"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[13.5px] font-medium text-white/85 bg-white/[0.05] hover:bg-white/[0.14] hover:text-white transition-[background-color,color] duration-200"
+                >
+                  <ArrowLeft size={13} weight="bold" />
+                  <span>Home</span>
+                </Link>
+              </li>
+              <li>
+                <a
+                  href="#setup-desk"
+                  data-cursor="cta"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[13.5px] font-medium text-white/85 bg-white/[0.05] hover:bg-white/[0.14] hover:text-white transition-[background-color,color] duration-200"
+                >
+                  <span>Setup Desk</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#workflow"
+                  data-cursor="cta"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[13.5px] font-medium text-white/85 bg-white/[0.05] hover:bg-white/[0.14] hover:text-white transition-[background-color,color] duration-200"
+                >
+                  <span>Workflow</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#faq"
+                  data-cursor="cta"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[13.5px] font-medium text-white/85 bg-white/[0.05] hover:bg-white/[0.14] hover:text-white transition-[background-color,color] duration-200"
+                >
+                  <span>Answers</span>
+                </a>
+              </li>
+            </ul>
           </nav>
 
-          {/* Right: Theme Switch + Machined Nav CTA + Mobile Menu Button */}
-          <div className="flex items-center gap-2.5">
-            <div className="rounded-full p-1 bg-white/75 dark:bg-white/[0.05] backdrop-blur-xl border border-[#09090B]/[0.12] dark:border-white/[0.16]">
-              <ThemeToggle />
-            </div>
+          {/* Right: Theme Switch + White Pill CTA + Mobile Drawer Trigger */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <ThemeToggle />
 
             <ClickSpark
               className="!w-auto !h-auto hidden sm:inline-flex"
-              sparkColor={['#60A5FA', '#FFFFFF', '#3B82F6']}
+              sparkColor={['#FF8A1F', '#FF3D00', '#FFFFFF']}
               shape="star"
               sparkCount={7}
               sparkSize={8}
@@ -689,1251 +666,1097 @@ export default function ContactPage() {
               <Link
                 href={isAuthenticatedUser ? dashboardHref : '/register'}
                 data-cursor="cta"
-                data-cursor-label="LAUNCH"
-                className="bf-btn-sweep inline-flex items-center gap-2 rounded-full min-h-[44px] px-5 py-2.5 text-[13px] font-semibold bg-[#09090B] text-white hover:bg-[#1D4ED8] dark:bg-white dark:text-[#05070B] dark:hover:bg-[#DBEAFE] shadow-[0_8px_24px_-8px_rgba(29,78,216,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+                data-cursor-label="START"
+                className="flux-sweep inline-flex items-center gap-2 rounded-full min-h-[42px] px-5 py-2 text-[13.5px] font-semibold bg-white text-[#180600] hover:bg-[#FFF4EC] shadow-[0_10px_26px_rgba(0,0,0,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]"
               >
-                <span>{isAuthenticatedUser ? 'Open portal' : 'Start free'}</span>
-                <ArrowRight size={14} weight="bold" className="shrink-0" />
+                <span>{isAuthenticatedUser ? 'Open Portal' : 'Get Started'}</span>
               </Link>
             </ClickSpark>
 
             <button
               type="button"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              onClick={() => setMobileMenuOpen((v) => !v)}
               aria-expanded={mobileMenuOpen}
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              className="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/80 dark:bg-white/[0.07] backdrop-blur-xl border border-[#09090B]/[0.14] dark:border-white/[0.18] text-[#09090B] dark:text-white transition-[transform,background-color] duration-200 active:scale-[0.95] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+              className="lg:hidden grid place-items-center w-11 h-11 rounded-[10px] border border-white/[0.16] bg-[#1C0A02]/45 backdrop-blur-md text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]"
             >
-              {mobileMenuOpen ? <X size={18} weight="bold" /> : <List size={18} weight="bold" />}
+              {mobileMenuOpen ? <X size={19} weight="bold" /> : <List size={19} weight="bold" />}
             </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Full-Screen Frosted Mobile Drawer Overlay */}
-      <AnimatePresence>
-        {mobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.22, ease: EASE_OUT }}
-            className="fixed inset-0 z-50 md:hidden flex flex-col justify-between bg-[#EEF2F7]/95 dark:bg-[#020307]/95 backdrop-blur-2xl p-6"
-          >
-            <div className="flex items-center justify-between">
-              <ClassoraLogo size="sm" />
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                aria-label="Close navigation menu"
-                className="inline-flex items-center justify-center w-11 h-11 rounded-full border border-[#09090B]/15 dark:border-white/20 text-[#09090B] dark:text-white cursor-pointer"
-              >
-                <X size={20} weight="bold" />
-              </button>
-            </div>
+        {/* Mobile Ember Glass Navigation Sheet */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22, ease: EASE_OUT }}
+              className="fixed inset-x-3 top-[74px] z-50 lg:hidden rounded-[18px] border border-white/[0.14] bg-[#120500]/95 backdrop-blur-2xl p-5 shadow-2xl"
+            >
+              <ul className="m-0 mb-4 p-0 list-none grid gap-1">
+                <li>
+                  <Link
+                    href="/"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center justify-between px-3 py-3 rounded-[10px] text-base text-white/90 hover:bg-white/[0.08]"
+                  >
+                    <span>Home</span>
+                    <ArrowLeft size={16} />
+                  </Link>
+                </li>
+                <li>
+                  <a
+                    href="#setup-desk"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center justify-between px-3 py-3 rounded-[10px] text-base text-white/90 hover:bg-white/[0.08]"
+                  >
+                    <span>Setup Desk</span>
+                    <ArrowRight size={16} />
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="#workflow"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center justify-between px-3 py-3 rounded-[10px] text-base text-white/90 hover:bg-white/[0.08]"
+                  >
+                    <span>Workflow</span>
+                    <ArrowRight size={16} />
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="#faq"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center justify-between px-3 py-3 rounded-[10px] text-base text-white/90 hover:bg-white/[0.08]"
+                  >
+                    <span>Answers</span>
+                    <ArrowRight size={16} />
+                  </a>
+                </li>
+              </ul>
 
-            <nav aria-label="Mobile menu" className="flex flex-col divide-y divide-[#09090B]/10 dark:divide-white/10">
-              <Link
-                href="/"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-5 font-display text-2xl font-semibold tracking-[-0.02em] text-[#09090B] dark:text-white flex items-center justify-between"
-              >
-                <span>Back to Home</span>
-                <ArrowLeft size={20} />
-              </Link>
-              <a
-                href="#setup-desk"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-5 font-display text-2xl font-semibold tracking-[-0.02em] text-[#09090B] dark:text-white flex items-center justify-between"
-              >
-                <span>Setup Console</span>
-                <ArrowRight size={20} />
-              </a>
-              <a
-                href="#workflow"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-5 font-display text-2xl font-semibold tracking-[-0.02em] text-[#09090B] dark:text-white flex items-center justify-between"
-              >
-                <span>Onboarding Workflow</span>
-                <ArrowRight size={20} />
-              </a>
-              <a
-                href="#faq"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-5 font-display text-2xl font-semibold tracking-[-0.02em] text-[#09090B] dark:text-white flex items-center justify-between"
-              >
-                <span>Questions & Tiers</span>
-                <ArrowRight size={20} />
-              </a>
-            </nav>
-
-            <div className="space-y-3">
               <Link
                 href={isAuthenticatedUser ? dashboardHref : '/register'}
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full bg-[#09090B] text-white dark:bg-white dark:text-[#05070B] text-sm font-semibold"
+                className="flux-btn-flame w-full justify-center"
               >
-                <span>{isAuthenticatedUser ? 'Go to dashboard' : 'Launch free workspace'}</span>
-                <ArrowRight size={16} weight="bold" />
+                <span>{isAuthenticatedUser ? 'Go to Portal' : 'Get Started Free'}</span>
+                <span className="flux-btn-flame__dot" aria-hidden="true">
+                  <ArrowRight size={15} weight="bold" />
+                </span>
               </Link>
-              <div className="flex items-center justify-between text-xs font-mono-num text-[#52525B] dark:text-[#94A3B8] pt-2">
-                <Link href="/login" onClick={() => setMobileMenuOpen(false)} className="py-2 underline">
-                  Tutor & Parent Login
-                </Link>
-                <Link href="/student-login" onClick={() => setMobileMenuOpen(false)} className="py-2 underline">
-                  Student PIN
-                </Link>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-      {/* Main Architectural Studio Container */}
-      <main className="relative z-10 mx-auto max-w-[1360px] border-x border-[#09090B]/[0.08] dark:border-white/[0.08]">
-        {/* SECTION 1 — Agent Wave Hero Fold + Animated Blur-Rise Type + Magnetic CTAs */}
-        <section className="relative min-h-[calc(100svh-84px)] flex flex-col justify-between px-5 sm:px-8 lg:px-12 pt-8 sm:pt-12 pb-0">
-          {/* Top Coordinate Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#09090B]/[0.08] dark:border-white/[0.1] pb-5">
-            <div className="flex items-center gap-2.5 text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#3F3F46] dark:text-[#CBD5E1]">
-              <span
-                aria-hidden="true"
-                className={`h-2 w-2 rounded-full shrink-0 ${
-                  deskState.isOpen ? 'bg-[#16A34A] shadow-[0_0_8px_#16A34A]' : 'bg-[#D97706]'
-                }`}
-              />
-              <span>{deskState.statusText}</span>
-            </div>
+        {/* Center Hero Grid (Asymmetric Left Copy + Right Low-Opacity Atmospheric Ghost Telemetry) */}
+        <div className="relative z-20 flex-1 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.58fr)] items-center gap-10 px-5 sm:px-8 lg:px-12 py-10 sm:py-12">
+          <div className="max-w-[660px]">
+            {/* Hairline Coordinate Note */}
+            <p className="flux-anim-note flex items-center gap-2.5 pt-3.5 border-t border-white/[0.09] w-fit max-w-[340px] text-[11.5px] leading-[1.45] text-white/55">
+              <Globe size={20} weight="light" className="shrink-0 text-white/65" />
+              <span>
+                {deskState.statusText}
+                <br />
+                Direct Indian Coaching Onboarding Desk
+              </span>
+            </p>
 
-            <div className="flex flex-wrap items-center gap-5 text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#52525B] dark:text-[#94A3B8]">
-              <span>0% UPI FEE</span>
-              <span aria-hidden="true" className="opacity-40">/</span>
-              <span>SAME-DAY SETUP</span>
-              <span aria-hidden="true" className="hidden sm:inline opacity-40">/</span>
-              <span className="hidden sm:inline">{SUPPORT_PHONE_DISPLAY}</span>
-            </div>
-          </div>
+            {/* Three-Line Tight Display Headline + One-Word Instrument Serif Italic Gesture */}
+            <h1 className="flux-anim-title mt-6 font-flux-display text-[clamp(2.7rem,6.1vw,5.7rem)] font-semibold leading-[0.92] tracking-[-0.035em] text-white drop-shadow-[0_6px_40px_rgba(0,0,0,0.45)]">
+              Tuition Setup
+              <br />
+              Crafted for All
+              <br />
+              Real <em className="font-flux-italic tracking-[-0.005em] text-white">Teachers</em>
+            </h1>
 
-          {/* Center Architectural Headline + Magnet + ClickSpark Text-Roll CTAs */}
-          <div className="my-auto py-10 sm:py-14 max-w-4xl">
-            <motion.h1
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 24, filter: 'blur(8px)' }}
-              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-              transition={{ duration: 0.85, ease: EASE_OUT }}
-              className="font-display text-[clamp(2.4rem,5.4vw,4.75rem)] font-semibold tracking-[-0.04em] leading-[0.98] text-[#09090B] dark:text-white"
-            >
-              Run every batch{' '}
-              <span className="block text-[#52525B] dark:text-[#94A3B8]">without commission.</span>
-            </motion.h1>
+            <p className="flux-anim-sub mt-5 max-w-[44ch] text-[15.5px] leading-[1.6] text-white/75">
+              Launch your zero-commission workspace, migrate paper or Excel registers, or scale past 200+ students with founder-direct onboarding.
+            </p>
 
-            <motion.p
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.75, delay: 0.1, ease: EASE_OUT }}
-              className="mt-6 max-w-[44ch] text-base sm:text-lg leading-[1.6] text-[#3F3F46] dark:text-[#CBD5E1]"
-            >
-              Speak directly with the BatchFlow onboarding desk. Launch your tuition workspace, migrate active registers, or calibrate capacity to 200+ students in one session.
-            </motion.p>
-
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.75, delay: 0.18, ease: EASE_OUT }}
-              className="mt-8 flex flex-wrap items-center gap-4"
-            >
-              {/* Machined Primary CTA: Magnet (6px cap) + ClickSpark + Studio Text-Roll + Rotating Chip */}
-              <Magnet padding={44} magnetStrength={5} maxOffset={6} tilt={3} scale={1.015}>
+            {/* Primary Molten Flame Pill + Overlapping Gradient Dots Proof + Direct WhatsApp Pill */}
+            <div className="flux-anim-cta mt-7 flex flex-wrap items-center gap-4 sm:gap-5">
+              <Magnet padding={42} magnetStrength={5} maxOffset={6} tilt={3} scale={1.015}>
                 <ClickSpark
                   className="!w-auto !h-auto inline-flex"
-                  sparkColor={['#60A5FA', '#FFFFFF', '#3B82F6']}
+                  sparkColor={['#FF3D00', '#FF8A1F', '#FFF3E8']}
                   shape="star"
                   sparkCount={9}
                   sparkSize={10}
                   sparkRadius={22}
                   ring
-                  glow={0.55}
+                  glow={0.6}
                 >
                   <button
                     type="button"
-                    data-cursor="cta"
-                    data-cursor-label="CONFIGURE"
+                    data-cursor="flame"
+                    data-cursor-label="SETUP"
                     onClick={() => focusDispatchConsole()}
-                    className="bf-btn-roll bg-[#09090B] hover:bg-[#1D4ED8] dark:bg-white dark:hover:bg-[#DBEAFE] text-white dark:text-[#05070B] shadow-[0_14px_34px_-10px_rgba(29,78,216,0.55),inset_0_1px_0_rgba(255,255,255,0.22)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+                    className="flux-btn-flame cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]"
                   >
-                    <span className="bf-btn-roll__window">
-                      <span className="bf-btn-roll__track">
-                        <span>Configure setup inquiry</span>
-                        <span aria-hidden="true">Configure setup inquiry</span>
-                      </span>
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="bf-btn-roll__chip bg-white text-[#09090B] dark:bg-[#05070B] dark:text-white"
-                    >
+                    <span>Configure Inquiry</span>
+                    <span className="flux-btn-flame__dot" aria-hidden="true">
                       <ArrowRight size={15} weight="bold" />
                     </span>
                   </button>
                 </ClickSpark>
               </Magnet>
 
-              {/* Machined Frosted WhatsApp CTA */}
-              <Magnet padding={40} magnetStrength={5} maxOffset={5} tilt={2.5} scale={1.015}>
-                <ClickSpark
-                  className="!w-auto !h-auto inline-flex"
-                  sparkColor={['#22C55E', '#86EFAC', '#FFFFFF']}
-                  shape="streak"
-                  sparkCount={8}
-                  sparkSize={9}
-                  sparkRadius={20}
-                  ring
-                >
-                  <a
-                    href={quickWhatsAppDirect}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-cursor="wa"
-                    data-cursor-label="WHATSAPP"
-                    className="bf-btn-sweep min-h-[48px] inline-flex items-center gap-2.5 rounded-full px-5 py-3 text-sm font-medium bg-white/80 dark:bg-white/[0.06] backdrop-blur-xl border border-[#09090B]/[0.14] dark:border-white/[0.18] text-[#09090B] dark:text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] hover:border-[#16A34A]/60 dark:hover:border-[#4ADE80]/55 hover:shadow-[0_12px_28px_-12px_rgba(22,163,74,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]"
-                  >
-                    <WhatsappLogo size={18} weight="fill" className="text-[#16A34A] dark:text-[#4ADE80] shrink-0" />
-                    <span>WhatsApp {SUPPORT_PHONE_DISPLAY}</span>
-                  </a>
-                </ClickSpark>
-              </Magnet>
-            </motion.div>
+              <a
+                href={quickWhatsAppDirect}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-cursor="wa"
+                data-cursor-label="WHATSAPP"
+                className="flux-sweep min-h-[48px] inline-flex items-center gap-2 rounded-full border border-white/[0.18] bg-[#280D03]/55 backdrop-blur-md px-5 py-2.5 text-sm font-medium text-white hover:border-[#22C55E]/70 hover:bg-[#143018]/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E]"
+              >
+                <WhatsappLogo size={18} weight="fill" className="text-[#4ADE80] shrink-0" />
+                <span>{SUPPORT_PHONE_DISPLAY}</span>
+              </a>
+
+              <div className="flex items-center gap-2.5">
+                <div className="flex" aria-hidden="true">
+                  {AVATAR_DOTS.map((dot, idx) => (
+                    <i
+                      key={idx}
+                      className="w-7 h-7 rounded-full border-2 border-[#160700]/85 first:ml-0 -ml-2"
+                      style={{
+                        background: `linear-gradient(140deg, ${dot.a}, ${dot.b})`,
+                      }}
+                    />
+                  ))}
+                </div>
+                <span className="grid text-[10px] leading-[1.35] text-white/50">
+                  <strong className="text-xs font-medium text-white/90">KG to 12th & JEE/NEET</strong>
+                  Same-Day IST Support
+                </span>
+              </div>
+            </div>
+
+            {/* Twin Smoked-Ember Stat Cards (Exact Fluxora Asterisk + Hairline Rule Geometry) */}
+            <ul className="flux-anim-stats flex flex-wrap gap-3.5 mt-8 p-0 list-none">
+              <li
+                data-cursor="card"
+                className="relative grid content-between w-[205px] min-h-[126px] p-[18px] rounded-[16px] border border-white/[0.14] bg-[#381406]/[0.44] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.09)] flex-1 sm:flex-none"
+              >
+                <span aria-hidden="true" className="absolute top-3.5 right-4 text-[15px] text-white/45">
+                  *
+                </span>
+                <span className="font-flux-display text-[clamp(1.7rem,2.4vw,2.25rem)] font-medium leading-none tracking-[-0.03em] text-white">
+                  ₹0
+                </span>
+                <span className="text-[11.5px] text-white/55">UPI commission · 100% yours</span>
+                <span aria-hidden="true" className="absolute right-4 bottom-[22px] w-3.5 h-px bg-white/30" />
+              </li>
+
+              <li
+                data-cursor="card"
+                className="relative grid content-between w-[205px] min-h-[126px] p-[18px] rounded-[16px] border border-white/[0.14] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] flex-1 sm:flex-none"
+                style={{
+                  background: 'linear-gradient(150deg, rgba(120, 30, 4, 0.54), rgba(48, 14, 2, 0.52))',
+                }}
+              >
+                <span aria-hidden="true" className="absolute top-3.5 right-4 text-[15px] text-white/45">
+                  *
+                </span>
+                <span className="font-flux-display text-[clamp(1.7rem,2.4vw,2.25rem)] font-medium leading-none tracking-[-0.03em] text-white">
+                  Same Day
+                </span>
+                <span className="text-[11.5px] text-white/55">Invite link & student PINs</span>
+                <span aria-hidden="true" className="absolute right-4 bottom-[22px] w-3.5 h-px bg-white/30" />
+              </li>
+            </ul>
           </div>
 
-          {/* Bottom Interactive Calibrate Capacity Dock — Locked Single Row */}
-          <div className="border-t border-[#09090B]/[0.1] dark:border-white/[0.12] bg-white/70 dark:bg-[#050810]/75 backdrop-blur-2xl -mx-5 sm:-mx-8 lg:-mx-12 px-5 sm:px-8 lg:px-12 py-4 sm:py-5">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
-                <span className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#52525B] dark:text-[#94A3B8] shrink-0">
-                  Calibrate capacity
-                </span>
+          {/* Right Atmospheric Low-Opacity Ghost Panel (>=1120px / xl) */}
+          <aside className="hidden xl:block justify-self-end self-start mt-10 max-w-[325px] text-white/[0.28]" aria-hidden="true">
+            <div className="flex items-end gap-[18px]">
+              <div className="flex items-end gap-[5px] h-[74px]">
+                {GHOST_BARS.map((pct, idx) => (
+                  <span key={idx} className="w-[9px] rounded-t-[2px] bg-white/50" style={{ height: `${pct}%` }} />
+                ))}
+              </div>
+              <p className="text-[11px] leading-[1.4]">
+                <strong className="block font-flux-display text-[22px] font-semibold tracking-[-0.03em] text-white/55">
+                  100%
+                </strong>
+                Direct Bank
+                <br />
+                Settlement
+              </p>
+            </div>
+            <h2 className="mt-7 font-flux-display text-[22px] font-medium tracking-[-0.02em] text-white/40">
+              Built for Indian Batches
+            </h2>
+            <p className="mt-2 text-[12.5px] leading-[1.6]">
+              Morning and evening attendance rolls, UPI QR fee tracking, homework photo checks, and instant parent report cards.
+            </p>
+          </aside>
+        </div>
 
-                <div
-                  role="radiogroup"
-                  aria-label="Student batch size selector"
+        {/* Bottom Hero Band: Large Subtle Watermark + Capability Wordmark Row */}
+        <div className="flux-anim-foot relative z-20 flex flex-col md:flex-row md:items-end justify-between gap-5 px-5 sm:px-8 lg:px-12 pb-6 sm:pb-7">
+          <span
+            aria-hidden="true"
+            className="hidden sm:block font-flux-display text-[clamp(2.8rem,7.2vw,6.2rem)] font-bold leading-[0.8] tracking-[-0.05em] text-white/[0.055] select-none"
+          >
+            BATCHFLOW
+          </span>
+
+          <div className="md:text-right">
+            <span className="block mb-3 text-[11.5px] text-white/45">Every coaching workflow ready</span>
+            <ul className="flex flex-wrap items-center gap-4 sm:gap-7 m-0 p-0 list-none">
+              {CAPABILITY_PARTNERS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <li
+                    key={item.name}
+                    className="inline-flex items-center gap-1.5 text-[14px] sm:text-[15px] font-medium tracking-[-0.01em] text-white/85"
+                  >
+                    <Icon size={16} weight="regular" className="text-[#FF8A1F] shrink-0" />
+                    <span>{item.name}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 2 — Redesigned Ember Studio Setup Desk (Clean Horizontal Tier Strip + Balanced 5/7 Split) */}
+      <section
+        id="setup-desk"
+        className="scroll-mt-10 relative z-20 mx-auto max-w-[1320px] px-4 sm:px-8 lg:px-12 py-14 sm:py-20 space-y-8"
+      >
+        {/* Top Row: Compact Section Header + 3 Sculpted Horizontal Capacity Cards (Removes Left Sidebar Bloat!) */}
+        <div className="space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#FF3D00] dark:text-[#FF8A1F]">
+                Step 01 · Choose Student Strength
+              </p>
+              <h2 className="mt-1.5 font-flux-display text-2xl sm:text-3xl font-semibold tracking-[-0.03em] text-[#180600] dark:text-white">
+                Calibrate your coaching <em className="font-flux-italic font-normal">capacity</em>
+              </h2>
+            </div>
+            <span className="text-xs font-mono-num text-[#574137] dark:text-white/60">
+              Free up to 20 · Pro ₹999 · Institute ₹2,999
+            </span>
+          </div>
+
+          {/* 3 Horizontal Fluxora-Style Smoked Stat Selector Cards */}
+          <div
+            role="radiogroup"
+            aria-label="Student batch size selector"
+            className="grid grid-cols-1 md:grid-cols-3 gap-4"
+          >
+            {BATCH_SCALES.map((scale) => {
+              const selected = scale.id === selectedScaleId;
+              return (
+                <button
+                  key={scale.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
                   data-cursor="detent"
-                  className="inline-flex flex-wrap sm:flex-nowrap items-center gap-1 rounded-full p-1 bg-[#E2E8F0]/80 dark:bg-white/[0.05] border border-[#09090B]/[0.1] dark:border-white/[0.12]"
+                  onClick={() => setSelectedScaleId(scale.id)}
+                  className={`flux-sweep relative text-left rounded-[18px] p-5 border transition-[border-color,background-color,box-shadow] duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F] ${
+                    selected
+                      ? isDark
+                        ? 'border-[#FF8A1F] bg-[#381406]/80 shadow-[0_14px_34px_-12px_rgba(255,61,0,0.45),inset_0_1px_0_rgba(255,255,255,0.16)]'
+                        : 'border-[#FF3D00] bg-white shadow-[0_14px_34px_-12px_rgba(255,61,0,0.22)]'
+                      : isDark
+                        ? 'border-white/[0.12] bg-[#240B03]/65 hover:border-white/25'
+                        : 'border-[#2A0B02]/[0.1] bg-white/85 hover:border-[#2A0B02]/25'
+                  }`}
                 >
-                  {BATCH_SCALES.map((scale) => {
-                    const active = scale.id === selectedScaleId;
+                  {/* Top Molten Flame Indicator Line when Active */}
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-x-5 top-0 h-[2px] rounded-full transition-opacity duration-200 ${
+                      selected
+                        ? 'opacity-100 bg-gradient-to-r from-[#FF3D00] to-[#FF8A1F]'
+                        : 'opacity-0'
+                    }`}
+                  />
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <span className="text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#574137] dark:text-white/55">
+                        {scale.planLabel}
+                      </span>
+                      <div className="mt-1 flex items-baseline gap-1 font-flux-display text-2xl font-semibold text-[#180600] dark:text-white">
+                        <Counter
+                          value={scale.priceNumeric}
+                          prefix="₹"
+                          locale="en-IN"
+                          fontSize={24}
+                          fontWeight={600}
+                          textColor={isDark ? '#FFFFFF' : '#180600'}
+                          tabular
+                        />
+                        <span className="text-xs font-normal text-[#574137] dark:text-white/55">/mo</span>
+                      </div>
+                    </div>
+                    <span
+                      aria-hidden="true"
+                      className={`text-sm font-mono-num ${
+                        selected ? 'text-[#FF3D00] dark:text-[#FF8A1F]' : 'text-[#574137]/45 dark:text-white/30'
+                      }`}
+                    >
+                      *
+                    </span>
+                  </div>
+
+                  <p className="mt-2.5 text-xs font-mono-num font-semibold text-[#180600] dark:text-white/90">
+                    {scale.rangeLabel}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#574137] dark:text-white/60">
+                    {scale.summary}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Balanced 5 / 7 Split Setup Desk (Compact & Airy — Zero Bloat) */}
+        <div className="grid gap-6 lg:grid-cols-12 items-stretch">
+          {/* LEFT 5 COLS — Topic Selector Pills + Scope + Direct Channel Buttons */}
+          <div className="lg:col-span-5 min-w-0 flex">
+            <SpotlightCard
+              theme={isDark ? 'dark' : 'light'}
+              shape="beam"
+              spotlightColor="#FF8A1F"
+              intensity={isDark ? 0.22 : 0.14}
+              spotlightSize={320}
+              borderGlow={0.95}
+              proximity={100}
+              flare
+              grain={0.03}
+              style={cardSurfaceStyle}
+              data-cursor="card"
+              className="min-w-0 w-full !p-6 sm:!p-7 backdrop-blur-2xl flex flex-col justify-between gap-6"
+            >
+              <div className="space-y-5 min-w-0">
+                <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#2A0B02]/[0.09] dark:border-white/[0.1] pb-4">
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-mono-num uppercase tracking-[0.15em] text-[#FF3D00] dark:text-[#FF8A1F]">
+                      Step 02 · Setup Track
+                    </span>
+                    <h3 className="mt-1 font-flux-display text-xl font-semibold tracking-[-0.02em] text-[#180600] dark:text-white">
+                      {activePreset.topicValue}
+                    </h3>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#16A34A]/30 bg-[#16A34A]/10 px-2.5 py-1 text-[10.5px] font-mono-num text-[#15803D] dark:text-[#4ADE80] shrink-0">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" />
+                    <span>{deskState.isOpen ? 'IST Open' : 'Queued'}</span>
+                  </span>
+                </div>
+
+                {/* Clean Horizontal Wrapping Topic Pills */}
+                <div className="flex flex-wrap gap-2">
+                  {TOPIC_PRESETS.map((preset) => {
+                    const selected = preset.id === selectedPresetId;
                     return (
                       <button
-                        key={scale.id}
+                        key={preset.id}
                         type="button"
-                        role="radio"
-                        aria-checked={active}
                         data-cursor="detent"
-                        onClick={() => setSelectedScaleId(scale.id)}
-                        className={`relative min-h-[38px] whitespace-nowrap shrink-0 rounded-full px-3.5 py-1.5 text-xs font-mono-num font-medium transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
-                          active
-                            ? 'text-white dark:text-[#05070B]'
-                            : 'text-[#3F3F46] dark:text-[#CBD5E1] hover:text-[#09090B] dark:hover:text-white'
+                        onClick={() => setSelectedPresetId(preset.id)}
+                        className={`flux-sweep min-h-[38px] rounded-full border px-3.5 py-1.5 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F] ${
+                          selected
+                            ? 'border-[#FF3D00] bg-gradient-to-r from-[#FF3D00]/15 to-[#FF8A1F]/15 text-[#B42B00] dark:text-[#FFB067] font-semibold'
+                            : 'border-[#2A0B02]/12 dark:border-white/14 bg-black/[0.02] dark:bg-white/[0.04] text-[#574137] dark:text-white/70 hover:text-[#180600] dark:hover:text-white'
                         }`}
                       >
-                        {active && (
-                          <motion.span
-                            layoutId="heroScaleThumb"
-                            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                            className="absolute inset-0 rounded-full bg-[#09090B] dark:bg-white shadow-sm"
-                          />
-                        )}
-                        <span className="relative z-10 flex items-center gap-1.5">
-                          <span>{scale.shortLabel}</span>
-                          <span aria-hidden="true" className="opacity-40">
-                            ·
-                          </span>
-                          <span className="opacity-75">{scale.priceLabel.replace(' / month', '/mo')}</span>
-                        </span>
+                        {preset.label}
                       </button>
                     );
                   })}
                 </div>
-              </div>
 
-              <div className="flex flex-wrap items-center justify-between lg:justify-end gap-3 sm:gap-4 text-xs font-mono-num text-[#3F3F46] dark:text-[#CBD5E1] shrink-0">
-                <span className="whitespace-nowrap">
-                  Recommended: <strong className="font-semibold text-[#09090B] dark:text-white">{activeScale.planLabel}</strong> ({activeScale.rangeLabel})
-                </span>
-                <span className="whitespace-nowrap text-[#1D4ED8] dark:text-[#60A5FA] font-semibold">₹0 UPI gateway fee</span>
-              </div>
-            </div>
-          </div>
-        </section>
+                {/* Airy 3-Point Included Checklist (No Nested Box Clutter!) */}
+                <div className="space-y-2.5 pt-1">
+                  <p className="text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#574137] dark:text-white/50">
+                    What happens on this track
+                  </p>
+                  <ul className="space-y-2.5">
+                    {activePreset.checklist.map((item) => (
+                      <li
+                        key={item}
+                        className="flex items-start gap-2.5 text-sm leading-relaxed text-[#3F2A21] dark:text-white/80"
+                      >
+                        <Check size={15} weight="bold" className="text-[#FF3D00] dark:text-[#FF8A1F] shrink-0 mt-1" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
 
-        {/* SECTION 2 — Designed Spotlight Cards for Step 1 (Routing Engine) & Step 2 (Direct Composer) */}
-        <section
-          id="setup-desk"
-          className="scroll-mt-24 px-4 sm:px-8 lg:px-12 py-10 sm:py-14 border-t border-[#09090B]/[0.08] dark:border-white/[0.08]"
-        >
-          <div className="grid gap-6 lg:grid-cols-12 items-stretch">
-            {/* STEP 01 DESIGNED SPOTLIGHT CARD */}
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={{ duration: 0.6, ease: EASE_OUT }}
-              className="lg:col-span-5 min-w-0 max-w-full flex"
-            >
-              <SpotlightCard
-                theme={isDark ? 'dark' : 'light'}
-                shape="beam"
-                spotlightColor={isDark ? '#3B82F6' : '#1D4ED8'}
-                intensity={0.22}
-                spotlightSize={320}
-                borderGlow={0.95}
-                proximity={110}
-                flare
-                grain={0.04}
-                style={cardSurfaceStyle}
-                data-cursor="card"
-                className="min-w-0 w-full !p-5 sm:!p-8 backdrop-blur-2xl flex flex-col justify-between gap-7"
-              >
-                <div className="min-w-0 space-y-6">
-                  {/* Card Hardware Header */}
-                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#09090B]/[0.08] dark:border-white/[0.1] pb-5">
-                    <div className="min-w-0 space-y-2">
-                      <div className="inline-flex items-center gap-2 rounded-full border border-[#1D4ED8]/25 dark:border-[#60A5FA]/30 bg-[#1D4ED8]/[0.08] dark:bg-[#3B82F6]/[0.14] px-3 py-1">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8] dark:bg-[#60A5FA]" />
-                        <span className="text-[10px] font-mono-num font-semibold uppercase tracking-[0.16em] text-[#1D4ED8] dark:text-[#93C5FD]">
-                          Step 01 · Routing Engine
-                        </span>
-                      </div>
-                      <h2 className="font-display text-xl sm:text-2xl font-semibold tracking-[-0.025em] text-[#09090B] dark:text-white">
-                        {activePreset.topicValue}
-                      </h2>
+                {/* Direct Line Spec Rows */}
+                <div className="border-t border-[#2A0B02]/[0.09] dark:border-white/[0.1] pt-4 space-y-2 text-xs font-mono-num">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[#574137] dark:text-white/55">Founder inbox</span>
+                    <div className="flex items-center gap-2 min-w-0 max-w-full">
+                      <span className="text-[#180600] dark:text-white truncate">{SUPPORT_EMAIL}</span>
+                      <button
+                        type="button"
+                        onClick={() => copyValue(SUPPORT_EMAIL, 'email', 'Founder email')}
+                        aria-label="Copy founder email address"
+                        className="min-h-[28px] px-2 inline-flex items-center gap-1 rounded-md border border-[#2A0B02]/15 dark:border-white/15 bg-white/80 dark:bg-white/[0.06] text-[#180600] dark:text-white cursor-pointer shrink-0 active:scale-95"
+                      >
+                        {copiedKey === 'email' ? (
+                          <Check size={11} weight="bold" className="text-[#16A34A]" />
+                        ) : (
+                          <Copy size={11} />
+                        )}
+                        <span>{copiedKey === 'email' ? 'Copied' : 'Copy'}</span>
+                      </button>
                     </div>
-
-                    <span className="rounded-lg border border-[#09090B]/12 dark:border-white/15 bg-black/[0.04] dark:bg-white/[0.06] px-2.5 py-1 text-[11px] font-mono-num font-semibold text-[#09090B] dark:text-white shrink-0">
-                      {activeScale.planLabel}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[#574137] dark:text-white/55">Selected tier</span>
+                    <span className="text-[#180600] dark:text-white">
+                      {activeScale.planLabel} · {activeScale.priceLabel}
                     </span>
                   </div>
-
-                  {/* Sculpted Routing Preset Mini-Cards */}
-                  <div className="space-y-2.5">
-                    {TOPIC_PRESETS.map((preset) => {
-                      const selected = preset.id === selectedPresetId;
-                      const IconComp = getPresetIcon(preset.id);
-                      return (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          data-cursor="detent"
-                          onClick={() => setSelectedPresetId(preset.id)}
-                          className={`bf-btn-sweep group w-full min-h-[52px] rounded-2xl border p-3 flex items-center justify-between gap-3 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
-                            selected
-                              ? 'border-[#1D4ED8]/55 dark:border-[#60A5FA]/65 bg-[#1D4ED8]/[0.09] dark:bg-[#3B82F6]/[0.16] shadow-[0_10px_28px_-14px_rgba(37,99,235,0.55),inset_0_1px_0_rgba(255,255,255,0.2)]'
-                              : 'border-[#09090B]/[0.09] dark:border-white/[0.1] bg-black/[0.02] dark:bg-white/[0.03] hover:border-[#09090B]/20 dark:hover:border-white/25'
-                          }`}
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <span
-                              className={`h-9 w-9 rounded-xl grid place-items-center shrink-0 border transition-colors duration-200 ${
-                                selected
-                                  ? 'border-[#1D4ED8]/40 bg-[#1D4ED8] text-white dark:bg-white dark:text-[#05070B]'
-                                  : 'border-[#09090B]/10 dark:border-white/12 bg-white/70 dark:bg-white/[0.05] text-[#52525B] dark:text-[#94A3B8]'
-                              }`}
-                            >
-                              <IconComp size={16} weight={selected ? 'fill' : 'regular'} />
-                            </span>
-                            <div className="min-w-0">
-                              <span className="block text-sm font-semibold text-[#09090B] dark:text-white truncate">
-                                {preset.label}
-                              </span>
-                              <span className="block text-[10px] font-mono-num uppercase tracking-[0.14em] text-[#52525B] dark:text-[#94A3B8]">
-                                TRACK · {preset.code}
-                              </span>
-                            </div>
-                          </div>
-
-                          <ArrowRight
-                            size={15}
-                            weight="bold"
-                            className={`shrink-0 transition-transform duration-200 ${
-                              selected
-                                ? 'text-[#1D4ED8] dark:text-[#93C5FD] translate-x-0.5'
-                                : 'text-[#71717A] opacity-50 group-hover:translate-x-1 group-hover:opacity-100'
-                            }`}
-                          />
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Checklist & Live Telemetry Spec Tray */}
-                  <div className="rounded-2xl border border-[#09090B]/[0.09] dark:border-white/[0.1] bg-black/[0.025] dark:bg-[#050811]/80 p-4 space-y-4">
-                    <div className="space-y-2">
-                      <p className="text-[10px] font-mono-num uppercase tracking-[0.16em] text-[#52525B] dark:text-[#94A3B8]">
-                        Included in setup scope
-                      </p>
-                      <ul className="space-y-2">
-                        {activePreset.checklist.map((item) => (
-                          <li
-                            key={item}
-                            className="flex items-start gap-2.5 text-xs sm:text-sm leading-relaxed text-[#3F3F46] dark:text-[#CBD5E1]"
-                          >
-                            <Check size={14} weight="bold" className="text-[#16A34A] dark:text-[#4ADE80] shrink-0 mt-1" />
-                            <span>{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div className="border-t border-[#09090B]/[0.08] dark:border-white/[0.09] pt-3.5 space-y-2 text-xs font-mono-num min-w-0">
-                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 min-w-0">
-                        <span className="text-[#52525B] dark:text-[#94A3B8]">Recipient</span>
-                        <div className="flex items-center gap-2 min-w-0 max-w-full">
-                          <span className="text-[#09090B] dark:text-white truncate">{SUPPORT_EMAIL}</span>
-                          <button
-                            type="button"
-                            onClick={() => copyValue(SUPPORT_EMAIL, 'email', 'Founder email')}
-                            aria-label="Copy founder email address"
-                            className="min-h-[28px] px-2 inline-flex items-center gap-1 rounded-md border border-[#09090B]/15 dark:border-white/15 bg-white/80 dark:bg-white/[0.06] text-[#3F3F46] dark:text-[#CBD5E1] hover:text-[#09090B] dark:hover:text-white cursor-pointer shrink-0 active:scale-95 transition-transform duration-150"
-                          >
-                            {copiedKey === 'email' ? (
-                              <Check size={11} weight="bold" className="text-[#16A34A]" />
-                            ) : (
-                              <Copy size={11} />
-                            )}
-                            <span>{copiedKey === 'email' ? 'Copied' : 'Copy'}</span>
-                          </button>
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 min-w-0">
-                        <span className="text-[#52525B] dark:text-[#94A3B8]">Scale & rate</span>
-                        <span className="text-[#09090B] dark:text-white sm:text-right">
-                          {activeScale.rangeLabel} · {activeScale.priceLabel}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 min-w-0">
-                        <span className="text-[#52525B] dark:text-[#94A3B8]">Dispatch route</span>
-                        <span className="text-[#16A34A] dark:text-[#4ADE80]">
-                          {emailConfigured === false ? 'Admin Inbox + WhatsApp ready' : 'Email + Admin Inbox synced'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
                 </div>
+              </div>
 
-                {/* Bottom Direct Hardware Action Buttons */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <ClickSpark
-                    className="!h-auto w-full"
-                    sparkColor={['#22C55E', '#FFFFFF']}
-                    shape="streak"
-                    sparkCount={6}
-                  >
-                    <a
-                      href={quickWhatsAppDirect}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      data-cursor="wa"
-                      data-cursor-label="WHATSAPP"
-                      className="bf-btn-sweep w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold px-4 py-2.5 shadow-[0_10px_24px_-8px_rgba(22,163,74,0.55),inset_0_1px_0_rgba(255,255,255,0.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]"
-                    >
-                      <WhatsappLogo size={16} weight="fill" className="shrink-0" />
-                      <span>WhatsApp Desk</span>
-                    </a>
-                  </ClickSpark>
+              {/* Paired Direct Channel Buttons */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#2A0B02]/[0.08] dark:border-white/[0.09]">
+                <a
+                  href={quickWhatsAppDirect}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-cursor="wa"
+                  data-cursor-label="WHATSAPP"
+                  className="flux-sweep min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold px-4 py-2.5 shadow-[0_10px_24px_-8px_rgba(22,163,74,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]"
+                >
+                  <WhatsappLogo size={16} weight="fill" className="shrink-0" />
+                  <span>WhatsApp Desk</span>
+                </a>
 
-                  <ClickSpark
-                    className="!h-auto w-full"
-                    sparkColor={['#60A5FA', '#FFFFFF']}
-                    shape="star"
-                    sparkCount={6}
-                  >
-                    <a
-                      href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`[BatchFlow] ${activePreset.topicValue}`)}`}
-                      data-cursor="cta"
-                      className="bf-btn-sweep w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full border border-[#09090B]/15 dark:border-white/18 bg-white/80 dark:bg-white/[0.06] text-[#09090B] dark:text-white hover:bg-white dark:hover:bg-white/[0.12] text-xs font-semibold px-4 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.55)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
-                    >
-                      <EnvelopeSimple size={16} weight="regular" className="shrink-0" />
-                      <span>Email Desk</span>
-                    </a>
-                  </ClickSpark>
-                </div>
-              </SpotlightCard>
-            </motion.div>
+                <a
+                  href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`[BatchFlow] ${activePreset.topicValue}`)}`}
+                  data-cursor="cta"
+                  className="flux-sweep min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full border border-[#2A0B02]/15 dark:border-white/16 bg-white/80 dark:bg-white/[0.06] text-[#180600] dark:text-white hover:bg-white dark:hover:bg-white/[0.12] text-xs font-semibold px-4 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]"
+                >
+                  <EnvelopeSimple size={16} className="shrink-0" />
+                  <span>Email Desk</span>
+                </a>
+              </div>
+            </SpotlightCard>
+          </div>
 
-            {/* STEP 02 DESIGNED SPOTLIGHT COMPOSER CARD */}
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={{ duration: 0.6, delay: 0.08, ease: EASE_OUT }}
-              className="lg:col-span-7 min-w-0 max-w-full flex"
+          {/* RIGHT 7 COLS — Clean Warm Ember Direct Composer Card */}
+          <div className="lg:col-span-7 min-w-0 flex">
+            <SpotlightCard
+              theme={isDark ? 'dark' : 'light'}
+              shape="beam"
+              spotlightColor="#FF8A1F"
+              intensity={isDark ? 0.22 : 0.14}
+              spotlightSize={360}
+              borderGlow={0.95}
+              proximity={100}
+              flare
+              grain={0.03}
+              style={cardSurfaceStyle}
+              data-cursor="card"
+              className="min-w-0 w-full !p-6 sm:!p-7 backdrop-blur-2xl"
             >
-              <SpotlightCard
-                theme={isDark ? 'dark' : 'light'}
-                shape="beam"
-                spotlightColor={isDark ? '#3B82F6' : '#1D4ED8'}
-                intensity={0.22}
-                spotlightSize={360}
-                borderGlow={0.95}
-                proximity={110}
-                flare
-                grain={0.04}
-                style={cardSurfaceStyle}
-                data-cursor="card"
-                className="min-w-0 w-full !p-5 sm:!p-8 backdrop-blur-2xl"
-              >
-                <AnimatePresence mode="wait">
-                  {submittedResult ? (
-                    <motion.div
-                      key="receipt-view"
-                      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
-                      transition={{ duration: 0.35, ease: EASE_OUT }}
-                      className="space-y-6 h-full flex flex-col justify-between"
-                    >
-                      <div className="space-y-6">
-                        <div className="flex items-start justify-between gap-4 border-b border-[#09090B]/[0.08] dark:border-white/[0.1] pb-5">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#16A34A]/35 bg-[#16A34A]/10 px-3 py-1 text-[10px] font-mono-num font-semibold uppercase tracking-[0.16em] text-[#16A34A] dark:text-[#4ADE80]">
-                                Dispatch Confirmed · {submittedResult.ticketId}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => copyValue(submittedResult.ticketId, 'ticket', 'Ticket ID')}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#09090B]/15 dark:border-white/15 text-[11px] font-mono-num text-[#52525B] dark:text-[#94A3B8] hover:text-[#09090B] dark:hover:text-white cursor-pointer"
-                              >
-                                {copiedKey === 'ticket' ? <Check size={11} /> : <Copy size={11} />}
-                                <span>{copiedKey === 'ticket' ? 'Copied' : 'Copy'}</span>
-                              </button>
-                            </div>
-                            <h3 className="mt-3 font-display text-2xl font-semibold tracking-[-0.025em] text-[#09090B] dark:text-white">
-                              {submittedResult.emailDelivered
-                                ? `Sent straight to the founder desk for ${submittedResult.name}`
-                                : submittedResult.savedToDb
-                                  ? `Logged in Admin Inbox for ${submittedResult.name}`
-                                  : `Dispatch ticket ready for ${submittedResult.name}`}
-                            </h3>
-                          </div>
-                          <CheckCircle size={32} weight="fill" className="text-[#16A34A] dark:text-[#4ADE80] shrink-0" />
-                        </div>
-
-                        <p className="text-sm sm:text-base leading-relaxed text-[#3F3F46] dark:text-[#CBD5E1] max-w-[60ch]">
-                          {submittedResult.emailDelivered
-                            ? `Your setup request for ${submittedResult.topic} has been delivered to ${submittedResult.recipientEmail}. Replies reach you at ${submittedResult.email} or +91 ${submittedResult.phone}.`
-                            : `Your inquiry ticket ${submittedResult.ticketId} is recorded under ${submittedResult.topic}. You can also forward this formatted slip over WhatsApp or Gmail below.`}
-                        </p>
-
-                        <div className="grid sm:grid-cols-3 gap-3">
-                          <a
-                            href={buildLiveWhatsAppLink(submittedResult)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            data-cursor="wa"
-                            className="bf-btn-sweep min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full bg-[#16A34A] hover:bg-[#15803D] px-4 py-2.5 text-sm font-semibold text-white"
-                          >
-                            <WhatsappLogo size={17} weight="fill" className="shrink-0" />
-                            <span>Send on WhatsApp</span>
-                          </a>
-                          <a
-                            href={buildGmailComposeLink(submittedResult)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="bf-btn-sweep min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full border border-[#09090B]/15 dark:border-white/15 bg-white/80 dark:bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-[#09090B] dark:text-white hover:bg-white dark:hover:bg-white/[0.1]"
-                          >
-                            <EnvelopeSimple size={17} className="shrink-0" />
-                            <span>Gmail Web</span>
-                          </a>
-                          <a
-                            href={buildMailtoLink(submittedResult)}
-                            className="bf-btn-sweep min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full border border-[#09090B]/15 dark:border-white/15 bg-white/80 dark:bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-[#09090B] dark:text-white hover:bg-white dark:hover:bg-white/[0.1]"
-                          >
-                            <PaperPlaneTilt size={17} className="shrink-0" />
-                            <span>Mail app</span>
-                          </a>
-                        </div>
-                      </div>
-
-                      <div className="border-t border-[#09090B]/[0.08] dark:border-white/[0.1] pt-5 flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSubmittedResult(null);
-                            setMessage('');
-                          }}
-                          className="bf-btn-sweep min-h-[44px] inline-flex items-center gap-2 rounded-full border border-[#09090B]/15 dark:border-white/15 px-5 py-2 text-xs font-semibold text-[#09090B] dark:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06] cursor-pointer"
-                        >
-                          <span>Send another inquiry</span>
-                        </button>
-                      </div>
-                    </motion.div>
-                  ) : (
-                    <motion.form
-                      key="composer-form"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.25, ease: EASE_OUT }}
-                      onSubmit={handleSubmit}
-                      noValidate
-                      className="space-y-6"
-                    >
-                      <BotProtectionFields
-                        honeypot={honeypot}
-                        onHoneypotChange={setHoneypot}
-                        onBotTokenReady={setBotToken}
-                      />
-
-                      {/* Card Header */}
-                      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#09090B]/[0.08] dark:border-white/[0.1] pb-5">
-                        <div className="space-y-2">
-                          <div className="inline-flex items-center gap-2 rounded-full border border-[#09090B]/12 dark:border-white/15 bg-black/[0.03] dark:bg-white/[0.05] px-3 py-1">
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A] dark:bg-[#4ADE80]" />
-                            <span className="text-[10px] font-mono-num font-semibold uppercase tracking-[0.16em] text-[#52525B] dark:text-[#94A3B8]">
-                              Step 02 · Direct Composer
+              <AnimatePresence mode="wait">
+                {submittedResult ? (
+                  <motion.div
+                    key="receipt-view"
+                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+                    transition={{ duration: 0.35, ease: EASE_OUT }}
+                    className="space-y-6 h-full flex flex-col justify-between"
+                  >
+                    <div className="space-y-5">
+                      <div className="flex items-start justify-between gap-4 border-b border-[#2A0B02]/[0.09] dark:border-white/[0.1] pb-5">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#16A34A]/35 bg-[#16A34A]/10 px-3 py-1 text-[10.5px] font-mono-num font-semibold uppercase tracking-[0.14em] text-[#15803D] dark:text-[#4ADE80]">
+                              Ticket Confirmed · {submittedResult.ticketId}
                             </span>
+                            <button
+                              type="button"
+                              onClick={() => copyValue(submittedResult.ticketId, 'ticket', 'Ticket ID')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#2A0B02]/15 dark:border-white/15 text-[11px] font-mono-num text-[#574137] dark:text-white/75 cursor-pointer"
+                            >
+                              {copiedKey === 'ticket' ? <Check size={11} /> : <Copy size={11} />}
+                              <span>{copiedKey === 'ticket' ? 'Copied' : 'Copy'}</span>
+                            </button>
                           </div>
-                          <h3 className="font-display text-xl sm:text-2xl font-semibold tracking-[-0.025em] text-[#09090B] dark:text-white">
-                            Tell us about your classes
+                          <h3 className="mt-3 font-flux-display text-2xl font-semibold tracking-[-0.025em] text-[#180600] dark:text-white">
+                            {submittedResult.emailDelivered
+                              ? `Sent straight to founder desk for ${submittedResult.name}`
+                              : `Saved under ${submittedResult.topic} for ${submittedResult.name}`}
                           </h3>
                         </div>
-
-                        <span className="rounded-lg border border-[#16A34A]/30 bg-[#16A34A]/[0.08] px-2.5 py-1 text-[11px] font-mono-num font-medium text-[#15803D] dark:text-[#4ADE80] shrink-0">
-                          10-digit WhatsApp verified
-                        </span>
+                        <CheckCircle size={30} weight="fill" className="text-[#16A34A] dark:text-[#4ADE80] shrink-0" />
                       </div>
 
-                      {/* Recessed Input Slots Row 1 */}
-                      <div className="grid gap-5 sm:grid-cols-2 min-w-0">
-                        <div className="min-w-0 space-y-1.5">
-                          <label
-                            htmlFor="contact-name"
-                            className="block text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#52525B] dark:text-[#94A3B8]"
-                          >
-                            Full name *
-                          </label>
-                          <input
-                            ref={nameInputRef}
-                            id="contact-name"
-                            type="text"
-                            required
-                            value={name}
-                            onChange={(e) => {
-                              setName(e.target.value);
-                              if (formErrors.name) setFormErrors((p) => ({ ...p, name: undefined }));
-                            }}
-                            placeholder="Faisal Zariwala"
-                            aria-invalid={Boolean(formErrors.name)}
-                            className="w-full min-h-[48px] rounded-xl border border-[#09090B]/[0.12] dark:border-white/[0.13] bg-white/80 dark:bg-[#050811]/75 px-4 py-2.5 text-sm text-[#09090B] dark:text-white placeholder:text-[#71717A] dark:placeholder:text-[#64748B] shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)] outline-none focus-visible:border-[#1D4ED8] dark:focus-visible:border-[#60A5FA] focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/20 transition-[border-color,box-shadow,background-color] duration-200"
-                          />
-                          {formErrors.name && (
-                            <p role="alert" className="text-xs text-[#BE123C] dark:text-[#FDA4AF]">
-                              {formErrors.name}
-                            </p>
-                          )}
-                        </div>
+                      <p className="text-sm sm:text-base leading-relaxed text-[#3F2A21] dark:text-white/80 max-w-[60ch]">
+                        {submittedResult.emailDelivered
+                          ? `Delivered to ${submittedResult.recipientEmail}. Replies reach you at ${submittedResult.email} or +91 ${submittedResult.phone}.`
+                          : `Ticket ${submittedResult.ticketId} is logged in Admin Inbox. You can also hand off this summary on WhatsApp or Gmail right below.`}
+                      </p>
 
-                        <div className="min-w-0 space-y-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <label
-                              htmlFor="contact-phone"
-                              className="block text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#52525B] dark:text-[#94A3B8]"
-                            >
-                              WhatsApp / Mobile *
-                            </label>
-                            <span
-                              className={`text-[11px] font-mono-num font-semibold ${
-                                phone.length === 10
-                                  ? 'text-[#16A34A] dark:text-[#4ADE80]'
-                                  : phone.length > 0
-                                    ? 'text-[#D97706]'
-                                    : 'text-[#71717A] dark:text-[#64748B]'
-                              }`}
-                            >
-                              {phone.length}/10
-                            </span>
-                          </div>
-                          <input
-                            id="contact-phone"
-                            type="tel"
-                            inputMode="numeric"
-                            maxLength={10}
-                            required
-                            value={phone}
-                            onChange={(e) => {
-                              const cleaned = sanitizePhoneInput(e.target.value);
-                              setPhone(cleaned);
-                              if (formErrors.phone && !getMobilePhoneError(cleaned, { required: true })) {
-                                setFormErrors((p) => ({ ...p, phone: undefined }));
-                              }
-                            }}
-                            placeholder="10-digit Indian mobile"
-                            aria-invalid={Boolean(formErrors.phone)}
-                            className="w-full min-h-[48px] rounded-xl border border-[#09090B]/[0.12] dark:border-white/[0.13] bg-white/80 dark:bg-[#050811]/75 px-4 py-2.5 text-sm font-mono-num text-[#09090B] dark:text-white placeholder:text-[#71717A] dark:placeholder:text-[#64748B] shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)] outline-none focus-visible:border-[#1D4ED8] dark:focus-visible:border-[#60A5FA] focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/20 transition-[border-color,box-shadow,background-color] duration-200"
-                          />
-                          {formErrors.phone && (
-                            <p role="alert" className="text-xs text-[#BE123C] dark:text-[#FDA4AF]">
-                              {formErrors.phone}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Recessed Input Slots Row 2 */}
-                      <div className="grid gap-5 sm:grid-cols-2 min-w-0">
-                        <div className="min-w-0 space-y-1.5">
-                          <label
-                            htmlFor="contact-email"
-                            className="block text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#52525B] dark:text-[#94A3B8]"
-                          >
-                            Email address *
-                          </label>
-                          <input
-                            id="contact-email"
-                            type="email"
-                            required
-                            value={email}
-                            onChange={(e) => {
-                              setEmail(e.target.value);
-                              if (formErrors.email) setFormErrors((p) => ({ ...p, email: undefined }));
-                            }}
-                            placeholder="you@example.com"
-                            aria-invalid={Boolean(formErrors.email)}
-                            className="w-full min-h-[48px] rounded-xl border border-[#09090B]/[0.12] dark:border-white/[0.13] bg-white/80 dark:bg-[#050811]/75 px-4 py-2.5 text-sm text-[#09090B] dark:text-white placeholder:text-[#71717A] dark:placeholder:text-[#64748B] shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)] outline-none focus-visible:border-[#1D4ED8] dark:focus-visible:border-[#60A5FA] focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/20 transition-[border-color,box-shadow,background-color] duration-200"
-                          />
-                          {formErrors.email && (
-                            <p role="alert" className="text-xs text-[#BE123C] dark:text-[#FDA4AF]">
-                              {formErrors.email}
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="min-w-0 space-y-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <label
-                              htmlFor="contact-institute"
-                              className="block text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#52525B] dark:text-[#94A3B8]"
-                            >
-                              Coaching class name
-                            </label>
-                            <span className="text-[11px] text-[#71717A] dark:text-[#64748B]">Optional</span>
-                          </div>
-                          <input
-                            id="contact-institute"
-                            type="text"
-                            value={instituteName}
-                            onChange={(e) => setInstituteName(e.target.value)}
-                            placeholder="Apex Coaching Classes"
-                            className="w-full min-h-[48px] rounded-xl border border-[#09090B]/[0.12] dark:border-white/[0.13] bg-white/80 dark:bg-[#050811]/75 px-4 py-2.5 text-sm text-[#09090B] dark:text-white placeholder:text-[#71717A] dark:placeholder:text-[#64748B] shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)] outline-none focus-visible:border-[#1D4ED8] dark:focus-visible:border-[#60A5FA] focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/20 transition-[border-color,box-shadow,background-color] duration-200"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Machined Hardware Batch Focus Chips */}
-                      <div className="space-y-2">
-                        <span className="block text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#52525B] dark:text-[#94A3B8]">
-                          Batch focus modules
-                        </span>
-                        <div className="flex flex-wrap gap-2">
-                          {SESSION_FORMATS.map((fmt) => {
-                            const active = selectedFormats.includes(fmt);
-                            return (
-                              <button
-                                key={fmt}
-                                type="button"
-                                data-cursor="detent"
-                                onClick={() => toggleFormat(fmt)}
-                                className={`bf-btn-sweep min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
-                                  active
-                                    ? 'border-[#1D4ED8] dark:border-[#60A5FA] bg-[#1D4ED8]/12 dark:bg-[#3B82F6]/22 text-[#1D4ED8] dark:text-[#93C5FD] shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
-                                    : 'border-[#09090B]/14 dark:border-white/14 bg-white/60 dark:bg-white/[0.04] text-[#52525B] dark:text-[#94A3B8] hover:text-[#09090B] dark:hover:text-white'
-                                }`}
-                              >
-                                {active && <Check size={12} weight="bold" className="shrink-0" />}
-                                <span>{fmt}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {/* Message Box */}
-                      <div className="space-y-1.5">
-                        <label
-                          htmlFor="contact-message"
-                          className="block text-[11px] font-mono-num uppercase tracking-[0.14em] text-[#52525B] dark:text-[#94A3B8]"
+                      <div className="grid sm:grid-cols-3 gap-3">
+                        <a
+                          href={buildLiveWhatsAppLink(submittedResult)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          data-cursor="wa"
+                          className="flux-sweep min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full bg-[#16A34A] hover:bg-[#15803D] px-4 py-2.5 text-sm font-semibold text-white"
                         >
-                          Message *
+                          <WhatsappLogo size={17} weight="fill" className="shrink-0" />
+                          <span>Send WhatsApp</span>
+                        </a>
+                        <a
+                          href={buildGmailComposeLink(submittedResult)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flux-sweep min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full border border-[#2A0B02]/15 dark:border-white/16 bg-white/80 dark:bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-[#180600] dark:text-white"
+                        >
+                          <EnvelopeSimple size={17} className="shrink-0" />
+                          <span>Gmail Web</span>
+                        </a>
+                        <a
+                          href={buildMailtoLink(submittedResult)}
+                          className="flux-sweep min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full border border-[#2A0B02]/15 dark:border-white/16 bg-white/80 dark:bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-[#180600] dark:text-white"
+                        >
+                          <PaperPlaneTilt size={17} className="shrink-0" />
+                          <span>Mail app</span>
+                        </a>
+                      </div>
+                    </div>
+
+                    <div className="border-t border-[#2A0B02]/[0.09] dark:border-white/[0.1] pt-5 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSubmittedResult(null);
+                          setMessage('');
+                        }}
+                        className="min-h-[44px] inline-flex items-center gap-2 rounded-full border border-[#2A0B02]/15 dark:border-white/16 px-5 py-2 text-xs font-semibold text-[#180600] dark:text-white cursor-pointer"
+                      >
+                        Send another inquiry
+                      </button>
+                    </div>
+                  </motion.div>
+                ) : (
+                  <motion.form
+                    key="composer-form"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.22, ease: EASE_OUT }}
+                    onSubmit={handleSubmit}
+                    noValidate
+                    className="space-y-5"
+                  >
+                    <BotProtectionFields
+                      honeypot={honeypot}
+                      onHoneypotChange={setHoneypot}
+                      onBotTokenReady={setBotToken}
+                    />
+
+                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#2A0B02]/[0.09] dark:border-white/[0.1] pb-4">
+                      <div>
+                        <span className="text-[11px] font-mono-num uppercase tracking-[0.15em] text-[#FF3D00] dark:text-[#FF8A1F]">
+                          Step 03 · Direct Message
+                        </span>
+                        <h3 className="mt-1 font-flux-display text-xl font-semibold tracking-[-0.02em] text-[#180600] dark:text-white">
+                          Send your setup <em className="font-flux-italic font-normal">note</em>
+                        </h3>
+                      </div>
+
+                      <span className="rounded-full border border-[#16A34A]/30 bg-[#16A34A]/[0.08] px-2.5 py-1 text-[11px] font-mono-num text-[#15803D] dark:text-[#4ADE80]">
+                        {emailConfigured === false ? 'Inbox routing ready' : '10-digit WhatsApp verified'}
+                      </span>
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2 min-w-0">
+                      <div className="min-w-0 space-y-1.5">
+                        <label
+                          htmlFor="contact-name"
+                          className="block text-[11px] font-mono-num uppercase tracking-[0.12em] text-[#574137] dark:text-white/60"
+                        >
+                          Full name *
                         </label>
-                        <textarea
-                          id="contact-message"
-                          rows={4}
+                        <input
+                          ref={nameInputRef}
+                          id="contact-name"
+                          type="text"
                           required
-                          value={message}
+                          value={name}
                           onChange={(e) => {
-                            setMessage(e.target.value);
-                            if (formErrors.message && e.target.value.trim().length >= 8) {
-                              setFormErrors((p) => ({ ...p, message: undefined }));
-                            }
+                            setName(e.target.value);
+                            if (formErrors.name) setFormErrors((p) => ({ ...p, name: undefined }));
                           }}
-                          placeholder={activePreset.placeholderHint}
-                          aria-invalid={Boolean(formErrors.message)}
-                          className="w-full rounded-xl border border-[#09090B]/[0.12] dark:border-white/[0.13] bg-white/80 dark:bg-[#050811]/75 p-4 text-sm leading-relaxed text-[#09090B] dark:text-white placeholder:text-[#71717A] dark:placeholder:text-[#64748B] shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)] outline-none focus-visible:border-[#1D4ED8] dark:focus-visible:border-[#60A5FA] focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/20 transition-[border-color,box-shadow,background-color] duration-200"
+                          placeholder="Faisal Zariwala"
+                          aria-invalid={Boolean(formErrors.name)}
+                          className="w-full min-h-[46px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/85 dark:bg-[#140500]/80 px-3.5 py-2.5 text-sm text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
                         />
-                        {formErrors.message && (
+                        {formErrors.name && (
                           <p role="alert" className="text-xs text-[#BE123C] dark:text-[#FDA4AF]">
-                            {formErrors.message}
+                            {formErrors.name}
                           </p>
                         )}
                       </div>
 
-                      {/* Form Submit Row with GlareHover + Magnet + ClickSpark Machined CTA */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-[#09090B]/[0.08] dark:border-white/[0.1] pt-5">
-                        <span className="inline-flex items-center gap-2 text-xs text-[#52525B] dark:text-[#94A3B8]">
-                          <ShieldCheck size={16} weight="fill" className="text-[#16A34A] dark:text-[#4ADE80] shrink-0" />
-                          <span>Multi-tenant isolated inbox · Direct founder review</span>
-                        </span>
-
-                        <Magnet
-                          wrapperClassName="w-full sm:w-auto max-w-full"
-                          style={{ display: 'block' }}
-                          padding={40}
-                          magnetStrength={5}
-                          maxOffset={5}
-                          tilt={2.5}
-                          scale={1.015}
-                        >
-                          <ClickSpark
-                            className="!h-auto w-full sm:w-auto inline-flex"
-                            sparkColor={['#93C5FD', '#FFFFFF', '#3B82F6']}
-                            shape="star"
-                            sparkCount={10}
-                            sparkSize={11}
-                            sparkRadius={24}
-                            ring
-                            glow={0.6}
+                      <div className="min-w-0 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            htmlFor="contact-phone"
+                            className="block text-[11px] font-mono-num uppercase tracking-[0.12em] text-[#574137] dark:text-white/60"
                           >
-                            <GlareHover
-                              variant="streak"
-                              mode="follow"
-                              rimGlint
-                              borderRadius="999px"
-                              glareColor="#93C5FD"
-                              glareOpacity={0.42}
-                              borderColor="transparent"
-                              className="w-full sm:w-auto !flex"
-                            >
-                              <button
-                                type="submit"
-                                disabled={submitting}
-                                data-cursor="cta"
-                                data-cursor-label="SEND"
-                                className="bf-btn-sweep group min-h-[48px] w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6] px-7 py-3 text-sm font-semibold text-white shadow-[0_12px_30px_-8px_rgba(37,99,235,0.65),inset_0_1px_0_rgba(255,255,255,0.35)] disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
-                              >
-                                <PaperPlaneTilt
-                                  size={16}
-                                  weight="bold"
-                                  className="shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                                />
-                                <span>{submitting ? 'Dispatching inquiry...' : 'Send setup request'}</span>
-                              </button>
-                            </GlareHover>
-                          </ClickSpark>
-                        </Magnet>
+                            WhatsApp / Mobile *
+                          </label>
+                          <span
+                            className={`text-[11px] font-mono-num font-semibold ${
+                              phone.length === 10
+                                ? 'text-[#16A34A] dark:text-[#4ADE80]'
+                                : phone.length > 0
+                                  ? 'text-[#D97706]'
+                                  : 'text-[#8A7165] dark:text-white/40'
+                            }`}
+                          >
+                            {phone.length}/10
+                          </span>
+                        </div>
+                        <input
+                          id="contact-phone"
+                          type="tel"
+                          inputMode="numeric"
+                          maxLength={10}
+                          required
+                          value={phone}
+                          onChange={(e) => {
+                            const cleaned = sanitizePhoneInput(e.target.value);
+                            setPhone(cleaned);
+                            if (formErrors.phone && !getMobilePhoneError(cleaned, { required: true })) {
+                              setFormErrors((p) => ({ ...p, phone: undefined }));
+                            }
+                          }}
+                          placeholder="10-digit Indian mobile"
+                          aria-invalid={Boolean(formErrors.phone)}
+                          className="w-full min-h-[46px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/85 dark:bg-[#140500]/80 px-3.5 py-2.5 text-sm font-mono-num text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
+                        />
+                        {formErrors.phone && (
+                          <p role="alert" className="text-xs text-[#BE123C] dark:text-[#FDA4AF]">
+                            {formErrors.phone}
+                          </p>
+                        )}
                       </div>
-                    </motion.form>
-                  )}
-                </AnimatePresence>
-              </SpotlightCard>
-            </motion.div>
-          </div>
-        </section>
+                    </div>
 
-        {/* SECTION 3 — Tagline Reveal & 4 Kinetic Spotlight Telemetry Cards (Synced Counter Digits) */}
-        <div className="border-t border-[#09090B]/[0.08] dark:border-white/[0.08]">
-          <TaglineRevealSection />
+                    <div className="grid gap-4 sm:grid-cols-2 min-w-0">
+                      <div className="min-w-0 space-y-1.5">
+                        <label
+                          htmlFor="contact-email"
+                          className="block text-[11px] font-mono-num uppercase tracking-[0.12em] text-[#574137] dark:text-white/60"
+                        >
+                          Email address *
+                        </label>
+                        <input
+                          id="contact-email"
+                          type="email"
+                          required
+                          value={email}
+                          onChange={(e) => {
+                            setEmail(e.target.value);
+                            if (formErrors.email) setFormErrors((p) => ({ ...p, email: undefined }));
+                          }}
+                          placeholder="you@example.com"
+                          aria-invalid={Boolean(formErrors.email)}
+                          className="w-full min-h-[46px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/85 dark:bg-[#140500]/80 px-3.5 py-2.5 text-sm text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
+                        />
+                        {formErrors.email && (
+                          <p role="alert" className="text-xs text-[#BE123C] dark:text-[#FDA4AF]">
+                            {formErrors.email}
+                          </p>
+                        )}
+                      </div>
 
-          <div className="px-4 sm:px-8 lg:px-12 pb-16">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              {/* Telemetry Card 1: Zero Commission */}
-              <SpotlightCard
-                theme={isDark ? 'dark' : 'light'}
-                shape="circle"
-                spotlightColor={isDark ? '#3B82F6' : '#1D4ED8'}
-                intensity={0.2}
-                borderGlow={0.85}
-                flare
-                style={cardSurfaceStyle}
-                data-cursor="card"
-                className="!p-6 backdrop-blur-xl flex flex-col justify-between gap-4"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#52525B] dark:text-[#94A3B8]">
-                    UPI Fee Cut
-                  </span>
-                  <span className="h-2 w-2 rounded-full bg-[#16A34A] dark:bg-[#4ADE80]" />
-                </div>
-                <div className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-[#09090B] dark:text-white flex items-baseline">
-                  <Counter
-                    value={0}
-                    suffix="%"
-                    fontSize={36}
-                    fontWeight={600}
-                    textColor={isDark ? '#FFFFFF' : '#09090B'}
-                    tabular
-                  />
-                </div>
-                <p className="text-xs text-[#52525B] dark:text-[#94A3B8]">100% settles straight to your bank</p>
-              </SpotlightCard>
+                      <div className="min-w-0 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            htmlFor="contact-institute"
+                            className="block text-[11px] font-mono-num uppercase tracking-[0.12em] text-[#574137] dark:text-white/60"
+                          >
+                            Coaching class name
+                          </label>
+                          <span className="text-[11px] text-[#8A7165] dark:text-white/40">Optional</span>
+                        </div>
+                        <input
+                          id="contact-institute"
+                          type="text"
+                          value={instituteName}
+                          onChange={(e) => setInstituteName(e.target.value)}
+                          placeholder="Apex Coaching Classes"
+                          className="w-full min-h-[46px] rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/85 dark:bg-[#140500]/80 px-3.5 py-2.5 text-sm text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
+                        />
+                      </div>
+                    </div>
 
-              {/* Telemetry Card 2: Live Calibrated Tier Rate */}
-              <SpotlightCard
-                theme={isDark ? 'dark' : 'light'}
-                shape="circle"
-                spotlightColor={isDark ? '#60A5FA' : '#1D4ED8'}
-                intensity={0.22}
-                borderGlow={0.9}
-                flare
-                style={cardSurfaceStyle}
-                data-cursor="card"
-                className="!p-6 backdrop-blur-xl flex flex-col justify-between gap-4"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#52525B] dark:text-[#94A3B8]">
-                    Active Tier Rate
-                  </span>
-                  <span className="text-[10px] font-mono-num font-semibold uppercase tracking-[0.12em] text-[#1D4ED8] dark:text-[#60A5FA]">
-                    {activeScale.planLabel}
-                  </span>
-                </div>
-                <div className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-[#09090B] dark:text-white flex items-baseline gap-1">
-                  <Counter
-                    value={activeScale.priceNumeric}
-                    prefix="₹"
-                    locale="en-IN"
-                    motionBlur={!prefersReducedMotion}
-                    fontSize={36}
-                    fontWeight={600}
-                    textColor={isDark ? '#FFFFFF' : '#09090B'}
-                    tabular
-                  />
-                  <span className="text-sm font-normal text-[#52525B] dark:text-[#94A3B8]">/mo</span>
-                </div>
-                <p className="text-xs text-[#52525B] dark:text-[#94A3B8]">
-                  {activeScale.rangeLabel} · Tiers ₹0 / ₹999 / ₹2,999
-                </p>
-              </SpotlightCard>
+                    <div className="space-y-2">
+                      <span className="block text-[11px] font-mono-num uppercase tracking-[0.12em] text-[#574137] dark:text-white/60">
+                        Batch focus modules
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {SESSION_FORMATS.map((fmt) => {
+                          const active = selectedFormats.includes(fmt);
+                          return (
+                            <button
+                              key={fmt}
+                              type="button"
+                              data-cursor="detent"
+                              onClick={() => toggleFormat(fmt)}
+                              className={`flux-sweep min-h-[38px] inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F] ${
+                                active
+                                  ? 'border-[#FF3D00] dark:border-[#FF8A1F] bg-[#FF3D00]/12 dark:bg-[#FF8A1F]/18 text-[#B42B00] dark:text-[#FFB067]'
+                                  : 'border-[#2A0B02]/12 dark:border-white/14 bg-white/65 dark:bg-white/[0.04] text-[#574137] dark:text-white/65 hover:text-[#180600] dark:hover:text-white'
+                              }`}
+                            >
+                              {active && <Check size={12} weight="bold" className="shrink-0" />}
+                              <span>{fmt}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
-              {/* Telemetry Card 3: IST Desk Hours */}
-              <SpotlightCard
-                theme={isDark ? 'dark' : 'light'}
-                shape="circle"
-                spotlightColor={isDark ? '#3B82F6' : '#1D4ED8'}
-                intensity={0.2}
-                borderGlow={0.85}
-                flare
-                style={cardSurfaceStyle}
-                data-cursor="card"
-                className="!p-6 backdrop-blur-xl flex flex-col justify-between gap-4"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#52525B] dark:text-[#94A3B8]">
-                    IST Response Window
-                  </span>
-                  <Clock size={16} className="text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
-                </div>
-                <p className="font-display text-2xl sm:text-[1.95rem] font-semibold font-mono-num tracking-[-0.03em] text-[#09090B] dark:text-white">
-                  9 AM – 9 PM
-                </p>
-                <p className="text-xs text-[#52525B] dark:text-[#94A3B8]">{deskState.etaText}</p>
-              </SpotlightCard>
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="contact-message"
+                        className="block text-[11px] font-mono-num uppercase tracking-[0.12em] text-[#574137] dark:text-white/60"
+                      >
+                        Message *
+                      </label>
+                      <textarea
+                        id="contact-message"
+                        rows={3}
+                        required
+                        value={message}
+                        onChange={(e) => {
+                          setMessage(e.target.value);
+                          if (formErrors.message && e.target.value.trim().length >= 8) {
+                            setFormErrors((p) => ({ ...p, message: undefined }));
+                          }
+                        }}
+                        placeholder={activePreset.placeholderHint}
+                        aria-invalid={Boolean(formErrors.message)}
+                        className="w-full rounded-xl border border-[#2A0B02]/[0.14] dark:border-white/[0.15] bg-white/85 dark:bg-[#140500]/80 p-3.5 text-sm leading-relaxed text-[#180600] dark:text-white placeholder:text-[#8A7165] dark:placeholder:text-white/35 outline-none focus-visible:border-[#FF3D00] dark:focus-visible:border-[#FF8A1F] focus-visible:ring-2 focus-visible:ring-[#FF8A1F]/25 transition-[border-color,box-shadow] duration-200"
+                      />
+                      {formErrors.message && (
+                        <p role="alert" className="text-xs text-[#BE123C] dark:text-[#FDA4AF]">
+                          {formErrors.message}
+                        </p>
+                      )}
+                    </div>
 
-              {/* Telemetry Card 4: Same-Day Setup */}
-              <SpotlightCard
-                theme={isDark ? 'dark' : 'light'}
-                shape="circle"
-                spotlightColor={isDark ? '#3B82F6' : '#1D4ED8'}
-                intensity={0.2}
-                borderGlow={0.85}
-                flare
-                style={cardSurfaceStyle}
-                data-cursor="card"
-                className="!p-6 backdrop-blur-xl flex flex-col justify-between gap-4"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#52525B] dark:text-[#94A3B8]">
-                    Workspace Launch
-                  </span>
-                  <Lightning size={16} weight="fill" className="text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
-                </div>
-                <p className="font-display text-2xl sm:text-[1.95rem] font-semibold tracking-[-0.03em] text-[#09090B] dark:text-white">
-                  Same Day
-                </p>
-                <p className="text-xs text-[#52525B] dark:text-[#94A3B8]">Live invite link & student PINs</p>
-              </SpotlightCard>
-            </div>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-[#2A0B02]/[0.09] dark:border-white/[0.1] pt-4">
+                      <span className="inline-flex items-center gap-2 text-xs text-[#574137] dark:text-white/65">
+                        <ShieldCheck size={16} weight="fill" className="text-[#16A34A] dark:text-[#4ADE80] shrink-0" />
+                        <span>Multi-tenant isolated inbox · Direct founder review</span>
+                      </span>
+
+                      <Magnet
+                        wrapperClassName="w-full sm:w-auto max-w-full"
+                        style={{ display: 'block' }}
+                        padding={40}
+                        magnetStrength={5}
+                        maxOffset={5}
+                        tilt={2.5}
+                        scale={1.015}
+                      >
+                        <ClickSpark
+                          className="!h-auto w-full sm:w-auto inline-flex"
+                          sparkColor={['#FF3D00', '#FF8A1F', '#FFF3E8']}
+                          shape="star"
+                          sparkCount={9}
+                          sparkSize={10}
+                          sparkRadius={22}
+                          ring
+                          glow={0.6}
+                        >
+                          <button
+                            type="submit"
+                            disabled={submitting}
+                            data-cursor="flame"
+                            data-cursor-label="SEND"
+                            className="flux-btn-flame w-full sm:w-auto justify-between sm:justify-center disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]"
+                          >
+                            <span>{submitting ? 'Dispatching inquiry...' : 'Send setup request'}</span>
+                            <span className="flux-btn-flame__dot" aria-hidden="true">
+                              <ArrowRight size={15} weight="bold" />
+                            </span>
+                          </button>
+                        </ClickSpark>
+                      </Magnet>
+                    </div>
+                  </motion.form>
+                )}
+              </AnimatePresence>
+            </SpotlightCard>
           </div>
         </div>
+      </section>
 
-        {/* SECTION 4 — Designed Onboarding Protocol Cards (01 / 02 / 03 Staggered Spotlight Stack) */}
-        <section
-          id="workflow"
-          className="scroll-mt-24 border-t border-[#09090B]/[0.08] dark:border-white/[0.08] px-4 sm:px-8 lg:px-12 py-16 sm:py-24"
-        >
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10 sm:mb-12">
-            <div className="space-y-3 max-w-2xl">
-              <div className="flex items-center gap-2.5">
-                <span className="h-1.5 w-6 rounded-full bg-[#1D4ED8] dark:bg-[#60A5FA]" />
-                <p className="text-[11px] font-mono-num uppercase tracking-[0.18em] text-[#52525B] dark:text-[#94A3B8]">
-                  Onboarding Protocol
+      {/* SECTION 3 — Onboarding Protocol Cards (01 / 02 / 03 Ember Spotlight Grid) */}
+      <section
+        id="workflow"
+        className="scroll-mt-10 border-t border-[#2A0B02]/[0.08] dark:border-white/[0.08] mx-auto max-w-[1320px] px-4 sm:px-8 lg:px-12 py-16 sm:py-20"
+      >
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-10">
+          <div>
+            <p className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#FF3D00] dark:text-[#FF8A1F]">
+              Onboarding Protocol
+            </p>
+            <h2 className="mt-1.5 font-flux-display text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-[#180600] dark:text-white">
+              How every ticket moves to <em className="font-flux-italic font-normal">live</em> classes.
+            </h2>
+          </div>
+          <p className="text-xs font-mono-num uppercase tracking-[0.14em] text-[#574137] dark:text-white/55">
+            01 Dispatch · 02 Calibrate · 03 Launch
+          </p>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-3">
+          {ONBOARDING_STEPS.map((item, idx) => {
+            const Icon = item.icon;
+            return (
+              <motion.div
+                key={item.step}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 22 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.6, delay: idx * 0.09, ease: EASE_OUT }}
+                className="flex min-w-0"
+              >
+                <SpotlightCard
+                  theme={isDark ? 'dark' : 'light'}
+                  shape="beam"
+                  spotlightColor="#FF8A1F"
+                  intensity={isDark ? 0.22 : 0.14}
+                  borderGlow={0.9}
+                  flare
+                  grain={0.03}
+                  style={cardSurfaceStyle}
+                  data-cursor="card"
+                  className="group min-w-0 w-full !p-6 sm:!p-7 backdrop-blur-2xl flex flex-col justify-between gap-6"
+                >
+                  <div className="space-y-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="h-11 w-11 rounded-2xl grid place-items-center border border-[#FF3D00]/20 bg-[#FF3D00]/10 text-[#FF3D00] dark:text-[#FF8A1F]">
+                        <Icon size={20} weight="duotone" />
+                      </span>
+                      <span className="font-mono-num text-xs font-semibold tracking-[0.16em] text-[#574137] dark:text-white/55">
+                        {item.step} · {item.tag}
+                      </span>
+                    </div>
+
+                    <div className="space-y-2">
+                      <h3 className="font-flux-display text-lg sm:text-xl font-semibold tracking-[-0.02em] text-[#180600] dark:text-white">
+                        {item.title}
+                      </h3>
+                      <p className="text-sm leading-relaxed text-[#574137] dark:text-white/65">
+                        {item.desc}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="h-px w-full bg-[#2A0B02]/[0.08] dark:bg-white/[0.1] overflow-hidden">
+                    <div className="h-full w-1/3 bg-gradient-to-r from-[#FF3D00] to-[#FF8A1F] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-[200%]" />
+                  </div>
+                </SpotlightCard>
+              </motion.div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* SECTION 4 — Answers, Quick Tier Estimators & Portal Links */}
+      <section
+        id="faq"
+        className="scroll-mt-10 border-t border-[#2A0B02]/[0.08] dark:border-white/[0.08] mx-auto max-w-[1320px] px-4 sm:px-8 lg:px-12 py-16 sm:py-20"
+      >
+        <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+          <div className="lg:col-span-5 lg:sticky lg:top-8 self-start min-w-0">
+            <SpotlightCard
+              theme={isDark ? 'dark' : 'light'}
+              shape="beam"
+              spotlightColor="#FF8A1F"
+              intensity={isDark ? 0.22 : 0.14}
+              borderGlow={0.9}
+              flare
+              grain={0.03}
+              style={cardSurfaceStyle}
+              data-cursor="card"
+              className="min-w-0 !p-6 sm:!p-7 backdrop-blur-2xl space-y-5"
+            >
+              <div className="space-y-2.5">
+                <p className="text-[11px] font-mono-num uppercase tracking-[0.16em] text-[#FF3D00] dark:text-[#FF8A1F]">
+                  Answers & Pricing
+                </p>
+                <h2 className="font-flux-display text-3xl font-semibold tracking-[-0.03em] leading-[1.1] text-[#180600] dark:text-white">
+                  Clear terms before you <em className="font-flux-italic font-normal">start</em>.
+                </h2>
+                <p className="text-sm leading-relaxed text-[#574137] dark:text-white/65">
+                  Preload a plan into your setup console or sign straight into your active class portal.
                 </p>
               </div>
-              <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.03em] leading-[1.08] text-[#09090B] dark:text-white">
-                How every ticket moves to live classes.
-              </h2>
-            </div>
-            <p className="text-xs font-mono-num uppercase tracking-[0.14em] text-[#52525B] dark:text-[#94A3B8]">
-              01 Dispatch · 02 Calibrate · 03 Launch
-            </p>
+
+              <div className="space-y-2.5">
+                {BATCH_SCALES.map((scale) => (
+                  <button
+                    key={scale.id}
+                    type="button"
+                    data-cursor="detent"
+                    onClick={() => focusDispatchConsole(scale.id)}
+                    className="flux-sweep group w-full min-h-[44px] flex items-center justify-between gap-3 rounded-2xl border border-[#2A0B02]/12 dark:border-white/14 bg-black/[0.02] dark:bg-white/[0.04] hover:border-[#FF8A1F] px-4 py-2.5 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]"
+                  >
+                    <span className="text-xs font-mono-num font-semibold text-[#180600] dark:text-white">
+                      Estimate {scale.planLabel.replace(' tier', '')} ({scale.shortLabel})
+                    </span>
+                    <span className="inline-flex items-center gap-2 text-xs font-mono-num text-[#FF3D00] dark:text-[#FF8A1F]">
+                      <span>{scale.priceLabel}</span>
+                      <ArrowRight size={13} className="transition-transform duration-200 group-hover:translate-x-0.5" />
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="border-t border-[#2A0B02]/[0.08] dark:border-white/[0.1] pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Link
+                  href="/login"
+                  data-cursor="cta"
+                  className="flux-sweep min-h-[44px] inline-flex items-center justify-between gap-2 rounded-xl border border-[#2A0B02]/12 dark:border-white/14 bg-black/[0.02] dark:bg-white/[0.04] px-3.5 py-2 text-xs font-mono-num font-semibold text-[#180600] dark:text-white hover:border-[#FF8A1F]"
+                >
+                  <span>Tutor / Parent</span>
+                  <ArrowRight size={13} />
+                </Link>
+                <Link
+                  href="/student-login"
+                  data-cursor="cta"
+                  className="flux-sweep min-h-[44px] inline-flex items-center justify-between gap-2 rounded-xl border border-[#2A0B02]/12 dark:border-white/14 bg-black/[0.02] dark:bg-white/[0.04] px-3.5 py-2 text-xs font-mono-num font-semibold text-[#180600] dark:text-white hover:border-[#FF8A1F]"
+                >
+                  <span>Student PIN</span>
+                  <ArrowRight size={13} />
+                </Link>
+              </div>
+            </SpotlightCard>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-3">
-            {ONBOARDING_STEPS.map((item, idx) => {
-              const Icon = item.icon;
+          <div className="lg:col-span-7 min-w-0 space-y-3.5">
+            {CONTACT_FAQS.map((item, idx) => {
+              const open = openFaqIdx === idx;
               return (
-                <motion.div
-                  key={item.step}
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 26 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.2 }}
-                  transition={{ duration: 0.6, delay: idx * 0.1, ease: EASE_OUT }}
-                  className="flex min-w-0"
+                <div
+                  key={item.q}
+                  data-cursor="card"
+                  className={`rounded-2xl border backdrop-blur-xl transition-[background-color,border-color,box-shadow] duration-200 ${
+                    open
+                      ? isDark
+                        ? 'border-[#FF8A1F]/55 bg-[#280D03]/85 shadow-[0_14px_34px_-16px_rgba(255,61,0,0.35)]'
+                        : 'border-[#FF3D00]/45 bg-white shadow-[0_14px_34px_-16px_rgba(255,61,0,0.16)]'
+                      : isDark
+                        ? 'border-white/[0.11] bg-[#1E0902]/70 hover:border-white/22'
+                        : 'border-[#2A0B02]/[0.1] bg-white/85 hover:border-[#2A0B02]/22'
+                  }`}
                 >
-                  <SpotlightCard
-                    theme={isDark ? 'dark' : 'light'}
-                    shape="beam"
-                    spotlightColor={isDark ? '#3B82F6' : '#1D4ED8'}
-                    intensity={0.22}
-                    borderGlow={0.9}
-                    flare
-                    grain={0.04}
-                    style={cardSurfaceStyle}
-                    data-cursor="card"
-                    className="group min-w-0 w-full !p-6 sm:!p-7 backdrop-blur-2xl flex flex-col justify-between gap-7"
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => setOpenFaqIdx(open ? null : idx)}
+                    className="w-full min-h-[58px] px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F] rounded-2xl"
                   >
-                    <div className="space-y-6">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="h-11 w-11 rounded-2xl grid place-items-center border border-[#09090B]/12 dark:border-white/15 bg-black/[0.03] dark:bg-white/[0.06] text-[#1D4ED8] dark:text-[#60A5FA] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]">
-                          <Icon size={20} weight="duotone" />
-                        </span>
-                        <span className="font-mono-num text-xs font-semibold tracking-[0.18em] text-[#52525B] dark:text-[#94A3B8]">
-                          {item.step} · {item.tag}
-                        </span>
-                      </div>
+                    <span className="font-flux-display text-base sm:text-lg font-medium tracking-[-0.015em] text-[#180600] dark:text-white">
+                      {item.q}
+                    </span>
+                    <span
+                      className={`h-8 w-8 rounded-full grid place-items-center shrink-0 border transition-colors duration-200 ${
+                        open
+                          ? 'border-[#FF3D00]/40 bg-[#FF3D00]/10 text-[#FF3D00] dark:border-[#FF8A1F]/40 dark:bg-[#FF8A1F]/15 dark:text-[#FF8A1F]'
+                          : 'border-[#2A0B02]/12 dark:border-white/14 text-[#574137] dark:text-white/60'
+                      }`}
+                    >
+                      <CaretDown
+                        size={15}
+                        className={`transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                          open ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </span>
+                  </button>
 
-                      <div className="space-y-2.5">
-                        <h3 className="font-display text-lg sm:text-xl font-semibold tracking-[-0.02em] leading-snug text-[#09090B] dark:text-white">
-                          {item.title}
-                        </h3>
-                        <p className="text-sm leading-relaxed text-[#52525B] dark:text-[#94A3B8]">
-                          {item.desc}
+                  <AnimatePresence initial={false}>
+                    {open && (
+                      <motion.div
+                        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                        transition={{ duration: 0.22, ease: EASE_OUT }}
+                        className="px-5 sm:px-6 pb-5"
+                      >
+                        <p className="text-sm sm:text-base leading-relaxed text-[#574137] dark:text-white/70 max-w-[64ch] border-t border-[#2A0B02]/[0.08] dark:border-white/[0.08] pt-3.5">
+                          {item.a}
                         </p>
-                      </div>
-                    </div>
-
-                    {/* Hover Laser Progress Accent */}
-                    <div className="h-px w-full bg-[#09090B]/[0.08] dark:bg-white/[0.1] overflow-hidden">
-                      <div className="h-full w-1/3 bg-[#1D4ED8] dark:bg-[#60A5FA] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-[200%]" />
-                    </div>
-                  </SpotlightCard>
-                </motion.div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
               );
             })}
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* SECTION 5 — Sculpted FAQ Cards & Sticky Tier Estimator Spotlight Panel */}
-        <section
-          id="faq"
-          className="scroll-mt-24 border-t border-[#09090B]/[0.08] dark:border-white/[0.08] px-4 sm:px-8 lg:px-12 py-16 sm:py-24"
-        >
-          <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-            {/* Left Sticky Spotlight Panel */}
-            <div className="lg:col-span-5 lg:sticky lg:top-24 self-start min-w-0">
-              <SpotlightCard
-                theme={isDark ? 'dark' : 'light'}
-                shape="beam"
-                spotlightColor={isDark ? '#3B82F6' : '#1D4ED8'}
-                intensity={0.22}
-                borderGlow={0.9}
-                flare
-                grain={0.04}
-                style={cardSurfaceStyle}
-                data-cursor="card"
-                className="min-w-0 !p-5 sm:!p-8 backdrop-blur-2xl space-y-6"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="h-1.5 w-6 rounded-full bg-[#1D4ED8] dark:bg-[#60A5FA]" />
-                    <p className="text-[11px] font-mono-num uppercase tracking-[0.18em] text-[#52525B] dark:text-[#94A3B8]">
-                      Answers & Pricing
-                    </p>
-                  </div>
-                  <h2 className="font-display text-3xl font-semibold tracking-[-0.03em] leading-[1.1] text-[#09090B] dark:text-white">
-                    Clear terms before you start.
-                  </h2>
-                  <p className="text-sm sm:text-base leading-relaxed text-[#52525B] dark:text-[#94A3B8] max-w-[40ch]">
-                    Pick a tier below to preload your setup console, or jump straight into your workspace portal.
-                  </p>
-                </div>
+      {/* Quiet Single-Line Footer */}
+      <footer className="border-t border-[#2A0B02]/[0.08] dark:border-white/[0.09] mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-12 py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <span className="font-flux-display font-semibold text-[#180600] dark:text-white">BatchFlow</span>
+          <span className="text-[#574137] dark:text-white/55">Multi-tenant tuition & coaching operating system</span>
+        </div>
 
-                {/* Tactile Hardware Estimator Buttons */}
-                <div className="space-y-2.5">
-                  {BATCH_SCALES.map((scale) => (
-                    <ClickSpark
-                      key={scale.id}
-                      className="!h-auto w-full"
-                      sparkColor={['#60A5FA', '#FFFFFF']}
-                      shape="star"
-                      sparkCount={6}
-                    >
-                      <button
-                        type="button"
-                        data-cursor="detent"
-                        onClick={() => focusDispatchConsole(scale.id)}
-                        className="bf-btn-sweep group w-full min-h-[46px] flex items-center justify-between gap-3 rounded-2xl border border-[#09090B]/12 dark:border-white/14 bg-white/75 dark:bg-white/[0.04] hover:border-[#1D4ED8]/60 dark:hover:border-[#60A5FA]/60 px-4 py-2.5 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
-                      >
-                        <span className="text-xs font-mono-num font-semibold text-[#09090B] dark:text-white">
-                          Estimate {scale.planLabel.replace(' tier', '')} ({scale.shortLabel})
-                        </span>
-                        <span className="inline-flex items-center gap-2 text-xs font-mono-num text-[#1D4ED8] dark:text-[#60A5FA]">
-                          <span>{scale.priceLabel}</span>
-                          <ArrowRight size={13} className="transition-transform duration-200 group-hover:translate-x-0.5" />
-                        </span>
-                      </button>
-                    </ClickSpark>
-                  ))}
-                </div>
+        <div className="flex flex-wrap items-center gap-5 text-xs text-[#574137] dark:text-white/60">
+          <Link href="/" className="hover:text-[#180600] dark:hover:text-white transition-colors duration-200 py-1">
+            Home
+          </Link>
+          <Link href="/register" className="hover:text-[#180600] dark:hover:text-white transition-colors duration-200 py-1">
+            Tutor signup
+          </Link>
+          <Link href="/login" className="hover:text-[#180600] dark:hover:text-white transition-colors duration-200 py-1">
+            Login
+          </Link>
+          <button
+            type="button"
+            onClick={() => setLegalModal('privacy')}
+            className="hover:text-[#180600] dark:hover:text-white transition-colors duration-200 cursor-pointer py-1"
+          >
+            Privacy policy
+          </button>
+          <button
+            type="button"
+            onClick={() => setLegalModal('terms')}
+            className="hover:text-[#180600] dark:hover:text-white transition-colors duration-200 cursor-pointer py-1"
+          >
+            Terms of use
+          </button>
+        </div>
+      </footer>
 
-                {/* Quick Portal Login Hardware Links */}
-                <div className="border-t border-[#09090B]/[0.08] dark:border-white/[0.1] pt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Link
-                    href="/login"
-                    data-cursor="cta"
-                    className="bf-btn-sweep min-h-[44px] inline-flex items-center justify-between gap-2 rounded-xl border border-[#09090B]/12 dark:border-white/14 bg-black/[0.03] dark:bg-white/[0.04] px-3.5 py-2 text-xs font-mono-num font-semibold text-[#09090B] dark:text-white hover:border-[#1D4ED8] dark:hover:border-[#60A5FA]"
-                  >
-                    <span>Tutor / Parent</span>
-                    <ArrowRight size={13} />
-                  </Link>
-                  <Link
-                    href="/student-login"
-                    data-cursor="cta"
-                    className="bf-btn-sweep min-h-[44px] inline-flex items-center justify-between gap-2 rounded-xl border border-[#09090B]/12 dark:border-white/14 bg-black/[0.03] dark:bg-white/[0.04] px-3.5 py-2 text-xs font-mono-num font-semibold text-[#09090B] dark:text-white hover:border-[#1D4ED8] dark:hover:border-[#60A5FA]"
-                  >
-                    <span>Student PIN</span>
-                    <ArrowRight size={13} />
-                  </Link>
-                </div>
-              </SpotlightCard>
-            </div>
-
-            {/* Right Interactive Sculpted FAQ Cards */}
-            <div className="lg:col-span-7 min-w-0 space-y-3.5">
-              {CONTACT_FAQS.map((item, idx) => {
-                const open = openFaqIdx === idx;
-                return (
-                  <div
-                    key={item.q}
-                    data-cursor="card"
-                    className={`rounded-2xl border backdrop-blur-xl transition-[background-color,border-color,box-shadow] duration-200 ${
-                      open
-                        ? 'border-[#1D4ED8]/50 dark:border-[#60A5FA]/50 bg-white/90 dark:bg-[#0B111F]/90 shadow-[0_14px_34px_-16px_rgba(37,99,235,0.45)]'
-                        : 'border-[#09090B]/[0.1] dark:border-white/[0.11] bg-white/70 dark:bg-[#070B14]/75 hover:border-[#09090B]/20 dark:hover:border-white/22'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      aria-expanded={open}
-                      onClick={() => setOpenFaqIdx(open ? null : idx)}
-                      className="w-full min-h-[60px] px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-2xl"
-                    >
-                      <span className="font-display text-base sm:text-lg font-medium tracking-[-0.015em] text-[#09090B] dark:text-white">
-                        {item.q}
-                      </span>
-                      <span
-                        className={`h-9 w-9 rounded-full grid place-items-center shrink-0 border transition-colors duration-200 ${
-                          open
-                            ? 'border-[#1D4ED8]/40 bg-[#1D4ED8]/10 text-[#1D4ED8] dark:border-[#60A5FA]/40 dark:bg-[#3B82F6]/20 dark:text-[#93C5FD]'
-                            : 'border-[#09090B]/12 dark:border-white/14 text-[#52525B] dark:text-[#94A3B8]'
-                        }`}
-                      >
-                        <CaretDown
-                          size={16}
-                          className={`transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                            open ? 'rotate-180' : ''
-                          }`}
-                        />
-                      </span>
-                    </button>
-
-                    <AnimatePresence initial={false}>
-                      {open && (
-                        <motion.div
-                          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                          transition={{ duration: 0.22, ease: EASE_OUT }}
-                          className="px-5 sm:px-6 pb-5"
-                        >
-                          <p className="text-sm sm:text-base leading-relaxed text-[#52525B] dark:text-[#CBD5E1] max-w-[64ch] border-t border-[#09090B]/[0.07] dark:border-white/[0.08] pt-3.5">
-                            {item.a}
-                          </p>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* Quiet Single-Line Architectural Footer */}
-        <footer className="border-t border-[#09090B]/[0.08] dark:border-white/[0.1] px-5 sm:px-8 lg:px-12 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white/40 dark:bg-white/[0.015] backdrop-blur-lg">
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <span className="font-display font-semibold text-[#09090B] dark:text-white">BatchFlow</span>
-            <span className="text-[#52525B] dark:text-[#94A3B8]">
-              Multi-tenant tuition & coaching operating system
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-5 text-xs text-[#52525B] dark:text-[#94A3B8]">
-            <Link href="/" className="hover:text-[#09090B] dark:hover:text-white transition-colors duration-200 py-1">
-              Home
-            </Link>
-            <Link href="/register" className="hover:text-[#09090B] dark:hover:text-white transition-colors duration-200 py-1">
-              Tutor signup
-            </Link>
-            <Link href="/login" className="hover:text-[#09090B] dark:hover:text-white transition-colors duration-200 py-1">
-              Login
-            </Link>
-            <button
-              type="button"
-              onClick={() => setLegalModal('privacy')}
-              className="hover:text-[#09090B] dark:hover:text-white transition-colors duration-200 cursor-pointer py-1"
-            >
-              Privacy policy
-            </button>
-            <button
-              type="button"
-              onClick={() => setLegalModal('terms')}
-              className="hover:text-[#09090B] dark:hover:text-white transition-colors duration-200 cursor-pointer py-1"
-            >
-              Terms of use
-            </button>
-          </div>
-        </footer>
-      </main>
-
-      {/* Privacy & Terms Accessible Overlay */}
+      {/* Accessible Privacy / Terms Overlay */}
       <AnimatePresence>
         {legalModal && (
           <motion.div
@@ -1942,7 +1765,7 @@ export default function ContactPage() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2, ease: EASE_OUT }}
             onClick={() => setLegalModal(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md p-4"
           >
             <motion.div
               role="dialog"
@@ -1953,21 +1776,21 @@ export default function ContactPage() {
               exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
               transition={{ duration: 0.22, ease: EASE_OUT }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg rounded-3xl border border-[#09090B]/15 dark:border-white/15 bg-white dark:bg-[#0D111A] p-6 sm:p-7 space-y-4 shadow-2xl"
+              className="w-full max-w-lg rounded-3xl border border-[#2A0B02]/15 dark:border-white/15 bg-white dark:bg-[#1E0802] p-6 sm:p-7 space-y-4 shadow-2xl"
             >
-              <div className="flex items-center justify-between gap-4 border-b border-[#09090B]/[0.08] dark:border-white/[0.1] pb-4">
-                <h2 className="font-display text-lg font-semibold tracking-[-0.02em] text-[#09090B] dark:text-white">
+              <div className="flex items-center justify-between gap-4 border-b border-[#2A0B02]/[0.08] dark:border-white/[0.1] pb-4">
+                <h2 className="font-flux-display text-lg font-semibold tracking-[-0.02em] text-[#180600] dark:text-white">
                   {legalModal === 'privacy' ? 'Privacy summary' : 'Terms of service summary'}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setLegalModal(null)}
-                  className="min-h-[36px] rounded-full border border-[#09090B]/15 dark:border-white/15 px-3.5 py-1 text-xs font-medium text-[#52525B] dark:text-[#94A3B8] hover:text-[#09090B] dark:hover:text-white cursor-pointer"
+                  className="min-h-[36px] rounded-full border border-[#2A0B02]/15 dark:border-white/15 px-3.5 py-1 text-xs font-medium text-[#574137] dark:text-white/70 hover:text-[#180600] dark:hover:text-white cursor-pointer"
                 >
                   Close
                 </button>
               </div>
-              <p className="text-sm leading-relaxed text-[#3F3F46] dark:text-[#CBD5E1]">
+              <p className="text-sm leading-relaxed text-[#3F2A21] dark:text-white/80">
                 {legalModal === 'privacy'
                   ? 'Inquiries sent on this page are stored solely for responding to your coaching setup request and routing notifications to the BatchFlow founder inbox. Each tuition workspace isolates student, parent, attendance, and fee records with row level security.'
                   : 'Coaching classes keep ownership of student rosters, direct UPI QR collections, and uploaded materials. Free workspaces support up to 20 active students with optional upgrades to Pro or Institute plans.'}

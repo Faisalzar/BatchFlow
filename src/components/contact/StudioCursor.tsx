@@ -2,11 +2,11 @@
 
 import { useEffect, useRef } from 'react';
 
-type CursorVariant = 'default' | 'cta' | 'wa' | 'card' | 'detent' | 'text';
+type CursorVariant = 'default' | 'cta' | 'flame' | 'wa' | 'card' | 'detent' | 'text';
 
 /**
- * Dual-layer optical reticle cursor for fine desktop pointers (>= 1024px) with zero per-frame React state updates.
- * Automatically disables on touch screens and when prefers-reduced-motion is active.
+ * Optical desktop crosshair + damped magnetic outer reticle themed in Warm Ember accents (#FF3D00 / #FF8A1F).
+ * Disables cleanly on touch/coarse screens and when prefers-reduced-motion is enabled.
  */
 export function StudioCursor({ isDark }: { isDark: boolean }) {
   const pipRef = useRef<HTMLDivElement | null>(null);
@@ -45,27 +45,27 @@ export function StudioCursor({ isDark }: { isDark: boolean }) {
     const applyAppearance = () => {
       const dark = darkRef.current;
       let scale = 1;
-      let borderCol = dark ? 'rgba(147, 197, 253, 0.55)' : 'rgba(29, 78, 216, 0.5)';
+      let borderCol = dark ? 'rgba(255, 138, 31, 0.58)' : 'rgba(255, 61, 0, 0.52)';
       let bgCol = 'transparent';
       let rot = 0;
 
-      if (variant === 'cta') {
-        scale = 1.48;
-        borderCol = dark ? '#FFFFFF' : '#1D4ED8';
-        bgCol = dark ? 'rgba(59, 130, 246, 0.16)' : 'rgba(29, 78, 216, 0.08)';
+      if (variant === 'flame' || variant === 'cta') {
+        scale = 1.5;
+        borderCol = '#FF8A1F';
+        bgCol = variant === 'flame' ? 'rgba(255, 61, 0, 0.16)' : 'rgba(255, 138, 31, 0.12)';
         rot = 45;
       } else if (variant === 'wa') {
-        scale = 1.42;
+        scale = 1.44;
         borderCol = '#16A34A';
-        bgCol = 'rgba(22, 163, 74, 0.12)';
+        bgCol = 'rgba(22, 163, 74, 0.13)';
         rot = 45;
       } else if (variant === 'detent') {
         scale = 1.24;
-        borderCol = dark ? '#60A5FA' : '#1D4ED8';
-        bgCol = dark ? 'rgba(96, 165, 250, 0.09)' : 'rgba(29, 78, 216, 0.06)';
+        borderCol = '#FF8A1F';
+        bgCol = 'rgba(255, 138, 31, 0.08)';
       } else if (variant === 'card') {
-        scale = 1.28;
-        borderCol = dark ? 'rgba(255, 255, 255, 0.34)' : 'rgba(15, 23, 42, 0.25)';
+        scale = 1.32;
+        borderCol = dark ? 'rgba(255, 255, 255, 0.34)' : 'rgba(42, 11, 2, 0.25)';
       } else if (variant === 'text') {
         scale = 0.45;
         borderCol = 'transparent';
@@ -159,7 +159,6 @@ export function StudioCursor({ isDark }: { isDark: boolean }) {
       pressed = true;
       ensureLoop();
 
-      // Spawn subtle radial click ring feedback without accumulating DOM nodes
       const pulse = document.createElement('div');
       pulse.className = 'studio-click-ring';
       pulse.style.left = `${e.clientX}px`;
@@ -167,9 +166,7 @@ export function StudioCursor({ isDark }: { isDark: boolean }) {
       pulse.style.border =
         variant === 'wa'
           ? '1.5px solid rgba(34, 197, 94, 0.85)'
-          : darkRef.current
-            ? '1.5px solid rgba(147, 197, 253, 0.8)'
-            : '1.5px solid rgba(29, 78, 216, 0.72)';
+          : '1.5px solid rgba(255, 138, 31, 0.85)';
       document.body.appendChild(pulse);
       window.setTimeout(() => pulse.remove(), 580);
     };
@@ -201,36 +198,23 @@ export function StudioCursor({ isDark }: { isDark: boolean }) {
 
   return (
     <div aria-hidden="true" className="hidden lg:block pointer-events-none">
-      {/* Orbital Damped Magnetic Reticle */}
+      {/* Orbital Magnetic Reticle Ring */}
       <div
         ref={ringRef}
         className="fixed left-0 top-0 z-[94] h-10 w-10 rounded-full border-[1.5px] opacity-0 will-change-transform transition-[width,height,border-color,background-color,opacity] duration-200 flex items-center justify-center"
       >
-        {/* Corner optical reticles */}
-        <span
-          className={`absolute -top-[3px] left-1/2 -translate-x-1/2 h-1.5 w-[1.5px] rounded-full ${
-            isDark ? 'bg-white/70' : 'bg-[#09090B]/60'
-          }`}
-        />
-        <span
-          className={`absolute -bottom-[3px] left-1/2 -translate-x-1/2 h-1.5 w-[1.5px] rounded-full ${
-            isDark ? 'bg-white/70' : 'bg-[#09090B]/60'
-          }`}
-        />
+        <span className="absolute -top-[3px] left-1/2 -translate-x-1/2 h-1.5 w-[1.5px] rounded-full bg-[#FF8A1F]/80" />
+        <span className="absolute -bottom-[3px] left-1/2 -translate-x-1/2 h-1.5 w-[1.5px] rounded-full bg-[#FF8A1F]/80" />
         <span
           ref={badgeRef}
-          className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[9px] font-mono-num font-semibold uppercase tracking-[0.16em] bg-[#09090B] text-white dark:bg-white dark:text-[#05070B] opacity-0 shadow-md"
+          className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[9px] font-mono-num font-semibold uppercase tracking-[0.16em] bg-[#180600] text-white border border-white/15 opacity-0 shadow-md"
         />
       </div>
 
-      {/* Instant Aiming Crosshair Core */}
+      {/* Crisp Optical Center Core */}
       <div
         ref={pipRef}
-        className={`fixed left-0 top-0 z-[95] h-2 w-2 rounded-full opacity-0 will-change-transform transition-opacity duration-150 ${
-          isDark
-            ? 'bg-white shadow-[0_0_12px_rgba(96,165,250,0.95)]'
-            : 'bg-[#1D4ED8] shadow-[0_0_10px_rgba(29,78,216,0.55)]'
-        }`}
+        className="fixed left-0 top-0 z-[95] h-2 w-2 rounded-full opacity-0 will-change-transform transition-opacity duration-150 bg-[#FF8A1F] shadow-[0_0_12px_rgba(255,61,0,0.85)]"
       />
     </div>
   );
