@@ -139,8 +139,8 @@ const BATCH_SCALES: BatchScaleOption[] = [
   },
   {
     id: 'pro',
-    shortLabel: '21 – 200',
-    rangeLabel: '21 to 200 students',
+    shortLabel: '21–200',
+    rangeLabel: '21–200 students',
     planLabel: 'Pro tier',
     priceLabel: '₹999 / month',
     waveEnergy: 0.64,
@@ -149,7 +149,7 @@ const BATCH_SCALES: BatchScaleOption[] = [
   {
     id: 'institute',
     shortLabel: '200+',
-    rangeLabel: '200 plus students',
+    rangeLabel: '200+ students',
     planLabel: 'Institute tier',
     priceLabel: '₹2,999 / month',
     waveEnergy: 0.96,
@@ -808,7 +808,7 @@ export default function ContactPage() {
                 <div
                   role="radiogroup"
                   aria-label="Student batch size selector"
-                  className="inline-flex flex-wrap items-center gap-1.5 rounded-full p-1 bg-[#E2E8F0]/70 dark:bg-white/[0.05] border border-[#09090B]/[0.08] dark:border-white/[0.1]"
+                  className="inline-flex flex-wrap sm:flex-nowrap items-center gap-1 rounded-full p-1 bg-[#E2E8F0]/70 dark:bg-white/[0.05] border border-[#09090B]/[0.08] dark:border-white/[0.1]"
                 >
                   {BATCH_SCALES.map((scale) => {
                     const active = scale.id === selectedScaleId;
@@ -819,7 +819,7 @@ export default function ContactPage() {
                         role="radio"
                         aria-checked={active}
                         onClick={() => setSelectedScaleId(scale.id)}
-                        className={`relative min-h-[38px] rounded-full px-4 py-1.5 text-xs font-mono-num font-medium transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
+                        className={`relative min-h-[38px] whitespace-nowrap shrink-0 rounded-full px-3.5 py-1.5 text-xs font-mono-num font-medium transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
                           active
                             ? 'text-white dark:text-[#05070B]'
                             : 'text-[#3F3F46] dark:text-[#CBD5E1] hover:text-[#09090B] dark:hover:text-white'
@@ -834,7 +834,10 @@ export default function ContactPage() {
                         )}
                         <span className="relative z-10 flex items-center gap-1.5">
                           <span>{scale.shortLabel}</span>
-                          <span className="opacity-70">{scale.priceLabel}</span>
+                          <span aria-hidden="true" className="opacity-40">
+                            ·
+                          </span>
+                          <span className="opacity-75">{scale.priceLabel.replace(' / month', '/mo')}</span>
                         </span>
                       </button>
                     );
@@ -842,11 +845,11 @@ export default function ContactPage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between lg:justify-end gap-4 text-xs font-mono-num text-[#3F3F46] dark:text-[#CBD5E1]">
-                <span>
+              <div className="flex flex-wrap items-center justify-between lg:justify-end gap-3 sm:gap-4 text-xs font-mono-num text-[#3F3F46] dark:text-[#CBD5E1] shrink-0">
+                <span className="whitespace-nowrap">
                   Recommended: <strong className="font-semibold text-[#09090B] dark:text-white">{activeScale.planLabel}</strong> ({activeScale.rangeLabel})
                 </span>
-                <span className="text-[#1D4ED8] dark:text-[#60A5FA] font-semibold">₹0 UPI gateway fee</span>
+                <span className="whitespace-nowrap text-[#1D4ED8] dark:text-[#60A5FA] font-semibold">₹0 UPI gateway fee</span>
               </div>
             </div>
           </div>
