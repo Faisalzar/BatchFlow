@@ -13,6 +13,7 @@ import {
   BookOpenCheck,
   CheckCircle2,
   ExternalLink,
+  Loader2,
   Plus,
   ShieldCheck,
   Smartphone,
@@ -23,6 +24,7 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { AuthRedirectGuard } from '@/components/auth/AuthRedirectGuard';
+import { OtpVerificationModal } from '@/components/auth/OtpVerificationModal';
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { StudioCursor } from '@/components/contact/StudioCursor';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
@@ -124,6 +126,23 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+
+  // Email OTP Verification State
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
+  const [emailInlineErr, setEmailInlineErr] = useState<string | null>(null);
+  const [emailSendingOtp, setEmailSendingOtp] = useState(false);
+  const [emailOtpOpen, setEmailOtpOpen] = useState(false);
+  const [emailChallengeToken, setEmailChallengeToken] = useState('');
+  const [emailMaskedTarget, setEmailMaskedTarget] = useState('');
+  const [emailLocalHint, setEmailLocalHint] = useState<string | null>(null);
+  const [verifiedEmail, setVerifiedEmail] = useState('');
+  const [emailVerificationToken, setEmailVerificationToken] = useState('');
+  const pendingVerificationTokenRef = useRef('');
+
+  const emailIsVerified =
+    Boolean(emailVerificationToken) &&
+    verifiedEmail === email.trim().toLowerCase() &&
+    email.trim().length > 0;
   const [className, setClassName] = useState('');
   const [slug, setSlug] = useState('');
   const [slugEdited, setSlugEdited] = useState(false);
@@ -228,6 +247,118 @@ export default function RegisterPage() {
     reader.readAsDataURL(file);
   };
 
+  const sendEmailVerificationOtp = async (
+    targetEmail: string
+  ): Promise<{ ok: boolean; error?: string; localHintOtp?: string | null }> => {
+    const clean = targetEmail.trim().toLowerCase();
+    try {
+      const res = await fetch('/api/auth/verify-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send',
+          email: clean,
+          ...(honeypot ? { honeypot } : {}),
+          ...(botToken ? { botToken } : {}),
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        maskedEmail?: string;
+        challengeToken?: string;
+        localHintOtp?: string;
+        mode?: string;
+      } | null;
+
+      if (!res.ok || !data?.ok) {
+        return { ok: false, error: data?.error || 'Could not send verification code.' };
+      }
+
+      setEmailMaskedTarget(data.maskedEmail || clean);
+      setEmailChallengeToken(data.challengeToken || '');
+      setEmailLocalHint(data.mode === 'local' ? data.localHintOtp || '482910' : null);
+      return {
+        ok: true,
+        localHintOtp: data.mode === 'local' ? data.localHintOtp || '482910' : null,
+      };
+    } catch {
+      return { ok: false, error: 'Network error while sending verification code.' };
+    }
+  };
+
+  const handleOpenEmailVerify = async () => {
+    const clean = email.trim();
+    if (!clean) {
+      const msg = 'Please enter your email address first before clicking Verify.';
+      setEmailInlineErr(msg);
+      toast.error(msg);
+      emailInputRef.current?.focus();
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+      const msg = 'Please enter a valid email address (e.g., tutor@example.com).';
+      setEmailInlineErr(msg);
+      toast.error(msg);
+      emailInputRef.current?.focus();
+      return;
+    }
+
+    setEmailInlineErr(null);
+    setEmailSendingOtp(true);
+    const res = await sendEmailVerificationOtp(clean);
+    setEmailSendingOtp(false);
+
+    if (!res.ok) {
+      const msg = res.error || 'Could not send verification code.';
+      setEmailInlineErr(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (res.localHintOtp) {
+      toast.info(`Verification code ready! Local mode test code: ${res.localHintOtp}`);
+    } else {
+      toast.success(`6-digit verification code sent to ${clean}`);
+    }
+    setEmailOtpOpen(true);
+  };
+
+  const handleCheckEmailOtp = async (code: string): Promise<{ ok: boolean; error?: string }> => {
+    const clean = email.trim().toLowerCase();
+    const res = await fetch('/api/auth/verify-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'check',
+        email: clean,
+        otp: code,
+        challengeToken: emailChallengeToken || undefined,
+      }),
+    });
+    const data = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      error?: string;
+      emailVerificationToken?: string;
+    } | null;
+
+    if (!res.ok || !data?.ok || !data.emailVerificationToken) {
+      return { ok: false, error: data?.error || 'Incorrect 6-digit verification code.' };
+    }
+
+    pendingVerificationTokenRef.current = data.emailVerificationToken;
+    return { ok: true };
+  };
+
+  const handleEmailVerifiedComplete = () => {
+    const clean = email.trim().toLowerCase();
+    setVerifiedEmail(clean);
+    setEmailVerificationToken(pendingVerificationTokenRef.current);
+    setEmailInlineErr(null);
+    setEmailOtpOpen(false);
+    toast.success('Email verified! You can continue setting up your coaching workspace.');
+  };
+
   const getStep1Error = (): string | null => {
     if (!ownerName.trim()) return 'Full Name is required.';
     const phoneErr = getMobilePhoneError(phone, {
@@ -238,6 +369,9 @@ export default function RegisterPage() {
     if (!email.trim()) return 'Email address is required.';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       return 'Please enter a valid email address.';
+    }
+    if (!emailIsVerified) {
+      return 'Please click Verify next to your email address and confirm the 6-digit OTP.';
     }
     const pwdErr = getFirstPasswordError(password);
     if (pwdErr) return pwdErr;
@@ -357,6 +491,7 @@ export default function RegisterPage() {
         upiQrUrl,
         tagline,
         address,
+        emailVerificationToken: emailVerificationToken || undefined,
         honeypot,
         botToken,
       });
@@ -577,23 +712,94 @@ export default function RegisterPage() {
                             placeholder="10-digit mobile e.g., 9820012345"
                             className="reg-input font-mono-num"
                           />
+                          <p className="text-[11px] text-[#8C5B68] dark:text-rose-200/60 mt-1">
+                            Required for Forgot Password recovery &amp; WhatsApp alerts.
+                          </p>
                         </div>
                       </div>
 
                       <div className="grid gap-4 sm:grid-cols-2">
                         <div>
-                          <label htmlFor="reg-email" className="block text-xs font-semibold text-[#3A1B24] dark:text-rose-100/90 mb-1.5">
-                            Email Address *
-                          </label>
-                          <input
-                            id="reg-email"
-                            type="email"
-                            required
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            placeholder="tutor@example.com"
-                            className="reg-input"
-                          />
+                          <div className="flex items-center justify-between mb-1.5">
+                            <label htmlFor="reg-email" className="block text-xs font-semibold text-[#3A1B24] dark:text-rose-100/90">
+                              Email Address *
+                            </label>
+                            {emailIsVerified && (
+                              <span className="text-[10px] font-semibold text-[#059669] dark:text-emerald-400">
+                                OTP Confirmed
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <input
+                              ref={emailInputRef}
+                              id="reg-email"
+                              type="email"
+                              required
+                              value={email}
+                              onChange={(e) => {
+                                const next = e.target.value;
+                                setEmail(next);
+                                if (emailInlineErr) setEmailInlineErr(null);
+                                if (verifiedEmail && next.trim().toLowerCase() !== verifiedEmail) {
+                                  setVerifiedEmail('');
+                                  setEmailVerificationToken('');
+                                  pendingVerificationTokenRef.current = '';
+                                }
+                              }}
+                              placeholder="tutor@example.com"
+                              className={`reg-input flex-1 min-w-0 ${
+                                emailInlineErr
+                                  ? '!border-[#E11D48] !ring-2 !ring-[#E11D48]/15'
+                                  : emailIsVerified
+                                    ? '!border-emerald-500/50 dark:!border-emerald-400/50'
+                                    : ''
+                              }`}
+                            />
+                            <AnimatePresence mode="wait" initial={false}>
+                              {emailIsVerified ? (
+                                <motion.span
+                                  key="btn-email-verified"
+                                  initial={{ scale: 0.72, opacity: 0 }}
+                                  animate={{ scale: 1, opacity: 1 }}
+                                  exit={{ scale: 0.85, opacity: 0 }}
+                                  transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+                                  aria-live="polite"
+                                  className="inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-[13px] border border-emerald-500/40 bg-emerald-500/12 dark:bg-emerald-500/20 px-3.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.2)]"
+                                >
+                                  <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                  <span>Verified</span>
+                                </motion.span>
+                              ) : (
+                                <motion.button
+                                  key="btn-email-verify"
+                                  type="button"
+                                  initial={{ scale: 0.92, opacity: 0 }}
+                                  animate={{ scale: 1, opacity: 1 }}
+                                  exit={{ scale: 0.85, opacity: 0 }}
+                                  whileTap={{ scale: 0.95 }}
+                                  disabled={emailSendingOtp}
+                                  onClick={() => void handleOpenEmailVerify()}
+                                  data-cursor="cta"
+                                  className="inline-flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-[13px] bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:brightness-105 px-4 text-xs font-semibold text-white shadow-[0_8px_20px_-6px_rgba(190,18,60,0.45)] transition-all disabled:opacity-60 cursor-pointer"
+                                >
+                                  {emailSendingOtp ? (
+                                    <>
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                      <span>Sending</span>
+                                    </>
+                                  ) : (
+                                    <span>Verify</span>
+                                  )}
+                                </motion.button>
+                              )}
+                            </AnimatePresence>
+                          </div>
+                          {emailInlineErr && (
+                            <p role="alert" className="text-[11px] font-medium text-[#BE123C] dark:text-rose-300 mt-1">
+                              {emailInlineErr}
+                            </p>
+                          )}
                         </div>
                         <div>
                           <label htmlFor="reg-class-name" className="block text-xs font-semibold text-[#3A1B24] dark:text-rose-100/90 mb-1.5">
@@ -1230,6 +1436,21 @@ export default function RegisterPage() {
             </div>
           </div>
         </footer>
+
+        <OtpVerificationModal
+          open={emailOtpOpen}
+          onClose={() => setEmailOtpOpen(false)}
+          titlePrefix="Verify your"
+          titleAccent="email"
+          subtitle="Enter the 6-digit verification code we sent to"
+          maskedTarget={emailMaskedTarget || email.trim()}
+          localHintOtp={emailLocalHint}
+          submitLabel="Verify & Continue"
+          verifiedLabel="Email Verified!"
+          onVerify={handleCheckEmailOtp}
+          onVerifiedComplete={handleEmailVerifiedComplete}
+          onResend={() => sendEmailVerificationOtp(email)}
+        />
       </div>
     </AuthRedirectGuard>
   );

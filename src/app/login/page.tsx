@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AuthRedirectGuard } from '@/components/auth/AuthRedirectGuard';
+import { OtpVerificationModal } from '@/components/auth/OtpVerificationModal';
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { StudioCursor } from '@/components/contact/StudioCursor';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
@@ -249,13 +250,15 @@ function LoginHubContent() {
   const [forgotOpen, setForgotOpen] = useState(false);
   const [forgotChannel, setForgotChannel] = useState<'email' | 'phone'>('email');
   const [forgotIdentifier, setForgotIdentifier] = useState('');
-  const [forgotStep, setForgotStep] = useState<'request' | 'verify'>('request');
+  const [forgotStep, setForgotStep] = useState<'request' | 'otp' | 'password'>('request');
   const [forgotResetToken, setForgotResetToken] = useState('');
+  const [forgotVerifiedToken, setForgotVerifiedToken] = useState('');
+  const pendingForgotVerifiedTokenRef = useRef('');
   const [forgotMaskedEmail, setForgotMaskedEmail] = useState('');
   const [forgotModeInfo, setForgotModeInfo] = useState<
     'custom_otp' | 'supabase_recovery' | 'local' | null
   >(null);
-  const [forgotOtp, setForgotOtp] = useState('');
+  const [forgotLocalHint, setForgotLocalHint] = useState<string | null>(null);
   const [forgotNewPassword, setForgotNewPassword] = useState('');
   const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
   const [forgotBusy, setForgotBusy] = useState(false);
@@ -265,17 +268,21 @@ function LoginHubContent() {
     setForgotIdentifier(email.trim());
     setForgotStep('request');
     setForgotResetToken('');
+    setForgotVerifiedToken('');
+    pendingForgotVerifiedTokenRef.current = '';
     setForgotMaskedEmail('');
     setForgotModeInfo(null);
-    setForgotOtp('');
+    setForgotLocalHint(null);
     setForgotNewPassword('');
     setForgotConfirmPassword('');
     setForgotOpen(true);
   };
 
-  const handleRequestResetOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setForgotBusy(true);
+  const dispatchForgotOtp = async (): Promise<{
+    ok: boolean;
+    error?: string;
+    localHintOtp?: string | null;
+  }> => {
     try {
       const res = await fetch('/api/auth/forgot-password', {
         method: 'POST',
@@ -299,27 +306,69 @@ function LoginHubContent() {
         localHintOtp?: string;
       };
       if (!res.ok || !data.ok) {
-        toast.error(data.error || 'Could not initiate password reset.');
-        setForgotBusy(false);
-        return;
+        return { ok: false, error: data.error || 'Could not initiate password reset.' };
       }
 
       setForgotModeInfo(data.mode ?? 'supabase_recovery');
       setForgotMaskedEmail(data.maskedEmail ?? '');
       setForgotResetToken(data.resetToken ?? '');
-      setForgotStep('verify');
+      setForgotLocalHint(data.mode === 'local' ? data.localHintOtp ?? '482910' : null);
 
       if (data.mode === 'local') {
         toast.info(`Local mode test OTP: ${data.localHintOtp ?? '482910'}`);
       } else if (data.deliveryChannel === 'email_via_phone') {
-        toast.success(`Found account! Sent OTP / reset email to ${data.maskedEmail}`);
+        toast.success(`Found account! Sent OTP to ${data.maskedEmail}`);
       } else {
-        toast.success(`Reset OTP / link sent to ${data.maskedEmail}`);
+        toast.success(`6-digit reset OTP sent to ${data.maskedEmail}`);
       }
+      return {
+        ok: true,
+        localHintOtp: data.mode === 'local' ? data.localHintOtp ?? '482910' : null,
+      };
     } catch {
-      toast.error('Network error while requesting password reset.');
+      return { ok: false, error: 'Network error while requesting password reset.' };
     }
+  };
+
+  const handleRequestResetOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotBusy(true);
+    const res = await dispatchForgotOtp();
     setForgotBusy(false);
+    if (!res.ok) {
+      toast.error(res.error || 'Could not initiate password reset.');
+      return;
+    }
+    setForgotStep('otp');
+  };
+
+  const handleCheckForgotOtp = async (code: string): Promise<{ ok: boolean; error?: string }> => {
+    const res = await fetch('/api/auth/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'check_otp',
+        email: forgotChannel === 'email' ? forgotIdentifier.trim() : undefined,
+        resetToken: forgotResetToken || undefined,
+        otp: code,
+      }),
+    });
+    const data = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      error?: string;
+      verifiedResetToken?: string;
+    } | null;
+
+    if (!res.ok || !data?.ok || !data.verifiedResetToken) {
+      return { ok: false, error: data?.error || 'Incorrect 6-digit OTP code.' };
+    }
+    pendingForgotVerifiedTokenRef.current = data.verifiedResetToken;
+    return { ok: true };
+  };
+
+  const handleForgotOtpVerifiedComplete = () => {
+    setForgotVerifiedToken(pendingForgotVerifiedTokenRef.current);
+    setForgotStep('password');
   };
 
   const handleVerifyResetOtp = async (e: React.FormEvent) => {
@@ -335,12 +384,9 @@ function LoginHubContent() {
     }
 
     if (forgotModeInfo === 'local') {
-      if (forgotOtp.trim() !== '482910') {
-        toast.error('Enter local test OTP 482910.');
-        return;
-      }
-      toast.success('Local workspace password reset verified! Sign in now.');
+      toast.success('Local workspace password reset complete! Sign in now.');
       setForgotOpen(false);
+      setForgotStep('request');
       return;
     }
 
@@ -351,9 +397,7 @@ function LoginHubContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'verify',
-          email: forgotChannel === 'email' ? forgotIdentifier.trim() : undefined,
-          resetToken: forgotResetToken || undefined,
-          otp: forgotOtp.trim(),
+          verifiedResetToken: forgotVerifiedToken,
           newPassword: forgotNewPassword,
         }),
       });
@@ -834,12 +878,23 @@ function LoginHubContent() {
           </section>
         </div>
 
-        {/* Forgot Password OTP Modal (100% Preserved Logic + Ruby Theme) */}
+        {/* Forgot Password Step 1 (Request) & Step 3 (New Strong Password) */}
         <Modal
-          open={forgotOpen}
-          onClose={() => setForgotOpen(false)}
-          title={`Reset ${portal === 'parent' ? 'Parent' : 'Tutor'} Password`}
-          subtitle="Verify via Email or your registered 10-digit Mobile Number"
+          open={forgotOpen && forgotStep !== 'otp'}
+          onClose={() => {
+            setForgotOpen(false);
+            setForgotStep('request');
+          }}
+          title={
+            forgotStep === 'password'
+              ? 'Create New Password'
+              : `Reset ${portal === 'parent' ? 'Parent' : 'Tutor'} Password`
+          }
+          subtitle={
+            forgotStep === 'password'
+              ? `OTP verified for ${forgotMaskedEmail || forgotIdentifier.trim()}. Choose a strong new password.`
+              : 'Verify via Email or your registered 10-digit Mobile Number'
+          }
           maxWidthClass="max-w-md"
         >
           {forgotStep === 'request' ? (
@@ -905,7 +960,7 @@ function LoginHubContent() {
                     className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF7F6] dark:bg-[#15050B] px-3.5 py-2.5 text-sm font-mono-num outline-none focus:border-[#BE123C]"
                   />
                   <p className="text-[11px] text-[#5C3A45] dark:text-rose-200/65 mt-1">
-                    Looks up your account by mobile number and sends your verification OTP directly to the linked email.
+                    Looks up your account by mobile number and sends your 6-digit OTP directly to the linked email.
                   </p>
                 </div>
               )}
@@ -920,30 +975,11 @@ function LoginHubContent() {
             </form>
           ) : (
             <form onSubmit={handleVerifyResetOtp} className="space-y-4">
-              <div className="rounded-xl border border-[#A7F3D0] dark:border-emerald-800 bg-[#ECFDF5] dark:bg-emerald-950/30 p-3 text-xs text-[#065F46] dark:text-emerald-200 flex items-start gap-2">
-                <CheckCircle2 className="h-4 w-4 text-[#059669] shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold">
-                    {forgotModeInfo === 'local'
-                      ? 'Local Mode OTP Ready (Test OTP: 482910)'
-                      : `Reset OTP / link dispatched to ${forgotMaskedEmail}`}
-                  </p>
-                  <p className="mt-0.5 opacity-90">
-                    Enter the OTP code from your email below and choose a strong new password.
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold mb-1">OTP / Verification Code *</label>
-                <input
-                  type="text"
-                  required
-                  value={forgotOtp}
-                  onChange={(e) => setForgotOtp(e.target.value.trim())}
-                  placeholder="Enter OTP from email"
-                  className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF7F6] dark:bg-[#15050B] px-3.5 py-2.5 text-sm font-mono-num tracking-widest outline-none focus:border-[#BE123C]"
-                />
+              <div className="rounded-xl border border-[#A7F3D0] dark:border-emerald-800 bg-[#ECFDF5] dark:bg-emerald-950/30 p-3 text-xs text-[#065F46] dark:text-emerald-200 flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-[#059669] shrink-0" />
+                <span className="font-semibold">
+                  OTP Verified! Create or generate your new strong password below.
+                </span>
               </div>
 
               <StrongPasswordField
@@ -972,19 +1008,35 @@ function LoginHubContent() {
                   onClick={() => setForgotStep('request')}
                   className="rounded-full border border-rose-950/15 dark:border-rose-200/15 px-4 py-2 text-xs font-semibold cursor-pointer"
                 >
-                  Back
+                  Restart
                 </button>
                 <button
                   type="submit"
                   disabled={forgotBusy}
-                  className="flex-1 rounded-full bg-[#059669] hover:bg-emerald-700 py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
+                  className="flex-1 rounded-full bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:brightness-105 py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
                 >
-                  {forgotBusy ? 'Resetting...' : 'Verify OTP & Update Password'}
+                  {forgotBusy ? 'Updating Password...' : 'Save New Password'}
                 </button>
               </div>
             </form>
           )}
         </Modal>
+
+        {/* Forgot Password Step 2 — Reusable Ruby 6-Digit OTP Verification Popup */}
+        <OtpVerificationModal
+          open={forgotOpen && forgotStep === 'otp'}
+          onClose={() => setForgotStep('request')}
+          titlePrefix="Enter reset"
+          titleAccent="code"
+          subtitle="We sent a 6-digit password reset code to"
+          maskedTarget={forgotMaskedEmail || forgotIdentifier.trim()}
+          localHintOtp={forgotLocalHint}
+          submitLabel="Verify Code"
+          verifiedLabel="Code Verified!"
+          onVerify={handleCheckForgotOtp}
+          onVerifiedComplete={handleForgotOtpVerifiedComplete}
+          onResend={dispatchForgotOtp}
+        />
 
         {/* Privacy / Terms Info Modal */}
         <Modal

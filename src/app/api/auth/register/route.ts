@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { verifyBotAndCsrf } from '@/lib/bot-protection';
+import { verifyTutorEmailVerificationProof } from '@/lib/email-verification';
 import { reportSystemError } from '@/lib/error-monitor';
 import { getFirstPasswordError } from '@/lib/password';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
@@ -39,6 +40,7 @@ const TutorRegisterSchema = z.object({
   upiQrUrl: z.string().trim().max(600_000).optional().default(''),
   tagline: z.string().trim().max(240).optional().default(''),
   address: z.string().trim().max(320).optional().default(''),
+  emailVerificationToken: z.string().max(1024).optional(),
   honeypot: z.string().max(120).optional(),
   botToken: z.string().max(512).optional(),
   turnstileToken: z.string().max(2048).optional(),
@@ -164,6 +166,36 @@ export async function POST(req: NextRequest) {
       }
 
       const cleanEmail = data.email.trim().toLowerCase();
+      const emailProofValid = verifyTutorEmailVerificationProof(
+        data.emailVerificationToken,
+        cleanEmail
+      );
+      if (supabaseConfigured && !emailProofValid) {
+        return attachRateLimitHeaders(
+          NextResponse.json(
+            {
+              ok: false,
+              code: 'EMAIL_NOT_VERIFIED',
+              error: 'Please verify your email address with the 6-digit OTP before creating your workspace.',
+            },
+            { status: 400 }
+          ),
+          rl
+        );
+      }
+      if (!supabaseConfigured && data.emailVerificationToken && !emailProofValid) {
+        return attachRateLimitHeaders(
+          NextResponse.json(
+            {
+              ok: false,
+              code: 'EMAIL_NOT_VERIFIED',
+              error: 'Your email verification session expired. Please verify your email again.',
+            },
+            { status: 400 }
+          ),
+          rl
+        );
+      }
       const cleanPhone = sanitizePhoneInput(data.phone);
       const cleanSlug =
         slugify(data.slug || data.className) || `class-${createUuid().slice(0, 8)}`;
@@ -255,18 +287,55 @@ export async function POST(req: NextRequest) {
         address: data.address.trim(),
       };
 
-      const { data: authData, error: authErr } = await anonClient.auth.signUp({
-        email: cleanEmail,
-        password: data.password,
-        options: {
-          data: {
+      let authData: {
+        user: { id: string; identities?: unknown[] } | null;
+        session: { access_token: string; refresh_token: string } | null;
+      } = { user: null, session: null };
+      let authErr: { message?: string } | null = null;
+
+      if (admin && emailProofValid) {
+        const created = await admin.auth.admin.createUser({
+          email: cleanEmail,
+          password: data.password,
+          email_confirm: true,
+          user_metadata: {
             full_name: data.ownerName.trim(),
             phone: cleanPhone,
             role: 'tutor',
             pending_tuition: compactMetaSetup,
           },
-        },
-      });
+        });
+        if (created.error || !created.data.user) {
+          authErr = created.error || { message: 'Unable to register account.' };
+        } else {
+          const signedIn = await anonClient.auth.signInWithPassword({
+            email: cleanEmail,
+            password: data.password,
+          });
+          authData = {
+            user: created.data.user,
+            session: signedIn.data?.session ?? null,
+          };
+        }
+      } else {
+        const signedUp = await anonClient.auth.signUp({
+          email: cleanEmail,
+          password: data.password,
+          options: {
+            data: {
+              full_name: data.ownerName.trim(),
+              phone: cleanPhone,
+              role: 'tutor',
+              pending_tuition: compactMetaSetup,
+            },
+          },
+        });
+        authData = {
+          user: signedUp.data?.user ?? null,
+          session: signedUp.data?.session ?? null,
+        };
+        authErr = signedUp.error;
+      }
 
       if (authErr || !authData.user) {
         const msg = authErr?.message || 'Unable to register account.';

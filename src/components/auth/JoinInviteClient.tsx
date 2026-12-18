@@ -375,7 +375,7 @@ export function JoinInviteClient({
                         htmlFor="join-phone"
                         className="block text-xs font-semibold"
                       >
-                        Registered Phone Number * (Auto-links kids)
+                        Registered Phone Number * (Auto-links kids &amp; recovery)
                       </label>
                       <span
                         className={`text-[10px] font-mono-num font-semibold ${

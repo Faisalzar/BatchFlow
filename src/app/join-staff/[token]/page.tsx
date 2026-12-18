@@ -122,12 +122,13 @@ export default function JoinStaffInvitePage({
       toast.error('Please enter your full name and email.');
       return;
     }
-    if (phone.trim()) {
-      const phoneErr = getMobilePhoneError(phone, { required: false, label: 'Mobile number' });
-      if (phoneErr) {
-        toast.error(phoneErr);
-        return;
-      }
+    const phoneErr = getMobilePhoneError(phone, {
+      required: true,
+      label: '10-digit mobile number',
+    });
+    if (phoneErr) {
+      toast.error(phoneErr);
+      return;
     }
     const pwErr = getFirstPasswordError(password);
     if (pwErr) {
@@ -311,8 +312,9 @@ export default function JoinStaffInvitePage({
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-semibold text-[#52525B]">Mobile (10-digit)</label>
+                      <label className="text-xs font-semibold text-[#52525B]">Mobile (10-digit) *</label>
                       <input
+                        required
                         type="tel"
                         inputMode="numeric"
                         maxLength={10}

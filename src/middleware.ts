@@ -20,6 +20,7 @@ function pickEdgePolicy(pathname: string): RateLimitPolicy | null {
   if (pathname.startsWith('/api/auth/login')) return RATE_LIMIT_POLICIES.auth_login;
   if (pathname.startsWith('/api/student/login')) return RATE_LIMIT_POLICIES.student_login;
   if (pathname.startsWith('/api/auth/forgot-password')) return RATE_LIMIT_POLICIES.forgot_password;
+  if (pathname.startsWith('/api/auth/verify-email')) return RATE_LIMIT_POLICIES.verify_email;
   if (pathname.startsWith('/api/auth/register')) return RATE_LIMIT_POLICIES.auth_register;
   if (pathname.startsWith('/api/contact')) return RATE_LIMIT_POLICIES.contact;
   if (pathname.startsWith('/api/inquiries')) return RATE_LIMIT_POLICIES.inquiries;

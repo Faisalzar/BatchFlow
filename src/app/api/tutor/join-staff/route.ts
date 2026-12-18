@@ -319,17 +319,17 @@ export async function POST(req: NextRequest) {
         rl
       );
     }
-    let cleanPhone = '';
-    if (rawPhone) {
-      const phoneErr = getMobilePhoneError(rawPhone, { required: false, label: 'Mobile number' });
-      if (phoneErr) {
-        return attachRateLimitHeaders(
-          NextResponse.json({ ok: false, error: phoneErr }, { status: 400 }),
-          rl
-        );
-      }
-      cleanPhone = sanitizePhoneInput(rawPhone);
+    const phoneErr = getMobilePhoneError(rawPhone, {
+      required: true,
+      label: '10-digit mobile number',
+    });
+    if (phoneErr) {
+      return attachRateLimitHeaders(
+        NextResponse.json({ ok: false, error: phoneErr }, { status: 400 }),
+        rl
+      );
     }
+    const cleanPhone = sanitizePhoneInput(rawPhone);
     const pwErr = getFirstPasswordError(password);
     if (pwErr) {
       return attachRateLimitHeaders(

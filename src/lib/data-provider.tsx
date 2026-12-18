@@ -463,6 +463,7 @@ export interface RegisterTutorInput {
   upiQrUrl?: string;
   tagline?: string;
   address?: string;
+  emailVerificationToken?: string;
   honeypot?: string;
   botToken?: string;
 }
