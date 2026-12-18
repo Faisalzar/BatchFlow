@@ -60,6 +60,8 @@
   display: block;
   z-index: 0;
   pointer-events: none;
+  will-change: transform;
+  transform: translateZ(0);
 }
 
 .ascend-page {
@@ -119,16 +121,16 @@
   );
 }
 
-/* Liquid-Glass Card Treatment (Light + Dark Ruby Editorial) */
+/* Liquid-Glass Card Treatment (GPU-light crisp blur over WebGL canvas) */
 .ruby-liquid-glass {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.92) 0%, rgba(250, 241, 243, 0.84) 100%);
-  backdrop-filter: blur(22px) saturate(1.16);
-  -webkit-backdrop-filter: blur(22px) saturate(1.16);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.94) 0%, rgba(250, 241, 243, 0.88) 100%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(190, 18, 60, 0.14);
   box-shadow:
-    0 24px 48px -22px rgba(38, 9, 18, 0.18),
+    0 20px 42px -22px rgba(38, 9, 18, 0.16),
     inset 0 1px 1px rgba(255, 255, 255, 0.95);
 }
 
@@ -155,12 +157,12 @@
 
 .dark .home-ascend .ruby-liquid-glass,
 .ruby-liquid-glass--dark {
-  background: linear-gradient(150deg, rgba(38, 8, 19, 0.88) 0%, rgba(14, 3, 7, 0.92) 100%);
-  backdrop-filter: blur(24px) saturate(1.18);
-  -webkit-backdrop-filter: blur(24px) saturate(1.18);
+  background: linear-gradient(150deg, rgba(38, 8, 19, 0.9) 0%, rgba(14, 3, 7, 0.94) 100%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(253, 164, 175, 0.2);
   box-shadow:
-    0 28px 60px -20px rgba(0, 0, 0, 0.78),
+    0 24px 50px -20px rgba(0, 0, 0, 0.72),
     inset 0 1px 1px rgba(255, 255, 255, 0.16);
 }
 

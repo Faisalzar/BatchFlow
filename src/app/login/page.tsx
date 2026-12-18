@@ -332,14 +332,35 @@ function LoginHubContent() {
 
   const handleRequestResetOtp = async (e: React.FormEvent) => {
     e.preventDefault();
+    const rawId = forgotIdentifier.trim();
+    if (!rawId) {
+      toast.error(
+        `Please enter your registered ${forgotChannel === 'phone' ? '10-digit mobile number' : 'email address'}.`
+      );
+      return;
+    }
+    if (forgotChannel === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawId)) {
+      toast.error('Please enter a valid email address.');
+      return;
+    }
+    if (forgotChannel === 'phone' && sanitizePhoneInput(rawId).length !== 10) {
+      toast.error('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+
+    // Open the 6-digit OTP card immediately so UX feels instant while SMTP dispatches
+    setForgotLocalHint(null);
+    setForgotMaskedEmail(forgotChannel === 'email' ? rawId : `linked to ${rawId}`);
     setForgotBusy(true);
+    setForgotStep('otp');
+
     const res = await dispatchForgotOtp();
     setForgotBusy(false);
     if (!res.ok) {
+      setForgotStep('request');
       toast.error(res.error || 'Could not initiate password reset.');
       return;
     }
-    setForgotStep('otp');
   };
 
   const handleCheckForgotOtp = async (code: string): Promise<{ ok: boolean; error?: string }> => {
@@ -1030,6 +1051,7 @@ function LoginHubContent() {
           titleAccent="code"
           subtitle="We sent a 6-digit password reset code to"
           maskedTarget={forgotMaskedEmail || forgotIdentifier.trim()}
+          sending={forgotBusy}
           localHintOtp={forgotLocalHint}
           submitLabel="Verify Code"
           verifiedLabel="Code Verified!"

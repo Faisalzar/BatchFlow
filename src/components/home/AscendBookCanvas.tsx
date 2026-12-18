@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { TexturePass } from 'three/examples/jsm/postprocessing/TexturePass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { GammaCorrectionShader } from 'three/examples/jsm/shaders/GammaCorrectionShader.js';
@@ -161,7 +161,7 @@ const FinalCompositeShader = {
 
       vec3 backdrop = bg + (uIsDark > 0.5 ? flame * uFlameAmt : -flame * (uFlameAmt * 0.32));
       vec3 lit = backdrop * (1.0 - clamp(sceneCol.a, 0.0, 1.0)) + sceneCol.rgb;
-      gl_FragColor = vec4(lit + bloom * (uIsDark > 0.5 ? 0.24 : 0.09), 1.0);
+      gl_FragColor = vec4(lit + (uIsDark > 0.5 ? bloom * 0.24 : vec3(0.0)), 1.0);
     }
   `,
 };
@@ -172,8 +172,8 @@ function buildDeformablePage(
   pageH: number,
   blockT: number,
   side: 'left' | 'right',
-  nx = 24,
-  ny = 16
+  nx = 16,
+  ny = 10
 ) {
   const s = side === 'right' ? 1 : -1;
   const topVerts = new Float32Array((nx + 1) * (ny + 1) * 3);
@@ -412,11 +412,13 @@ export function AscendBookCanvas({
       canvas,
       antialias: true,
       alpha: false,
-      preserveDrawingBuffer: true,
       powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const getDpr = () => Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = getDpr();
+    renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
+    renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
@@ -444,21 +446,40 @@ export function AscendBookCanvas({
     fillLight.position.set(2.2, -1.6, 5.4);
     scene.add(fillLight);
 
-    // Composers matching Ascend pipeline
-    const renderPass = new RenderPass(scene, camera);
-    renderPass.clearAlpha = 0;
+    // Single-pass scene render target -> half-res bloom composer -> final composite (saves 50%+ GPU work)
+    const rtW = Math.max(1, Math.floor(width * dpr));
+    const rtH = Math.max(1, Math.floor(height * dpr));
+    const halfW = Math.max(1, Math.floor(width * 0.5));
+    const halfH = Math.max(1, Math.floor(height * 0.5));
 
-    const bloomComposer = new EffectComposer(renderer);
+    const sceneRT = new THREE.WebGLRenderTarget(rtW, rtH, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+      depthBuffer: true,
+    });
+
+    const bloomRT = new THREE.WebGLRenderTarget(halfW, halfH, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+      depthBuffer: false,
+    });
+    const bloomComposer = new EffectComposer(renderer, bloomRT);
     bloomComposer.renderToScreen = false;
-    bloomComposer.addPass(renderPass);
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.34, 0.55, 0.68);
+    bloomComposer.setPixelRatio(1);
+    bloomComposer.setSize(halfW, halfH);
+    const bloomTexPass = new TexturePass(sceneRT.texture);
+    bloomComposer.addPass(bloomTexPass);
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(halfW, halfH), 0.16, 0.42, 0.94);
     bloomComposer.addPass(bloomPass);
     bloomComposer.addPass(new ShaderPass(GammaCorrectionShader));
 
     const finalComposer = new EffectComposer(renderer);
-    const finalRenderPass = new RenderPass(scene, camera);
-    finalRenderPass.clearAlpha = 0;
-    finalComposer.addPass(finalRenderPass);
+    finalComposer.setPixelRatio(dpr);
+    finalComposer.setSize(width, height);
+    const finalTexPass = new TexturePass(sceneRT.texture);
+    finalComposer.addPass(finalTexPass);
 
     const finalPass = new ShaderPass(FinalCompositeShader);
     finalPass.uniforms.bloomTexture.value = bloomComposer.renderTarget1.texture;
@@ -832,24 +853,50 @@ export function AscendBookCanvas({
     };
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
 
-    const handleResize = () => {
-      const w = window.innerWidth || 1280;
-      const h = window.innerHeight || 720;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(w, h, false);
-      bloomComposer.setSize(w, h);
-      finalComposer.setSize(w, h);
-      bloomPass.resolution.set(w, h);
-      starMat.uniforms.uRes.value.set(w, h);
-      moteMat.uniforms.uRes.value.set(w, h);
+    // Cached layout metrics (prevents forced synchronous scrollHeight reflows every frame)
+    let viewW = width;
+    let viewH = height;
+    let cachedMaxScroll = Math.max(
+      1,
+      (document.documentElement.scrollHeight || document.body.scrollHeight) - (viewH || 1)
+    );
+
+    const refreshMaxScroll = () => {
+      cachedMaxScroll = Math.max(
+        1,
+        (document.documentElement.scrollHeight || document.body.scrollHeight) - (viewH || 1)
+      );
     };
-    window.addEventListener('resize', handleResize);
+
+    const handleResize = () => {
+      viewW = window.innerWidth || 1280;
+      viewH = Math.max(1, window.innerHeight || 720);
+      const nextDpr = getDpr();
+      const nextRtW = Math.max(1, Math.floor(viewW * nextDpr));
+      const nextRtH = Math.max(1, Math.floor(viewH * nextDpr));
+      const nextHalfW = Math.max(1, Math.floor(viewW * 0.5));
+      const nextHalfH = Math.max(1, Math.floor(viewH * 0.5));
+
+      camera.aspect = viewW / viewH;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(nextDpr);
+      renderer.setSize(viewW, viewH, false);
+      sceneRT.setSize(nextRtW, nextRtH);
+      bloomComposer.setSize(nextHalfW, nextHalfH);
+      bloomPass.resolution.set(nextHalfW, nextHalfH);
+      finalComposer.setPixelRatio(nextDpr);
+      finalComposer.setSize(viewW, viewH);
+      starMat.uniforms.uRes.value.set(viewW, viewH);
+      moteMat.uniforms.uRes.value.set(viewW, viewH);
+      refreshMaxScroll();
+    };
+    window.addEventListener('resize', handleResize, { passive: true });
+    const ro = new ResizeObserver(() => refreshMaxScroll());
+    ro.observe(document.documentElement);
 
     // Initialize book pose & signal ready
     const bootTime = performance.now();
-    const ENTRY_DUR = prefersReduced ? 0.01 : 1.7;
+    const ENTRY_DUR = prefersReduced ? 0.01 : 1.5;
     const ENTRY_START_Y = -4.2;
 
     onReady?.();
@@ -862,7 +909,7 @@ export function AscendBookCanvas({
       prev = now;
       const elapsed = (now - bootTime) / 1000;
 
-      // Sync theme palette & Light/Dark book cover materials dynamically
+      // Sync theme palette, lighting & bloom uniforms ONLY when theme changes
       const dark = darkRef.current;
       if (lastAppliedDark !== dark) {
         lastAppliedDark = dark;
@@ -875,76 +922,72 @@ export function AscendBookCanvas({
         leatherRimMat.color.set(dark ? '#2B0713' : '#DECBC7');
         endpaperMat.color.set(dark ? '#4C0D22' : '#EAD9D5');
         goldMat.color.set(dark ? '#E7B98E' : '#BA848E');
+
+        if (dark) {
+          finalPass.uniforms.uBg.value.set(0.055, 0.012, 0.027); // #0E0307 deep oxblood void
+          finalPass.uniforms.uFlameA.value.set(0.62, 0.07, 0.22); // #9F1239 ruby flame
+          finalPass.uniforms.uFlameB.value.set(0.99, 0.64, 0.69); // #FDA4AF soft rose
+          finalPass.uniforms.uFlameAmt.value = 0.14;
+          finalPass.uniforms.uIsDark.value = 1.0;
+          haloMat.uniforms.uGlow.value.set(0.62, 0.07, 0.22);
+          haloMat.uniforms.uIntensity.value = 1.32;
+          starMat.uniforms.uColor.value.set(1.0, 0.89, 0.91);
+          starMat.uniforms.uAlphaScale.value = 0.82;
+          moteMat.uniforms.uColor.value.set(0.99, 0.9, 0.54);
+          moteMat.uniforms.uAlpha.value = 0.36;
+          ambientLight.intensity = 0.72;
+          keyLight.intensity = 0.98;
+          fillLight.intensity = 0.34;
+          rimLight.intensity = 1.42;
+          leftPageTopMat.color.set('#E2D4CC');
+          rightPageTopMat.color.set('#E2D4CC');
+          leafMat.color.set('#DFCFC6');
+          bloomPass.strength = 0.16;
+          bloomPass.radius = 0.42;
+          bloomPass.threshold = 0.94;
+          stars.visible = true;
+        } else {
+          finalPass.uniforms.uBg.value.set(0.922, 0.890, 0.886); // #EBE3E2 warm cream ground
+          finalPass.uniforms.uFlameA.value.set(0.75, 0.07, 0.24);
+          finalPass.uniforms.uFlameB.value.set(0.98, 0.88, 0.90);
+          finalPass.uniforms.uFlameAmt.value = 0.08;
+          finalPass.uniforms.uIsDark.value = 0.0;
+          haloMat.uniforms.uGlow.value.set(0.96, 0.82, 0.86);
+          haloMat.uniforms.uIntensity.value = 0.22;
+          starMat.uniforms.uColor.value.set(0.75, 0.12, 0.28);
+          starMat.uniforms.uAlphaScale.value = 0.0;
+          moteMat.uniforms.uColor.value.set(0.95, 0.72, 0.78);
+          moteMat.uniforms.uAlpha.value = 0.22;
+          ambientLight.intensity = 1.05;
+          keyLight.intensity = 1.32;
+          fillLight.intensity = 0.32;
+          rimLight.intensity = 1.12;
+          leftPageTopMat.color.set('#FFFFFF');
+          rightPageTopMat.color.set('#FFFFFF');
+          leafMat.color.set('#FAF1E7');
+          bloomPass.strength = 0.08;
+          bloomPass.radius = 0.4;
+          bloomPass.threshold = 0.96;
+          stars.visible = false;
+        }
       }
       finalPass.uniforms.iTime.value = elapsed;
-      if (dark) {
-        finalPass.uniforms.uBg.value.set(0.055, 0.012, 0.027); // #0E0307 deep oxblood void
-        finalPass.uniforms.uFlameA.value.set(0.62, 0.07, 0.22); // #9F1239 ruby flame
-        finalPass.uniforms.uFlameB.value.set(0.99, 0.64, 0.69); // #FDA4AF soft rose
-        finalPass.uniforms.uFlameAmt.value = 0.14;
-        finalPass.uniforms.uIsDark.value = 1.0;
-        haloMat.uniforms.uGlow.value.set(0.62, 0.07, 0.22);
-        haloMat.uniforms.uIntensity.value = 1.32;
-        starMat.uniforms.uColor.value.set(1.0, 0.89, 0.91);
-        starMat.uniforms.uAlphaScale.value = 0.82;
-        moteMat.uniforms.uColor.value.set(0.99, 0.9, 0.54);
-        moteMat.uniforms.uAlpha.value = 0.36;
-        ambientLight.intensity = 0.72;
-        keyLight.intensity = 0.98;
-        fillLight.intensity = 0.34;
-        rimLight.intensity = 1.42;
-        leftPageTopMat.color.set('#E2D4CC');
-        rightPageTopMat.color.set('#E2D4CC');
-        leafMat.color.set('#DFCFC6');
-        bloomPass.strength = 0.16;
-        bloomPass.radius = 0.42;
-        bloomPass.threshold = 0.94;
-        stars.visible = true;
-      } else {
-        finalPass.uniforms.uBg.value.set(0.922, 0.890, 0.886); // #EBE3E2 warm cream ground
-        finalPass.uniforms.uFlameA.value.set(0.75, 0.07, 0.24);
-        finalPass.uniforms.uFlameB.value.set(0.98, 0.88, 0.90);
-        finalPass.uniforms.uFlameAmt.value = 0.08;
-        finalPass.uniforms.uIsDark.value = 0.0;
-        haloMat.uniforms.uGlow.value.set(0.96, 0.82, 0.86);
-        haloMat.uniforms.uIntensity.value = 0.22;
-        starMat.uniforms.uColor.value.set(0.75, 0.12, 0.28);
-        starMat.uniforms.uAlphaScale.value = 0.0;
-        moteMat.uniforms.uColor.value.set(0.95, 0.72, 0.78);
-        moteMat.uniforms.uAlpha.value = 0.22;
-        ambientLight.intensity = 1.05;
-        keyLight.intensity = 1.32;
-        fillLight.intensity = 0.32;
-        rimLight.intensity = 1.12;
-        leftPageTopMat.color.set('#FFFFFF');
-        rightPageTopMat.color.set('#FFFFFF');
-        leafMat.color.set('#FAF1E7');
-        bloomPass.strength = 0.08;
-        bloomPass.radius = 0.4;
-        bloomPass.threshold = 0.96;
-        stars.visible = false;
-      }
 
-      // Compute normalized scroll progress
-      const maxScroll = Math.max(
-        1,
-        (document.documentElement.scrollHeight || document.body.scrollHeight) - (window.innerHeight || 1)
-      );
-      const targetP = clamp((window.scrollY || window.pageYOffset || 0) / maxScroll, 0, 1);
+      // Compute normalized scroll progress using cached maxScroll (zero reflow)
+      const targetP = clamp((window.scrollY || window.pageYOffset || 0) / cachedMaxScroll, 0, 1);
 
+      // Frame-rate-independent exponential smoothing for silky book response
       if (prefersReduced) {
         curP = targetP;
       } else {
-        curP += (targetP - curP) * Math.min(1, dt * 4.8);
+        curP += (targetP - curP) * (1 - Math.exp(-8.5 * dt));
       }
 
-      const w = window.innerWidth || 1280;
-      const h = Math.max(1, window.innerHeight || 720);
       const visibleHalfH = camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
-      const visibleHalfW = visibleHalfH * clamp(w / h, 0.45, 2.2);
-      const edgeMult = visibleHalfW * (w >= 768 ? 1.0 : 0.72);
-      const aspectScale = clamp(w / h / 0.96, 0.48, 1.0);
-      const damp = prefersReduced ? 1 : Math.min(1, dt * 3.6);
+      const visibleHalfW = visibleHalfH * clamp(viewW / viewH, 0.45, 2.2);
+      const edgeMult = visibleHalfW * (viewW >= 768 ? 1.0 : 0.72);
+      const aspectScale = clamp(viewW / viewH / 0.96, 0.48, 1.0);
+      const damp = prefersReduced ? 1 : 1 - Math.exp(-7.2 * dt);
 
       curX = lerp(curX, sampleStops(STOPS_X_EDGE, curP) * edgeMult, damp);
       curY = lerp(curY, sampleStops(STOPS_Y, curP) * lerp(0.84, 1.0, aspectScale), damp);
@@ -954,8 +997,9 @@ export function AscendBookCanvas({
       curRotY = lerp(curRotY, sampleStops(STOPS_ROT_Y, curP), damp);
       curRotZ = lerp(curRotZ, sampleStops(STOPS_ROT_Z, curP), damp);
 
-      smoothPX += (pointerX - smoothPX) * Math.min(1, dt * 5);
-      smoothPY += (pointerY - smoothPY) * Math.min(1, dt * 5);
+      const pDamp = 1 - Math.exp(-9 * dt);
+      smoothPX += (pointerX - smoothPX) * pDamp;
+      smoothPY += (pointerY - smoothPY) * pDamp;
 
       const entryT = clamp(elapsed / ENTRY_DUR, 0, 1);
       const entryEase = 1 - Math.pow(1 - entryT, 3);
@@ -987,26 +1031,35 @@ export function AscendBookCanvas({
       ribbonMesh.visible = curOpen > 0.05;
       ribbonMesh.scale.y = lerp(0.4, 1.0, curOpen);
 
-      // Deform curved pages & individual fluttering sheets smoothly when opening/closing or breathing
-      if (Math.abs(curOpen - lastPageOpen) > 0.0005 || (!prefersReduced && curOpen > 0.08)) {
+      // Rebuild curved page geometry ONLY when open-progress actually changes (eliminates idle CPU spikes)
+      if (Math.abs(curOpen - lastPageOpen) > 0.002) {
         lastPageOpen = curOpen;
         const pagePhase = prefersReduced ? 0 : elapsed * 1.25;
         leftPageData.update(curOpen, pagePhase);
         rightPageData.update(curOpen, pagePhase + 0.6);
 
-        // Individual loose leaves fan softly during opening/closing transitions
         const flutter = clamp(Math.sin(curOpen * Math.PI) * 1.0 + curOpen * 0.25, 0, 1);
         leftLeafMesh.visible = curOpen > 0.04;
         rightLeafMesh.visible = curOpen > 0.04;
         leftLeaf.update(flutter, pagePhase + 0.4);
         rightLeaf.update(flutter, pagePhase + 1.2);
+      } else if (!prefersReduced && curOpen > 0.04) {
+        // Lightweight GPU rotation micro-flutter on loose leaves (0 vertex uploads!)
+        leftLeafMesh.rotation.y = Math.sin(elapsed * 1.35) * 0.016;
+        rightLeafMesh.rotation.y = -Math.sin(elapsed * 1.35 + 0.8) * 0.016;
       }
 
       haloMesh.quaternion.copy(camera.quaternion);
       starMat.uniforms.uTime.value = elapsed;
       moteMat.uniforms.uTime.value = elapsed;
 
-      bloomComposer.render();
+      // Render 3D scene ONCE into sceneRT, then run half-res bloom & composite
+      renderer.setRenderTarget(sceneRT);
+      renderer.clear();
+      renderer.render(scene, camera);
+      if (dark) {
+        bloomComposer.render();
+      }
       finalComposer.render();
 
       rafId = window.requestAnimationFrame(animate);
@@ -1016,8 +1069,11 @@ export function AscendBookCanvas({
 
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
+      ro.disconnect();
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('resize', handleResize);
+      sceneRT.dispose();
+      bloomRT.dispose();
       boardGeo.dispose();
       leftPageData.topGeo.dispose();
       leftPageData.skirtGeo.dispose();

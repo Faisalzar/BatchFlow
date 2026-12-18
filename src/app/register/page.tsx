@@ -305,14 +305,20 @@ export default function RegisterPage() {
     }
 
     setEmailInlineErr(null);
+    setEmailLocalHint(null);
+    setEmailMaskedTarget(clean);
+    setEmailOtpOpen(true);
     setEmailSendingOtp(true);
+
     const res = await sendEmailVerificationOtp(clean);
     setEmailSendingOtp(false);
 
     if (!res.ok) {
       const msg = res.error || 'Could not send verification code.';
+      setEmailOtpOpen(false);
       setEmailInlineErr(msg);
       toast.error(msg);
+      emailInputRef.current?.focus();
       return;
     }
 
@@ -321,7 +327,6 @@ export default function RegisterPage() {
     } else {
       toast.success(`6-digit verification code sent to ${clean}`);
     }
-    setEmailOtpOpen(true);
   };
 
   const handleCheckEmailOtp = async (code: string): Promise<{ ok: boolean; error?: string }> => {
@@ -1444,6 +1449,7 @@ export default function RegisterPage() {
           titleAccent="email"
           subtitle="Enter the 6-digit verification code we sent to"
           maskedTarget={emailMaskedTarget || email.trim()}
+          sending={emailSendingOtp}
           localHintOtp={emailLocalHint}
           submitLabel="Verify & Continue"
           verifiedLabel="Email Verified!"

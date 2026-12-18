@@ -290,9 +290,11 @@ export function HomeAscendClient() {
 
     if (!reduced) {
       lenis = new Lenis({
-        duration: 1.15,
+        duration: 0.85,
+        easing: (t) => 1 - Math.pow(1 - t, 3),
         smoothWheel: true,
-        touchMultiplier: 1.4,
+        wheelMultiplier: 1.0,
+        touchMultiplier: 1.25,
       });
       lenisRef.current = lenis;
 
@@ -319,8 +321,26 @@ export function HomeAscendClient() {
       revealNodes.forEach((node) => revealObserver.observe(node));
     }
 
-    // Scroll Spy + Clean Back-Button Hash Handling
+    // Scroll Spy with cached offsets (zero forced layout reads on scroll)
     const spyIds = ['top', 'features', 'showcase', 'pricing'];
+    let sectionTops: number[] = [];
+    let cachedDocHeight = document.documentElement.scrollHeight;
+    let cachedWinHeight = window.innerHeight;
+
+    const measureSpy = () => {
+      cachedDocHeight = document.documentElement.scrollHeight;
+      cachedWinHeight = window.innerHeight;
+      const scrollY = window.scrollY;
+      sectionTops = spyIds.map((id, idx) => {
+        if (idx === 0) return 0;
+        const el = document.getElementById(id);
+        return el ? el.getBoundingClientRect().top + scrollY : Infinity;
+      });
+    };
+    measureSpy();
+    const spyResizeObserver = new ResizeObserver(() => measureSpy());
+    spyResizeObserver.observe(document.documentElement);
+
     const handleHashIfPresent = () => {
       const hash = window.location.hash.replace(/^#/, '');
       if (hash && spyIds.includes(hash)) {
@@ -352,26 +372,26 @@ export function HomeAscendClient() {
     const updateSpy = () => {
       spyRaf = 0;
       if (Date.now() < suppressSpyUntilRef.current) return;
-      const atBottom =
-        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40;
+      const y = window.scrollY;
+      const atBottom = cachedWinHeight + y >= cachedDocHeight - 40;
       if (atBottom) {
-        setActiveNavIndex(spyIds.length - 1);
+        setActiveNavIndex((prev) => (prev === spyIds.length - 1 ? prev : spyIds.length - 1));
         return;
       }
       let matched = 0;
-      for (let i = 1; i < spyIds.length; i++) {
-        const el = document.getElementById(spyIds[i]);
-        if (el && el.getBoundingClientRect().top <= 240) {
+      for (let i = 1; i < sectionTops.length; i++) {
+        if (sectionTops[i] - y <= 240) {
           matched = i;
         }
       }
-      setActiveNavIndex(matched);
+      setActiveNavIndex((prev) => (prev === matched ? prev : matched));
     };
 
     const onScroll = () => {
       if (!spyRaf) spyRaf = window.requestAnimationFrame(updateSpy);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', measureSpy, { passive: true });
 
     return () => {
       if (lenisRaf) window.cancelAnimationFrame(lenisRaf);
@@ -379,8 +399,10 @@ export function HomeAscendClient() {
       lenis?.destroy();
       lenisRef.current = null;
       revealObserver.disconnect();
+      spyResizeObserver.disconnect();
       window.removeEventListener('hashchange', handleHashIfPresent);
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', measureSpy);
     };
   }, []);
 

@@ -20,6 +20,7 @@ export interface OtpVerificationModalProps {
   titleAccent?: string;
   subtitle?: string;
   maskedTarget: string;
+  sending?: boolean;
   localHintOtp?: string | null;
   submitLabel?: string;
   verifiedLabel?: string;
@@ -38,6 +39,7 @@ export function OtpVerificationModal({
   titleAccent = 'email',
   subtitle = 'Enter the 6-digit code we sent to',
   maskedTarget,
+  sending = false,
   localHintOtp = null,
   submitLabel = 'Verify Code',
   verifiedLabel = 'Verified!',
@@ -82,10 +84,10 @@ export function OtpVerificationModal({
   }, [open, resendCooldownSeconds]);
 
   useEffect(() => {
-    if (!open || cooldown <= 0 || verified) return;
+    if (!open || cooldown <= 0 || verified || sending) return;
     const t = setTimeout(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
     return () => clearTimeout(t);
-  }, [open, cooldown, verified]);
+  }, [open, cooldown, verified, sending]);
 
   useEffect(() => {
     if (!open) return;
@@ -102,7 +104,7 @@ export function OtpVerificationModal({
 
   const handleSubmit = async (explicitCode?: string) => {
     const finalCode = (explicitCode ?? code).trim();
-    if (verifying || verified) return;
+    if (verifying || verified || sending) return;
     if (!/^\d{6}$/.test(finalCode)) {
       setErrorMsg('Please enter all 6 digits of your verification code.');
       setShakeTick((n) => n + 1);
@@ -341,7 +343,17 @@ export function OtpVerificationModal({
                       </span>
                     </p>
 
-                    {hintCode && (
+                    {sending && (
+                      <div
+                        aria-live="polite"
+                        className="inline-flex items-center gap-2 rounded-full border border-[#BE123C]/25 dark:border-rose-300/25 bg-[#FFF1F2] dark:bg-[#BE123C]/20 px-3 py-1 text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]"
+                      >
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <span>Sending 6-digit code to your inbox...</span>
+                      </div>
+                    )}
+
+                    {!sending && hintCode && (
                       <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/10 px-3 py-1 text-[11px] font-medium text-amber-800 dark:text-amber-200">
                         <ShieldCheck className="h-3.5 w-3.5" />
                         <span>
@@ -418,10 +430,15 @@ export function OtpVerificationModal({
 
                     <button
                       type="submit"
-                      disabled={verifying || code.length !== CODE_LENGTH}
+                      disabled={verifying || sending || code.length !== CODE_LENGTH}
                       className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:brightness-105 py-3 text-sm font-semibold text-white shadow-[0_14px_32px_rgba(190,18,60,0.34)] transition-all disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer"
                     >
-                      {verifying ? (
+                      {sending ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>Sending code...</span>
+                        </>
+                      ) : verifying ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin" />
                           <span>Verifying code...</span>
@@ -440,7 +457,7 @@ export function OtpVerificationModal({
                     {onResend ? (
                       <button
                         type="button"
-                        disabled={cooldown > 0 || resending || verifying}
+                        disabled={cooldown > 0 || resending || verifying || sending}
                         onClick={() => void handleResend()}
                         className="inline-flex items-center gap-1.5 font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:underline disabled:opacity-50 disabled:no-underline cursor-pointer disabled:cursor-default"
                       >

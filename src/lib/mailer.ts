@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer';
+import nodemailer, { type Transporter } from 'nodemailer';
 
 export interface EmailProviderConfig {
   receiverEmail: string;
@@ -51,7 +51,31 @@ export interface SendTransactionalEmailResult {
   error: string | null;
 }
 
-/** Shared server-side transactional mailer (SMTP primary, Resend fallback, optional Web3Forms). */
+const smtpPoolCache = new Map<string, Transporter>();
+
+function getPooledTransporter(host: string, port: number, user: string, pass: string): Transporter {
+  const key = `${host}:${port}:${user}:${pass.length}:${pass.slice(-4)}`;
+  const existing = smtpPoolCache.get(key);
+  if (existing) return existing;
+
+  const transporter = nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    pool: true,
+    maxConnections: 3,
+    maxMessages: 50,
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 10000,
+    auth: { user, pass },
+  });
+  if (smtpPoolCache.size >= 4) smtpPoolCache.clear();
+  smtpPoolCache.set(key, transporter);
+  return transporter;
+}
+
+/** Shared server-side transactional mailer (Pooled SMTP primary, Resend fallback, optional Web3Forms). */
 export async function sendTransactionalEmail(
   input: SendTransactionalEmailInput
 ): Promise<SendTransactionalEmailResult> {
@@ -64,15 +88,7 @@ export async function sendTransactionalEmail(
     try {
       const port = Number(process.env.SMTP_PORT || 465);
       const host = (process.env.SMTP_HOST || 'smtp.gmail.com').trim();
-      const transporter = nodemailer.createTransport({
-        host,
-        port,
-        secure: port === 465,
-        auth: {
-          user: cfg.smtpUser,
-          pass: cfg.smtpPass,
-        },
-      });
+      const transporter = getPooledTransporter(host, port, cfg.smtpUser, cfg.smtpPass);
 
       await transporter.sendMail({
         from: `"${fromLabel}" <${cfg.smtpUser}>`,

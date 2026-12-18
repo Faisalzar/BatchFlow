@@ -30,7 +30,7 @@
 }
 
 html {
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
   font-family: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
 }
 

@@ -5,8 +5,10 @@ import { useEffect, useRef } from 'react';
 type CursorVariant = 'default' | 'cta' | 'flame' | 'wa' | 'card' | 'detent' | 'text';
 
 /**
- * Optical desktop crosshair + damped magnetic outer reticle themed in Warm Ember accents (#FF3D00 / #FF8A1F).
- * Disables cleanly on touch/coarse screens and when prefers-reduced-motion is enabled.
+ * Low-latency desktop optical cursor:
+ * - Center pip snaps directly inside pointermove (0-frame hardware lag).
+ * - Outer magnetic reticle tracks via frame-rate-independent exponential damping.
+ * - Style properties update ONLY when cursor variant/state actually changes.
  */
 export function StudioCursor({
   isDark,
@@ -20,13 +22,16 @@ export function StudioCursor({
   const badgeRef = useRef<HTMLSpanElement | null>(null);
   const darkRef = useRef(isDark);
   const accentRef = useRef(accent);
+  const syncThemeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     darkRef.current = isDark;
+    syncThemeRef.current?.();
   }, [isDark]);
 
   useEffect(() => {
     accentRef.current = accent;
+    syncThemeRef.current?.();
   }, [accent]);
 
   useEffect(() => {
@@ -51,11 +56,20 @@ export function StudioCursor({
     let pressed = false;
     let variant: CursorVariant = 'default';
     let labelText = '';
+    let lastTarget: EventTarget | null = null;
+    let lastAppearanceKey = '';
+    let curScale = 1;
+    let curRot = 0;
     let rafId = 0;
+    let lastTime = 0;
 
-    const applyAppearance = () => {
+    const computeAppearance = (force = false) => {
       const dark = darkRef.current;
       const isRuby = accentRef.current === 'ruby';
+      const key = `${dark ? 1 : 0}|${isRuby ? 1 : 0}|${visible ? 1 : 0}|${pressed ? 1 : 0}|${variant}|${labelText}`;
+      if (!force && key === lastAppearanceKey) return;
+      lastAppearanceKey = key;
+
       let scale = 1;
       let borderCol = isRuby
         ? dark
@@ -68,7 +82,7 @@ export function StudioCursor({
       let rot = 0;
 
       if (variant === 'flame' || variant === 'cta') {
-        scale = 1.5;
+        scale = 1.46;
         borderCol = isRuby ? '#E11D48' : '#FF8A1F';
         bgCol = isRuby
           ? variant === 'flame'
@@ -79,16 +93,16 @@ export function StudioCursor({
             : 'rgba(255, 138, 31, 0.12)';
         rot = 45;
       } else if (variant === 'wa') {
-        scale = 1.44;
+        scale = 1.42;
         borderCol = '#16A34A';
         bgCol = 'rgba(22, 163, 74, 0.13)';
         rot = 45;
       } else if (variant === 'detent') {
-        scale = 1.24;
+        scale = 1.22;
         borderCol = isRuby ? '#FB7185' : '#FF8A1F';
         bgCol = isRuby ? 'rgba(251, 113, 133, 0.09)' : 'rgba(255, 138, 31, 0.08)';
       } else if (variant === 'card') {
-        scale = 1.32;
+        scale = 1.3;
         borderCol = isRuby
           ? dark
             ? 'rgba(253, 164, 175, 0.45)'
@@ -102,30 +116,43 @@ export function StudioCursor({
       }
 
       if (pressed) scale *= 0.84;
+      curScale = scale;
+      curRot = rot;
 
       ring.style.borderColor = borderCol;
       ring.style.backgroundColor = bgCol;
       ring.style.opacity = visible && variant !== 'text' ? '1' : '0';
       pip.style.opacity = visible && variant !== 'text' ? '1' : '0';
 
-      badge.textContent = labelText;
+      if (badge.textContent !== labelText) badge.textContent = labelText;
       badge.style.opacity = visible && labelText ? '1' : '0';
-
-      return { scale, rot };
     };
 
-    const tick = () => {
+    syncThemeRef.current = () => {
+      computeAppearance(true);
+    };
+
+    const writePip = () => {
+      pip.style.transform = `translate3d(${targetX}px, ${targetY}px, 0) translate(-50%, -50%) scale(${pressed ? 0.72 : 1})`;
+    };
+
+    const tick = (now: number) => {
       rafId = 0;
-      ringX += (targetX - ringX) * 0.17;
-      ringY += (targetY - ringY) * 0.17;
-      const { scale, rot } = applyAppearance();
+      const dt = lastTime ? Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000)) : 1 / 60;
+      lastTime = now;
 
-      pip.style.transform = `translate3d(${targetX.toFixed(1)}px, ${targetY.toFixed(1)}px, 0) translate(-50%, -50%) scale(${pressed ? 0.72 : 1})`;
-      ring.style.transform = `translate3d(${ringX.toFixed(1)}px, ${ringY.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)}) rotate(${rot}deg)`;
+      // Frame-rate-independent smooth exponential follow (snappy 60/120/144Hz tracking)
+      const factor = 1 - Math.exp(-20 * dt);
+      ringX += (targetX - ringX) * factor;
+      ringY += (targetY - ringY) * factor;
 
-      const settling = Math.abs(targetX - ringX) > 0.2 || Math.abs(targetY - ringY) > 0.2;
+      ring.style.transform = `translate3d(${ringX.toFixed(2)}px, ${ringY.toFixed(2)}px, 0) translate(-50%, -50%) scale(${curScale.toFixed(3)}) rotate(${curRot}deg)`;
+
+      const settling = Math.abs(targetX - ringX) > 0.15 || Math.abs(targetY - ringY) > 0.15;
       if (settling && visible) {
         rafId = window.requestAnimationFrame(tick);
+      } else {
+        lastTime = 0;
       }
     };
 
@@ -134,6 +161,9 @@ export function StudioCursor({
     };
 
     const resolveTarget = (el: EventTarget | null) => {
+      if (el === lastTarget) return;
+      lastTarget = el;
+
       if (!(el instanceof Element)) {
         variant = 'default';
         labelText = '';
@@ -181,12 +211,16 @@ export function StudioCursor({
       }
       visible = true;
       resolveTarget(e.target);
+      computeAppearance();
+      writePip();
       ensureLoop();
     };
 
     const handleDown = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
       pressed = true;
+      computeAppearance();
+      writePip();
       ensureLoop();
 
       const isRuby = accentRef.current === 'ruby';
@@ -201,17 +235,20 @@ export function StudioCursor({
             ? '1.5px solid rgba(225, 29, 72, 0.85)'
             : '1.5px solid rgba(255, 138, 31, 0.85)';
       document.body.appendChild(pulse);
-      window.setTimeout(() => pulse.remove(), 580);
+      window.setTimeout(() => pulse.remove(), 560);
     };
 
     const handleUp = () => {
       pressed = false;
+      computeAppearance();
+      writePip();
       ensureLoop();
     };
 
     const handleLeave = () => {
       visible = false;
-      applyAppearance();
+      lastTarget = null;
+      computeAppearance();
     };
 
     window.addEventListener('pointermove', handleMove, { passive: true });
@@ -220,6 +257,7 @@ export function StudioCursor({
     document.addEventListener('mouseleave', handleLeave);
 
     return () => {
+      syncThemeRef.current = null;
       if (rafId) window.cancelAnimationFrame(rafId);
       document.body.classList.remove('has-studio-cursor');
       window.removeEventListener('pointermove', handleMove);
@@ -231,17 +269,15 @@ export function StudioCursor({
 
   const tickClass = accent === 'ruby' ? 'bg-[#E11D48]/80' : 'bg-[#FF8A1F]/80';
   const badgeBgClass = accent === 'ruby' ? 'bg-[#260912]' : 'bg-[#180600]';
-  const pipColorClass =
-    accent === 'ruby'
-      ? 'bg-[#E11D48] shadow-[0_0_12px_rgba(225,29,72,0.8)]'
-      : 'bg-[#FF8A1F] shadow-[0_0_12px_rgba(255,61,0,0.85)]';
+  const pipColorClass = accent === 'ruby' ? 'bg-[#E11D48]' : 'bg-[#FF8A1F]';
 
   return (
     <div aria-hidden="true" className="hidden lg:block pointer-events-none">
       {/* Orbital Magnetic Reticle Ring */}
       <div
         ref={ringRef}
-        className="fixed left-0 top-0 z-[94] h-10 w-10 rounded-full border-[1.5px] opacity-0 will-change-transform transition-[width,height,border-color,background-color,opacity] duration-200 flex items-center justify-center"
+        className="fixed left-0 top-0 z-[94] h-10 w-10 rounded-full border-[1.5px] opacity-0 will-change-transform transition-[border-color,background-color,opacity] duration-150 flex items-center justify-center"
+        style={{ contain: 'layout style' }}
       >
         <span className={`absolute -top-[3px] left-1/2 -translate-x-1/2 h-1.5 w-[1.5px] rounded-full ${tickClass}`} />
         <span className={`absolute -bottom-[3px] left-1/2 -translate-x-1/2 h-1.5 w-[1.5px] rounded-full ${tickClass}`} />
@@ -251,10 +287,11 @@ export function StudioCursor({
         />
       </div>
 
-      {/* Crisp Optical Center Core */}
+      {/* Crisp Optical Center Core (0-frame direct pointer tracking) */}
       <div
         ref={pipRef}
-        className={`fixed left-0 top-0 z-[95] h-2 w-2 rounded-full opacity-0 will-change-transform transition-opacity duration-150 ${pipColorClass}`}
+        className={`fixed left-0 top-0 z-[95] h-2 w-2 rounded-full opacity-0 will-change-transform ${pipColorClass}`}
+        style={{ contain: 'layout style' }}
       />
     </div>
   );
