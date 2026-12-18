@@ -97,7 +97,7 @@
 
 @media (min-width: 740px) {
   .kl-shell {
-    grid-template-columns: calc(603 * var(--u)) 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     height: 100vh;
     height: 100dvh;
     overflow: hidden;
@@ -120,8 +120,8 @@
   inset: 0;
   background-image: var(--brand-img);
   background-repeat: no-repeat;
-  background-size: 132% auto;
-  background-position: 102% 38%;
+  background-size: cover;
+  background-position: 92% 38%;
   filter: hue-rotate(308deg) saturate(1.18) contrast(1.06) brightness(0.92);
   opacity: 0.94;
   pointer-events: none;
@@ -220,7 +220,7 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: calc(38 * var(--u)) calc(44 * var(--u)) calc(32 * var(--u));
+    padding: calc(40 * var(--u)) clamp(28px, 4vw, 56px) calc(34 * var(--u));
     height: 100%;
     position: relative;
     z-index: 3;
@@ -246,7 +246,7 @@
   font-size: calc(15 * var(--u));
   line-height: 1.56;
   color: var(--hero-copy);
-  max-width: calc(380 * var(--u));
+  max-width: min(calc(420 * var(--u)), 86%);
 }
 
 /* =========================================================================
@@ -254,8 +254,8 @@
    ========================================================================= */
 .kl-marquee-wrap {
   position: relative;
-  width: calc(100% + calc(88 * var(--u)));
-  margin-left: calc(-44 * var(--u));
+  width: calc(100% + clamp(56px, 8vw, 112px));
+  margin-left: calc(-1 * clamp(28px, 4vw, 56px));
   overflow: hidden;
   padding: calc(8 * var(--u)) 0;
   mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%);

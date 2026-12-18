@@ -1,0 +1,193 @@
+/* Shared Fullscreen Motion-Video Backdrop & Ruby Glass Card System for /student-login & /join */
+
+.cinema-ruby-root {
+  --ruby-ground: #ebe3e2;
+  --ruby-oxblood: #0e0307;
+  --ruby-accent: #be123c;
+  --ruby-bright: #e11d48;
+  --ruby-rose: #fda4af;
+  --ease-cin: cubic-bezier(0.22, 0.7, 0.2, 1);
+
+  font-family: var(--font-body), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background-color: #0e0307;
+  color: #1d0b12;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  position: relative;
+}
+
+.dark .cinema-ruby-root {
+  color: #faf2f3;
+}
+
+.cinema-ruby-root h1,
+.cinema-ruby-root h2,
+.cinema-ruby-root h3,
+.cinema-ruby-root .cin-display {
+  font-family: var(--font-display), var(--font-body), ui-sans-serif, system-ui, sans-serif;
+}
+
+.cinema-ruby-root input,
+.cinema-ruby-root button,
+.cinema-ruby-root select,
+.cinema-ruby-root textarea,
+.cinema-ruby-root label {
+  font-family: var(--font-body), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+.cinema-ruby-root .cin-italic {
+  font-family: var(--font-instrument-italic), Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+}
+
+/* Fixed Fullscreen Cinema Video Backdrop */
+.cinema-video-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 35%, #2b0714 0%, #120308 55%, #070104 100%);
+  overflow: hidden;
+}
+
+.cinema-video-media {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(1.06) contrast(1.04) brightness(0.76);
+  transform: scale(1.02);
+  transition: filter 0.35s ease;
+}
+
+.dark .cinema-video-media {
+  filter: saturate(0.96) contrast(1.08) brightness(0.58);
+}
+
+.cinema-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 90% 70% at 50% 50%, rgba(14, 3, 7, 0.32) 0%, rgba(10, 2, 5, 0.78) 100%),
+    linear-gradient(180deg, rgba(12, 2, 6, 0.74) 0%, rgba(12, 2, 6, 0.25) 35%, rgba(12, 2, 6, 0.82) 100%);
+}
+
+/* Subtle crimson rim-light breath behind center form card */
+.cinema-halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(720px, 92vw);
+  height: min(520px, 70vh);
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(225, 29, 72, 0.26) 0%,
+    rgba(190, 18, 60, 0.08) 54%,
+    transparent 74%
+  );
+  filter: blur(44px);
+  animation: cin-halo-pulse 6.5s ease-in-out infinite alternate;
+}
+
+@keyframes cin-halo-pulse {
+  0% {
+    opacity: 0.52;
+    transform: translate(-50%, -50%) scale(0.95);
+  }
+  100% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+}
+
+/* Center Frosted Ruby Glass Card */
+.cinema-glass-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 26px;
+  background: linear-gradient(155deg, rgba(252, 247, 247, 0.91) 0%, rgba(246, 236, 238, 0.86) 100%);
+  backdrop-filter: blur(22px) saturate(1.18);
+  -webkit-backdrop-filter: blur(22px) saturate(1.18);
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  box-shadow:
+    0 32px 80px -18px rgba(0, 0, 0, 0.65),
+    inset 0 1px 1px rgba(255, 255, 255, 0.96);
+  color: #1d0b12;
+  transition: background 0.28s ease, border-color 0.28s ease, color 0.28s ease;
+}
+
+.dark .cinema-glass-card {
+  background: linear-gradient(150deg, rgba(31, 7, 15, 0.88) 0%, rgba(14, 3, 7, 0.92) 100%);
+  border: 1px solid rgba(253, 164, 175, 0.22);
+  box-shadow:
+    0 34px 90px -16px rgba(0, 0, 0, 0.88),
+    inset 0 1px 1px rgba(255, 255, 255, 0.16);
+  color: #faf2f3;
+}
+
+.cinema-input-shell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 13px;
+  border: 1px solid rgba(190, 18, 60, 0.16);
+  background: rgba(255, 255, 255, 0.94);
+  padding: 0 14px;
+  min-height: 46px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.cinema-input-shell:focus-within {
+  border-color: #e11d48;
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.16);
+  background: #ffffff;
+}
+
+.dark .cinema-input-shell {
+  border-color: rgba(253, 164, 175, 0.18);
+  background: rgba(14, 3, 7, 0.84);
+  color: #faf2f3;
+}
+
+.dark .cinema-input-shell:focus-within {
+  border-color: #fb7185;
+  box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.18);
+  background: #13040a;
+}
+
+.cinema-pill-cta {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  border-radius: 9999px;
+  background: linear-gradient(96deg, #be123c 0%, #e11d48 100%);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 14px;
+  box-shadow: 0 14px 34px rgba(190, 18, 60, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 0.22s var(--ease-cin), box-shadow 0.22s var(--ease-cin), filter 0.2s ease;
+}
+
+.cinema-pill-cta:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 18px 42px rgba(225, 29, 72, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+  filter: brightness(1.05);
+}
+
+.cinema-pill-cta:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cinema-halo {
+    animation: none !important;
+  }
+}
