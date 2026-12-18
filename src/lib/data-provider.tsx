@@ -654,6 +654,8 @@ interface DataContextValue {
   activeChild: Student | null;
   setActiveChildId: (id: string) => void;
   refreshWorkspace: () => Promise<void>;
+  adminMfaVerified: boolean;
+  completeAdminMfa: () => Promise<void>;
   // Auth & Navigation actions
   logout: () => Promise<void>;
   checkSlugAvailable: (slug: string) => Promise<boolean>;
@@ -666,7 +668,13 @@ interface DataContextValue {
     portal?: 'tutor' | 'parent' | 'admin';
     honeypot?: string;
     botToken?: string;
-  }) => Promise<{ ok: boolean; role?: string; error?: string }>;
+  }) => Promise<{
+    ok: boolean;
+    role?: string;
+    error?: string;
+    mfaStatus?: 'none' | 'challenge_required' | 'enroll_required';
+    factorId?: string | null;
+  }>;
   registerParentAccount: (input: {
     fullName: string;
     phone: string;
@@ -1084,6 +1092,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [localDb, setLocalDb] = useState<ClassoraDataset>(() => emptyDataset());
   const [supabaseDb, setSupabaseDb] = useState<ClassoraDataset>(() => emptyDataset());
   const [supabaseProfile, setSupabaseProfile] = useState<Profile | null>(null);
+  const [adminMfaVerified, setAdminMfaVerified] = useState(false);
   const publicSlugCacheRef = useRef<Map<string, { ts: number; data: Tuition | null }>>(new Map());
   const publicInviteCacheRef = useRef<Map<string, { ts: number; data: Tuition | null }>>(new Map());
 
@@ -1179,6 +1188,25 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setSupabaseProfile(profile);
 
     if (profile.role === 'super_admin') {
+      const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      const isAal2 = aalData?.currentLevel === 'aal2';
+      setAdminMfaVerified(isAal2);
+
+      // Zero tenant data is fetched until Google Authenticator TOTP upgrades session to AAL2
+      if (!isAal2) {
+        setSupabaseDb({
+          ...emptyDataset(),
+          profiles: [profile],
+        });
+        setSession({
+          mode: 'supabase',
+          currentUserId: profile.id,
+          activeTuitionId: null,
+          activeChildId: null,
+        });
+        return true;
+      }
+
       const [
         { data: tuitionsData },
         { data: studentsData },
@@ -2371,6 +2399,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setLocalDb(storedLocal);
   }, [session.mode, supabaseEnabled, loadSupabaseSession]);
 
+  const completeAdminMfa = useCallback(async () => {
+    if (supabaseEnabled) {
+      await loadSupabaseSession();
+    } else {
+      setAdminMfaVerified(true);
+    }
+  }, [supabaseEnabled, loadSupabaseSession]);
+
   const allTuitions = useMemo(() => {
     if (session.mode === 'supabase') return supabaseDb.tuitions;
     return localDb.tuitions;
@@ -2433,6 +2469,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       await supabase?.auth.signOut();
     }
     setSupabaseProfile(null);
+    setAdminMfaVerified(false);
     persistSession({
       mode: null,
       currentUserId: null,
@@ -2713,7 +2750,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       portal?: 'tutor' | 'parent' | 'admin';
       honeypot?: string;
       botToken?: string;
-    }): Promise<{ ok: boolean; role?: string; error?: string }> => {
+    }): Promise<{
+      ok: boolean;
+      role?: string;
+      error?: string;
+      mfaStatus?: 'none' | 'challenge_required' | 'enroll_required';
+      factorId?: string | null;
+    }> => {
       const cleanEmail = email.trim().toLowerCase();
 
       const apiRes = await fetch('/api/auth/login', {
@@ -2733,6 +2776,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           ok?: boolean;
           mode?: 'supabase' | 'local';
           role?: string;
+          mfaStatus?: 'none' | 'challenge_required' | 'enroll_required';
+          factorId?: string | null;
           error?: string;
           session?: { access_token: string; refresh_token: string };
         } | null;
@@ -2762,6 +2807,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             access_token: json.session.access_token,
             refresh_token: json.session.refresh_token,
           });
+          if (portal === 'admin' && isAdminRole) {
+            setAdminMfaVerified(false);
+            await loadSupabaseSession();
+            return {
+              ok: true,
+              role: json.role ?? 'super_admin',
+              mfaStatus: json.mfaStatus ?? 'enroll_required',
+              factorId: json.factorId ?? null,
+            };
+          }
           await loadSupabaseSession();
           return { ok: true, role: json.role ?? 'tutor' };
         }
@@ -2799,6 +2854,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             error: 'Access denied. Only authorized BatchFlow platform administrators can sign in on /admin.',
           };
         }
+        if (portal === 'admin' && isAdminRole) {
+          setAdminMfaVerified(false);
+          const { data: factorsData } = await supabase.auth.mfa.listFactors();
+          const verifiedTotp = factorsData?.totp?.find((f) => f.status === 'verified');
+          await loadSupabaseSession();
+          return {
+            ok: true,
+            role: resolvedRole,
+            mfaStatus: verifiedTotp?.id ? 'challenge_required' : 'enroll_required',
+            factorId: verifiedTotp?.id ?? null,
+          };
+        }
         await loadSupabaseSession();
         return { ok: true, role: resolvedRole };
       }
@@ -2834,6 +2901,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           activeTuitionId: localProfile.tuition_id,
           activeChildId: firstChild?.id ?? null,
         });
+        if (portal === 'admin' && isAdminLocal) {
+          setAdminMfaVerified(false);
+          return {
+            ok: true,
+            role: localProfile.role,
+            mfaStatus: 'challenge_required',
+            factorId: 'local-totp',
+          };
+        }
         return { ok: true, role: localProfile.role };
       }
 
@@ -8118,6 +8194,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     activeChild,
     setActiveChildId,
     refreshWorkspace,
+    adminMfaVerified,
+    completeAdminMfa,
     logout,
     checkSlugAvailable,
     registerTutorWorkspace,

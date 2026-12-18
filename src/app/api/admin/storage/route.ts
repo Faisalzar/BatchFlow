@@ -95,6 +95,14 @@ export async function GET() {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
+  const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aalData?.currentLevel !== 'aal2') {
+    return NextResponse.json(
+      { error: 'Authenticator MFA verification required.' },
+      { status: 403 }
+    );
+  }
+
   let usedBytes = 0;
   let totalFiles = 0;
   let buckets: BucketStat[] = [];

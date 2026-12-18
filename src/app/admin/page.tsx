@@ -80,6 +80,8 @@ export default function SuperAdminPage() {
     ready,
     mode,
     currentUser,
+    adminMfaVerified,
+    completeAdminMfa,
     allTuitions,
     allProfiles,
     allStudentsCountByTuition,
@@ -118,7 +120,7 @@ export default function SuperAdminPage() {
   const [loadingInbox, setLoadingInbox] = useState(false);
 
   useEffect(() => {
-    if (mode !== 'supabase') return;
+    if (mode !== 'supabase' || currentUser?.role !== 'super_admin' || !adminMfaVerified) return;
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
     let active = true;
@@ -138,7 +140,7 @@ export default function SuperAdminPage() {
     return () => {
       active = false;
     };
-  }, [mode]);
+  }, [mode, currentUser?.role, adminMfaVerified]);
 
   const [storageStats, setStorageStats] = useState<{
     provider: string;
@@ -175,7 +177,7 @@ export default function SuperAdminPage() {
   const [sendingTestAlert, setSendingTestAlert] = useState(false);
 
   const loadIncidentAlerts = React.useCallback(async () => {
-    if (currentUser?.role !== 'super_admin') return;
+    if (currentUser?.role !== 'super_admin' || !adminMfaVerified) return;
     setLoadingAlerts(true);
     try {
       const res = await fetch('/api/admin/alerts', { cache: 'no-store' });
@@ -191,7 +193,7 @@ export default function SuperAdminPage() {
     } finally {
       setLoadingAlerts(false);
     }
-  }, [currentUser?.role]);
+  }, [currentUser?.role, adminMfaVerified]);
 
   const handleResolveAlert = async (alertId: string) => {
     setIncidentAlerts((prev) =>
@@ -238,7 +240,7 @@ export default function SuperAdminPage() {
   const lastStorageFetchRef = React.useRef<number>(0);
 
   const loadStorageStats = React.useCallback(async (forceRefresh?: unknown) => {
-    if (currentUser?.role !== 'super_admin') return;
+    if (currentUser?.role !== 'super_admin' || !adminMfaVerified) return;
     const isForced = Boolean(forceRefresh);
     if (
       !isForced &&
@@ -275,7 +277,7 @@ export default function SuperAdminPage() {
     } finally {
       setLoadingStorage(false);
     }
-  }, [currentUser?.role]);
+  }, [currentUser?.role, adminMfaVerified]);
 
   useEffect(() => {
     loadStorageStats();
@@ -601,11 +603,13 @@ export default function SuperAdminPage() {
     return <BatchFlowLoader label="Checking administrator session..." />;
   }
 
-  if (!currentUser || currentUser.role !== 'super_admin') {
+  if (!currentUser || currentUser.role !== 'super_admin' || !adminMfaVerified) {
     return (
       <AdminLoginGate
         currentUser={currentUser}
+        supabaseEnabled={mode === 'supabase'}
         onLogout={logout}
+        onCompleteAdminMfa={completeAdminMfa}
         onLoginAdmin={loginAccount}
       />
     );
@@ -617,9 +621,14 @@ export default function SuperAdminPage() {
         {/* Header + Export CTA */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300">
-              <Shield className="h-3.5 w-3.5" /> BatchFlow Founder Console
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300">
+                <Shield className="h-3.5 w-3.5" /> BatchFlow Founder Console
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 border border-emerald-500/30 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                <CheckCircle2 className="h-3.5 w-3.5" /> MFA · Authenticator Active
+              </span>
+            </div>
             <h1 className="text-2xl sm:text-3xl font-bold text-[#09090B] dark:text-white mt-2">
               Multi-Tenant Platform Overview
             </h1>

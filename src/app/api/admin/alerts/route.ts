@@ -48,6 +48,15 @@ async function authorizeSuperAdmin() {
     return { ok: false as const, status: 403, error: 'Forbidden' };
   }
 
+  const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aalData?.currentLevel !== 'aal2') {
+    return {
+      ok: false as const,
+      status: 403,
+      error: 'Authenticator MFA verification required.',
+    };
+  }
+
   return { ok: true as const, mode: 'supabase' as const, supabase };
 }
 

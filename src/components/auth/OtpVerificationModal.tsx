@@ -24,6 +24,7 @@ export interface OtpVerificationModalProps {
   localHintOtp?: string | null;
   submitLabel?: string;
   verifiedLabel?: string;
+  cancelLabel?: string;
   resendCooldownSeconds?: number;
   onVerify: (code: string) => Promise<{ ok: boolean; error?: string }>;
   onVerifiedComplete: () => void;
@@ -43,6 +44,7 @@ export function OtpVerificationModal({
   localHintOtp = null,
   submitLabel = 'Verify Code',
   verifiedLabel = 'Verified!',
+  cancelLabel = 'Change email',
   resendCooldownSeconds = 30,
   onVerify,
   onVerifiedComplete,
@@ -480,7 +482,7 @@ export function OtpVerificationModal({
                       onClick={onClose}
                       className="font-semibold hover:text-[#1D0B12] dark:hover:text-white transition-colors cursor-pointer"
                     >
-                      Change email
+                      {cancelLabel}
                     </button>
                   </div>
                 </motion.div>

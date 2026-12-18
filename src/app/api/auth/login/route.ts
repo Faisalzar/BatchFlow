@@ -156,11 +156,50 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    let mfaStatus: 'none' | 'challenge_required' | 'enroll_required' = 'none';
+    let factorId: string | null = null;
+
+    if (portal === 'admin' && isAdminRole) {
+      try {
+        if (admin) {
+          const { data: factorsData } = await admin.auth.admin.mfa.listFactors({
+            userId: data.user.id,
+          });
+          const verifiedTotp = factorsData?.factors?.find(
+            (f) => f.factor_type === 'totp' && f.status === 'verified'
+          );
+          if (verifiedTotp?.id) {
+            mfaStatus = 'challenge_required';
+            factorId = verifiedTotp.id;
+          } else {
+            mfaStatus = 'enroll_required';
+          }
+        } else {
+          const userClient = createClient(url, anonKey, {
+            auth: { autoRefreshToken: false, persistSession: false },
+            global: { headers: { Authorization: `Bearer ${data.session.access_token}` } },
+          });
+          const { data: factorsData } = await userClient.auth.mfa.listFactors();
+          const verifiedTotp = factorsData?.totp?.find((f) => f.status === 'verified');
+          if (verifiedTotp?.id) {
+            mfaStatus = 'challenge_required';
+            factorId = verifiedTotp.id;
+          } else {
+            mfaStatus = 'enroll_required';
+          }
+        }
+      } catch {
+        mfaStatus = 'enroll_required';
+      }
+    }
+
     return attachRateLimitHeaders(
       NextResponse.json({
         ok: true,
         mode: 'supabase',
         role: resolvedRole,
+        mfaStatus,
+        factorId,
         session: {
           access_token: data.session.access_token,
           refresh_token: data.session.refresh_token,
