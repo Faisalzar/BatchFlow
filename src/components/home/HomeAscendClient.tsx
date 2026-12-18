@@ -1,9 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import Lenis from 'lenis';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
   Award,
@@ -32,6 +31,8 @@ import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { ClickSpark, GooeyNav, Magnet } from '@/components/reactbits';
 import { AscendBookCanvas } from '@/components/home/AscendBookCanvas';
 import { HandwritingHeroTitle } from '@/components/home/HandwritingHeroTitle';
+import { RubyMobileDrawer, type MobileNavEntry } from '@/components/home/RubyMobileDrawer';
+import { BatchFlowBootSplash } from '@/components/ui/BatchFlowLoader';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { getDashboardPathForRole } from '@/lib/auth-routes';
 import { useClassora } from '@/lib/data-provider';
@@ -221,6 +222,7 @@ export function HomeAscendClient() {
   const dashboardHref = isAuthenticatedUser ? getDashboardPathForRole(currentUser?.role) : '/tutor';
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [bootReady, setBootReady] = useState(false);
   const [activeNavIndex, setActiveNavIndex] = useState(0);
   const [activePortalTab, setActivePortalTab] = useState<PortalTab>('tutor');
   const [attendanceRows, setAttendanceRows] = useState([
@@ -243,30 +245,33 @@ export function HomeAscendClient() {
     []
   );
 
-  const scrollToSection = (sectionId: string) => {
-    const cleanId = sectionId.replace(/^#/, '');
-    const idx = navItems.findIndex((item) => item.targetId === cleanId);
-    if (idx >= 0) setActiveNavIndex(idx);
-    suppressSpyUntilRef.current = Date.now() + 750;
+  const scrollToSection = useCallback(
+    (sectionId: string) => {
+      const cleanId = sectionId.replace(/^#/, '');
+      const idx = navItems.findIndex((item) => item.targetId === cleanId);
+      if (idx >= 0) setActiveNavIndex(idx);
+      suppressSpyUntilRef.current = Date.now() + 750;
 
-    if (cleanId === 'top') {
-      if (lenisRef.current) {
-        lenisRef.current.scrollTo(0);
-      } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (cleanId === 'top') {
+        if (lenisRef.current) {
+          lenisRef.current.scrollTo(0);
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        return;
       }
-      return;
-    }
 
-    const el = document.getElementById(cleanId);
-    if (el) {
-      if (lenisRef.current) {
-        lenisRef.current.scrollTo(el, { offset: -72 });
-      } else {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const el = document.getElementById(cleanId);
+      if (el) {
+        if (lenisRef.current) {
+          lenisRef.current.scrollTo(el, { offset: -72 });
+        } else {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
       }
-    }
-  };
+    },
+    [navItems]
+  );
 
   // Lenis Smooth Scroll + Ascend Staggered IntersectionObserver Reveal + Clean History Scroll Spy
   useEffect(() => {
@@ -383,11 +388,52 @@ export function HomeAscendClient() {
   const presentPercent = Math.round((presentCount / attendanceRows.length) * 100);
   const currentYear = new Date().getFullYear();
 
+  const mobileNavEntries: MobileNavEntry[] = useMemo(
+    () => [
+      {
+        id: 'top',
+        label: 'Overview',
+        caption: 'Open digital register & Hero highlights',
+        active: activeNavIndex === 0,
+        onSelect: () => scrollToSection('top'),
+      },
+      {
+        id: 'features',
+        label: 'Portals & Roles',
+        caption: 'Tutor, Parent Invite & Student PIN capabilities',
+        active: activeNavIndex === 1,
+        onSelect: () => scrollToSection('features'),
+      },
+      {
+        id: 'showcase',
+        label: 'Live Showcase',
+        caption: 'Switch portals & preview live roll calls',
+        active: activeNavIndex === 2,
+        onSelect: () => scrollToSection('showcase'),
+      },
+      {
+        id: 'pricing',
+        label: 'Plans & Pricing',
+        caption: '₹0 Free tier, Pro & Coaching Institute plans',
+        active: activeNavIndex === 3,
+        onSelect: () => scrollToSection('pricing'),
+      },
+      {
+        id: 'contact',
+        label: 'Contact Support',
+        caption: 'Direct founder email & WhatsApp helpdesk',
+        href: '/contact',
+      },
+    ],
+    [activeNavIndex, scrollToSection]
+  );
+
   return (
     <div
       id="top"
       className="home-ascend relative min-h-screen overflow-x-clip bg-[#EBE3E2] dark:bg-[#0E0307] text-[#1B0D11] dark:text-[#FDF2F4]"
     >
+      <BatchFlowBootSplash onComplete={() => setBootReady(true)} />
       <StudioCursor isDark={theme === 'dark'} accent="ruby" />
 
       {/* Fixed Full-Viewport Real 3D Open-to-Closed-to-Open Coaching Register Book */}
@@ -395,9 +441,9 @@ export function HomeAscendClient() {
 
       <div className="ascend-page">
         {/* ================================================================
-            STICKY RUBY NAVBAR WITH REACT BITS GOOEYNAV & THEME TOGGLE
+            FIXED TOP RUBY NAVBAR WITH REACT BITS GOOEYNAV & THEME TOGGLE
            ================================================================ */}
-        <header className="sticky top-0 z-50 border-b border-rose-950/15 dark:border-rose-200/15 bg-[#EBE3E2]/95 dark:bg-[#0E0307]/95 backdrop-blur-xl shadow-xs">
+        <header className="fixed top-0 left-0 right-0 z-50 border-b border-rose-950/15 dark:border-rose-200/15 bg-[#EBE3E2]/95 dark:bg-[#0E0307]/95 backdrop-blur-xl shadow-xs">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-1.5 sm:gap-4 px-3 sm:px-6 py-2.5">
             <Link href="/" className="shrink-0 min-w-0" data-cursor="cta">
               <ClassoraLogo
@@ -440,7 +486,7 @@ export function HomeAscendClient() {
                 Contact
               </Link>
 
-              <ThemeToggle className="origin-right scale-[0.88] sm:scale-100" />
+              <ThemeToggle variant="ruby" className="origin-right scale-[0.88] sm:scale-100" />
 
               {isAuthenticatedUser ? (
                 <>
@@ -500,127 +546,24 @@ export function HomeAscendClient() {
               </button>
             </div>
           </div>
-
-          <AnimatePresence>
-            {mobileMenuOpen && (
-              <motion.div
-                initial={{ opacity: 0, y: -8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                className="lg:hidden absolute left-0 right-0 top-full z-50 border-t border-b border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] shadow-2xl"
-              >
-                <div className="mx-auto max-w-7xl px-4 py-3.5 space-y-3.5">
-                  <div className="grid grid-cols-2 gap-2">
-                    {navItems.map((item, idx) => {
-                      const isActive = activeNavIndex === idx;
-                      return (
-                        <button
-                          key={item.targetId}
-                          type="button"
-                          onClick={() => {
-                            setActiveNavIndex(idx);
-                            setMobileMenuOpen(false);
-                            window.setTimeout(() => scrollToSection(item.targetId), 60);
-                          }}
-                          aria-current={isActive ? 'page' : undefined}
-                          className={`flex items-center justify-between rounded-full px-4 py-2.5 text-xs font-semibold border transition-colors cursor-pointer ${
-                            isActive
-                              ? 'border-[#BE123C] bg-[#BE123C] text-white'
-                              : 'border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912] text-[#1B0D11] dark:text-rose-100'
-                          }`}
-                        >
-                          <span>{item.label}</span>
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="pt-2 border-t border-rose-950/10 dark:border-rose-200/10 space-y-2">
-                    {isAuthenticatedUser ? (
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2">
-                          <Link
-                            href={dashboardHref}
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#BE123C] px-4 py-2.5 text-xs font-semibold text-white"
-                          >
-                            Open Dashboard ({currentUser?.role?.replace('_', ' ')})
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              setMobileMenuOpen(false);
-                              await logout();
-                            }}
-                            className="inline-flex items-center justify-center gap-1 rounded-full border border-rose-300 bg-rose-50 dark:bg-rose-950/50 px-3.5 py-2.5 text-xs font-semibold text-[#BE123C] cursor-pointer"
-                          >
-                            <LogOut className="h-3.5 w-3.5" /> Sign Out
-                          </button>
-                        </div>
-                        <Link
-                          href="/contact"
-                          onClick={() => setMobileMenuOpen(false)}
-                          className="w-full inline-flex items-center justify-center rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912] px-4 py-2 text-xs font-semibold text-[#52343D] dark:text-rose-100"
-                        >
-                          Contact Us
-                        </Link>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-semibold">
-                          <Link
-                            href="/register"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="rounded-full border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-2 py-2 text-[#BE123C] dark:text-rose-300"
-                          >
-                            Tutor Sign Up
-                          </Link>
-                          <Link
-                            href="/join"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="rounded-full border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-2 text-[#059669] dark:text-emerald-300"
-                          >
-                            Parent Join
-                          </Link>
-                          <Link
-                            href="/student-login"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912] px-2 py-2 text-[#1B0D11] dark:text-rose-100"
-                          >
-                            Student Login
-                          </Link>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <Link
-                            href="/login"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="inline-flex items-center justify-center gap-1.5 rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912] px-3 py-2.5 text-xs font-semibold text-[#1B0D11] dark:text-white"
-                          >
-                            Log in
-                          </Link>
-                          <Link
-                            href="/contact"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="inline-flex items-center justify-center gap-1.5 rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912] px-3 py-2.5 text-xs font-semibold text-[#BE123C] dark:text-rose-300"
-                          >
-                            Contact Us
-                          </Link>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
         </header>
+
+        <div className="h-[57px] sm:h-[61px] shrink-0" aria-hidden="true" />
+
+        <RubyMobileDrawer
+          open={mobileMenuOpen}
+          onClose={() => setMobileMenuOpen(false)}
+          navEntries={mobileNavEntries}
+          isAuthenticatedUser={isAuthenticatedUser}
+          userRoleLabel={currentUser?.role?.replace('_', ' ')}
+          dashboardHref={dashboardHref}
+          onLogout={logout}
+        />
 
         {/* ================================================================
             SECTION 1 · HERO (FLOATS OVER TOP HALF OF OPEN 3D BOOK)
            ================================================================ */}
-        <section className="ascend-hero px-4 sm:px-6 pt-10 sm:pt-14 pb-8">
+        <section className="ascend-hero px-4 sm:px-6 pt-8 sm:pt-12 pb-8">
           <div className="mx-auto max-w-4xl text-center flex flex-col items-center">
             <div
               data-reveal=""
@@ -633,7 +576,7 @@ export function HomeAscendClient() {
               <span>Operating System for Indian Tuition &amp; Coaching Classes</span>
             </div>
 
-            <HandwritingHeroTitle />
+            <HandwritingHeroTitle startNow={bootReady} />
 
             <p
               data-reveal=""
@@ -706,7 +649,7 @@ export function HomeAscendClient() {
           id="features"
           className="relative mx-auto max-w-6xl px-4 sm:px-6 py-20 sm:py-28 scroll-mt-16"
         >
-          <div className="mx-auto max-w-2xl text-center">
+          <div className="asc-copy-halo mx-auto max-w-2xl text-center">
             <span
               data-reveal=""
               className="inline-block text-[11px] font-semibold uppercase tracking-[0.18em] text-[#BE123C] dark:text-[#FDA4AF] mb-3"
@@ -794,7 +737,7 @@ export function HomeAscendClient() {
         >
           <div className="grid gap-10 lg:grid-cols-12 items-center">
             {/* Right Copy + Portal Role Switcher (leaves right orbit room cleanly below copy for turning 3D closed book) */}
-            <div className="lg:col-span-5 lg:order-2 space-y-5">
+            <div className="asc-copy-halo lg:col-span-5 lg:order-2 space-y-5">
               <div
                 data-reveal=""
                 className="inline-flex flex-wrap gap-1.5 rounded-full border border-rose-950/15 dark:border-rose-200/20 bg-white/80 dark:bg-[#260912]/80 p-1 backdrop-blur-md"
@@ -921,7 +864,7 @@ export function HomeAscendClient() {
                       <span className="font-semibold text-[#1B0D11] dark:text-rose-100">
                         Live Session Roll Call (Interactive)
                       </span>
-                      <span className="font-mono-num font-bold text-[#BE123C] dark:text-[#FDA4AF]">
+                      <span className="tabular-nums font-bold text-[#BE123C] dark:text-[#FDA4AF]">
                         {presentCount}/{attendanceRows.length} Present ({presentPercent}%)
                       </span>
                     </div>
@@ -1032,7 +975,7 @@ export function HomeAscendClient() {
                           }
                         />
                       </div>
-                      <span className="text-right font-mono-num font-semibold text-[#1B0D11] dark:text-white">
+                      <span className="text-right tabular-nums font-semibold text-[#1B0D11] dark:text-white">
                         {row.pct}%
                       </span>
                     </div>
@@ -1154,7 +1097,7 @@ export function HomeAscendClient() {
           id="pricing"
           className="relative mx-auto max-w-6xl px-4 sm:px-6 py-16 sm:py-24 scroll-mt-16"
         >
-          <div className="mx-auto max-w-xl text-center space-y-2.5 mb-10">
+          <div className="asc-copy-halo mx-auto max-w-xl text-center space-y-2.5 mb-10">
             <span
               data-reveal=""
               className="inline-block text-[11px] font-semibold uppercase tracking-[0.18em] text-[#BE123C] dark:text-[#FDA4AF]"

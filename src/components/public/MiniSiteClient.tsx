@@ -20,6 +20,7 @@ import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { ClickSpark, DotGrid, Magnet, SpotlightCard } from '@/components/reactbits';
 import { BotProtectionFields } from '@/components/ui/BotProtectionFields';
+import { BatchFlowLoader } from '@/components/ui/BatchFlowLoader';
 import { useClassora } from '@/lib/data-provider';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 import { Tuition } from '@/types/database';
@@ -113,11 +114,7 @@ export function MiniSiteClient({
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F9F9FB] dark:bg-[#09090B] text-sm text-[#52525B]">
-        Loading class page...
-      </div>
-    );
+    return <BatchFlowLoader label="Opening class page..." />;
   }
 
   if (!tuition) {

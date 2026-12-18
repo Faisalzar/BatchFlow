@@ -26,6 +26,7 @@ import {
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { ClickSpark, Counter, Magnet, SpotlightCard } from '@/components/reactbits';
 import { FeeStatusBadge, PaymentModeBadge } from '@/components/ui/Badge';
+import { BatchFlowLoader } from '@/components/ui/BatchFlowLoader';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
@@ -1089,7 +1090,7 @@ function TutorFeesContent() {
 
 export default function TutorFeesPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-[#52525B]">Loading fee ledger...</div>}>
+    <Suspense fallback={<BatchFlowLoader label="Opening fee ledger..." />}>
       <TutorFeesContent />
     </Suspense>
   );

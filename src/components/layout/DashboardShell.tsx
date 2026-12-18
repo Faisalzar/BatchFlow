@@ -31,6 +31,7 @@ import {
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { Dock, type DockItemData } from '@/components/reactbits';
+import { BatchFlowLoader } from '@/components/ui/BatchFlowLoader';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { getDashboardPathForRole } from '@/lib/auth-routes';
 import { useClassora } from '@/lib/data-provider';
@@ -289,9 +290,9 @@ export function DashboardShell({
 
   if (!ready || wrongRoleRedirect) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F9F9FB] dark:bg-[#09090B] text-sm text-[#52525B] dark:text-zinc-400">
-        {wrongRoleRedirect ? 'Redirecting to your portal...' : 'Loading BatchFlow workspace...'}
-      </div>
+      <BatchFlowLoader
+        label={wrongRoleRedirect ? 'Redirecting to your portal...' : 'Loading BatchFlow workspace...'}
+      />
     );
   }
 

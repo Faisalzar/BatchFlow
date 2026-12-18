@@ -67,6 +67,35 @@
   z-index: 1;
 }
 
+/* Soft Editorial Halo ensures section copy & headings remain tack-sharp anywhere over 3D book */
+.asc-copy-halo {
+  border-radius: 32px;
+  padding: 1.15rem 1.35rem;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(235, 227, 226, 0.94) 0%,
+    rgba(235, 227, 226, 0.82) 66%,
+    transparent 96%
+  );
+}
+
+.dark .home-ascend .asc-copy-halo {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(14, 3, 7, 0.9) 0%,
+    rgba(14, 3, 7, 0.76) 66%,
+    transparent 96%
+  );
+}
+
+.home-ascend input,
+.home-ascend textarea,
+.home-ascend select,
+.home-ascend label,
+.home-ascend button {
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+}
+
 /* Hero Top-Only Scrim keeps Header & Headline tack-sharp while open book shines below */
 .ascend-hero {
   position: relative;

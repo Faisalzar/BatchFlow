@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
 import { ChromaHandPen } from '@/components/home/ChromaHandPen';
 
 interface CharBox {
@@ -222,14 +221,13 @@ function measureLineBoxes(lineEl: HTMLElement | null, containerRect: DOMRect): C
   return boxes;
 }
 
-export function HandwritingHeroTitle() {
+export function HandwritingHeroTitle({ startNow = true }: { startNow?: boolean }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const line1Ref = useRef<HTMLSpanElement | null>(null);
   const line2Ref = useRef<HTMLSpanElement | null>(null);
   const flourishRef = useRef<SVGPathElement | null>(null);
 
   const [handImgReady, setHandImgReady] = useState(false);
-  const [replayNonce, setReplayNonce] = useState(0);
   const [phase, setPhase] = useState<'waiting' | 'writing' | 'done'>('waiting');
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -266,16 +264,16 @@ export function HandwritingHeroTitle() {
   }, [applyCompletedVisual]);
 
   useEffect(() => {
-    if (reducedMotion || handImgReady) return undefined;
+    if (reducedMotion || handImgReady || !startNow) return undefined;
     // Safety net: never leave headline hidden if portrait image stalls over slow mobile network
     const fallbackTimer = window.setTimeout(() => {
       applyCompletedVisual();
     }, 1100);
     return () => window.clearTimeout(fallbackTimer);
-  }, [reducedMotion, handImgReady, applyCompletedVisual]);
+  }, [reducedMotion, handImgReady, startNow, applyCompletedVisual]);
 
   useEffect(() => {
-    if (reducedMotion || !handImgReady) return undefined;
+    if (reducedMotion || !handImgReady || !startNow) return undefined;
 
     let cancelled = false;
     let rafId = 0;
@@ -480,7 +478,7 @@ export function HandwritingHeroTitle() {
       cancelled = true;
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [handImgReady, replayNonce, reducedMotion, applyCompletedVisual]);
+  }, [handImgReady, startNow, reducedMotion, applyCompletedVisual]);
 
   const isPending = phase === 'waiting' && !reducedMotion;
 
@@ -560,30 +558,6 @@ export function HandwritingHeroTitle() {
           />
         </div>
       </div>
-
-      {/* Discreet replay button visible once handwriting finishes */}
-      {phase === 'done' && !reducedMotion && (
-        <div className="mt-1 flex justify-center">
-          <button
-            type="button"
-            onClick={() => {
-              clip1Ref.current?.style.removeProperty('clip-path');
-              clip2Ref.current?.style.removeProperty('clip-path');
-              if (flourishRef.current) {
-                flourishRef.current.style.strokeDashoffset = '1';
-              }
-              setPhase('waiting');
-              setReplayNonce((n) => n + 1);
-            }}
-            aria-label="Replay fountain pen signature animation"
-            data-cursor="cta"
-            className="inline-flex items-center gap-1.5 rounded-full border border-rose-950/10 dark:border-rose-200/15 bg-white/70 dark:bg-[#260912]/70 px-2.5 py-1 text-[11px] font-medium text-[#765F66] dark:text-rose-200/75 hover:text-[#BE123C] dark:hover:text-white transition-colors cursor-pointer backdrop-blur-xs"
-          >
-            <RotateCcw className="h-3 w-3" />
-            <span>Replay pen writing</span>
-          </button>
-        </div>
-      )}
     </div>
   );
 }

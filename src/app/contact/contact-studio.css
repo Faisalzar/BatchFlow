@@ -17,6 +17,17 @@
   font-family: var(--font-display), var(--font-body), ui-sans-serif, system-ui, sans-serif;
 }
 
+.contact-ruby,
+.contact-ruby input,
+.contact-ruby textarea,
+.contact-ruby select,
+.contact-ruby label,
+.contact-ruby button,
+.contact-ruby input::placeholder,
+.contact-ruby textarea::placeholder {
+  font-family: var(--font-body), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
 .contact-ruby .font-ruby-italic {
   font-family: var(--font-instrument-italic), Georgia, serif;
   font-style: italic;

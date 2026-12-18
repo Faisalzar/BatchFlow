@@ -14,28 +14,29 @@ interface Stop {
   v: number;
 }
 
-const STOPS_X: Stop[] = [
+// Edge-normalized horizontal swing ratios (multiplied by dynamic viewport half-width)
+const STOPS_X_EDGE: Stop[] = [
   { p: 0.0, v: 0.0 },
-  { p: 0.25, v: -2.85 },
-  { p: 0.48, v: 2.75 },
-  { p: 0.72, v: -2.85 },
+  { p: 0.25, v: -1.04 },
+  { p: 0.48, v: 1.04 },
+  { p: 0.72, v: -1.0 },
   { p: 1.0, v: 0.0 },
 ];
 
 const STOPS_Y: Stop[] = [
-  { p: 0.0, v: -2.38 },
+  { p: 0.0, v: -2.36 },
   { p: 0.25, v: 0.42 },
   { p: 0.48, v: -0.18 },
-  { p: 0.72, v: 0.22 },
+  { p: 0.72, v: 0.24 },
   { p: 1.0, v: 0.02 },
 ];
 
 const STOPS_S: Stop[] = [
-  { p: 0.0, v: 1.48 },
-  { p: 0.25, v: 0.94 },
-  { p: 0.48, v: 1.0 },
-  { p: 0.72, v: 0.96 },
-  { p: 1.0, v: 0.88 },
+  { p: 0.0, v: 1.36 },
+  { p: 0.25, v: 0.86 },
+  { p: 0.48, v: 0.90 },
+  { p: 0.72, v: 0.86 },
+  { p: 1.0, v: 0.86 },
 ];
 
 const STOPS_OPEN: Stop[] = [
@@ -411,6 +412,7 @@ export function AscendBookCanvas({
       canvas,
       antialias: true,
       alpha: false,
+      preserveDrawingBuffer: true,
       powerPreference: 'high-performance',
     });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -462,14 +464,14 @@ export function AscendBookCanvas({
     finalPass.uniforms.bloomTexture.value = bloomComposer.renderTarget1.texture;
     finalComposer.addPass(finalPass);
 
-    // Textures & Real Multi-Part Hardbound Book Hierarchy
+    // Textures & Real Wider Multi-Part Hardbound Book Hierarchy
     const textures = createBookTextures();
-    const PAGE_W = 1.38;
+    const PAGE_W = 1.72;
     const PAGE_H = 1.92;
     const BLOCK_T = 0.19;
-    const BOARD_W = PAGE_W + 0.08;
+    const BOARD_W = PAGE_W + 0.09;
     const BOARD_H = PAGE_H + 0.12;
-    const BOARD_T = 0.052;
+    const BOARD_T = 0.056;
 
     const worldGroup = new THREE.Group();
     scene.add(worldGroup);
@@ -532,25 +534,25 @@ export function AscendBookCanvas({
     });
 
     const frontFaceMat = new THREE.MeshStandardMaterial({
-      map: textures.frontCoverMap,
+      map: darkRef.current ? textures.frontCoverDark : textures.frontCoverLight,
       bumpMap: textures.frontCoverBump,
       bumpScale: 0.018,
-      roughness: 0.42,
-      metalness: 0.18,
+      roughness: 0.44,
+      metalness: 0.14,
     });
     const backFaceMat = new THREE.MeshStandardMaterial({
-      map: textures.backCoverMap,
+      map: darkRef.current ? textures.backCoverDark : textures.backCoverLight,
       bumpMap: textures.backCoverBump,
       bumpScale: 0.018,
-      roughness: 0.42,
-      metalness: 0.18,
+      roughness: 0.44,
+      metalness: 0.14,
     });
     const spineMat = new THREE.MeshStandardMaterial({
-      map: textures.spineMap,
+      map: darkRef.current ? textures.spineDark : textures.spineLight,
       bumpMap: textures.spineBump,
       bumpScale: 0.02,
-      roughness: 0.42,
-      metalness: 0.22,
+      roughness: 0.44,
+      metalness: 0.18,
     });
 
     const leftPageTopMat = new THREE.MeshStandardMaterial({
@@ -806,9 +808,10 @@ export function AscendBookCanvas({
 
     // State Tracking
     let curP = 0;
-    let curX = STOPS_X[0].v;
+    let curX = 0;
     let curY = STOPS_Y[0].v;
     let curS = STOPS_S[0].v;
+    let lastAppliedDark: boolean | null = null;
     let curOpen = 1.0;
     let curRotX = STOPS_ROT_X[0].v;
     let curRotY = STOPS_ROT_Y[0].v;
@@ -859,8 +862,20 @@ export function AscendBookCanvas({
       prev = now;
       const elapsed = (now - bootTime) / 1000;
 
-      // Sync theme palette dynamically without resetting WebGL context
+      // Sync theme palette & Light/Dark book cover materials dynamically
       const dark = darkRef.current;
+      if (lastAppliedDark !== dark) {
+        lastAppliedDark = dark;
+        frontFaceMat.map = dark ? textures.frontCoverDark : textures.frontCoverLight;
+        backFaceMat.map = dark ? textures.backCoverDark : textures.backCoverLight;
+        spineMat.map = dark ? textures.spineDark : textures.spineLight;
+        frontFaceMat.needsUpdate = true;
+        backFaceMat.needsUpdate = true;
+        spineMat.needsUpdate = true;
+        leatherRimMat.color.set(dark ? '#2B0713' : '#DECBC7');
+        endpaperMat.color.set(dark ? '#4C0D22' : '#EAD9D5');
+        goldMat.color.set(dark ? '#E7B98E' : '#BA848E');
+      }
       finalPass.uniforms.iTime.value = elapsed;
       if (dark) {
         finalPass.uniforms.uBg.value.set(0.055, 0.012, 0.027); // #0E0307 deep oxblood void
@@ -925,11 +940,13 @@ export function AscendBookCanvas({
 
       const w = window.innerWidth || 1280;
       const h = Math.max(1, window.innerHeight || 720);
-      const sideScale = clamp(w / 1220, 0.38, 1);
-      const aspectScale = clamp(w / h / 0.88, 0.56, 1.0);
+      const visibleHalfH = camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+      const visibleHalfW = visibleHalfH * clamp(w / h, 0.45, 2.2);
+      const edgeMult = visibleHalfW * (w >= 768 ? 1.0 : 0.72);
+      const aspectScale = clamp(w / h / 0.96, 0.48, 1.0);
       const damp = prefersReduced ? 1 : Math.min(1, dt * 3.6);
 
-      curX = lerp(curX, sampleStops(STOPS_X, curP) * sideScale, damp);
+      curX = lerp(curX, sampleStops(STOPS_X_EDGE, curP) * edgeMult, damp);
       curY = lerp(curY, sampleStops(STOPS_Y, curP) * lerp(0.84, 1.0, aspectScale), damp);
       curS = lerp(curS, sampleStops(STOPS_S, curP) * aspectScale, damp);
       curOpen = lerp(curOpen, sampleStops(STOPS_OPEN, curP), damp);

@@ -23,6 +23,7 @@ import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle } from '@/components/providers/ThemeProvider';
 import { ClickSpark, DotGrid, Magnet } from '@/components/reactbits';
 import { BotProtectionFields } from '@/components/ui/BotProtectionFields';
+import { BatchFlowLoader } from '@/components/ui/BatchFlowLoader';
 import { Modal } from '@/components/ui/Modal';
 import { StrongPasswordField } from '@/components/ui/StrongPasswordField';
 import { getDashboardPathForRole } from '@/lib/auth-routes';
@@ -636,13 +637,7 @@ function LoginHubContent() {
 
 export default function LoginPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#F9F9FB] dark:bg-[#09090B] text-sm text-[#52525B]">
-          Loading login portal...
-        </div>
-      }
-    >
+    <Suspense fallback={<BatchFlowLoader label="Preparing login portal..." />}>
       <LoginHubContent />
     </Suspense>
   );

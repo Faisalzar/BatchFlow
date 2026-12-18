@@ -18,6 +18,7 @@ import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle } from '@/components/providers/ThemeProvider';
 import { ClickSpark, Magnet, Waves } from '@/components/reactbits';
 import { BotProtectionFields } from '@/components/ui/BotProtectionFields';
+import { BatchFlowLoader } from '@/components/ui/BatchFlowLoader';
 import { submitStudentPortalLogin } from '@/lib/student-auth-client';
 
 function StudentLoginContent() {
@@ -234,13 +235,7 @@ function StudentLoginContent() {
 
 export default function StudentLoginPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#F9F9FB] dark:bg-[#09090B] text-sm text-[#52525B]">
-          Loading student portal...
-        </div>
-      }
-    >
+    <Suspense fallback={<BatchFlowLoader label="Opening Student PIN workspace..." />}>
       <StudentLoginContent />
     </Suspense>
   );
