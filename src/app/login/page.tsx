@@ -1,10 +1,12 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
+  ArrowLeft,
   ArrowRight,
+  Check,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -14,16 +16,17 @@ import {
   Lock,
   Mail,
   Phone,
-  UserPlus,
+  Sparkles,
+  Ticket,
   Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AuthRedirectGuard } from '@/components/auth/AuthRedirectGuard';
 import { ClassoraLogo } from '@/components/brand/Logo';
-import { ThemeToggle } from '@/components/providers/ThemeProvider';
-import { ClickSpark, DotGrid, Magnet } from '@/components/reactbits';
-import { BotProtectionFields } from '@/components/ui/BotProtectionFields';
+import { StudioCursor } from '@/components/contact/StudioCursor';
+import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { BatchFlowLoader } from '@/components/ui/BatchFlowLoader';
+import { BotProtectionFields } from '@/components/ui/BotProtectionFields';
 import { Modal } from '@/components/ui/Modal';
 import { StrongPasswordField } from '@/components/ui/StrongPasswordField';
 import { getDashboardPathForRole } from '@/lib/auth-routes';
@@ -31,13 +34,126 @@ import { useClassora } from '@/lib/data-provider';
 import { getFirstPasswordError } from '@/lib/password';
 import { sanitizePhoneInput } from '@/lib/phone';
 import { submitStudentPortalLogin } from '@/lib/student-auth-client';
+import './login-keylight.css';
 
 type PortalTab = 'tutor' | 'parent' | 'student';
+
+const REMEMBER_EMAIL_KEY = 'batchflow_remembered_login_email';
+
+const KEYLIGHT_TESTIMONIALS = [
+  {
+    quote:
+      'Parents verify monthly UPI receipts in seconds, and EOD attendance saves me an hour every evening.',
+    author: 'Prof. Rajeshwari Nair',
+    role: 'Horizon Science Academy · Thane',
+  },
+  {
+    quote:
+      'Having separate Tutor, Parent, and Student PIN logins kept our test scores private and boosted discipline.',
+    author: 'Vikramaditya Deshmukh',
+    role: 'Sankalp JEE & MHT-CET · Pune',
+  },
+  {
+    quote:
+      'I see my daughter’s attendance streak, homework pages, and fee clearance on one clean mobile screen.',
+    author: 'Farida Khan',
+    role: 'Parent Portal Member · Mumbai',
+  },
+  {
+    quote:
+      'Zero transaction fees on parent UPI transfers paid for our entire coaching desk setup in week one.',
+    author: 'CA Sameer Joshi',
+    role: 'BrightMinds Commerce · Nashik',
+  },
+];
+
+const ACADEMY_MARKS = [
+  { name: 'Horizon Prep', shape: 'diamond' },
+  { name: 'Vidyapeeth', shape: 'bars' },
+  { name: 'Apex Scholars', shape: 'rings' },
+  { name: 'Sankalp JEE', shape: 'Hex' },
+  { name: 'BrightMinds', shape: 'grid' },
+  { name: 'Foundation', shape: 'arc' },
+] as const;
+
+function AcademyLogoMark({ shape }: { shape: string }) {
+  return (
+    <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" fill="none" aria-hidden="true">
+      {shape === 'diamond' ? (
+        <path d="M10 2L18 10L10 18L2 10L10 2Z" stroke="currentColor" strokeWidth="1.7" />
+      ) : shape === 'bars' ? (
+        <path d="M4 15V9M10 15V4M16 15V7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      ) : shape === 'rings' ? (
+        <>
+          <circle cx="8" cy="10" r="4.5" stroke="currentColor" strokeWidth="1.6" />
+          <circle cx="13" cy="10" r="4.5" stroke="currentColor" strokeWidth="1.6" strokeOpacity="0.55" />
+        </>
+      ) : shape === 'Hex' ? (
+        <polygon points="10,2 17,6 17,14 10,18 3,14 3,6" stroke="currentColor" strokeWidth="1.6" />
+      ) : shape === 'grid' ? (
+        <path d="M4 4H9V9H4V4ZM11 4H16V9H11V4ZM4 11H9V16H4V11Z" fill="currentColor" fillOpacity="0.82" />
+      ) : (
+        <path d="M4 14C4 8.5 7 5 15 5M7 15C7 11 9.5 8.5 15 8.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      )}
+    </svg>
+  );
+}
+
+function MarqueeCards() {
+  const doubled = [...KEYLIGHT_TESTIMONIALS, ...KEYLIGHT_TESTIMONIALS];
+  return (
+    <div className="kl-marquee-wrap" aria-label="Customer testimonials">
+      <div className="kl-marquee-track">
+        {doubled.map((item, idx) => (
+          <article key={`${item.author}-${idx}`} className="kl-quote-card">
+            <p className="kl-quote-text">&ldquo;{item.quote}&rdquo;</p>
+            <div>
+              <p className="kl-quote-author">{item.author}</p>
+              <p className="kl-quote-meta">{item.role}</p>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AcademyTrustStrip() {
+  return (
+    <div className="space-y-3">
+      <p
+        style={{
+          fontSize: 'calc(11.5 * var(--u))',
+          letterSpacing: '0.08em',
+          textTransform: 'uppercase',
+          color: 'var(--hero-faint)',
+        }}
+      >
+        Relied on by coaching academies that teach
+      </p>
+      <div className="kl-logos-row">
+        {ACADEMY_MARKS.map((mark) => (
+          <div
+            key={mark.name}
+            className="inline-flex items-center gap-1.5 min-w-0"
+            style={{ fontSize: 'calc(12.5 * var(--u))', fontWeight: 500 }}
+          >
+            <AcademyLogoMark shape={mark.shape} />
+            <span className="truncate">{mark.name}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function LoginHubContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const { loginAccount } = useClassora();
+  const pageRef = useRef<HTMLDivElement | null>(null);
 
   const initialPortalParam = searchParams.get('portal');
   const initialEmailParam = searchParams.get('email') ?? '';
@@ -49,6 +165,7 @@ function LoginHubContent() {
         : 'tutor'
   );
   const [email, setEmail] = useState(initialEmailParam);
+  const [rememberMe, setRememberMe] = useState(true);
 
   useEffect(() => {
     if (
@@ -60,8 +177,64 @@ function LoginHubContent() {
     }
     if (initialEmailParam) {
       setEmail(initialEmailParam);
+    } else if (typeof window !== 'undefined') {
+      const saved = window.localStorage.getItem(REMEMBER_EMAIL_KEY);
+      if (saved) setEmail(saved);
     }
   }, [initialPortalParam, initialEmailParam]);
+
+  // Subtle Keylight-style entrance choreography using safe WAAPI
+  useEffect(() => {
+    const root = pageRef.current;
+    if (!root) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    const animatables = root.querySelectorAll<HTMLElement>('[data-kl-anim]');
+    animatables.forEach((el, idx) => {
+      const kind = el.dataset.klAnim;
+      const delay = Math.min(idx * 55, 360);
+      if (kind === 'line') {
+        el.animate(
+          [
+            { opacity: 0, transform: 'translate3d(0, 105%, 0)' },
+            { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+          ],
+          {
+            duration: 720,
+            delay,
+            easing: 'cubic-bezier(0.22, 0.7, 0.2, 1)',
+            fill: 'backwards',
+          }
+        );
+      } else if (kind === 'rule') {
+        el.animate(
+          [
+            { opacity: 0.2, transform: 'scaleX(0)' },
+            { opacity: 1, transform: 'scaleX(1)' },
+          ],
+          {
+            duration: 680,
+            delay: delay + 120,
+            easing: 'cubic-bezier(0.22, 0.7, 0.2, 1)',
+            fill: 'backwards',
+          }
+        );
+      } else {
+        el.animate(
+          [
+            { opacity: 0, transform: 'translate3d(0, 14px, 0)' },
+            { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+          ],
+          {
+            duration: 580,
+            delay,
+            easing: 'cubic-bezier(0.22, 0.7, 0.2, 1)',
+            fill: 'backwards',
+          }
+        );
+      }
+    });
+  }, []);
 
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -70,6 +243,7 @@ function LoginHubContent() {
   const [loading, setLoading] = useState(false);
   const [honeypot, setHoneypot] = useState('');
   const [botToken, setBotToken] = useState('');
+  const [legalTab, setLegalTab] = useState<'privacy' | 'terms' | null>(null);
 
   // Forgot Password OTP Modal State
   const [forgotOpen, setForgotOpen] = useState(false);
@@ -78,7 +252,9 @@ function LoginHubContent() {
   const [forgotStep, setForgotStep] = useState<'request' | 'verify'>('request');
   const [forgotResetToken, setForgotResetToken] = useState('');
   const [forgotMaskedEmail, setForgotMaskedEmail] = useState('');
-  const [forgotModeInfo, setForgotModeInfo] = useState<'custom_otp' | 'supabase_recovery' | 'local' | null>(null);
+  const [forgotModeInfo, setForgotModeInfo] = useState<
+    'custom_otp' | 'supabase_recovery' | 'local' | null
+  >(null);
   const [forgotOtp, setForgotOtp] = useState('');
   const [forgotNewPassword, setForgotNewPassword] = useState('');
   const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
@@ -201,7 +377,20 @@ function LoginHubContent() {
   const handleAccountSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const res = await loginAccount({ email, password, honeypot, botToken });
+    if (typeof window !== 'undefined') {
+      if (rememberMe && email.trim()) {
+        window.localStorage.setItem(REMEMBER_EMAIL_KEY, email.trim());
+      } else {
+        window.localStorage.removeItem(REMEMBER_EMAIL_KEY);
+      }
+    }
+    const res = await loginAccount({
+      email,
+      password,
+      portal: portal === 'parent' ? 'parent' : 'tutor',
+      honeypot,
+      botToken,
+    });
     setLoading(false);
     if (!res.ok) {
       toast.error(res.error || 'Login failed.');
@@ -226,210 +415,311 @@ function LoginHubContent() {
 
   return (
     <AuthRedirectGuard checkStudent={portal === 'student'}>
-      <DotGrid className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] flex flex-col justify-between p-4 sm:p-6">
-        <div className="mx-auto w-full max-w-5xl flex items-center justify-between">
-          <Link href="/">
-            <ClassoraLogo />
-          </Link>
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <ThemeToggle />
-            <Link
-              href="/join"
-              className="hidden sm:inline-flex rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold text-[#09090B] dark:text-zinc-200 hover:bg-[#ECFDF5]/70 transition-colors"
-            >
-              Parent Join
-            </Link>
-            <Link
-              href="/register"
-              className="rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-3.5 py-2 text-xs sm:text-sm font-semibold text-white transition-all shadow-sm"
-            >
-              Tutor Sign Up
-            </Link>
-          </div>
-        </div>
+      <StudioCursor isDark={isDark} accent="ruby" />
+      <div ref={pageRef} className="login-kl-root">
+        <div className="kl-shell">
+          {/* ==============================================================
+              PHONE TOP STILL BAND (< 740px ONLY)
+              ============================================================== */}
+          <section className="kl-still kl-mobile-top" aria-label="BatchFlow welcome">
+            <div className="relative z-10 flex items-center justify-between gap-3">
+              <Link href="/" className="inline-flex items-center">
+                <ClassoraLogo variant="ruby" onDark showWordmark />
+              </Link>
+              <ThemeToggle variant="ruby" />
+            </div>
+            <div className="relative z-10 mt-6">
+              <h2 className="kl-display text-3xl font-semibold tracking-tight leading-[1.06] text-white">
+                Unlock calmly.
+                <br />
+                Teach without <span className="kl-serif-italic text-[#FDA4AF]">worry.</span>
+              </h2>
+              <p className="mt-2.5 text-[13px] leading-relaxed text-rose-100/70 max-w-sm">
+                Attendance registers, parent messages, homework feedback, and ₹0-fee UPI ledgers in one private workspace.
+              </p>
+            </div>
+          </section>
 
-        <div className="mx-auto w-full max-w-md my-8">
-          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-6 sm:p-8 shadow-editorial">
-            {/* Role Portal Selector */}
-            <div
-              role="tablist"
-              aria-label="Choose portal role"
-              className="grid grid-cols-3 gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-1 mb-5"
-            >
-              {(
-                [
-                  { id: 'tutor', label: 'Tutor', icon: LayoutDashboard },
-                  { id: 'parent', label: 'Parent', icon: Users },
-                  { id: 'student', label: 'Student', icon: GraduationCap },
-                ] as const
-              ).map(({ id, label, icon: Icon }) => {
-                const active = portal === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setPortal(id)}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all cursor-pointer ${
-                      active
-                        ? 'bg-[#1D4ED8] dark:bg-[#3B82F6] text-white shadow-xs'
-                        : 'text-[#52525B] dark:text-zinc-400 hover:text-[#09090B] dark:hover:text-white'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    {label}
-                  </button>
-                );
-              })}
+          {/* ==============================================================
+              DESKTOP + TABLET LEFT BRAND PANEL (>= 740px)
+              ============================================================== */}
+          <aside className="kl-still hidden min-[740px]:block" aria-label="BatchFlow showcase">
+            <div className="kl-light-bloom" aria-hidden="true" />
+            <div className="kl-light-drift" aria-hidden="true" />
+
+            <div className="kl-brand-desktop">
+              <div>
+                <Link href="/" className="inline-flex items-center" data-cursor="cta">
+                  <ClassoraLogo variant="ruby" onDark showWordmark />
+                </Link>
+
+                <div style={{ marginTop: 'calc(44 * var(--u))' }}>
+                  <h2 className="kl-hero-title">
+                    <span className="kl-line-mask">
+                      <span data-kl-anim="line" className="block">
+                        Unlock calmly.
+                      </span>
+                    </span>
+                    <span className="kl-line-mask">
+                      <span data-kl-anim="line" className="block">
+                        Teach without{' '}
+                        <span className="kl-serif-italic text-[#FDA4AF]">worry.</span>
+                      </span>
+                    </span>
+                  </h2>
+                  <p className="kl-hero-sub" data-kl-anim="fade">
+                    One isolated space for tutors, verified parents, and PIN-protected students — built for daily Indian coaching speed.
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-5" style={{ gap: 'calc(20 * var(--u))' }}>
+                <MarqueeCards />
+                <div className="kl-rule" data-kl-anim="rule" />
+                <AcademyTrustStrip />
+                <div className="kl-rule" data-kl-anim="rule" />
+                <p
+                  data-kl-anim="fade"
+                  style={{ fontSize: 'calc(11.5 * var(--u))', color: 'var(--hero-faint)' }}
+                >
+                  &copy; 2026 BatchFlow &middot; Zariwala Coaching Operating System
+                </p>
+              </div>
+            </div>
+          </aside>
+
+          {/* ==============================================================
+              RIGHT SIGN-IN COLUMN (ADAPTIVE LIGHT / DARK RUBY)
+              ============================================================== */}
+          <main className="kl-auth-col" id="main">
+            {/* Top Utility Row */}
+            <div className="flex items-center justify-between gap-3">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--muted)] hover:text-[#BE123C] dark:hover:text-[#FDA4AF] transition-colors"
+                data-cursor="cta"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" /> Back to Home
+              </Link>
+              <div className="hidden min-[740px]:flex items-center gap-3">
+                <ThemeToggle variant="ruby" />
+              </div>
             </div>
 
-            {portal !== 'student' ? (
-              <>
-                <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
-                  {portal === 'tutor' ? 'Tutor Workspace Login' : 'Parent Portal Login'}
+            {/* Auth Form Container */}
+            <div className="kl-auth-card py-6">
+              <div data-kl-anim="fade">
+                <h1 className="kl-heading">
+                  {portal === 'student'
+                    ? 'Student PIN Vault'
+                    : portal === 'parent'
+                      ? 'Parent Space!'
+                      : 'Hello again!'}
                 </h1>
-                <p className="text-sm text-[#52525B] dark:text-zinc-400 mt-1">
-                  {portal === 'tutor'
-                    ? 'Sign in with your tutor email & password to manage classes, attendance, and fees.'
-                    : 'Sign in with your parent email & password to view kids, homework, and fee receipts.'}
+                <p className="mt-1.5 text-sm text-[var(--muted)]">
+                  {portal === 'student'
+                    ? 'Enter your Tutor-issued Student ID & 4-digit PIN (zero fees shown).'
+                    : portal === 'parent'
+                      ? 'Sign in to check attendance, homework approvals, and receipts.'
+                      : 'Sign in to carry on with your tuition batches.'}
                 </p>
+              </div>
 
-                <form onSubmit={handleAccountSubmit} className="mt-5 space-y-4">
+              {/* Keylight Signature Featured Dark Button Slot -> Instant Portal Role Bar */}
+              <div className="mt-5" data-kl-anim="fade">
+                <div
+                  role="tablist"
+                  aria-label="Choose BatchFlow portal"
+                  className="kl-btn-featured-dark"
+                >
+                  {(
+                    [
+                      { id: 'tutor', label: 'Tutor Workspace', icon: LayoutDashboard, badge: 'Faculty' },
+                      { id: 'parent', label: 'Parent Portal', icon: Users, badge: 'Family' },
+                    ] as const
+                  ).map(({ id, label, icon: Icon, badge }) => {
+                    const active = portal === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setPortal(id)}
+                        data-cursor="cta"
+                        className={`flex-1 inline-flex items-center justify-center gap-2 rounded-[10px] py-2 px-2.5 text-xs font-semibold transition-all cursor-pointer ${
+                          active
+                            ? 'bg-gradient-to-r from-[#BE123C] to-[#E11D48] text-white shadow-sm'
+                            : 'text-rose-100/70 hover:text-white'
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{label}</span>
+                        {active && (
+                          <span className="hidden sm:inline-flex rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-medium">
+                            {badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="kl-divider my-5" data-kl-anim="fade">
+                <span className="kl-divider-line" />
+                <span>
+                  {portal === 'student'
+                    ? 'Unlock Student PIN Access'
+                    : 'Or use your password'}
+                </span>
+                <span className="kl-divider-line" />
+              </div>
+
+              {portal !== 'student' ? (
+                <form onSubmit={handleAccountSubmit} className="space-y-4" data-kl-anim="fade">
                   <BotProtectionFields
                     honeypot={honeypot}
                     onHoneypotChange={setHoneypot}
                     onBotTokenReady={setBotToken}
                   />
+
                   <div>
-                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
-                      Email Address
+                    <label
+                      htmlFor="login-email"
+                      className="block text-xs font-semibold text-[var(--ink)] mb-1.5"
+                    >
+                      Email address
                     </label>
-                    <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/15 transition-all">
-                      <Mail className="h-4 w-4 text-zinc-400" />
+                    <div className="kl-input-shell">
+                      <Mail className="h-4 w-4 text-[var(--icon)] shrink-0" />
                       <input
+                        id="login-email"
                         type="email"
                         required
+                        autoComplete="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder={portal === 'tutor' ? 'tutor@example.com' : 'parent@example.com'}
-                        className="w-full bg-transparent text-sm outline-none"
+                        placeholder={
+                          portal === 'tutor' ? 'tutor@coachingclass.in' : 'parent@family.in'
+                        }
+                        className="w-full bg-transparent text-sm text-[var(--ink)] placeholder:text-[var(--muted-soft)] outline-none"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-xs font-semibold text-[#09090B] dark:text-zinc-200">
-                        Password
-                      </label>
-                      <button
-                        type="button"
-                        onClick={openForgotModal}
-                        className="text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6] hover:underline cursor-pointer"
-                      >
-                        Forgot Password?
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/15 transition-all">
-                      <Lock className="h-4 w-4 text-zinc-400 shrink-0" />
+                    <label
+                      htmlFor="login-password"
+                      className="block text-xs font-semibold text-[var(--ink)] mb-1.5"
+                    >
+                      Password
+                    </label>
+                    <div className="kl-input-shell">
+                      <Lock className="h-4 w-4 text-[var(--icon)] shrink-0" />
                       <input
+                        id="login-password"
                         type={showPassword ? 'text' : 'password'}
                         required
+                        autoComplete="current-password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full bg-transparent text-sm outline-none"
+                        className="w-full bg-transparent text-sm text-[var(--ink)] placeholder:text-[var(--muted-soft)] outline-none"
                       />
                       <button
                         type="button"
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
                         onClick={() => setShowPassword((v) => !v)}
-                        className="text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer shrink-0"
+                        className="text-[var(--icon)] hover:text-[#BE123C] dark:hover:text-[#FDA4AF] cursor-pointer shrink-0 p-1"
                       >
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
                     </div>
                   </div>
 
-                  <Magnet className="w-full">
-                    <ClickSpark sparkColor={['#1D4ED8', '#1D4ED8']}>
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <label className="inline-flex items-center gap-2 cursor-pointer select-none text-[var(--muted)]">
                       <button
-                        type="submit"
-                        disabled={loading}
-                        className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] py-3 text-sm font-semibold text-white shadow-sm disabled:opacity-60 cursor-pointer"
+                        type="button"
+                        role="checkbox"
+                        aria-checked={rememberMe}
+                        onClick={() => setRememberMe((prev) => !prev)}
+                        className={`h-4 w-4 rounded-[5px] border flex items-center justify-center transition-colors ${
+                          rememberMe
+                            ? 'border-[#BE123C] bg-[#BE123C] text-white'
+                            : 'border-[var(--line-strong)] bg-[var(--input-bg)]'
+                        }`}
                       >
-                        {loading
-                          ? 'Signing in...'
-                          : portal === 'tutor'
-                            ? 'Sign In as Tutor'
-                            : 'Sign In as Parent'}
-                        <ArrowRight className="h-4 w-4" />
+                        {rememberMe && <Check className="h-3 w-3" strokeWidth={2.75} />}
                       </button>
-                    </ClickSpark>
-                  </Magnet>
+                      <span>Remember email</span>
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={openForgotModal}
+                      data-cursor="cta"
+                      className="font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:underline cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    data-cursor="cta"
+                    className="kl-btn-primary disabled:opacity-60 cursor-pointer"
+                  >
+                    {loading
+                      ? 'Unlocking portal...'
+                      : portal === 'tutor'
+                        ? 'Sign In to Tutor Workspace'
+                        : 'Sign In to Parent Portal'}
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
                 </form>
+              ) : (
+                <form onSubmit={handleStudentSubmit} className="space-y-4" data-kl-anim="fade">
+                  <BotProtectionFields
+                    honeypot={honeypot}
+                    onHoneypotChange={setHoneypot}
+                    onBotTokenReady={setBotToken}
+                  />
 
-                {portal === 'tutor' ? (
-                  <div className="mt-5 rounded-xl border border-[#BAE6FD] dark:border-sky-800/70 bg-[#F0F9FF] dark:bg-sky-950/30 p-3.5 text-xs flex items-center justify-between gap-2">
-                    <span className="text-[#09090B] dark:text-zinc-200">
-                      New tutor starting a class?
-                    </span>
-                    <Link
-                      href="/register"
-                      className="inline-flex items-center gap-1 font-semibold text-[#1D4ED8] dark:text-sky-300 hover:underline shrink-0"
-                    >
-                      <UserPlus className="h-3.5 w-3.5" /> Create Workspace →
-                    </Link>
-                  </div>
-                ) : (
-                  <div className="mt-5 rounded-xl border border-[#A7F3D0] dark:border-emerald-800/70 bg-[#ECFDF5] dark:bg-emerald-950/30 p-3.5 space-y-2 text-xs">
-                    <p className="font-semibold text-[#065F46] dark:text-emerald-200">
-                      First time on BatchFlow as a Parent?
-                    </p>
-                    <p className="text-[#52525B] dark:text-zinc-300 leading-relaxed">
-                      Parents don&apos;t register a separate class — join your child&apos;s tuition class using the Invite Code shared by your tutor.
-                    </p>
-                    <Link
-                      href="/join"
-                      className="inline-flex items-center gap-1.5 font-semibold text-[#059669] dark:text-emerald-300 hover:underline"
-                    >
-                      <UserPlus className="h-3.5 w-3.5" /> Parent Sign Up with Invite Code →
-                    </Link>
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
-                  Student Portal Login
-                </h1>
-                <p className="text-sm text-[#52525B] dark:text-zinc-400 mt-1">
-                  Sign in with your tutor-issued Student ID and 4-digit PIN (zero fees shown).
-                </p>
-
-                <form onSubmit={handleStudentSubmit} className="mt-5 space-y-4">
                   <div>
-                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
+                    <label
+                      htmlFor="student-code"
+                      className="block text-xs font-semibold text-[var(--ink)] mb-1.5"
+                    >
                       Student ID
                     </label>
-                    <input
-                      type="text"
-                      required
-                      value={studentCode}
-                      onChange={(e) => setStudentCode(e.target.value.toUpperCase())}
-                      placeholder="e.g., CLS-101"
-                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-mono-num uppercase tracking-wider outline-none focus:border-[#1D4ED8]"
-                    />
+                    <div className="kl-input-shell">
+                      <GraduationCap className="h-4 w-4 text-[var(--icon)] shrink-0" />
+                      <input
+                        id="student-code"
+                        type="text"
+                        required
+                        value={studentCode}
+                        onChange={(e) => setStudentCode(e.target.value.toUpperCase())}
+                        placeholder="e.g., CLS-101"
+                        className="w-full bg-transparent text-sm font-mono-num uppercase tracking-wider text-[var(--ink)] placeholder:text-[var(--muted-soft)] outline-none"
+                      />
+                    </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
-                      4-Digit PIN
+                    <label
+                      htmlFor="student-pin"
+                      className="block text-xs font-semibold text-[var(--ink)] mb-1.5"
+                    >
+                      4-Digit Secret PIN
                     </label>
-                    <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5">
-                      <KeyRound className="h-4 w-4 text-zinc-400" />
+                    <div className="kl-input-shell">
+                      <KeyRound className="h-4 w-4 text-[var(--icon)] shrink-0" />
                       <input
+                        id="student-pin"
                         type="password"
                         inputMode="numeric"
                         maxLength={4}
@@ -438,51 +728,113 @@ function LoginHubContent() {
                         value={pin}
                         onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                         placeholder="••••"
-                        className="w-full bg-transparent text-base font-mono-num tracking-[0.4em] outline-none"
+                        className="w-full bg-transparent text-base font-mono-num tracking-[0.42em] text-[var(--ink)] outline-none"
                       />
                     </div>
                   </div>
 
-                  <Magnet className="w-full">
-                    <ClickSpark sparkColor={['#1D4ED8', '#1D4ED8']}>
-                      <button
-                        type="submit"
-                        disabled={loading}
-                        className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#0369A1] hover:bg-[#075985] py-3 text-sm font-semibold text-white shadow-sm disabled:opacity-60 cursor-pointer"
-                      >
-                        {loading ? 'Unlocking...' : 'Enter Student Portal'}
-                        <ArrowRight className="h-4 w-4" />
-                      </button>
-                    </ClickSpark>
-                  </Magnet>
-                </form>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    data-cursor="cta"
+                    className="kl-btn-primary disabled:opacity-60 cursor-pointer"
+                  >
+                    {loading ? 'Unlocking student space...' : 'Enter Student Portal'}
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
 
-                <div className="mt-5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/60 p-3.5 space-y-1.5 text-xs">
-                  <p className="font-semibold text-[#09090B] dark:text-white">
-                    Don&apos;t have a Student ID &amp; PIN yet?
-                  </p>
-                  <p className="text-[#52525B] dark:text-zinc-400 leading-relaxed">
-                    Student login is enabled inside your Tutor&apos;s Students tab for safety.{' '}
+                  <p className="text-center text-xs text-[var(--muted)]">
+                    Need help getting your PIN?{' '}
                     <Link
                       href="/student-login?tab=access"
-                      className="font-semibold text-[#1D4ED8] dark:text-sky-400 hover:underline"
+                      className="font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:underline"
                     >
-                      Learn how to get access →
+                      Ask your tutor or view guide →
                     </Link>
                   </p>
-                </div>
-              </>
-            )}
-          </div>
+                </form>
+              )}
+
+              {/* Quick Portal Row (Keylight secondary providers slot -> Real BatchFlow portals!) */}
+              <div className="kl-divider my-5" data-kl-anim="fade">
+                <span className="kl-divider-line" />
+                <span>Quick portal links</span>
+                <span className="kl-divider-line" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5" data-kl-anim="fade">
+                <Link
+                  href="/join"
+                  data-cursor="cta"
+                  className="inline-flex items-center justify-center gap-2 rounded-[13px] border border-[var(--line)] bg-[var(--paper-card)] px-3 py-2.5 text-xs font-semibold text-[var(--ink)] shadow-xs hover:border-[#BE123C]/45 transition-colors"
+                >
+                  <Ticket className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" />
+                  <span>Parent Invite</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setPortal(portal === 'student' ? 'tutor' : 'student')}
+                  data-cursor="cta"
+                  className="inline-flex items-center justify-center gap-2 rounded-[13px] border border-[var(--line)] bg-[var(--paper-card)] px-3 py-2.5 text-xs font-semibold text-[var(--ink)] shadow-xs hover:border-[#BE123C]/45 transition-colors cursor-pointer"
+                >
+                  <GraduationCap className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" />
+                  <span>{portal === 'student' ? 'Tutor Sign In' : 'Student PIN'}</span>
+                </button>
+              </div>
+
+              <div className="mt-5 text-center text-xs text-[var(--muted)]" data-kl-anim="fade">
+                No BatchFlow class yet?{' '}
+                <Link
+                  href="/register"
+                  data-cursor="cta"
+                  className="inline-flex items-center gap-1 font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:underline"
+                >
+                  <Sparkles className="h-3 w-3" /> Open a free space
+                </Link>
+              </div>
+            </div>
+
+            {/* Bottom Legal Links */}
+            <footer className="text-center text-xs text-[var(--muted-soft)] flex items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setLegalTab('terms')}
+                className="hover:text-[#BE123C] dark:hover:text-[#FDA4AF] cursor-pointer"
+              >
+                Terms
+              </button>
+              <span>&middot;</span>
+              <button
+                type="button"
+                onClick={() => setLegalTab('privacy')}
+                className="hover:text-[#BE123C] dark:hover:text-[#FDA4AF] cursor-pointer"
+              >
+                Privacy
+              </button>
+              <span>&middot;</span>
+              <Link href="/contact" className="hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
+                Support
+              </Link>
+            </footer>
+          </main>
+
+          {/* ==============================================================
+              PHONE BOTTOM TESTIMONIALS & TRUST BAND (< 740px ONLY)
+              ============================================================== */}
+          <section className="kl-still kl-mobile-bottom space-y-5" aria-label="Academy trust band">
+            <div className="relative z-10 space-y-5">
+              <MarqueeCards />
+              <div className="kl-rule" />
+              <AcademyTrustStrip />
+              <div className="kl-rule" />
+              <p style={{ fontSize: '11.5px', color: 'var(--hero-faint)' }}>
+                &copy; 2026 BatchFlow &middot; Zariwala Coaching Operating System
+              </p>
+            </div>
+          </section>
         </div>
 
-        <div className="text-center text-xs text-[#52525B] dark:text-zinc-400">
-          Need the dedicated student page?{' '}
-          <Link href="/student-login" className="font-semibold text-[#1D4ED8] dark:text-[#3B82F6] hover:underline">
-            Open Student Login Portal →
-          </Link>
-        </div>
-
+        {/* Forgot Password OTP Modal (100% Preserved Logic + Ruby Theme) */}
         <Modal
           open={forgotOpen}
           onClose={() => setForgotOpen(false)}
@@ -492,17 +844,17 @@ function LoginHubContent() {
         >
           {forgotStep === 'request' ? (
             <form onSubmit={handleRequestResetOtp} className="space-y-4">
-              <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-1">
+              <div className="grid grid-cols-2 gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF7F6] dark:bg-[#15050B] p-1">
                 <button
                   type="button"
                   onClick={() => {
                     setForgotChannel('email');
                     setForgotIdentifier(email.trim());
                   }}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold cursor-pointer ${
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold cursor-pointer transition-colors ${
                     forgotChannel === 'email'
-                      ? 'bg-[#1D4ED8] text-white shadow-xs'
-                      : 'text-[#52525B] dark:text-zinc-400'
+                      ? 'bg-[#BE123C] text-white shadow-xs'
+                      : 'text-[#5C3A45] dark:text-rose-200/70'
                   }`}
                 >
                   <Mail className="h-3.5 w-3.5" /> Email OTP
@@ -513,10 +865,10 @@ function LoginHubContent() {
                     setForgotChannel('phone');
                     setForgotIdentifier('');
                   }}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold cursor-pointer ${
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold cursor-pointer transition-colors ${
                     forgotChannel === 'phone'
-                      ? 'bg-[#1D4ED8] text-white shadow-xs'
-                      : 'text-[#52525B] dark:text-zinc-400'
+                      ? 'bg-[#BE123C] text-white shadow-xs'
+                      : 'text-[#5C3A45] dark:text-rose-200/70'
                   }`}
                 >
                   <Phone className="h-3.5 w-3.5" /> Phone Lookup
@@ -525,14 +877,16 @@ function LoginHubContent() {
 
               {forgotChannel === 'email' ? (
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Registered Email Address *</label>
+                  <label className="block text-xs font-semibold mb-1">
+                    Registered Email Address *
+                  </label>
                   <input
                     type="email"
                     required
                     value={forgotIdentifier}
                     onChange={(e) => setForgotIdentifier(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
+                    className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF7F6] dark:bg-[#15050B] px-3.5 py-2.5 text-sm outline-none focus:border-[#BE123C]"
                   />
                 </div>
               ) : (
@@ -548,10 +902,10 @@ function LoginHubContent() {
                     value={forgotIdentifier}
                     onChange={(e) => setForgotIdentifier(sanitizePhoneInput(e.target.value))}
                     placeholder="10-digit mobile number"
-                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-mono-num outline-none focus:border-[#1D4ED8]"
+                    className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF7F6] dark:bg-[#15050B] px-3.5 py-2.5 text-sm font-mono-num outline-none focus:border-[#BE123C]"
                   />
-                  <p className="text-[11px] text-[#52525B] dark:text-zinc-400 mt-1">
-                    Looks up your account by mobile number and sends your verification OTP / reset link directly to the linked email.
+                  <p className="text-[11px] text-[#5C3A45] dark:text-rose-200/65 mt-1">
+                    Looks up your account by mobile number and sends your verification OTP directly to the linked email.
                   </p>
                 </div>
               )}
@@ -559,7 +913,7 @@ function LoginHubContent() {
               <button
                 type="submit"
                 disabled={forgotBusy}
-                className="w-full rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
+                className="w-full rounded-full bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:brightness-110 py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
               >
                 {forgotBusy ? 'Sending OTP...' : 'Send Verification OTP'}
               </button>
@@ -575,7 +929,7 @@ function LoginHubContent() {
                       : `Reset OTP / link dispatched to ${forgotMaskedEmail}`}
                   </p>
                   <p className="mt-0.5 opacity-90">
-                    Enter the OTP code from your email below and choose a strong new password (or click the reset link in your email).
+                    Enter the OTP code from your email below and choose a strong new password.
                   </p>
                 </div>
               </div>
@@ -588,7 +942,7 @@ function LoginHubContent() {
                   value={forgotOtp}
                   onChange={(e) => setForgotOtp(e.target.value.trim())}
                   placeholder="Enter OTP from email"
-                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-mono-num tracking-widest outline-none focus:border-[#1D4ED8]"
+                  className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF7F6] dark:bg-[#15050B] px-3.5 py-2.5 text-sm font-mono-num tracking-widest outline-none focus:border-[#BE123C]"
                 />
               </div>
 
@@ -597,6 +951,7 @@ function LoginHubContent() {
                 value={forgotNewPassword}
                 onChange={setForgotNewPassword}
                 placeholder="Create a strong new password"
+                variant="ruby"
               />
 
               <div>
@@ -607,7 +962,7 @@ function LoginHubContent() {
                   value={forgotConfirmPassword}
                   onChange={(e) => setForgotConfirmPassword(e.target.value)}
                   placeholder="Re-enter new password"
-                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
+                  className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF7F6] dark:bg-[#15050B] px-3.5 py-2.5 text-sm outline-none focus:border-[#BE123C]"
                 />
               </div>
 
@@ -615,14 +970,14 @@ function LoginHubContent() {
                 <button
                   type="button"
                   onClick={() => setForgotStep('request')}
-                  className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2.5 text-xs font-semibold cursor-pointer"
+                  className="rounded-full border border-rose-950/15 dark:border-rose-200/15 px-4 py-2 text-xs font-semibold cursor-pointer"
                 >
                   Back
                 </button>
                 <button
                   type="submit"
                   disabled={forgotBusy}
-                  className="flex-1 rounded-xl bg-[#059669] hover:bg-emerald-700 py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
+                  className="flex-1 rounded-full bg-[#059669] hover:bg-emerald-700 py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
                 >
                   {forgotBusy ? 'Resetting...' : 'Verify OTP & Update Password'}
                 </button>
@@ -630,7 +985,22 @@ function LoginHubContent() {
             </form>
           )}
         </Modal>
-      </DotGrid>
+
+        {/* Privacy / Terms Info Modal */}
+        <Modal
+          open={Boolean(legalTab)}
+          onClose={() => setLegalTab(null)}
+          title={legalTab === 'privacy' ? 'Privacy & Data Isolation' : 'Terms of Workspace Use'}
+          subtitle="BatchFlow Coaching Management OS"
+          maxWidthClass="max-w-md"
+        >
+          <p className="text-sm leading-relaxed text-[#5C3A45] dark:text-rose-100/80">
+            {legalTab === 'privacy'
+              ? 'Each tuition workspace isolates student rosters, attendance logs, parent chat history, and fee ledgers using PostgreSQL Row Level Security. Platform administrator sign-in is disabled on public Tutor & Parent login endpoints.'
+              : 'Coaching centers retain ownership of all student records, direct UPI QR endpoints, and study vaults. Free workspaces include up to 20 active student slots with instant upgrades available.'}
+          </p>
+        </Modal>
+      </div>
     </AuthRedirectGuard>
   );
 }

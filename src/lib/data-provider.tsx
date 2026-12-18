@@ -662,6 +662,7 @@ interface DataContextValue {
   loginAccount: (input: {
     email: string;
     password: string;
+    portal?: 'tutor' | 'parent' | 'admin';
     honeypot?: string;
     botToken?: string;
   }) => Promise<{ ok: boolean; role?: string; error?: string }>;
@@ -2702,11 +2703,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     async ({
       email,
       password,
+      portal = 'tutor',
       honeypot,
       botToken,
     }: {
       email: string;
       password: string;
+      portal?: 'tutor' | 'parent' | 'admin';
       honeypot?: string;
       botToken?: string;
     }): Promise<{ ok: boolean; role?: string; error?: string }> => {
@@ -2718,6 +2721,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({
           email: cleanEmail,
           password,
+          portal,
           ...(honeypot ? { honeypot } : {}),
           ...(botToken ? { botToken } : {}),
         }),
@@ -2737,6 +2741,20 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         }
 
         if (supabaseEnabled && json.session?.access_token && json.session?.refresh_token) {
+          const isAdminRole = json.role === 'super_admin' || json.role === 'admin';
+          if (isAdminRole && portal !== 'admin') {
+            return {
+              ok: false,
+              error:
+                'Administrator credentials are disabled on Tutor and Parent login. Open /admin directly to sign in.',
+            };
+          }
+          if (portal === 'admin' && !isAdminRole) {
+            return {
+              ok: false,
+              error: 'Access denied. Only authorized BatchFlow platform administrators can sign in on /admin.',
+            };
+          }
           const supabase = getSupabaseBrowserClient();
           if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
           await supabase.auth.setSession({
@@ -2758,17 +2776,48 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         if (error || !data.user) {
           return { ok: false, error: error?.message || 'Invalid email or password.' };
         }
-        await loadSupabaseSession();
         const { data: prof } = await supabase
           .from('profiles')
           .select('role')
           .eq('id', data.user.id)
           .maybeSingle();
-        return { ok: true, role: (prof?.role as string) ?? 'tutor' };
+        const resolvedRole = (prof?.role as string) ?? 'tutor';
+        const isAdminRole = resolvedRole === 'super_admin' || resolvedRole === 'admin';
+        if (isAdminRole && portal !== 'admin') {
+          await supabase.auth.signOut();
+          return {
+            ok: false,
+            error:
+              'Administrator credentials are disabled on Tutor and Parent login. Open /admin directly to sign in.',
+          };
+        }
+        if (portal === 'admin' && !isAdminRole) {
+          await supabase.auth.signOut();
+          return {
+            ok: false,
+            error: 'Access denied. Only authorized BatchFlow platform administrators can sign in on /admin.',
+          };
+        }
+        await loadSupabaseSession();
+        return { ok: true, role: resolvedRole };
       }
 
       const localProfile = localDb.profiles.find((p) => p.email.toLowerCase() === cleanEmail);
       if (localProfile) {
+        const isAdminLocal = localProfile.role === 'super_admin';
+        if (isAdminLocal && portal !== 'admin') {
+          return {
+            ok: false,
+            error:
+              'Administrator credentials are disabled on Tutor and Parent login. Open /admin directly to sign in.',
+          };
+        }
+        if (portal === 'admin' && !isAdminLocal) {
+          return {
+            ok: false,
+            error: 'Access denied. Only authorized BatchFlow platform administrators can sign in on /admin.',
+          };
+        }
         const firstChild =
           localProfile.role === 'parent'
             ? localDb.students.find(

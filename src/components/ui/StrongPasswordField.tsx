@@ -15,6 +15,7 @@ interface StrongPasswordFieldProps {
   placeholder?: string;
   disabled?: boolean;
   onGenerated?: (generated: string) => void;
+  variant?: 'default' | 'ruby';
 }
 
 export function StrongPasswordField({
@@ -24,7 +25,9 @@ export function StrongPasswordField({
   placeholder = 'Min 8 chars, A-Z, a-z, 0-9 & !@#$',
   disabled = false,
   onGenerated,
+  variant = 'default',
 }: StrongPasswordFieldProps) {
+  const isRuby = variant === 'ruby';
   const [showPassword, setShowPassword] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -52,24 +55,52 @@ export function StrongPasswordField({
   };
 
   return (
-    <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/70 p-4 space-y-3">
+    <div
+      className={
+        isRuby
+          ? 'rounded-2xl border border-rose-950/15 dark:border-rose-200/16 bg-[#FAF5F5] dark:bg-[#14050B]/85 p-4 space-y-3'
+          : 'rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/70 p-4 space-y-3'
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="text-xs font-semibold text-[#09090B] dark:text-zinc-200 flex items-center gap-1.5">
-          <ShieldCheck className="h-3.5 w-3.5 text-[#1D4ED8] dark:text-[#3B82F6]" />
+        <label
+          className={
+            isRuby
+              ? 'text-xs font-semibold text-[#1D0B12] dark:text-rose-100 flex items-center gap-1.5'
+              : 'text-xs font-semibold text-[#09090B] dark:text-zinc-200 flex items-center gap-1.5'
+          }
+        >
+          <ShieldCheck
+            className={
+              isRuby
+                ? 'h-3.5 w-3.5 text-[#BE123C] dark:text-[#FB7185]'
+                : 'h-3.5 w-3.5 text-[#1D4ED8] dark:text-[#3B82F6]'
+            }
+          />
           {label}
         </label>
         <button
           type="button"
           disabled={disabled}
           onClick={handleGenerate}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-2.5 py-1 text-[11px] font-semibold text-[#1D4ED8] dark:text-sky-300 hover:bg-[#E0F2FE] dark:hover:bg-sky-900/60 transition-colors disabled:opacity-50 cursor-pointer"
+          className={
+            isRuby
+              ? 'inline-flex items-center gap-1.5 rounded-full border border-[#BE123C]/25 dark:border-rose-300/25 bg-[#FFF1F2] dark:bg-[#BE123C]/25 px-3 py-1 text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:bg-[#FFE4E6] dark:hover:bg-[#BE123C]/40 transition-colors disabled:opacity-50 cursor-pointer'
+              : 'inline-flex items-center gap-1.5 rounded-lg border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-2.5 py-1 text-[11px] font-semibold text-[#1D4ED8] dark:text-sky-300 hover:bg-[#E0F2FE] dark:hover:bg-sky-900/60 transition-colors disabled:opacity-50 cursor-pointer'
+          }
         >
           <RefreshCw className="h-3 w-3" />
           Generate Strong Password
         </button>
       </div>
 
-      <div className="relative flex items-center rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/15 transition-all">
+      <div
+        className={
+          isRuby
+            ? 'relative flex items-center rounded-xl border border-rose-950/15 dark:border-rose-200/16 bg-white dark:bg-[#0E0307] focus-within:border-[#E11D48] focus-within:ring-2 focus-within:ring-[#E11D48]/15 transition-all'
+            : 'relative flex items-center rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/15 transition-all'
+        }
+      >
         <KeyRound className="ml-3 h-4 w-4 text-zinc-400 shrink-0" />
         <input
           type={showPassword ? 'text' : 'password'}

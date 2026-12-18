@@ -11,6 +11,7 @@ interface ClassoraLogoProps {
   subtitle?: string;
   hideSubtitleOnMobile?: boolean;
   variant?: 'default' | 'ruby';
+  onDark?: boolean;
 }
 
 export function ClassoraLogo({
@@ -20,6 +21,7 @@ export function ClassoraLogo({
   subtitle,
   hideSubtitleOnMobile = false,
   variant = 'default',
+  onDark = false,
 }: ClassoraLogoProps) {
   const isRuby = variant === 'ruby';
   const iconDims =
@@ -87,16 +89,24 @@ export function ClassoraLogo({
           <span
             className={cn(
               'font-semibold tracking-[-0.03em]',
-              isRuby ? 'text-[#1B0D11] dark:text-white' : 'text-[#09090B] dark:text-white',
+              onDark
+                ? 'text-white'
+                : isRuby
+                  ? 'text-[#1B0D11] dark:text-white'
+                  : 'text-[#09090B] dark:text-white',
               textDims
             )}
           >
             Batch
             <span
               className={
-                isRuby
-                  ? 'text-[#BE123C] dark:text-[#FB7185]'
-                  : 'text-[#1D4ED8] dark:text-[#3B82F6]'
+                onDark
+                  ? isRuby
+                    ? 'text-[#FB7185]'
+                    : 'text-[#60A5FA]'
+                  : isRuby
+                    ? 'text-[#BE123C] dark:text-[#FB7185]'
+                    : 'text-[#1D4ED8] dark:text-[#3B82F6]'
               }
             >
               Flow
@@ -105,7 +115,8 @@ export function ClassoraLogo({
           {subtitle && (
             <span
               className={cn(
-                'text-[11px] font-medium text-[#52525B] dark:text-zinc-400 mt-0.5 truncate max-w-[165px]',
+                'text-[11px] font-medium mt-0.5 truncate max-w-[165px]',
+                onDark ? 'text-rose-200/75' : 'text-[#52525B] dark:text-zinc-400',
                 hideSubtitleOnMobile && 'hidden sm:block'
               )}
             >

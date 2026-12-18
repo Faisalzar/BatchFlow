@@ -316,7 +316,13 @@ export function DashboardShell({
         </p>
         <div className="flex flex-wrap justify-center gap-3">
           <Link
-            href={role === 'parent' ? '/login?portal=parent' : '/login'}
+            href={
+              role === 'admin'
+                ? '/admin'
+                : role === 'parent'
+                  ? '/login?portal=parent'
+                  : '/login'
+            }
             className="rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-5 py-2.5 text-sm font-semibold text-white shadow-sm"
           >
             {role === 'admin' ? 'Admin Sign In' : 'Login'}

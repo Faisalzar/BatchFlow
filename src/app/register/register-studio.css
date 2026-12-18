@@ -1,0 +1,139 @@
+/* Scoped Asymmetric Ruby Onboarding Studio styles for /register (visually distinct from /login) */
+
+.reg-studio-root {
+  --ruby-ground: #ebe3e2;
+  --ruby-oxblood: #0e0307;
+  --ruby-accent: #be123c;
+  --ruby-bright: #e11d48;
+  --ruby-rose: #fda4af;
+  --ease-reg: cubic-bezier(0.22, 0.7, 0.2, 1);
+
+  font-family: var(--font-body), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background-color: var(--ruby-ground);
+  color: #1d0b12;
+  min-height: 100vh;
+  overflow-x: hidden;
+  transition: background-color 0.28s ease, color 0.28s ease;
+}
+
+.dark .reg-studio-root {
+  background-color: var(--ruby-oxblood);
+  color: #faf2f3;
+}
+
+.reg-studio-root h1,
+.reg-studio-root h2,
+.reg-studio-root h3,
+.reg-studio-root .reg-display {
+  font-family: var(--font-display), var(--font-body), ui-sans-serif, system-ui, sans-serif;
+}
+
+.reg-studio-root input,
+.reg-studio-root textarea,
+.reg-studio-root select,
+.reg-studio-root button,
+.reg-studio-root label {
+  font-family: var(--font-body), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+.reg-studio-root .reg-italic {
+  font-family: var(--font-instrument-italic), Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+}
+
+.reg-liquid-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.94) 0%, rgba(252, 244, 245, 0.88) 100%);
+  backdrop-filter: blur(22px) saturate(1.16);
+  -webkit-backdrop-filter: blur(22px) saturate(1.16);
+  border: 1px solid rgba(190, 18, 60, 0.14);
+  box-shadow:
+    0 24px 54px -24px rgba(38, 9, 18, 0.16),
+    inset 0 1px 1px rgba(255, 255, 255, 0.96);
+}
+
+.dark .reg-liquid-card {
+  background: linear-gradient(150deg, rgba(35, 8, 18, 0.9) 0%, rgba(14, 3, 7, 0.94) 100%);
+  border: 1px solid rgba(253, 164, 175, 0.18);
+  box-shadow:
+    0 28px 64px -22px rgba(0, 0, 0, 0.82),
+    inset 0 1px 1px rgba(255, 255, 255, 0.14);
+}
+
+.reg-stage-preview {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(160deg, #270611 0%, #140309 55%, #090104 100%);
+  color: #faf2f3;
+  border: 1px solid rgba(253, 164, 175, 0.2);
+  box-shadow:
+    0 30px 70px -24px rgba(25, 3, 11, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.reg-input {
+  width: 100%;
+  border-radius: 13px;
+  border: 1px solid rgba(190, 18, 60, 0.15);
+  background: rgba(255, 255, 255, 0.9);
+  padding: 10px 14px;
+  font-size: 14px;
+  color: #1d0b12;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.reg-input:focus {
+  border-color: #e11d48;
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.14);
+  background: #ffffff;
+}
+
+.dark .reg-input {
+  border-color: rgba(253, 164, 175, 0.16);
+  background: rgba(14, 3, 7, 0.82);
+  color: #faf2f3;
+}
+
+.dark .reg-input:focus {
+  border-color: #fb7185;
+  box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.16);
+  background: #12040a;
+}
+
+.reg-pill-cta {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 9999px;
+  background: linear-gradient(96deg, #be123c 0%, #e11d48 100%);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 14px;
+  box-shadow: 0 14px 32px rgba(190, 18, 60, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 0.22s var(--ease-reg), box-shadow 0.22s var(--ease-reg), filter 0.2s ease;
+}
+
+.reg-pill-cta:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 18px 40px rgba(225, 29, 72, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+  filter: brightness(1.04);
+}
+
+.reg-pill-cta:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.reg-dot-bg {
+  background-image: radial-gradient(rgba(190, 18, 60, 0.11) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.dark .reg-dot-bg {
+  background-image: radial-gradient(rgba(253, 164, 175, 0.08) 1px, transparent 1px);
+}

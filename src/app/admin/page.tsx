@@ -38,8 +38,10 @@ import {
   YAxis,
 } from 'recharts';
 import { toast } from 'sonner';
+import { AdminLoginGate } from '@/components/auth/AdminLoginGate';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { ChangePasswordCard } from '@/components/settings/ChangePasswordCard';
+import { BatchFlowLoader } from '@/components/ui/BatchFlowLoader';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { Counter, SpotlightCard } from '@/components/reactbits';
 import { Modal } from '@/components/ui/Modal';
@@ -75,6 +77,7 @@ function escapeCsvCell(val: string | number | boolean): string {
 export default function SuperAdminPage() {
   const { theme } = useTheme();
   const {
+    ready,
     mode,
     currentUser,
     allTuitions,
@@ -82,6 +85,8 @@ export default function SuperAdminPage() {
     allStudentsCountByTuition,
     allFeesSummaryByTuition,
     allInquiriesCountByTuition,
+    loginAccount,
+    logout,
     adminUpdateTuition,
     adminDeleteTuition,
   } = useClassora();
@@ -591,6 +596,20 @@ export default function SuperAdminPage() {
 
     return `https://wa.me/91${phoneDigits}?text=${encodeURIComponent(text)}`;
   };
+
+  if (!ready) {
+    return <BatchFlowLoader label="Checking administrator session..." />;
+  }
+
+  if (!currentUser || currentUser.role !== 'super_admin') {
+    return (
+      <AdminLoginGate
+        currentUser={currentUser}
+        onLogout={logout}
+        onLoginAdmin={loginAccount}
+      />
+    );
+  }
 
   return (
     <DashboardShell role="admin">

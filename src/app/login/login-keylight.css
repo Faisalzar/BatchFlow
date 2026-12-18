@@ -1,0 +1,528 @@
+/* Scoped Keylight Split-Screen Architecture Restyled in BatchFlow Ruby Editorial */
+
+.login-kl-root {
+  --u: 1px;
+  --font: var(--font-body), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-disp: var(--font-display), var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-it: var(--font-instrument-italic), Georgia, serif;
+
+  /* Light Auth Paper (Ruby Warm Alabaster) */
+  --paper: #faf7f6;
+  --paper-card: #ffffff;
+  --ink: #1d0b12;
+  --muted: #5c3a45;
+  --muted-soft: #8c5b68;
+  --icon: #7d4c59;
+  --line: rgba(190, 18, 60, 0.14);
+  --line-strong: rgba(190, 18, 60, 0.28);
+  --input-bg: #ffffff;
+  --on-ink: #fff5f6;
+
+  /* Ruby Accent */
+  --ruby: #be123c;
+  --ruby-bright: #e11d48;
+  --ruby-rose: #fda4af;
+
+  /* Keylight Left Atmospheric Panel (Deep Oxblood + Crimson Keyhole) */
+  --kl-bg: #0c0206;
+  --hero-title: #faf2f3;
+  --hero-copy: rgba(255, 232, 237, 0.62);
+  --hero-faint: rgba(255, 232, 237, 0.56);
+  --hero-rule: rgba(253, 164, 175, 0.2);
+  --logo-ink: rgba(253, 164, 175, 0.62);
+  --glass-bg: rgba(22, 5, 11, 0.54);
+  --glass-border: rgba(253, 164, 175, 0.14);
+  --glass-filter: blur(16px) saturate(1.05);
+  --shadow-xs: 0 1px 2px 0 rgba(38, 8, 19, 0.06);
+  --ease-kl: cubic-bezier(0.22, 0.7, 0.2, 1);
+
+  --brand-img: url(https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/d889cba6-535c-450f-9b74-7270c0e01e9a.webp);
+
+  font-family: var(--font);
+  background: var(--paper);
+  color: var(--ink);
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  transition: background-color 0.28s ease, color 0.28s ease;
+}
+
+.dark .login-kl-root {
+  --paper: #0e0307;
+  --paper-card: #18060d;
+  --ink: #faf2f3;
+  --muted: rgba(253, 218, 224, 0.72);
+  --muted-soft: rgba(253, 164, 175, 0.58);
+  --icon: rgba(253, 164, 175, 0.72);
+  --line: rgba(253, 164, 175, 0.14);
+  --line-strong: rgba(253, 164, 175, 0.28);
+  --input-bg: #15050b;
+  --shadow-xs: 0 2px 10px 0 rgba(0, 0, 0, 0.35);
+}
+
+@media (min-width: 740px) {
+  .login-kl-root {
+    --u-floor: min(
+      clamp(0.8px, calc(0.8px + (1176px - 100vw) / 1180), 1px),
+      max(0.8px, calc(100vh / 772), calc(500px - 100vh))
+    );
+    --u: min(1px, max(var(--u-floor), min(calc(100vw / 1470), calc(100vh / 900))));
+  }
+}
+
+.login-kl-root input,
+.login-kl-root button,
+.login-kl-root select,
+.login-kl-root textarea {
+  font-family: var(--font);
+}
+
+.login-kl-root .kl-display {
+  font-family: var(--font-disp);
+}
+
+.login-kl-root .kl-serif-italic {
+  font-family: var(--font-it);
+  font-style: italic;
+  font-weight: 400;
+}
+
+/* Split Shell Layout */
+.kl-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 740px) {
+  .kl-shell {
+    grid-template-columns: calc(603 * var(--u)) 1fr;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+}
+
+/* =========================================================================
+   LEFT / BAND ATMOSPHERE (Keyhole still + Ruby/Crimson tint + light layers)
+   ========================================================================= */
+.kl-still {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--kl-bg);
+  color: var(--hero-title);
+}
+
+.kl-still::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--brand-img);
+  background-repeat: no-repeat;
+  background-size: 132% auto;
+  background-position: 102% 38%;
+  filter: hue-rotate(308deg) saturate(1.18) contrast(1.06) brightness(0.92);
+  opacity: 0.94;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Deep oxblood vignette + crimson glow wash so copy stays crisp against left edge */
+.kl-still::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(11, 2, 5, 0.94) 0%, rgba(16, 3, 8, 0.72) 48%, rgba(28, 5, 13, 0.36) 100%),
+    linear-gradient(180deg, rgba(12, 2, 6, 0.52) 0%, transparent 28%, rgba(12, 2, 6, 0.88) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Pure CSS alternating light layers (desktop & tablet only per Keylight spec) */
+.kl-light-bloom,
+.kl-light-drift {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+}
+
+@media (min-width: 740px) {
+  .kl-light-bloom {
+    display: block;
+    right: calc(-40 * var(--u));
+    top: calc(95 * var(--u));
+    width: calc(430 * var(--u));
+    height: calc(430 * var(--u));
+    border-radius: 9999px;
+    background: radial-gradient(
+      circle,
+      rgba(255, 138, 128, 0.42) 0%,
+      rgba(225, 29, 72, 0.28) 38%,
+      rgba(190, 18, 60, 0.08) 66%,
+      transparent 78%
+    );
+    mix-blend-mode: screen;
+    filter: blur(26px);
+    animation: kl-bloom-pulse 5.5s ease-in-out infinite alternate;
+  }
+
+  .kl-light-drift {
+    display: block;
+    left: calc(-20 * var(--u));
+    bottom: calc(80 * var(--u));
+    width: calc(520 * var(--u));
+    height: calc(290 * var(--u));
+    border-radius: 9999px;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(190, 18, 60, 0.32) 0%,
+      rgba(110, 14, 44, 0.16) 52%,
+      transparent 78%
+    );
+    mix-blend-mode: screen;
+    filter: blur(34px);
+    animation: kl-drift-sway 9s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes kl-bloom-pulse {
+  0% {
+    opacity: 0.56;
+    transform: translate3d(0, 0, 0) scale(0.95);
+  }
+  100% {
+    opacity: 0.96;
+    transform: translate3d(calc(-10 * var(--u)), calc(8 * var(--u)), 0) scale(1.09);
+  }
+}
+
+@keyframes kl-drift-sway {
+  0% {
+    opacity: 0.42;
+    transform: translate3d(calc(-12 * var(--u)), 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0.78;
+    transform: translate3d(calc(24 * var(--u)), calc(-16 * var(--u)), 0) scale(1.07);
+  }
+}
+
+/* Desktop Brand Column Layout */
+.kl-brand-desktop {
+  display: none;
+}
+
+@media (min-width: 740px) {
+  .kl-brand-desktop {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: calc(38 * var(--u)) calc(44 * var(--u)) calc(32 * var(--u));
+    height: 100%;
+    position: relative;
+    z-index: 3;
+  }
+}
+
+.kl-hero-title {
+  font-family: var(--font-disp);
+  font-size: calc(44 * var(--u));
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+  color: var(--hero-title);
+}
+
+.kl-line-mask {
+  overflow: hidden;
+  display: block;
+}
+
+.kl-hero-sub {
+  margin-top: calc(16 * var(--u));
+  font-size: calc(15 * var(--u));
+  line-height: 1.56;
+  color: var(--hero-copy);
+  max-width: calc(380 * var(--u));
+}
+
+/* =========================================================================
+   KEYLIGHT FROSTED TESTIMONIAL MARQUEE
+   ========================================================================= */
+.kl-marquee-wrap {
+  position: relative;
+  width: calc(100% + calc(88 * var(--u)));
+  margin-left: calc(-44 * var(--u));
+  overflow: hidden;
+  padding: calc(8 * var(--u)) 0;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%);
+}
+
+.kl-marquee-track {
+  display: flex;
+  gap: calc(14 * var(--u));
+  width: max-content;
+  animation: kl-marquee 42s linear infinite;
+}
+
+.kl-marquee-wrap:hover .kl-marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes kl-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.kl-quote-card {
+  width: calc(258 * var(--u));
+  min-height: calc(188 * var(--u));
+  padding: calc(20 * var(--u));
+  border-radius: calc(18 * var(--u));
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: calc(14 * var(--u));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 18px 40px -20px rgba(0, 0, 0, 0.72);
+}
+
+.kl-quote-text {
+  font-size: calc(13.5 * var(--u));
+  line-height: 1.5;
+  color: rgba(255, 241, 243, 0.9);
+}
+
+.kl-quote-author {
+  font-size: calc(12.5 * var(--u));
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.kl-quote-meta {
+  font-size: calc(11 * var(--u));
+  color: rgba(253, 164, 175, 0.75);
+}
+
+/* Customer Trust Band */
+.kl-rule {
+  height: 1px;
+  width: 100%;
+  background: var(--hero-rule);
+  transform-origin: left center;
+}
+
+.kl-logos-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(12 * var(--u)) calc(18 * var(--u));
+  color: var(--logo-ink);
+}
+
+/* Mobile 2-band Still Treatment (<740px) */
+.kl-mobile-top,
+.kl-mobile-bottom {
+  display: block;
+}
+
+@media (min-width: 740px) {
+  .kl-mobile-top,
+  .kl-mobile-bottom {
+    display: none;
+  }
+}
+
+.kl-mobile-top {
+  padding: 22px 20px 26px;
+}
+
+.kl-mobile-top::before {
+  background-size: cover;
+  background-position: 85% 42%;
+}
+
+.kl-mobile-bottom {
+  padding: 24px 20px 28px;
+}
+
+.kl-mobile-bottom .kl-marquee-wrap {
+  width: calc(100% + 40px);
+  margin-left: -20px;
+  padding: 6px 0;
+}
+
+.kl-mobile-bottom .kl-marquee-track {
+  gap: 12px;
+}
+
+.kl-mobile-bottom .kl-quote-card {
+  width: 248px;
+  min-height: 170px;
+  padding: 16px;
+  border-radius: 16px;
+  gap: 12px;
+}
+
+.kl-mobile-bottom .kl-quote-text {
+  font-size: 13px;
+}
+
+.kl-mobile-bottom .kl-quote-author {
+  font-size: 12.5px;
+}
+
+.kl-mobile-bottom .kl-quote-meta {
+  font-size: 11px;
+}
+
+.kl-mobile-bottom .kl-logos-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* =========================================================================
+   RIGHT AUTH COLUMN
+   ========================================================================= */
+.kl-auth-col {
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px 20px 28px;
+  min-width: 0;
+  position: relative;
+}
+
+@media (min-width: 740px) {
+  .kl-auth-col {
+    height: 100%;
+    overflow-y: auto;
+    padding: calc(28 * var(--u)) calc(44 * var(--u)) calc(26 * var(--u));
+  }
+}
+
+.kl-auth-card {
+  width: 100%;
+  max-width: 410px;
+  margin: auto;
+}
+
+@media (min-width: 740px) {
+  .kl-auth-card {
+    max-width: calc(404 * var(--u));
+  }
+}
+
+.kl-heading {
+  font-family: var(--font-disp);
+  font-size: 30px;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+@media (min-width: 740px) {
+  .kl-heading {
+    font-size: calc(32 * var(--u));
+  }
+}
+
+.kl-input-shell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--input-bg);
+  padding: 0 14px;
+  height: 46px;
+  box-shadow: var(--shadow-xs);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.kl-input-shell:focus-within {
+  border-color: var(--ruby-bright);
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.14);
+}
+
+.kl-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--muted-soft);
+}
+
+.kl-divider-line {
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.kl-btn-primary {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 48px;
+  border-radius: 9999px;
+  background: linear-gradient(96deg, #be123c 0%, #e11d48 100%);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 14px;
+  box-shadow: 0 14px 32px rgba(190, 18, 60, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 0.22s var(--ease-kl), box-shadow 0.22s var(--ease-kl), filter 0.22s ease;
+}
+
+.kl-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 18px 38px rgba(225, 29, 72, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+  filter: brightness(1.04);
+}
+
+.kl-btn-primary:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.kl-btn-featured-dark {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 48px;
+  border-radius: 14px;
+  padding: 6px;
+  background: #1d0b12;
+  color: #ffffff;
+  box-shadow: 0 12px 26px -12px rgba(29, 11, 18, 0.45);
+  border: 1px solid rgba(253, 164, 175, 0.16);
+}
+
+.dark .kl-btn-featured-dark {
+  background: #19060d;
+  border-color: rgba(253, 164, 175, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kl-light-bloom,
+  .kl-light-drift,
+  .kl-marquee-track {
+    animation: none !important;
+  }
+}

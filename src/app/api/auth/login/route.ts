@@ -18,6 +18,7 @@ export const runtime = 'nodejs';
 const LoginPayloadSchema = z.object({
   email: z.string().trim().email('Please enter a valid email address.').max(160),
   password: z.string().min(1, 'Password is required.').max(256),
+  portal: z.enum(['tutor', 'parent', 'admin']).optional().default('tutor'),
   honeypot: z.string().max(120).optional(),
   botToken: z.string().max(512).optional(),
   turnstileToken: z.string().max(2048).optional(),
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { password, honeypot, botToken, turnstileToken } = parsed.data;
+    const { password, portal, honeypot, botToken, turnstileToken } = parsed.data;
     const cleanEmail = parsed.data.email.trim().toLowerCase();
 
     const botCheck = await verifyBotAndCsrf({
@@ -124,11 +125,42 @@ export async function POST(req: NextRequest) {
       .eq('id', data.user.id)
       .maybeSingle();
 
+    const resolvedRole = (prof?.role as string) ?? 'tutor';
+    const isAdminRole = resolvedRole === 'super_admin' || resolvedRole === 'admin';
+
+    if (isAdminRole && portal !== 'admin') {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          {
+            ok: false,
+            error:
+              'Administrator credentials are disabled on Tutor and Parent login. Open /admin directly to sign in.',
+          },
+          { status: 403 }
+        ),
+        ipLimit
+      );
+    }
+
+    if (portal === 'admin' && !isAdminRole) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          {
+            ok: false,
+            error:
+              'Access denied. Only authorized BatchFlow platform administrators can sign in on /admin.',
+          },
+          { status: 403 }
+        ),
+        ipLimit
+      );
+    }
+
     return attachRateLimitHeaders(
       NextResponse.json({
         ok: true,
         mode: 'supabase',
-        role: (prof?.role as string) ?? 'tutor',
+        role: resolvedRole,
         session: {
           access_token: data.session.access_token,
           refresh_token: data.session.refresh_token,

@@ -4,13 +4,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import confetti from 'canvas-confetti';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
   Banknote,
+  BookOpenCheck,
   CheckCircle2,
+  ExternalLink,
   Plus,
+  ShieldCheck,
   Smartphone,
   Sparkles,
   Upload,
@@ -20,8 +24,8 @@ import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { AuthRedirectGuard } from '@/components/auth/AuthRedirectGuard';
 import { ClassoraLogo } from '@/components/brand/Logo';
+import { StudioCursor } from '@/components/contact/StudioCursor';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
-import { ClickSpark, DotGrid, Magnet, Step, Stepper } from '@/components/reactbits';
 import { BotProtectionFields } from '@/components/ui/BotProtectionFields';
 import { StrongPasswordField } from '@/components/ui/StrongPasswordField';
 import { useClassora } from '@/lib/data-provider';
@@ -30,6 +34,7 @@ import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 import { buildUpiPayLink } from '@/lib/upi';
 import { generateInviteCode, slugify } from '@/lib/utils';
 import { TuitionCategory } from '@/types/database';
+import './register-studio.css';
 
 const LEVEL_PRESETS: {
   id: string;
@@ -42,14 +47,33 @@ const LEVEL_PRESETS: {
     id: 'school',
     label: 'School KG–10th',
     category: 'school_tuition',
-    levels: ['KG', '1st Std', '2nd Std', '3rd Std', '4th Std', '5th Std', '6th Std', '7th Std', '8th Std', '9th Std', '10th Std'],
+    levels: [
+      'KG',
+      '1st Std',
+      '2nd Std',
+      '3rd Std',
+      '4th Std',
+      '5th Std',
+      '6th Std',
+      '7th Std',
+      '8th Std',
+      '9th Std',
+      '10th Std',
+    ],
     subjects: ['Mathematics', 'Science', 'English', 'Hindi', 'Social Studies'],
   },
   {
     id: 'jr_college',
     label: '11th & 12th Jr. College',
     category: 'junior_college',
-    levels: ['11th Science', '12th Science', '11th Commerce', '12th Commerce', '11th Arts', '12th Arts'],
+    levels: [
+      '11th Science',
+      '12th Science',
+      '11th Commerce',
+      '12th Commerce',
+      '11th Arts',
+      '12th Arts',
+    ],
     subjects: ['Physics', 'Chemistry', 'Mathematics', 'Biology', 'Accountancy', 'Economics'],
   },
   {
@@ -75,9 +99,16 @@ const LEVEL_PRESETS: {
   },
 ];
 
+const STEP_META = [
+  { num: 1, title: 'Class Identity', short: 'Identity' },
+  { num: 2, title: 'Standards & Subjects', short: 'Curriculum' },
+  { num: 3, title: 'Sessions & ₹0 UPI', short: 'Fees & Launch' },
+] as const;
+
 export default function RegisterPage() {
   const router = useRouter();
   const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const { registerTutorWorkspace, checkSlugAvailable, supabaseEnabled } = useClassora();
 
   const [step, setStep] = useState(1);
@@ -103,7 +134,17 @@ export default function RegisterPage() {
 
   const [category, setCategory] = useState<TuitionCategory>('school_tuition');
   const [levelsOffered, setLevelsOffered] = useState<string[]>([
-    'KG', '1st Std', '2nd Std', '3rd Std', '4th Std', '5th Std', '6th Std', '7th Std', '8th Std', '9th Std', '10th Std',
+    'KG',
+    '1st Std',
+    '2nd Std',
+    '3rd Std',
+    '4th Std',
+    '5th Std',
+    '6th Std',
+    '7th Std',
+    '8th Std',
+    '9th Std',
+    '10th Std',
   ]);
   const [customLevelInput, setCustomLevelInput] = useState('');
   const [subjects, setSubjects] = useState<string[]>(['Mathematics', 'Science', 'English']);
@@ -352,590 +393,844 @@ export default function RegisterPage() {
       })
     : '';
 
+  const previewSlug = slug.trim() || slugify(className) || 'your-class';
+  const previewClass = className.trim() || 'Apex Coaching Classes';
+  const previewInvite = inviteCode.trim() || 'APEX-26';
+
   return (
     <AuthRedirectGuard>
-      <DotGrid className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] py-8 px-4 sm:px-6">
-      <div className="mx-auto max-w-3xl">
-        <div className="flex items-center justify-between mb-6">
-          <Link href="/">
-            <ClassoraLogo />
-          </Link>
-          <div className="flex items-center gap-3">
-            <ThemeToggle />
-            <Link
-              href="/login"
-              className="text-sm font-semibold text-[#52525B] dark:text-zinc-300 hover:text-[#1D4ED8]"
-            >
-              Already registered? Login
+      <StudioCursor isDark={isDark} accent="ruby" />
+      <div className="reg-studio-root reg-dot-bg flex flex-col justify-between">
+        {/* Sticky Ruby Editorial Header Bar */}
+        <header className="sticky top-0 z-40 border-b border-rose-950/10 dark:border-rose-200/10 bg-[#EBE3E2]/88 dark:bg-[#0E0307]/88 backdrop-blur-xl">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <Link href="/" data-cursor="cta" className="inline-flex items-center shrink-0">
+              <ClassoraLogo variant="ruby" subtitle="Class Launchpad" hideSubtitleOnMobile />
             </Link>
-          </div>
-        </div>
 
-        {!supabaseEnabled && (
-          <div className="mb-5 rounded-2xl border border-[#BAE6FD] dark:border-sky-800/70 bg-[#F0F9FF] dark:bg-sky-950/40 px-4 py-3 text-xs sm:text-sm text-[#1D4ED8] dark:text-sky-200 flex items-center gap-2">
-            <Sparkles className="h-4 w-4 shrink-0" />
-            <span>
-              <strong>Local Workspace Mode:</strong> Supabase keys are not connected yet, so your new
-              tuition class will be created cleanly with <strong>0 students</strong> in local storage for instant testing.
-            </span>
-          </div>
-        )}
-
-        <form onSubmit={handleFinish}>
-          <BotProtectionFields
-            honeypot={honeypot}
-            onHoneypotChange={setHoneypot}
-            onBotTokenReady={setBotToken}
-          />
-          <Stepper
-            step={step}
-            completedSteps={completedSteps}
-            onStepChange={goToStep}
-            linear={false}
-            orientation="horizontal"
-            transition="slide"
-            theme={theme === 'dark' ? 'dark' : 'light'}
-            accentColor="#1D4ED8"
-            width="100%"
-            radius={20}
-            showFooter={false}
-            className="shadow-editorial"
-          >
-            <Step title="Class & Account">
-              <div className="space-y-4 pt-1">
-                <div>
-                  <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
-                    Create Your Free Tuition Workspace
-                  </h1>
-                  <p className="text-sm text-[#52525B] dark:text-zinc-400 mt-1">
-                    Set up your isolated BatchFlow workspace in under 60 seconds.
-                  </p>
-                </div>
-
-                {step1Error && (
-                  <div
-                    role="alert"
-                    className="rounded-xl border border-[#FECDD3] dark:border-rose-800/70 bg-[#FFF1F2] dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-medium text-[#BE123C] dark:text-rose-200 flex items-center gap-2"
+            {/* Center Horizontal Step Progress Pills */}
+            <nav
+              aria-label="Registration steps"
+              className="hidden md:flex items-center gap-1.5 rounded-full border border-rose-950/12 dark:border-rose-200/14 bg-white/75 dark:bg-[#19060D]/80 p-1"
+            >
+              {STEP_META.map((item) => {
+                const isActive = step === item.num;
+                const isDone = completedSteps.includes(item.num);
+                return (
+                  <button
+                    key={item.num}
+                    type="button"
+                    onClick={() => goToStep(item.num)}
+                    data-cursor="cta"
+                    className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-gradient-to-r from-[#BE123C] to-[#E11D48] text-white shadow-sm'
+                        : isDone
+                          ? 'text-[#059669] dark:text-emerald-400 hover:bg-emerald-500/10'
+                          : 'text-[#5C3A45] dark:text-rose-200/70 hover:text-[#1D0B12] dark:hover:text-white'
+                    }`}
                   >
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    <span>{step1Error}</span>
-                  </div>
-                )}
+                    <span className="font-mono-num text-[11px] opacity-80">0{item.num}</span>
+                    <span>{item.short}</span>
+                  </button>
+                );
+              })}
+            </nav>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
-                      Your Full Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={ownerName}
-                      onChange={(e) => setOwnerName(e.target.value)}
-                      placeholder="e.g., Sunita Sharma"
-                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
-                    />
-                  </div>
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200">
-                        Mobile / WhatsApp Number *
-                      </label>
-                      <span
-                        className={`text-[10px] font-mono-num font-semibold ${
-                          phone.length === 10
-                            ? 'text-[#059669]'
-                            : phone.length > 0
-                              ? 'text-[#B45309]'
-                              : 'text-[#52525B] dark:text-zinc-400'
-                        }`}
-                      >
-                        {phone.length}/10 digits
-                      </span>
-                    </div>
-                    <input
-                      type="tel"
-                      inputMode="numeric"
-                      maxLength={10}
-                      required
-                      value={phone}
-                      onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
-                      placeholder="10-digit mobile e.g., 9820012345"
-                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-mono-num outline-none focus:border-[#1D4ED8]"
-                    />
-                  </div>
-                </div>
+            <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+              <ThemeToggle variant="ruby" />
+              <Link
+                href="/login"
+                data-cursor="cta"
+                className="rounded-full border border-rose-950/15 dark:border-rose-200/20 bg-white/85 dark:bg-[#19060D]/85 px-3.5 py-2 text-xs font-semibold text-[#1D0B12] dark:text-rose-100 hover:border-[#BE123C]/50 transition-colors"
+              >
+                Sign in instead
+              </Link>
+            </div>
+          </div>
+        </header>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
-                      Email Address *
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="tutor@example.com"
-                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
-                      Tuition / Coaching Class Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={className}
-                      onChange={(e) => setClassName(e.target.value)}
-                      placeholder="e.g., Apex Tutorial Classes"
-                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
-                    />
-                  </div>
-                </div>
+        {/* Main Asymmetric Onboarding Studio */}
+        <main className="mx-auto w-full max-w-7xl px-4 sm:px-6 py-7 sm:py-10 flex-1">
+          {!supabaseEnabled && (
+            <div className="mb-6 rounded-2xl border border-[#BE123C]/20 dark:border-rose-400/20 bg-white/75 dark:bg-[#1A070F]/80 backdrop-blur-md px-4 py-3 text-xs sm:text-sm text-[#6E172E] dark:text-rose-200 flex items-center gap-2.5">
+              <Sparkles className="h-4 w-4 shrink-0 text-[#BE123C] dark:text-[#FB7185]" />
+              <span>
+                <strong>Local Workspace Mode:</strong> Supabase keys are not connected yet, so your new coaching workspace is created in local storage with <strong>0 students</strong> for instant exploration.
+              </span>
+            </div>
+          )}
 
-                <StrongPasswordField
-                  value={password}
-                  onChange={setPassword}
-                  label="Create Strong Password *"
+          {/* Compact Mobile Stepper Pills (< md) */}
+          <div className="flex md:hidden items-center justify-between gap-2 mb-5">
+            {STEP_META.map((item) => {
+              const active = step === item.num;
+              const done = completedSteps.includes(item.num);
+              return (
+                <button
+                  key={item.num}
+                  type="button"
+                  onClick={() => goToStep(item.num)}
+                  className={`flex-1 rounded-full py-2 px-2.5 text-[11px] font-semibold border transition-all cursor-pointer ${
+                    active
+                      ? 'bg-[#BE123C] border-[#BE123C] text-white shadow-sm'
+                      : done
+                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-white/80 dark:bg-[#17060C]/80 border-rose-950/12 dark:border-rose-200/14 text-[#5C3A45] dark:text-rose-200/70'
+                  }`}
+                >
+                  0{item.num} · {item.short}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-start">
+            {/* LEFT COLUMN: 7 cols Interactive Studio Form */}
+            <div className="lg:col-span-7">
+              <form
+                onSubmit={handleFinish}
+                className="reg-liquid-card rounded-[26px] p-5 sm:p-8"
+              >
+                <BotProtectionFields
+                  honeypot={honeypot}
+                  onHoneypotChange={setHoneypot}
+                  onBotTokenReady={setBotToken}
                 />
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
-                      Public Mini-Website URL Slug
-                    </label>
-                    <div className="flex items-center rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2.5 text-sm">
-                      <span className="text-zinc-400 text-xs mr-1 shrink-0">batchflow.in/t/</span>
-                      <input
-                        type="text"
-                        value={slug}
-                        onChange={(e) => {
-                          setSlugEdited(true);
-                          setSlug(slugify(e.target.value));
-                        }}
-                        className="w-full bg-transparent outline-none font-mono-num text-xs"
-                      />
-                    </div>
-                    {slug && slugAvailable !== null && (
-                      <p
-                        className={`text-[11px] mt-1 font-medium ${
-                          slugAvailable ? 'text-[#059669]' : 'text-[#BE123C]'
-                        }`}
-                      >
-                        {slugAvailable ? '✓ Available for your class' : '✗ Already taken'}
-                      </p>
-                    )}
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
-                      Parent Invite Code
-                    </label>
-                    <input
-                      type="text"
-                      value={inviteCode}
-                      onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                      placeholder="AUTO-GENERATED"
-                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-mono-num uppercase outline-none focus:border-[#1D4ED8]"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
-                      Tagline (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={tagline}
-                      onChange={(e) => setTagline(e.target.value)}
-                      placeholder="e.g., Concept clarity & weekly test series"
-                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
-                      Area / Address (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                      placeholder="e.g., Near Station Road, Thane"
-                      className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex justify-end pt-3">
-                  <button
-                    type="button"
-                    onClick={() => goToStep(2)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all cursor-pointer"
-                  >
-                    Next: What Do You Teach?
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            </Step>
-
-            <Step title="What You Teach">
-              <div className="space-y-5 pt-1">
-                <div>
-                  <h2 className="text-2xl font-bold text-[#09090B] dark:text-white">
-                    What Do You Teach?
-                  </h2>
-                  <p className="text-sm text-[#52525B] dark:text-zinc-400 mt-1">
-                    Click any preset to load standards/courses, or add your own custom levels anytime.
-                  </p>
-                </div>
-
-                {step2Error && (
-                  <div
-                    role="alert"
-                    className="rounded-xl border border-[#FECDD3] dark:border-rose-800/70 bg-[#FFF1F2] dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-medium text-[#BE123C] dark:text-rose-200 flex items-center gap-2"
-                  >
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    <span>{step2Error}</span>
-                  </div>
-                )}
-
-                <div>
-                  <p className="text-xs font-semibold text-[#52525B] dark:text-zinc-400 mb-2">
-                    1-Click Presets (Replace or Combine):
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {LEVEL_PRESETS.map((preset) => (
-                      <div key={preset.id} className="inline-flex rounded-xl border border-[#E4E4E7] dark:border-white/10 overflow-hidden">
-                        <button
-                          type="button"
-                          onClick={() => replaceWithPreset(preset.id)}
-                          className={`px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                            category === preset.category && levelsOffered.some((l) => preset.levels.includes(l))
-                              ? 'bg-[#1D4ED8] dark:bg-[#3B82F6] text-white'
-                              : 'bg-[#F9F9FB] dark:bg-zinc-900 text-[#09090B] dark:text-zinc-200 hover:bg-[#F0F9FF]/60'
-                          }`}
-                        >
-                          {preset.label}
-                        </button>
-                        <button
-                          type="button"
-                          title={`Add ${preset.label} levels`}
-                          onClick={() => applyPreset(preset.id)}
-                          className="bg-white dark:bg-[#121215] px-2 py-1.5 text-xs font-bold text-[#1D4ED8] dark:text-[#3B82F6] border-l border-[#E4E4E7] dark:border-white/10 hover:bg-[#F0F9FF] cursor-pointer"
-                        >
-                          +
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-2">
-                    Standards / Courses / Batches Offered ({levelsOffered.length})
-                  </label>
-                  <div className="flex flex-wrap gap-2 mb-3">
-                    {levelsOffered.map((lvl) => (
-                      <span
-                        key={lvl}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300"
-                      >
-                        {lvl}
-                        <button
-                          type="button"
-                          onClick={() => setLevelsOffered(levelsOffered.filter((item) => item !== lvl))}
-                          aria-label={`Remove ${lvl}`}
-                          className="hover:text-[#BE123C] cursor-pointer"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={customLevelInput}
-                      onChange={(e) => setCustomLevelInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          addCustomLevel();
-                        }
-                      }}
-                      placeholder="Add custom level e.g., 12th Commerce, MHT-CET, Spoken English..."
-                      className="flex-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-sm outline-none focus:border-[#1D4ED8]"
-                    />
-                    <button
-                      type="button"
-                      onClick={addCustomLevel}
-                      className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-4 py-2 text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6] hover:bg-[#F0F9FF] cursor-pointer"
+                <AnimatePresence mode="wait">
+                  {step === 1 && (
+                    <motion.div
+                      key="reg-step-1"
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.24 }}
+                      className="space-y-5"
                     >
-                      <Plus className="h-4 w-4" /> Add
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-2">
-                    Subjects Taught
-                  </label>
-                  <div className="flex flex-wrap gap-2 mb-2.5">
-                    {subjects.map((sub) => (
-                      <span
-                        key={sub}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 px-3 py-1 text-xs font-medium text-[#09090B] dark:text-zinc-200"
-                      >
-                        {sub}
-                        <button
-                          type="button"
-                          onClick={() => setSubjects(subjects.filter((s) => s !== sub))}
-                          className="hover:text-[#BE123C] cursor-pointer"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={customSubjectInput}
-                      onChange={(e) => setCustomSubjectInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          addCustomSubject();
-                        }
-                      }}
-                      placeholder="Add subject e.g., Accountancy, Organic Chemistry..."
-                      className="flex-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-sm outline-none focus:border-[#1D4ED8]"
-                    />
-                    <button
-                      type="button"
-                      onClick={addCustomSubject}
-                      className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold hover:bg-[#F0F9FF] cursor-pointer"
-                    >
-                      <Plus className="h-4 w-4" /> Add
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between pt-3">
-                  <button
-                    type="button"
-                    onClick={() => setStep(1)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2.5 text-sm font-semibold hover:bg-[#F0F9FF]/60 cursor-pointer"
-                  >
-                    <ArrowLeft className="h-4 w-4" /> Back
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => goToStep(3)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer"
-                  >
-                    Next: Sessions &amp; Payments
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            </Step>
-
-            <Step title="Sessions & UPI/Cash">
-              <div className="space-y-5 pt-1">
-                <div>
-                  <h2 className="text-2xl font-bold text-[#09090B] dark:text-white">
-                    Batch Sessions &amp; Fee Collection
-                  </h2>
-                  <p className="text-sm text-[#52525B] dark:text-zinc-400 mt-1">
-                    Configure Morning/Evening slots and enable zero-commission Cash + UPI fee tracking.
-                  </p>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-2">
-                    Class Sessions Offered
-                  </label>
-                  <div className="flex flex-wrap gap-2 mb-2.5">
-                    {['Morning', 'Afternoon', 'Evening'].map((slot) => {
-                      const active = sessionsOffered.includes(slot);
-                      return (
-                        <button
-                          key={slot}
-                          type="button"
-                          onClick={() =>
-                            setSessionsOffered((prev) =>
-                              active ? prev.filter((s) => s !== slot) : [...prev, slot]
-                            )
-                          }
-                          className={`rounded-xl px-4 py-2 text-xs font-semibold border transition-all cursor-pointer ${
-                            active
-                              ? 'border-[#1D4ED8] bg-[#1D4ED8] dark:bg-[#3B82F6] text-white'
-                              : 'border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 text-[#09090B] dark:text-zinc-300'
-                          }`}
-                        >
-                          {active ? `✓ ${slot}` : slot}
-                        </button>
-                      );
-                    })}
-                    {sessionsOffered
-                      .filter((s) => !['Morning', 'Afternoon', 'Evening'].includes(s))
-                      .map((custom) => (
-                        <span
-                          key={custom}
-                          className="inline-flex items-center gap-1 rounded-xl bg-[#1D4ED8] px-3 py-2 text-xs font-semibold text-white"
-                        >
-                          {custom}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSessionsOffered((prev) => prev.filter((x) => x !== custom))
-                            }
-                            className="cursor-pointer"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
+                      <div className="space-y-1.5">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#BE123C] dark:text-[#FDA4AF]">
+                          Step 01 &middot; Owner &amp; Workspace
                         </span>
-                      ))}
-                  </div>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={customSessionInput}
-                      onChange={(e) => setCustomSessionInput(e.target.value)}
-                      placeholder="Add custom batch slot e.g., Weekend Special"
-                      className="flex-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-sm outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={addCustomSession}
-                      className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold hover:bg-[#F0F9FF] cursor-pointer"
-                    >
-                      + Add Slot
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() => setAcceptsCash(!acceptsCash)}
-                    className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
-                      acceptsCash
-                        ? 'border-[#FDE68A] bg-[#FFFBEB] dark:border-amber-700 dark:bg-amber-950/30'
-                        : 'border-[#E4E4E7] dark:border-white/10 opacity-65'
-                    }`}
-                  >
-                    <Banknote className="h-5 w-5 text-[#B45309] dark:text-amber-400 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-semibold text-[#09090B] dark:text-white">
-                        Accept Cash {acceptsCash ? '✓' : ''}
-                      </p>
-                      <p className="text-xs text-[#52525B] dark:text-zinc-400">
-                        Track cash handovers with instant receipts &amp; notes
-                      </p>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setAcceptsUpi(!acceptsUpi)}
-                    className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
-                      acceptsUpi
-                        ? 'border-[#BAE6FD] bg-[#F0F9FF] dark:border-sky-700 dark:bg-sky-950/30'
-                        : 'border-[#E4E4E7] dark:border-white/10 opacity-65'
-                    }`}
-                  >
-                    <Smartphone className="h-5 w-5 text-[#0369A1] dark:text-sky-400 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-semibold text-[#09090B] dark:text-white">
-                        Accept Direct UPI {acceptsUpi ? '✓' : ''}
-                      </p>
-                      <p className="text-xs text-[#52525B] dark:text-zinc-400">
-                        0% transaction fee — money goes straight to your bank
-                      </p>
-                    </div>
-                  </button>
-                </div>
-
-                {acceptsUpi && (
-                  <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/60 p-4 space-y-4">
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div>
-                        <label className="block text-xs font-semibold mb-1">
-                          Your UPI ID (Optional — can add later)
-                        </label>
-                        <input
-                          type="text"
-                          value={upiId}
-                          onChange={(e) => setUpiId(e.target.value)}
-                          placeholder="e.g., yourname@okicici"
-                          className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3.5 py-2 text-sm font-mono-num outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold mb-1">Payee Display Name</label>
-                        <input
-                          type="text"
-                          value={upiPayeeName}
-                          onChange={(e) => setUpiPayeeName(e.target.value)}
-                          placeholder="e.g., Apex Tutorial Classes"
-                          className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3.5 py-2 text-sm outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                      <div>
-                        <label className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3.5 py-2 text-xs font-semibold cursor-pointer hover:bg-[#F0F9FF]">
-                          <Upload className="h-4 w-4 text-[#1D4ED8]" />
-                          <span>{upiQrUrl ? 'Change Static QR Image' : 'Upload Static UPI QR (Optional)'}</span>
-                          <input type="file" accept="image/*" onChange={handleQrUpload} className="hidden" />
-                        </label>
-                        <p className="text-[11px] text-[#52525B] dark:text-zinc-400 mt-1">
-                          Or enter your UPI ID above — BatchFlow auto-generates dynamic amount QR codes!
+                        <h1 className="reg-display text-2xl sm:text-[32px] font-bold tracking-tight leading-[1.1] text-[#1D0B12] dark:text-white">
+                          Open your coaching{' '}
+                          <span className="reg-italic font-normal text-[#BE123C] dark:text-[#FB7185]">
+                            studio
+                          </span>{' '}
+                          in 60 seconds.
+                        </h1>
+                        <p className="text-xs sm:text-sm text-[#5C3A45] dark:text-rose-200/70">
+                          Everything updates live in the right-hand workspace preview — free up to 20 active students.
                         </p>
                       </div>
-                      {previewUpiUri && (
-                        <div className="rounded-xl bg-white p-2 border border-[#E4E4E7] shadow-sm shrink-0">
-                          <QRCodeSVG value={previewUpiUri} size={76} />
+
+                      {step1Error && (
+                        <div
+                          role="alert"
+                          className="rounded-xl border border-[#FECDD3] dark:border-rose-800/70 bg-[#FFF1F2] dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-medium text-[#BE123C] dark:text-rose-200 flex items-center gap-2"
+                        >
+                          <AlertCircle className="h-4 w-4 shrink-0" />
+                          <span>{step1Error}</span>
                         </div>
                       )}
-                    </div>
-                  </div>
-                )}
 
-                <div className="flex items-center justify-between pt-3">
-                  <button
-                    type="button"
-                    onClick={() => setStep(2)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2.5 text-sm font-semibold hover:bg-[#F0F9FF]/60 cursor-pointer"
-                  >
-                    <ArrowLeft className="h-4 w-4" /> Back
-                  </button>
-                  <Magnet>
-                    <ClickSpark sparkColor={['#1D4ED8', '#1D4ED8', '#93C5FD']}>
-                      <button
-                        type="submit"
-                        disabled={submitting}
-                        className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-6 py-3 text-sm font-semibold text-white shadow-editorial disabled:opacity-60 cursor-pointer"
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <label htmlFor="reg-owner-name" className="block text-xs font-semibold text-[#3A1B24] dark:text-rose-100/90 mb-1.5">
+                            Your Full Name *
+                          </label>
+                          <input
+                            id="reg-owner-name"
+                            type="text"
+                            required
+                            value={ownerName}
+                            onChange={(e) => setOwnerName(e.target.value)}
+                            placeholder="e.g., Sunita Sharma"
+                            className="reg-input"
+                          />
+                        </div>
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5">
+                            <label htmlFor="reg-phone" className="block text-xs font-semibold text-[#3A1B24] dark:text-rose-100/90">
+                              Mobile / WhatsApp *
+                            </label>
+                            <span
+                              className={`text-[10px] font-mono-num font-semibold ${
+                                phone.length === 10
+                                  ? 'text-[#059669]'
+                                  : phone.length > 0
+                                    ? 'text-[#B45309]'
+                                    : 'text-[#8C5B68] dark:text-rose-200/60'
+                              }`}
+                            >
+                              {phone.length}/10 digits
+                            </span>
+                          </div>
+                          <input
+                            id="reg-phone"
+                            type="tel"
+                            inputMode="numeric"
+                            maxLength={10}
+                            required
+                            value={phone}
+                            onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
+                            placeholder="10-digit mobile e.g., 9820012345"
+                            className="reg-input font-mono-num"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <label htmlFor="reg-email" className="block text-xs font-semibold text-[#3A1B24] dark:text-rose-100/90 mb-1.5">
+                            Email Address *
+                          </label>
+                          <input
+                            id="reg-email"
+                            type="email"
+                            required
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            placeholder="tutor@example.com"
+                            className="reg-input"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="reg-class-name" className="block text-xs font-semibold text-[#3A1B24] dark:text-rose-100/90 mb-1.5">
+                            Coaching / Class Name *
+                          </label>
+                          <input
+                            id="reg-class-name"
+                            type="text"
+                            required
+                            value={className}
+                            onChange={(e) => setClassName(e.target.value)}
+                            placeholder="e.g., Apex Tutorial Classes"
+                            className="reg-input"
+                          />
+                        </div>
+                      </div>
+
+                      <StrongPasswordField
+                        value={password}
+                        onChange={setPassword}
+                        label="Create Strong Password *"
+                        variant="ruby"
+                      />
+
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <label htmlFor="reg-slug" className="block text-xs font-semibold text-[#3A1B24] dark:text-rose-100/90 mb-1.5">
+                            Public Mini-Website URL Slug
+                          </label>
+                          <div className="flex items-center reg-input !py-2.5">
+                            <span className="text-[#8C5B68] dark:text-rose-300/60 text-xs mr-1 shrink-0">
+                              batchflow.in/t/
+                            </span>
+                            <input
+                              id="reg-slug"
+                              type="text"
+                              value={slug}
+                              onChange={(e) => {
+                                setSlugEdited(true);
+                                setSlug(slugify(e.target.value));
+                              }}
+                              className="w-full bg-transparent outline-none font-mono-num text-xs"
+                            />
+                          </div>
+                          {slug && slugAvailable !== null && (
+                            <p
+                              className={`text-[11px] mt-1 font-semibold ${
+                                slugAvailable ? 'text-[#059669]' : 'text-[#BE123C]'
+                              }`}
+                            >
+                              {slugAvailable ? '✓ Available for your class' : '✗ Already taken'}
+                            </p>
+                          )}
+                        </div>
+                        <div>
+                          <label htmlFor="reg-invite" className="block text-xs font-semibold text-[#3A1B24] dark:text-rose-100/90 mb-1.5">
+                            Parent Invite Code
+                          </label>
+                          <input
+                            id="reg-invite"
+                            type="text"
+                            value={inviteCode}
+                            onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                            placeholder="AUTO-GENERATED"
+                            className="reg-input font-mono-num uppercase"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <label htmlFor="reg-tagline" className="block text-xs font-semibold text-[#3A1B24] dark:text-rose-100/90 mb-1.5">
+                            Tagline (Optional)
+                          </label>
+                          <input
+                            id="reg-tagline"
+                            type="text"
+                            value={tagline}
+                            onChange={(e) => setTagline(e.target.value)}
+                            placeholder="e.g., Concept clarity & weekly test series"
+                            className="reg-input"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="reg-address" className="block text-xs font-semibold text-[#3A1B24] dark:text-rose-100/90 mb-1.5">
+                            Area / Address (Optional)
+                          </label>
+                          <input
+                            id="reg-address"
+                            type="text"
+                            value={address}
+                            onChange={(e) => setAddress(e.target.value)}
+                            placeholder="e.g., Near Station Road, Thane"
+                            className="reg-input"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex justify-end pt-2">
+                        <button
+                          type="button"
+                          onClick={() => goToStep(2)}
+                          data-cursor="cta"
+                          className="reg-pill-cta px-6 py-3 cursor-pointer"
+                        >
+                          <span>Next: Curriculum &amp; Batches</span>
+                          <ArrowRight className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {step === 2 && (
+                    <motion.div
+                      key="reg-step-2"
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.24 }}
+                      className="space-y-5"
+                    >
+                      <div className="space-y-1.5">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#BE123C] dark:text-[#FDA4AF]">
+                          Step 02 &middot; Curriculum &amp; Standards
+                        </span>
+                        <h2 className="reg-display text-2xl sm:text-[30px] font-bold tracking-tight text-[#1D0B12] dark:text-white">
+                          What do you{' '}
+                          <span className="reg-italic font-normal text-[#BE123C] dark:text-[#FB7185]">
+                            teach?
+                          </span>
+                        </h2>
+                        <p className="text-xs sm:text-sm text-[#5C3A45] dark:text-rose-200/70">
+                          Click any preset to replace or combine courses, or type your own batches.
+                        </p>
+                      </div>
+
+                      {step2Error && (
+                        <div
+                          role="alert"
+                          className="rounded-xl border border-[#FECDD3] dark:border-rose-800/70 bg-[#FFF1F2] dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-medium text-[#BE123C] dark:text-rose-200 flex items-center gap-2"
+                        >
+                          <AlertCircle className="h-4 w-4 shrink-0" />
+                          <span>{step2Error}</span>
+                        </div>
+                      )}
+
+                      <div>
+                        <p className="text-xs font-semibold text-[#5C3A45] dark:text-rose-200/70 mb-2">
+                          1-Click Presets (Replace or + Combine):
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {LEVEL_PRESETS.map((preset) => (
+                            <div
+                              key={preset.id}
+                              className="inline-flex rounded-full border border-rose-950/15 dark:border-rose-200/18 overflow-hidden"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => replaceWithPreset(preset.id)}
+                                className={`px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                                  category === preset.category &&
+                                  levelsOffered.some((l) => preset.levels.includes(l))
+                                    ? 'bg-[#BE123C] text-white'
+                                    : 'bg-white/80 dark:bg-[#15050B] text-[#1D0B12] dark:text-rose-100 hover:bg-[#FFF1F2]'
+                                }`}
+                              >
+                                {preset.label}
+                              </button>
+                              <button
+                                type="button"
+                                title={`Combine ${preset.label}`}
+                                onClick={() => applyPreset(preset.id)}
+                                className="bg-white/95 dark:bg-[#1E0710] px-2.5 py-1.5 text-xs font-bold text-[#BE123C] dark:text-[#FDA4AF] border-l border-rose-950/12 dark:border-rose-200/14 hover:bg-[#FFE4E6] dark:hover:bg-[#BE123C]/30 cursor-pointer"
+                              >
+                                +
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-[#3A1B24] dark:text-rose-100/90 mb-2">
+                          Standards / Batches Offered ({levelsOffered.length})
+                        </label>
+                        <div className="flex flex-wrap gap-2 mb-3">
+                          {levelsOffered.map((lvl) => (
+                            <span
+                              key={lvl}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF1F2] dark:bg-[#BE123C]/22 border border-[#BE123C]/20 dark:border-rose-300/25 px-3 py-1 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF]"
+                            >
+                              {lvl}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setLevelsOffered(levelsOffered.filter((item) => item !== lvl))
+                                }
+                                aria-label={`Remove ${lvl}`}
+                                className="hover:text-[#1D0B12] dark:hover:text-white cursor-pointer"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={customLevelInput}
+                            onChange={(e) => setCustomLevelInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                addCustomLevel();
+                              }
+                            }}
+                            placeholder="Add custom batch e.g., 12th Commerce, MHT-CET..."
+                            className="reg-input flex-1"
+                          />
+                          <button
+                            type="button"
+                            onClick={addCustomLevel}
+                            className="inline-flex items-center gap-1 rounded-xl border border-rose-950/15 dark:border-rose-200/18 bg-white/90 dark:bg-[#17060C] px-4 py-2 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:bg-[#FFF1F2] cursor-pointer"
+                          >
+                            <Plus className="h-4 w-4" /> Add
+                          </button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-[#3A1B24] dark:text-rose-100/90 mb-2">
+                          Subjects Taught
+                        </label>
+                        <div className="flex flex-wrap gap-2 mb-2.5">
+                          {subjects.map((sub) => (
+                            <span
+                              key={sub}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-rose-950/5 dark:bg-white/10 px-3 py-1 text-xs font-medium text-[#1D0B12] dark:text-rose-100"
+                            >
+                              {sub}
+                              <button
+                                type="button"
+                                onClick={() => setSubjects(subjects.filter((s) => s !== sub))}
+                                aria-label={`Remove ${sub}`}
+                                className="hover:text-[#BE123C] cursor-pointer"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={customSubjectInput}
+                            onChange={(e) => setCustomSubjectInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                addCustomSubject();
+                              }
+                            }}
+                            placeholder="Add subject e.g., Accountancy, Organic Chemistry..."
+                            className="reg-input flex-1"
+                          />
+                          <button
+                            type="button"
+                            onClick={addCustomSubject}
+                            className="inline-flex items-center gap-1 rounded-xl border border-rose-950/15 dark:border-rose-200/18 bg-white/90 dark:bg-[#17060C] px-4 py-2 text-xs font-semibold hover:bg-[#FFF1F2] cursor-pointer"
+                          >
+                            <Plus className="h-4 w-4" /> Add
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-3">
+                        <button
+                          type="button"
+                          onClick={() => setStep(1)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-rose-950/15 dark:border-rose-200/18 px-4 py-2.5 text-sm font-semibold hover:bg-white/70 dark:hover:bg-white/5 cursor-pointer"
+                        >
+                          <ArrowLeft className="h-4 w-4" /> Back
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => goToStep(3)}
+                          data-cursor="cta"
+                          className="reg-pill-cta px-6 py-3 cursor-pointer"
+                        >
+                          <span>Next: Sessions &amp; Payments</span>
+                          <ArrowRight className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {step === 3 && (
+                    <motion.div
+                      key="reg-step-3"
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.24 }}
+                      className="space-y-5"
+                    >
+                      <div className="space-y-1.5">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#BE123C] dark:text-[#FDA4AF]">
+                          Step 03 &middot; Slots &amp; Zero-Cut Fees
+                        </span>
+                        <h2 className="reg-display text-2xl sm:text-[30px] font-bold tracking-tight text-[#1D0B12] dark:text-white">
+                          Sessions &amp; Direct{' '}
+                          <span className="reg-italic font-normal text-[#BE123C] dark:text-[#FB7185]">
+                            UPI
+                          </span>
+                        </h2>
+                        <p className="text-xs sm:text-sm text-[#5C3A45] dark:text-rose-200/70">
+                          Configure Morning/Evening batches and keep 100% of your fee settlements.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-[#3A1B24] dark:text-rose-100/90 mb-2">
+                          Class Sessions Offered
+                        </label>
+                        <div className="flex flex-wrap gap-2 mb-2.5">
+                          {['Morning', 'Afternoon', 'Evening'].map((slot) => {
+                            const active = sessionsOffered.includes(slot);
+                            return (
+                              <button
+                                key={slot}
+                                type="button"
+                                onClick={() =>
+                                  setSessionsOffered((prev) =>
+                                    active ? prev.filter((s) => s !== slot) : [...prev, slot]
+                                  )
+                                }
+                                className={`rounded-full px-4 py-2 text-xs font-semibold border transition-all cursor-pointer ${
+                                  active
+                                    ? 'border-[#BE123C] bg-[#BE123C] text-white'
+                                    : 'border-rose-950/15 dark:border-rose-200/16 bg-white/80 dark:bg-[#14050B] text-[#1D0B12] dark:text-rose-100'
+                                }`}
+                              >
+                                {active ? `✓ ${slot}` : slot}
+                              </button>
+                            );
+                          })}
+                          {sessionsOffered
+                            .filter((s) => !['Morning', 'Afternoon', 'Evening'].includes(s))
+                            .map((custom) => (
+                              <span
+                                key={custom}
+                                className="inline-flex items-center gap-1 rounded-full bg-[#BE123C] px-3.5 py-2 text-xs font-semibold text-white"
+                              >
+                                {custom}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSessionsOffered((prev) => prev.filter((x) => x !== custom))
+                                  }
+                                  className="cursor-pointer"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              </span>
+                            ))}
+                        </div>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={customSessionInput}
+                            onChange={(e) => setCustomSessionInput(e.target.value)}
+                            placeholder="Add custom batch slot e.g., Weekend Special"
+                            className="reg-input flex-1"
+                          />
+                          <button
+                            type="button"
+                            onClick={addCustomSession}
+                            className="rounded-xl border border-rose-950/15 dark:border-rose-200/16 px-4 py-2 text-xs font-semibold hover:bg-[#FFF1F2] cursor-pointer"
+                          >
+                            + Add Slot
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <button
+                          type="button"
+                          onClick={() => setAcceptsCash(!acceptsCash)}
+                          className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+                            acceptsCash
+                              ? 'border-[#FDE68A] bg-[#FFFBEB] dark:border-amber-700/60 dark:bg-amber-950/30'
+                              : 'border-rose-950/12 dark:border-rose-200/14 opacity-65'
+                          }`}
+                        >
+                          <Banknote className="h-5 w-5 text-[#B45309] dark:text-amber-400 shrink-0 mt-0.5" />
+                          <div>
+                            <p className="text-sm font-semibold text-[#1D0B12] dark:text-white">
+                              Accept Cash {acceptsCash ? '✓' : ''}
+                            </p>
+                            <p className="text-xs text-[#5C3A45] dark:text-rose-200/70">
+                              Instant cash receipts &amp; register logs
+                            </p>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setAcceptsUpi(!acceptsUpi)}
+                          className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+                            acceptsUpi
+                              ? 'border-[#BE123C]/30 bg-[#FFF1F2] dark:border-rose-500/40 dark:bg-[#BE123C]/20'
+                              : 'border-rose-950/12 dark:border-rose-200/14 opacity-65'
+                          }`}
+                        >
+                          <Smartphone className="h-5 w-5 text-[#BE123C] dark:text-[#FB7185] shrink-0 mt-0.5" />
+                          <div>
+                            <p className="text-sm font-semibold text-[#1D0B12] dark:text-white">
+                              Accept Direct UPI {acceptsUpi ? '✓' : ''}
+                            </p>
+                            <p className="text-xs text-[#5C3A45] dark:text-rose-200/70">
+                              0% cut — directly to your bank
+                            </p>
+                          </div>
+                        </button>
+                      </div>
+
+                      {acceptsUpi && (
+                        <div className="rounded-2xl border border-rose-950/12 dark:border-rose-200/14 bg-[#FAF5F5] dark:bg-[#14050B]/85 p-4 space-y-4">
+                          <div className="grid gap-4 sm:grid-cols-2">
+                            <div>
+                              <label className="block text-xs font-semibold mb-1.5">
+                                Your UPI ID (Optional — can add later)
+                              </label>
+                              <input
+                                type="text"
+                                value={upiId}
+                                onChange={(e) => setUpiId(e.target.value)}
+                                placeholder="e.g., yourname@okicici"
+                                className="reg-input font-mono-num"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-semibold mb-1.5">
+                                Payee Display Name
+                              </label>
+                              <input
+                                type="text"
+                                value={upiPayeeName}
+                                onChange={(e) => setUpiPayeeName(e.target.value)}
+                                placeholder="e.g., Apex Tutorial Classes"
+                                className="reg-input"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                            <div>
+                              <label className="inline-flex items-center gap-2 rounded-full border border-rose-950/15 dark:border-rose-200/18 bg-white dark:bg-[#1B070E] px-4 py-2 text-xs font-semibold cursor-pointer hover:border-[#BE123C]/50">
+                                <Upload className="h-4 w-4 text-[#BE123C] dark:text-[#FB7185]" />
+                                <span>
+                                  {upiQrUrl
+                                    ? 'Change Static QR Image'
+                                    : 'Upload Static UPI QR (Optional)'}
+                                </span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={handleQrUpload}
+                                  className="hidden"
+                                />
+                              </label>
+                              <p className="text-[11px] text-[#5C3A45] dark:text-rose-200/65 mt-1.5">
+                                Enter your UPI ID above to auto-generate dynamic fee QR codes.
+                              </p>
+                            </div>
+                            {previewUpiUri && (
+                              <div className="rounded-xl bg-white p-2 border border-rose-950/15 shadow-sm shrink-0">
+                                <QRCodeSVG value={previewUpiUri} size={74} />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between gap-3 pt-3">
+                        <button
+                          type="button"
+                          onClick={() => setStep(2)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-rose-950/15 dark:border-rose-200/18 px-4 py-2.5 text-sm font-semibold hover:bg-white/70 dark:hover:bg-white/5 cursor-pointer"
+                        >
+                          <ArrowLeft className="h-4 w-4" /> Back
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={submitting}
+                          data-cursor="cta"
+                          className="reg-pill-cta px-6 py-3 disabled:opacity-60 cursor-pointer"
+                        >
+                          <CheckCircle2 className="h-4 w-4" />
+                          <span>
+                            {submitting ? 'Launching Workspace...' : 'Launch My Tuition Workspace'}
+                          </span>
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </form>
+            </div>
+
+            {/* RIGHT COLUMN: 5 cols Live Sticky Coaching Blueprint Preview (Distinct from /login!) */}
+            <aside className="lg:col-span-5 lg:sticky lg:top-24 space-y-5">
+              {/* Live Mini-Website Card */}
+              <div className="reg-stage-preview rounded-[26px] p-5 sm:p-6 space-y-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-rose-200/20 bg-white/10 px-3 py-1 text-[11px] font-mono-num text-rose-100">
+                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                    <span>batchflow.in/t/{previewSlug}</span>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#FDA4AF]">
+                    Live Preview <ExternalLink className="h-3 w-3" />
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  <h2 className="reg-display text-xl sm:text-2xl font-bold text-white leading-snug">
+                    {previewClass}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-rose-100/72 leading-relaxed">
+                    {tagline.trim() ||
+                      'Concept clarity, weekly test analytics, and instant parent fee updates.'}
+                  </p>
+                  {address.trim() && (
+                    <p className="text-[11px] text-rose-200/60">{address.trim()}</p>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
+                    <p className="text-[10px] uppercase tracking-wider text-rose-200/60">Invite Code</p>
+                    <p className="mt-1 font-mono-num text-xs font-bold text-white truncate">
+                      {previewInvite}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
+                    <p className="text-[10px] uppercase tracking-wider text-rose-200/60">Batches</p>
+                    <p className="mt-1 font-mono-num text-xs font-bold text-white">
+                      {levelsOffered.length} Active
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
+                    <p className="text-[10px] uppercase tracking-wider text-rose-200/60">Subjects</p>
+                    <p className="mt-1 font-mono-num text-xs font-bold text-white">
+                      {subjects.length} Listed
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <p className="text-[11px] uppercase tracking-wider text-rose-200/60">
+                    Active Sessions &amp; Settlement Mode
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {sessionsOffered.map((slot) => (
+                      <span
+                        key={slot}
+                        className="rounded-full border border-rose-200/20 bg-rose-500/15 px-2.5 py-1 text-[11px] font-medium text-rose-100"
                       >
-                        <CheckCircle2 className="h-4 w-4" />
-                        {submitting ? 'Creating Workspace...' : 'Launch My Tuition Workspace'}
-                      </button>
-                    </ClickSpark>
-                  </Magnet>
+                        {slot}
+                      </span>
+                    ))}
+                    {acceptsUpi && (
+                      <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
+                        Direct UPI (₹0 Cut)
+                      </span>
+                    )}
+                    {acceptsCash && (
+                      <span className="rounded-full border border-amber-400/30 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200">
+                        Cash Register
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
-            </Step>
-          </Stepper>
-        </form>
+
+              {/* Architecture & Isolation Proof Cards */}
+              <div className="reg-liquid-card rounded-[24px] p-5 space-y-3.5">
+                <div className="flex items-start gap-3">
+                  <div className="h-9 w-9 rounded-xl bg-[#BE123C]/12 dark:bg-[#BE123C]/25 text-[#BE123C] dark:text-[#FDA4AF] flex items-center justify-center shrink-0">
+                    <ShieldCheck className="h-4.5 w-4.5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-[#1D0B12] dark:text-white">
+                      Private Tenant Isolation (RLS)
+                    </p>
+                    <p className="text-xs text-[#5C3A45] dark:text-rose-200/70 mt-0.5 leading-relaxed">
+                      Every student roster, attendance register, and parent thread stays locked strictly to {previewClass}.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <div className="h-9 w-9 rounded-xl bg-[#BE123C]/12 dark:bg-[#BE123C]/25 text-[#BE123C] dark:text-[#FDA4AF] flex items-center justify-center shrink-0">
+                    <BookOpenCheck className="h-4.5 w-4.5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-[#1D0B12] dark:text-white">
+                      3 Dedicated Portals Out of the Box
+                    </p>
+                    <p className="text-xs text-[#5C3A45] dark:text-rose-200/70 mt-0.5 leading-relaxed">
+                      Share invite code <span className="font-mono-num font-semibold">{previewInvite}</span> for parents and 4-digit PINs for students.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </main>
+
+        {/* Minimal Grounded Footer */}
+        <footer className="border-t border-rose-950/10 dark:border-rose-200/10 py-5 px-4 sm:px-6">
+          <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#6B4753] dark:text-rose-200/55">
+            <span>&copy; 2026 BatchFlow &middot; Zero-Commission Coaching OS</span>
+            <div className="flex items-center gap-4">
+              <Link href="/login" className="hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
+                Tutor &amp; Parent Login
+              </Link>
+              <Link href="/join" className="hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
+                Join as Parent
+              </Link>
+              <Link href="/contact" className="hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
+                Need Migration Help?
+              </Link>
+            </div>
+          </div>
+        </footer>
       </div>
-    </DotGrid>
     </AuthRedirectGuard>
   );
 }

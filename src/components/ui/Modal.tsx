@@ -47,6 +47,9 @@ export function Modal({
 
           {drawer ? (
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label={title || 'Panel'}
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
@@ -82,6 +85,9 @@ export function Modal({
             </motion.div>
           ) : (
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label={title || 'Dialog'}
               initial={{ opacity: 0, scale: 0.96, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 12 }}
