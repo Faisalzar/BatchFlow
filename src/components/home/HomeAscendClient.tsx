@@ -223,6 +223,7 @@ export function HomeAscendClient() {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [bootReady, setBootReady] = useState(false);
+  const [currentYear, setCurrentYear] = useState(2026);
   const [activeNavIndex, setActiveNavIndex] = useState(0);
   const [activePortalTab, setActivePortalTab] = useState<PortalTab>('tutor');
   const [attendanceRows, setAttendanceRows] = useState([
@@ -386,7 +387,10 @@ export function HomeAscendClient() {
   const activeShowcase = SHOWCASE_CONFIG[activePortalTab];
   const presentCount = attendanceRows.filter((r) => r.present).length;
   const presentPercent = Math.round((presentCount / attendanceRows.length) * 100);
-  const currentYear = new Date().getFullYear();
+
+  useEffect(() => {
+    setCurrentYear(new Date().getFullYear());
+  }, []);
 
   const mobileNavEntries: MobileNavEntry[] = useMemo(
     () => [

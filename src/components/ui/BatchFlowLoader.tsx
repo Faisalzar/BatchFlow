@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 
 interface BatchFlowLoaderProps {
   label?: string;
@@ -109,10 +109,12 @@ export function BatchFlowBootSplash({
   onComplete?: () => void;
   durationMs?: number;
 }) {
-  const prefersReduced = useReducedMotion();
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) {
       setVisible(false);
       onComplete?.();
@@ -125,9 +127,7 @@ export function BatchFlowBootSplash({
     }, durationMs);
 
     return () => window.clearTimeout(timer);
-  }, [prefersReduced, durationMs, onComplete]);
-
-  if (prefersReduced) return null;
+  }, [durationMs, onComplete]);
 
   return (
     <AnimatePresence>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { motion } from 'framer-motion';
 import { Moon, Sun } from 'lucide-react';
@@ -173,7 +173,6 @@ export function ThemeToggle({
   variant?: 'default' | 'ruby';
 }) {
   const { theme, toggleTheme } = useTheme();
-  const switchId = useId();
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const isDark = theme === 'dark';
   const isRuby = variant === 'ruby';
@@ -209,16 +208,16 @@ export function ThemeToggle({
     >
       {/* Active Pill Knob */}
       <motion.span
-        layout
-        layoutId={`theme-switch-knob-${switchId}`}
+        initial={false}
+        animate={{ x: isDark ? 30 : 0 }}
         transition={{ type: 'spring', stiffness: 460, damping: 30 }}
         className={cn(
-          'absolute top-1 h-[26px] w-[28px] rounded-full shadow-sm',
+          'absolute top-1 left-1 h-[26px] w-[28px] rounded-full shadow-sm transition-colors duration-200',
           isDark
             ? isRuby
-              ? 'left-[34px] bg-[#E11D48] ring-1 ring-[#FDA4AF]/60'
-              : 'left-[34px] bg-[#1D4ED8] ring-1 ring-[#60A5FA]/50'
-            : 'left-1 bg-white ring-1 ring-black/5'
+              ? 'bg-[#E11D48] ring-1 ring-[#FDA4AF]/60'
+              : 'bg-[#1D4ED8] ring-1 ring-[#60A5FA]/50'
+            : 'bg-white ring-1 ring-black/5'
         )}
       />
 
