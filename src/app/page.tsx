@@ -1,6 +1,6 @@
 import localFont from 'next/font/local';
-import './home-ostrel.css';
-import { HomeOstrelClient } from '@/components/home/HomeOstrelClient';
+import './home-ascend.css';
+import { HomeAscendClient } from '@/components/home/HomeAscendClient';
 
 const bricolageDisplay = localFont({
   src: [
@@ -32,12 +32,21 @@ const instrumentSerif = localFont({
   display: 'swap',
 });
 
+const caveatHand = localFont({
+  src: [
+    { path: './fonts/caveat-latin-600-normal.woff2', weight: '600', style: 'normal' },
+    { path: './fonts/caveat-latin-700-normal.woff2', weight: '700', style: 'normal' },
+  ],
+  variable: '--font-handwriting',
+  display: 'swap',
+});
+
 export default function HomePage() {
   return (
     <div
-      className={`${bricolageDisplay.variable} ${plusJakartaBody.variable} ${instrumentSerif.variable}`}
+      className={`${bricolageDisplay.variable} ${plusJakartaBody.variable} ${instrumentSerif.variable} ${caveatHand.variable}`}
     >
-      <HomeOstrelClient />
+      <HomeAscendClient />
     </div>
   );
 }

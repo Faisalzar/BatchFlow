@@ -1,0 +1,328 @@
+/* Scoped Ascend Architecture × Ruby Editorial Styles for BatchFlow Homepage (/) */
+.home-ascend {
+  --asc-bg: #ebe3e2;
+  --asc-bg-deep: #140409;
+  --asc-ink: #1b0d11;
+  --asc-muted: #5e454c;
+  --asc-muted-2: #765f66;
+  --asc-ruby: #be123c;
+  --asc-ruby-bright: #e11d48;
+  --asc-rose: #fda4af;
+  --asc-border: rgba(136, 19, 55, 0.14);
+  --asc-border-strong: rgba(136, 19, 55, 0.24);
+  --ease-asc: cubic-bezier(0.22, 0.7, 0.2, 1);
+
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  color: var(--asc-ink);
+}
+
+.dark .home-ascend {
+  --asc-bg: #0e0307;
+  --asc-ink: #fdf2f4;
+  --asc-muted: #c49fa9;
+  --asc-muted-2: #98737d;
+  --asc-border: rgba(253, 164, 175, 0.15);
+  --asc-border-strong: rgba(253, 164, 175, 0.26);
+}
+
+.home-ascend h1,
+.home-ascend h2,
+.home-ascend h3 {
+  font-family: var(--font-display), var(--font-body), ui-sans-serif, system-ui, sans-serif;
+}
+
+.home-ascend .font-asc-italic {
+  font-family: var(--font-instrument-italic), Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+}
+
+.home-ascend .font-asc-hand {
+  font-family: var(--font-handwriting), 'Segoe Script', cursive;
+}
+
+.home-ascend .hw-ink-pending {
+  clip-path: polygon(-60px -25%, -36px -25%, -42px 125%, -60px 125%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-ascend .hw-ink-pending {
+    clip-path: none !important;
+  }
+}
+
+/* Fixed Full-Viewport WebGL Real Open/Close Book Canvas */
+.ascend-book-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.ascend-page {
+  position: relative;
+  z-index: 1;
+}
+
+/* Hero Top-Only Scrim keeps Header & Headline tack-sharp while open book shines below */
+.ascend-hero {
+  position: relative;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(
+    125% 68% at 50% -8%,
+    rgba(235, 227, 226, 0.94) 0%,
+    rgba(235, 227, 226, 0.62) 48%,
+    transparent 74%
+  );
+}
+
+.dark .home-ascend .ascend-hero {
+  background: radial-gradient(
+    125% 68% at 50% -8%,
+    rgba(14, 3, 7, 0.92) 0%,
+    rgba(14, 3, 7, 0.56) 48%,
+    transparent 74%
+  );
+}
+
+/* Liquid-Glass Card Treatment (Light + Dark Ruby Editorial) */
+.ruby-liquid-glass {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.92) 0%, rgba(250, 241, 243, 0.84) 100%);
+  backdrop-filter: blur(22px) saturate(1.16);
+  -webkit-backdrop-filter: blur(22px) saturate(1.16);
+  border: 1px solid rgba(190, 18, 60, 0.14);
+  box-shadow:
+    0 24px 48px -22px rgba(38, 9, 18, 0.18),
+    inset 0 1px 1px rgba(255, 255, 255, 0.95);
+}
+
+.ruby-liquid-glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.35px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(190, 18, 60, 0.18) 22%,
+    rgba(190, 18, 60, 0.04) 50%,
+    rgba(190, 18, 60, 0.16) 78%,
+    rgba(255, 255, 255, 0.85) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.dark .home-ascend .ruby-liquid-glass,
+.ruby-liquid-glass--dark {
+  background: linear-gradient(150deg, rgba(38, 8, 19, 0.88) 0%, rgba(14, 3, 7, 0.92) 100%);
+  backdrop-filter: blur(24px) saturate(1.18);
+  -webkit-backdrop-filter: blur(24px) saturate(1.18);
+  border: 1px solid rgba(253, 164, 175, 0.2);
+  box-shadow:
+    0 28px 60px -20px rgba(0, 0, 0, 0.78),
+    inset 0 1px 1px rgba(255, 255, 255, 0.16);
+}
+
+.dark .home-ascend .ruby-liquid-glass::before,
+.ruby-liquid-glass--dark::before {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(253, 164, 175, 0.18) 20%,
+    rgba(255, 255, 255, 0.02) 44%,
+    rgba(255, 255, 255, 0.02) 60%,
+    rgba(253, 164, 175, 0.16) 82%,
+    rgba(255, 255, 255, 0.34) 100%
+  );
+}
+
+/* Smooth Capsule Primary CTA Pill */
+.ruby-pill-cta {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 7px 6px 22px;
+  border-radius: 9999px;
+  background: linear-gradient(96deg, #be123c 0%, #e11d48 100%);
+  color: #ffffff;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  box-shadow: 0 14px 34px rgba(190, 18, 60, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transition: transform 260ms var(--ease-asc), box-shadow 260ms var(--ease-asc);
+}
+
+.ruby-pill-cta::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.3) 50%, transparent 80%);
+  transform: translateX(-130%);
+  transition: transform 620ms var(--ease-asc);
+}
+
+.ruby-pill-cta:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 20px 44px rgba(225, 29, 72, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.ruby-pill-cta:hover::after {
+  transform: translateX(130%);
+}
+
+.ruby-pill-cta:active {
+  transform: scale(0.97);
+}
+
+.ruby-pill-cta__dot {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: #1b0d11;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: transform 340ms var(--ease-asc);
+}
+
+.ruby-pill-cta:hover .ruby-pill-cta__dot {
+  transform: scale(1.06) rotate(-45deg);
+}
+
+/* Staggered Ascend Scroll Reveal */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 0.68s var(--ease-asc),
+    transform 0.68s var(--ease-asc);
+  transition-delay: var(--rd, 0ms);
+  will-change: opacity, transform;
+}
+
+[data-reveal].is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Ascend Showcase Histogram Grow + Track Fill Animations */
+@keyframes ascBarGrow {
+  from {
+    transform: scaleY(0.12);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.asc-dash-bar {
+  transform-origin: bottom;
+  animation: ascBarGrow 0.72s var(--ease-asc) both;
+  animation-delay: var(--bd, 0ms);
+}
+
+@keyframes ascTrackFill {
+  from {
+    width: 0%;
+  }
+  to {
+    width: var(--fw, 80%);
+  }
+}
+
+.asc-dash-fill {
+  animation: ascTrackFill 0.85s var(--ease-asc) both;
+  animation-delay: var(--fd, 120ms);
+}
+
+/* Desktop Optical Cursor Compatibility */
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
+  .has-studio-cursor,
+  .has-studio-cursor a,
+  .has-studio-cursor button,
+  .has-studio-cursor [role='button'],
+  .has-studio-cursor [data-tilt] {
+    cursor: none !important;
+  }
+
+  .has-studio-cursor input,
+  .has-studio-cursor textarea,
+  .has-studio-cursor select {
+    cursor: text !important;
+  }
+}
+
+@keyframes studio-click-ring {
+  from {
+    opacity: 0.78;
+    transform: translate3d(-50%, -50%, 0) scale(0.32);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale(1.9);
+  }
+}
+
+.studio-click-ring {
+  position: fixed;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 95;
+  animation: studio-click-ring 540ms var(--ease-asc) forwards;
+}
+
+/* Lenis smooth scroll helpers */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .asc-dash-bar,
+  .asc-dash-fill,
+  .ruby-pill-cta,
+  .ruby-pill-cta::after,
+  .ruby-pill-cta__dot,
+  .studio-click-ring {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

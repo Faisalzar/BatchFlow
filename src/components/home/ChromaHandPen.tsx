@@ -4,22 +4,34 @@ import React, { useEffect, useRef } from 'react';
 
 interface ChromaHandPenProps {
   className?: string;
+  onReady?: () => void;
 }
 
 /**
  * Renders the photographic hand holding the burgundy & rose-gold fountain pen
- * using a WebGL fragment shader chroma-key pass with spill suppression so it
- * integrates transparently across light & dark Ostrel hero themes.
- * Falls back cleanly to a 2D pixel-keyed canvas if WebGL is unavailable.
+ * (native 864x1152, nib tip at 28.82% X / 21.70% Y) using a WebGL fragment shader
+ * chroma-key pass with spill suppression and automatic 2D canvas fallback.
  */
-export function ChromaHandPen({ className = '' }: ChromaHandPenProps) {
+export function ChromaHandPen({ className = '', onReady }: ChromaHandPenProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const onReadyRef = useRef(onReady);
+
+  useEffect(() => {
+    onReadyRef.current = onReady;
+  }, [onReady]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
 
     let cancelled = false;
+    let signalled = false;
+    const signalReady = () => {
+      if (!signalled && !cancelled) {
+        signalled = true;
+        onReadyRef.current?.();
+      }
+    };
 
     const run2DFallback = (img: HTMLImageElement) => {
       if (cancelled) return;
@@ -49,8 +61,9 @@ export function ChromaHandPen({ className = '' }: ChromaHandPenProps) {
         }
         ctx.putImageData(frame, 0, 0);
       } catch {
-        // Same-origin asset should never taint, keep drawn canvas cleanly
+        // Same-origin image will not taint; keep drawn frame cleanly if restricted
       }
+      signalReady();
     };
 
     const drawWebGL = (img: HTMLImageElement): boolean => {
@@ -91,6 +104,7 @@ export function ChromaHandPen({ className = '' }: ChromaHandPenProps) {
           if (!s) return null;
           gl.shaderSource(s, src);
           gl.compileShader(s);
+          if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) return null;
           return s;
         };
 
@@ -102,6 +116,7 @@ export function ChromaHandPen({ className = '' }: ChromaHandPenProps) {
         gl.attachShader(prog, vs);
         gl.attachShader(prog, fs);
         gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
         gl.useProgram(prog);
 
         const buf = gl.createBuffer();
@@ -127,6 +142,7 @@ export function ChromaHandPen({ className = '' }: ChromaHandPenProps) {
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        signalReady();
         return true;
       } catch {
         return false;
@@ -140,6 +156,7 @@ export function ChromaHandPen({ className = '' }: ChromaHandPenProps) {
         run2DFallback(img);
       }
     };
+    img.onerror = () => signalReady();
     img.src = '/images/ostrel-hand-pen.jpg';
 
     return () => {
@@ -150,9 +167,9 @@ export function ChromaHandPen({ className = '' }: ChromaHandPenProps) {
   return (
     <canvas
       ref={canvasRef}
-      width={768}
-      height={1024}
-      aria-label="Hand holding a dark burgundy and rose-gold fountain pen"
+      width={864}
+      height={1152}
+      aria-hidden="true"
       className={className}
     />
   );
