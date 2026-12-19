@@ -186,5 +186,10 @@ assert(
   parentAuth.buildParentPasswordCandidates('482910')[0] === secret,
   'Passcode candidate lookup order mismatch'
 );
-console.log('  [PASS] Tutor-issued parent passcodes, internal email hiding & credential helpers');
+assert(parentAuth.checkPortalRoleMismatch('tutor', 'tutor') === null, 'Tutor must be allowed on Tutor portal');
+assert(parentAuth.checkPortalRoleMismatch('parent', 'parent') === null, 'Parent must be allowed on Parent portal');
+assert(parentAuth.checkPortalRoleMismatch('parent', 'tutor') !== null, 'Tutor credentials must be blocked on Parent portal');
+assert(parentAuth.checkPortalRoleMismatch('tutor', 'parent') !== null, 'Parent credentials must be blocked on Tutor portal');
+assert(parentAuth.checkPortalRoleMismatch('parent', 'super_admin') !== null, 'Admin credentials must be blocked on Parent portal');
+console.log('  [PASS] Tutor-issued parent passcodes, internal email hiding & strict portal role checks');
 console.log('ALL CORE BUSINESS LOGIC & TIMEZONE TESTS PASSED.');

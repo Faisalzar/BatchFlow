@@ -14,7 +14,7 @@ import {
 import { reportSystemError } from '@/lib/error-monitor';
 import { sendTransactionalEmail } from '@/lib/mailer';
 import { getFirstPasswordError } from '@/lib/password';
-import { isInternalParentEmail } from '@/lib/parent-auth';
+import { checkPortalRoleMismatch, isInternalParentEmail } from '@/lib/parent-auth';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 import {
   attachRateLimitHeaders,
@@ -235,6 +235,23 @@ export async function POST(req: NextRequest) {
           },
           { status: 400 }
         );
+      }
+
+      if (adminClient && roleFilter) {
+        const { data: profRow } = await adminClient
+          .from('profiles')
+          .select('role')
+          .eq('email', targetEmail)
+          .maybeSingle();
+        if (profRow?.role) {
+          const roleMismatch = checkPortalRoleMismatch(
+            roleFilter as 'tutor' | 'parent',
+            profRow.role
+          );
+          if (roleMismatch) {
+            return NextResponse.json({ ok: false, error: roleMismatch }, { status: 403 });
+          }
+        }
       }
 
       const resetToken = signResetToken({

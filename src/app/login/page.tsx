@@ -168,6 +168,18 @@ function LoginHubContent() {
   const [email, setEmail] = useState(initialEmailParam);
   const [rememberMe, setRememberMe] = useState(true);
 
+  const handleSwitchPortal = (nextPortal: PortalTab) => {
+    setPortal(nextPortal);
+    setPassword('');
+    if (typeof window !== 'undefined' && !initialEmailParam) {
+      if (nextPortal === 'parent') {
+        setEmail(window.localStorage.getItem(REMEMBER_PARENT_KEY) ?? '');
+      } else if (nextPortal === 'tutor') {
+        setEmail(window.localStorage.getItem(REMEMBER_EMAIL_KEY) ?? '');
+      }
+    }
+  };
+
   useEffect(() => {
     if (
       initialPortalParam === 'tutor' ||
@@ -620,7 +632,7 @@ function LoginHubContent() {
                           type="button"
                           role="tab"
                           aria-selected={active}
-                          onClick={() => setPortal(id)}
+                          onClick={() => handleSwitchPortal(id)}
                           data-cursor="cta"
                           className={`flex-1 inline-flex items-center justify-center gap-2 rounded-[10px] py-2 px-2.5 text-xs font-semibold transition-all cursor-pointer ${
                             active
@@ -856,7 +868,7 @@ function LoginHubContent() {
                   <div className="grid grid-cols-2 gap-2.5" data-kl-anim="fade">
                     <button
                       type="button"
-                      onClick={() => setPortal(portal === 'parent' ? 'tutor' : 'parent')}
+                      onClick={() => handleSwitchPortal(portal === 'parent' ? 'tutor' : 'parent')}
                       data-cursor="cta"
                       className="inline-flex items-center justify-center gap-2 rounded-[13px] border border-[var(--line)] bg-[var(--paper-card)] px-3 py-2.5 text-xs font-semibold text-[var(--ink)] shadow-xs hover:border-[#BE123C]/45 transition-colors cursor-pointer"
                     >

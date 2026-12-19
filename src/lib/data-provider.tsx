@@ -56,6 +56,7 @@ import { getFirstPasswordError } from './password';
 import {
   buildInternalParentEmail,
   buildParentPasswordCandidates,
+  checkPortalRoleMismatch,
   generateParentPasscode,
   isValidParentPasscode,
 } from './parent-auth';
@@ -2836,20 +2837,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         }
 
         if (supabaseEnabled && json.session?.access_token && json.session?.refresh_token) {
+          const roleMismatch = checkPortalRoleMismatch(portal, json.role ?? 'tutor');
+          if (roleMismatch) {
+            return { ok: false, error: roleMismatch };
+          }
           const isAdminRole = json.role === 'super_admin' || json.role === 'admin';
-          if (isAdminRole && portal !== 'admin') {
-            return {
-              ok: false,
-              error:
-                'Administrator credentials are disabled on Tutor and Parent login. Open /admin directly to sign in.',
-            };
-          }
-          if (portal === 'admin' && !isAdminRole) {
-            return {
-              ok: false,
-              error: 'Access denied. Only authorized BatchFlow platform administrators can sign in on /admin.',
-            };
-          }
           const supabase = getSupabaseBrowserClient();
           if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
           await supabase.auth.setSession({
@@ -2897,20 +2889,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           .maybeSingle();
         const resolvedRole = (prof?.role as string) ?? 'tutor';
         const isAdminRole = resolvedRole === 'super_admin' || resolvedRole === 'admin';
-        if (isAdminRole && portal !== 'admin') {
+        const roleMismatch = checkPortalRoleMismatch(portal, resolvedRole);
+        if (roleMismatch) {
           await supabase.auth.signOut();
-          return {
-            ok: false,
-            error:
-              'Administrator credentials are disabled on Tutor and Parent login. Open /admin directly to sign in.',
-          };
-        }
-        if (portal === 'admin' && !isAdminRole) {
-          await supabase.auth.signOut();
-          return {
-            ok: false,
-            error: 'Access denied. Only authorized BatchFlow platform administrators can sign in on /admin.',
-          };
+          return { ok: false, error: roleMismatch };
         }
         if (portal === 'admin' && isAdminRole) {
           setAdminMfaVerified(false);
@@ -2929,7 +2911,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }
 
       const cleanPhoneInput = normalizePhone10(sanitizePhoneInput(cleanEmail));
-      const localProfile = localDb.profiles.find((p) => {
+      const allLocalMatches = localDb.profiles.filter((p) => {
         if (p.email.toLowerCase() === cleanEmail) return true;
         if (
           portal === 'parent' &&
@@ -2941,31 +2923,63 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         }
         return false;
       });
-      if (localProfile) {
-        if (portal === 'parent' && localProfile.role === 'parent') {
-          const passcodes = readLocalParentPasscodes();
-          const expectedPasscode = passcodes[localProfile.id];
-          if (expectedPasscode && password.trim() !== expectedPasscode) {
-            return {
-              ok: false,
-              error: 'Incorrect 6-digit Parent Passcode. Ask your tutor or check your WhatsApp details.',
-            };
-          }
+      const roleMatchingLocal = allLocalMatches.filter(
+        (p) => !checkPortalRoleMismatch(portal, p.role)
+      );
+      const wrongRoleLocal =
+        roleMatchingLocal.length === 0 ? allLocalMatches[0] ?? null : null;
+
+      if (wrongRoleLocal) {
+        const mismatchMsg = checkPortalRoleMismatch(portal, wrongRoleLocal.role);
+        if (mismatchMsg) {
+          return { ok: false, error: mismatchMsg };
         }
-        const isAdminLocal = localProfile.role === 'super_admin';
-        if (isAdminLocal && portal !== 'admin') {
+      }
+
+      const activeRoleMatches = roleMatchingLocal.filter(
+        (p) => Boolean(p.tuition_id) || p.role === 'super_admin'
+      );
+
+      if (
+        activeRoleMatches.length === 0 &&
+        roleMatchingLocal.length > 0 &&
+        portal === 'parent'
+      ) {
+        return {
+          ok: false,
+          error:
+            'This Parent Portal account is no longer enrolled in an active class. Contact your coaching tutor.',
+        };
+      }
+
+      const candidateProfiles =
+        activeRoleMatches.length > 0 ? activeRoleMatches : roleMatchingLocal;
+
+      let localProfile: Profile | undefined = candidateProfiles[0];
+      if (portal === 'parent' && candidateProfiles.length > 0) {
+        const passcodes = readLocalParentPasscodes();
+        const exactPasscodeMatch = candidateProfiles.find((p) => {
+          const expected = passcodes[p.id];
+          return expected ? password.trim() === expected : false;
+        });
+        const noPasscodeSeedMatch = candidateProfiles.find((p) => !passcodes[p.id]);
+        localProfile = exactPasscodeMatch ?? noPasscodeSeedMatch ?? candidateProfiles[0];
+        const expectedPasscode = passcodes[localProfile.id];
+        if (expectedPasscode && password.trim() !== expectedPasscode) {
           return {
             ok: false,
             error:
-              'Administrator credentials are disabled on Tutor and Parent login. Open /admin directly to sign in.',
+              'Incorrect 6-digit Parent Passcode. Ask your tutor or check your WhatsApp details.',
           };
         }
-        if (portal === 'admin' && !isAdminLocal) {
-          return {
-            ok: false,
-            error: 'Access denied. Only authorized BatchFlow platform administrators can sign in on /admin.',
-          };
+      }
+
+      if (localProfile) {
+        const roleMismatch = checkPortalRoleMismatch(portal, localProfile.role);
+        if (roleMismatch) {
+          return { ok: false, error: roleMismatch };
         }
+        const isAdminLocal = localProfile.role === 'super_admin';
         const firstChild =
           localProfile.role === 'parent'
             ? localDb.students.find(

@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { verifyBotAndCsrf } from '@/lib/bot-protection';
 import { reportSystemError } from '@/lib/error-monitor';
-import { buildParentPasswordCandidates } from '@/lib/parent-auth';
+import { buildParentPasswordCandidates, checkPortalRoleMismatch } from '@/lib/parent-auth';
 import { normalizePhone10, sanitizePhoneInput } from '@/lib/phone';
 import {
   attachRateLimitHeaders,
@@ -163,9 +163,24 @@ export async function POST(req: NextRequest) {
         .select('id, email, phone, tuition_id, role')
         .eq('role', 'parent');
 
-      const candidates = (parentMatches ?? [])
-        .filter((p) => normalizePhone10(p.phone) === cleanPhone10 && Boolean(p.email))
-        .sort((a, b) => Number(Boolean(b.tuition_id)) - Number(Boolean(a.tuition_id)));
+      const allPhoneMatches = (parentMatches ?? []).filter(
+        (p) => normalizePhone10(p.phone) === cleanPhone10 && Boolean(p.email)
+      );
+      const candidates = allPhoneMatches.filter((p) => Boolean(p.tuition_id));
+
+      if (candidates.length === 0 && allPhoneMatches.length > 0) {
+        return attachRateLimitHeaders(
+          NextResponse.json(
+            {
+              ok: false,
+              error:
+                'This Parent Portal account is no longer linked to an active class. Contact your coaching tutor.',
+            },
+            { status: 403 }
+          ),
+          ipLimit
+        );
+      }
 
       const passwordCandidates = buildParentPasswordCandidates(password);
       for (const candidateProfile of candidates) {
@@ -245,27 +260,13 @@ export async function POST(req: NextRequest) {
     const resolvedRole = (prof?.role as string) ?? 'tutor';
     const isAdminRole = resolvedRole === 'super_admin' || resolvedRole === 'admin';
 
-    if (isAdminRole && portal !== 'admin') {
+    const roleError = checkPortalRoleMismatch(portal, resolvedRole);
+    if (roleError) {
       return attachRateLimitHeaders(
         NextResponse.json(
           {
             ok: false,
-            error:
-              'Administrator credentials are disabled on Tutor and Parent login. Open /admin directly to sign in.',
-          },
-          { status: 403 }
-        ),
-        ipLimit
-      );
-    }
-
-    if (portal === 'admin' && !isAdminRole) {
-      return attachRateLimitHeaders(
-        NextResponse.json(
-          {
-            ok: false,
-            error:
-              'Access denied. Only authorized BatchFlow platform administrators can sign in on /admin.',
+            error: roleError,
           },
           { status: 403 }
         ),

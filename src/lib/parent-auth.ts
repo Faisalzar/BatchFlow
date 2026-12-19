@@ -80,3 +80,31 @@ export function formatAccountIdentifier(
   }
   return 'Parent Portal account';
 }
+
+/**
+ * Enforces strict portal isolation:
+ * - Admin accounts can only sign in on /admin.
+ * - Tutor accounts can only sign in on the Tutor Workspace portal.
+ * - Parent accounts can only sign in on the Parent Portal.
+ */
+export function checkPortalRoleMismatch(
+  portal: 'tutor' | 'parent' | 'admin',
+  resolvedRole?: string | null
+): string | null {
+  const role = (resolvedRole || 'tutor').toLowerCase();
+  const isAdminRole = role === 'super_admin' || role === 'admin';
+
+  if (isAdminRole && portal !== 'admin') {
+    return 'Administrator credentials are disabled on Tutor and Parent login. Open /admin directly to sign in.';
+  }
+  if (portal === 'admin' && !isAdminRole) {
+    return 'Access denied. Only authorized BatchFlow platform administrators can sign in on /admin.';
+  }
+  if (portal === 'parent' && role !== 'parent') {
+    return 'Tutor accounts cannot sign in on Parent Portal. Switch to the Tutor Workspace tab to log in.';
+  }
+  if (portal === 'tutor' && role !== 'tutor') {
+    return 'Parent accounts cannot sign in on Tutor Workspace. Switch to the Parent Portal tab to log in.';
+  }
+  return null;
+}
