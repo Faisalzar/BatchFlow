@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Fingerprint,
   GraduationCap,
   KeyRound,
   LayoutDashboard,
@@ -34,6 +35,7 @@ import { useClassora } from '@/lib/data-provider';
 import { getFirstPasswordError } from '@/lib/password';
 import { sanitizePhoneInput } from '@/lib/phone';
 import { submitStudentPortalLogin } from '@/lib/student-auth-client';
+import { assertBrowserPasskeyCredential, isWebAuthnSupported } from '@/lib/webauthn-client';
 import './login-keylight.css';
 
 type PortalTab = 'tutor' | 'parent' | 'student';
@@ -153,7 +155,12 @@ function LoginHubContent() {
   const searchParams = useSearchParams();
   const { theme } = useTheme();
   const isDark = theme === 'dark';
-  const { loginAccount } = useClassora();
+  const {
+    loginAccount,
+    completeSessionWithTokens,
+    requestParentPasscodeReset,
+    supabaseEnabled,
+  } = useClassora();
   const pageRef = useRef<HTMLDivElement | null>(null);
 
   const initialPortalParam = searchParams.get('portal');
@@ -262,15 +269,22 @@ function LoginHubContent() {
   const [studentCode, setStudentCode] = useState('');
   const [pin, setPin] = useState('');
   const [loading, setLoading] = useState(false);
+  const [passkeyLoading, setPasskeyLoading] = useState(false);
+  const [webAuthnReady, setWebAuthnReady] = useState(false);
   const [honeypot, setHoneypot] = useState('');
   const [botToken, setBotToken] = useState('');
   const [legalTab, setLegalTab] = useState<'privacy' | 'terms' | null>(null);
+
+  useEffect(() => {
+    setWebAuthnReady(isWebAuthnSupported());
+  }, []);
 
   // Forgot Password OTP Modal State
   const [forgotOpen, setForgotOpen] = useState(false);
   const [forgotChannel, setForgotChannel] = useState<'email' | 'phone'>('email');
   const [forgotIdentifier, setForgotIdentifier] = useState('');
-  const [forgotStep, setForgotStep] = useState<'request' | 'otp' | 'password'>('request');
+  const [forgotStep, setForgotStep] = useState<'request' | 'otp' | 'password' | 'parent_notified'>('request');
+  const [forgotParentNotifiedMsg, setForgotParentNotifiedMsg] = useState('');
   const [forgotResetToken, setForgotResetToken] = useState('');
   const [forgotVerifiedToken, setForgotVerifiedToken] = useState('');
   const pendingForgotVerifiedTokenRef = useRef('');
@@ -284,9 +298,13 @@ function LoginHubContent() {
   const [forgotBusy, setForgotBusy] = useState(false);
 
   const openForgotModal = () => {
-    setForgotChannel('email');
-    setForgotIdentifier(email.trim());
+    const isParentMode = portal === 'parent';
+    setForgotChannel(isParentMode ? 'phone' : 'email');
+    setForgotIdentifier(
+      isParentMode ? sanitizePhoneInput(email.trim()) : email.trim()
+    );
     setForgotStep('request');
+    setForgotParentNotifiedMsg('');
     setForgotResetToken('');
     setForgotVerifiedToken('');
     pendingForgotVerifiedTokenRef.current = '';
@@ -365,6 +383,29 @@ function LoginHubContent() {
     }
     if (forgotChannel === 'phone' && sanitizePhoneInput(rawId).length !== 10) {
       toast.error('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+
+    // Phone-first Parent Forgot Passcode flow: alerts Primary Tutor & records Admin audit log
+    if (portal === 'parent' && forgotChannel === 'phone') {
+      setForgotBusy(true);
+      const clean10 = sanitizePhoneInput(rawId);
+      const res = await requestParentPasscodeReset({
+        phone: clean10,
+        honeypot,
+        botToken,
+      });
+      setForgotBusy(false);
+      if (!res.ok) {
+        toast.error(res.error || 'Could not submit reset request.');
+        return;
+      }
+      setForgotParentNotifiedMsg(
+        res.message ||
+          `Primary Tutor notified for mobile ${clean10}. Please ask your Primary Tutor for a new 24-hour temporary passcode.`
+      );
+      setForgotStep('parent_notified');
+      toast.success('Passcode reset request sent to your Primary Tutor!');
       return;
     }
 
@@ -484,6 +525,101 @@ function LoginHubContent() {
     }
     toast.success('Signed in to BatchFlow!');
     router.replace(getDashboardPathForRole(res.role));
+  };
+
+  const handlePasskeySignIn = async () => {
+    const clean10 = sanitizePhoneInput(email.trim());
+    if (clean10.length !== 10) {
+      toast.error('Enter your registered 10-digit parent mobile number first.');
+      return;
+    }
+    if (!webAuthnReady) {
+      toast.error('Fingerprint / Face Unlock is not supported on this device/browser.');
+      return;
+    }
+
+    setPasskeyLoading(true);
+    try {
+      if (!supabaseEnabled) {
+        toast.info(
+          'Biometric Passkey sign-in requires cloud Supabase mode. Sign in with your 6-digit PIN in local mode.'
+        );
+        return;
+      }
+
+      const optRes = await fetch('/api/auth/passkey/authenticate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'options',
+          phone: clean10,
+          honeypot,
+          botToken,
+        }),
+      });
+      const optJson = (await optRes.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        challenge?: string;
+        rpId?: string;
+        allowCredentialIds?: string[];
+        challengeToken?: string;
+      } | null;
+
+      if (
+        !optRes.ok ||
+        !optJson?.ok ||
+        !optJson.challenge ||
+        !optJson.challengeToken ||
+        !optJson.allowCredentialIds?.length
+      ) {
+        toast.error(
+          optJson?.error ||
+            'Fingerprint login is not enabled for this number yet. Sign in with your 6-digit PIN first.'
+        );
+        return;
+      }
+
+      const assertion = await assertBrowserPasskeyCredential({
+        challenge: optJson.challenge,
+        rpId: optJson.rpId || window.location.hostname,
+        allowCredentialIds: optJson.allowCredentialIds,
+      });
+
+      const verifyRes = await fetch('/api/auth/passkey/authenticate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'verify',
+          challengeToken: optJson.challengeToken,
+          ...assertion,
+        }),
+      });
+      const verifyJson = (await verifyRes.json().catch(() => null)) as {
+        ok?: boolean;
+        role?: string;
+        error?: string;
+        session?: { access_token: string; refresh_token: string };
+      } | null;
+
+      if (!verifyRes.ok || !verifyJson?.ok || !verifyJson.session) {
+        toast.error(verifyJson?.error || 'Fingerprint verification failed.');
+        return;
+      }
+
+      const sessRes = await completeSessionWithTokens(verifyJson.session);
+      if (!sessRes.ok) {
+        toast.error(sessRes.error || 'Could not start Parent Portal session.');
+        return;
+      }
+
+      toast.success('Unlocked with Fingerprint / Face ID!');
+      router.replace(getDashboardPathForRole(sessRes.role || 'parent'));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Fingerprint login cancelled.');
+    } finally {
+      setPasskeyLoading(false);
+    }
   };
 
   const handleStudentSubmit = async (e: React.FormEvent) => {
@@ -781,6 +917,23 @@ function LoginHubContent() {
                         : 'Sign In to Parent Portal'}
                     <ArrowRight className="h-4 w-4" />
                   </button>
+
+                  {portal === 'parent' && webAuthnReady && (
+                    <button
+                      type="button"
+                      disabled={passkeyLoading || loading}
+                      onClick={handlePasskeySignIn}
+                      data-cursor="cta"
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--paper-card)] px-4 py-2.5 text-xs font-semibold text-[var(--ink)] hover:border-[#BE123C]/60 transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      <Fingerprint className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
+                      <span>
+                        {passkeyLoading
+                          ? 'Waiting for fingerprint / Face ID...'
+                          : 'Unlock with Phone Fingerprint / Face ID'}
+                      </span>
+                    </button>
+                  )}
                 </form>
               ) : (
                 <form onSubmit={handleStudentSubmit} className="space-y-4" data-kl-anim="fade">
@@ -959,46 +1112,107 @@ function LoginHubContent() {
           title={
             forgotStep === 'password'
               ? 'Create New Password'
-              : `Reset ${portal === 'parent' ? 'Parent' : 'Tutor'} Password`
+              : forgotStep === 'parent_notified'
+                ? 'Primary Tutor Notified'
+                : `Reset ${portal === 'parent' ? 'Parent' : 'Tutor'} ${portal === 'parent' ? 'Passcode' : 'Password'}`
           }
           subtitle={
             forgotStep === 'password'
               ? `OTP verified for ${forgotMaskedEmail || forgotIdentifier.trim()}. Choose a strong new password.`
-              : 'Verify via Email or your registered 10-digit Mobile Number'
+              : forgotStep === 'parent_notified'
+                ? 'Your passcode reset request has been logged and sent to your class owner.'
+                : portal === 'parent'
+                  ? 'Enter your registered 10-digit parent mobile number to alert your Primary Tutor'
+                  : 'Verify via Email or your registered 10-digit Mobile Number'
           }
           maxWidthClass="max-w-md"
         >
-          {forgotStep === 'request' ? (
+          {forgotStep === 'parent_notified' ? (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-[#A7F3D0] dark:border-emerald-800 bg-[#ECFDF5] dark:bg-emerald-950/35 p-3.5 text-xs text-[#065F46] dark:text-emerald-200 flex items-start gap-2.5">
+                <CheckCircle2 className="h-4 w-4 text-[#059669] shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-semibold">Reset Alert Sent!</p>
+                  <p className="leading-relaxed">{forgotParentNotifiedMsg}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotOpen(false);
+                  setForgotStep('request');
+                }}
+                className="w-full rounded-full bg-gradient-to-r from-[#BE123C] to-[#E11D48] py-2.5 text-sm font-semibold text-white cursor-pointer"
+              >
+                Back to Parent Sign In
+              </button>
+            </div>
+          ) : forgotStep === 'request' ? (
             <form onSubmit={handleRequestResetOtp} className="space-y-4">
               <div className="grid grid-cols-2 gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF7F6] dark:bg-[#15050B] p-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setForgotChannel('email');
-                    setForgotIdentifier(email.trim());
-                  }}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold cursor-pointer transition-colors ${
-                    forgotChannel === 'email'
-                      ? 'bg-[#BE123C] text-white shadow-xs'
-                      : 'text-[#5C3A45] dark:text-rose-200/70'
-                  }`}
-                >
-                  <Mail className="h-3.5 w-3.5" /> Email OTP
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setForgotChannel('phone');
-                    setForgotIdentifier('');
-                  }}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold cursor-pointer transition-colors ${
-                    forgotChannel === 'phone'
-                      ? 'bg-[#BE123C] text-white shadow-xs'
-                      : 'text-[#5C3A45] dark:text-rose-200/70'
-                  }`}
-                >
-                  <Phone className="h-3.5 w-3.5" /> Phone Lookup
-                </button>
+                {portal === 'parent' ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForgotChannel('phone');
+                        setForgotIdentifier(sanitizePhoneInput(email.trim()));
+                      }}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                        forgotChannel === 'phone'
+                          ? 'bg-[#BE123C] text-white shadow-xs'
+                          : 'text-[#5C3A45] dark:text-rose-200/70'
+                      }`}
+                    >
+                      <Phone className="h-3.5 w-3.5" /> Mobile Reset Request
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForgotChannel('email');
+                        setForgotIdentifier(email.includes('@') ? email.trim() : '');
+                      }}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                        forgotChannel === 'email'
+                          ? 'bg-[#BE123C] text-white shadow-xs'
+                          : 'text-[#5C3A45] dark:text-rose-200/70'
+                      }`}
+                    >
+                      <Mail className="h-3.5 w-3.5" /> Backup Email OTP
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForgotChannel('email');
+                        setForgotIdentifier(email.trim());
+                      }}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                        forgotChannel === 'email'
+                          ? 'bg-[#BE123C] text-white shadow-xs'
+                          : 'text-[#5C3A45] dark:text-rose-200/70'
+                      }`}
+                    >
+                      <Mail className="h-3.5 w-3.5" /> Email OTP
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForgotChannel('phone');
+                        setForgotIdentifier('');
+                      }}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                        forgotChannel === 'phone'
+                          ? 'bg-[#BE123C] text-white shadow-xs'
+                          : 'text-[#5C3A45] dark:text-rose-200/70'
+                      }`}
+                    >
+                      <Phone className="h-3.5 w-3.5" /> Phone Lookup
+                    </button>
+                  </>
+                )}
               </div>
 
               {forgotChannel === 'email' ? (
@@ -1031,7 +1245,9 @@ function LoginHubContent() {
                     className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF7F6] dark:bg-[#15050B] px-3.5 py-2.5 text-sm font-mono-num outline-none focus:border-[#BE123C]"
                   />
                   <p className="text-[11px] text-[#5C3A45] dark:text-rose-200/65 mt-1">
-                    Looks up your account by mobile number and sends your 6-digit OTP directly to the linked email.
+                    {portal === 'parent'
+                      ? 'Submits your mobile number to your Primary Tutor & platform audit log so your tutor can issue a fresh 24-hour temporary passcode.'
+                      : 'Looks up your account by mobile number and sends your 6-digit OTP directly to the linked email.'}
                   </p>
                 </div>
               )}
@@ -1041,7 +1257,13 @@ function LoginHubContent() {
                 disabled={forgotBusy}
                 className="w-full rounded-full bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:brightness-110 py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
               >
-                {forgotBusy ? 'Sending OTP...' : 'Send Verification OTP'}
+                {forgotBusy
+                  ? portal === 'parent' && forgotChannel === 'phone'
+                    ? 'Notifying Primary Tutor...'
+                    : 'Sending OTP...'
+                  : portal === 'parent' && forgotChannel === 'phone'
+                    ? 'Request Passcode Reset from Tutor'
+                    : 'Send Verification OTP'}
               </button>
             </form>
           ) : (

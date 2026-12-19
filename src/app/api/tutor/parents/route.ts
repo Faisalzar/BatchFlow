@@ -1,10 +1,12 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { recordSecurityAuditLog } from '@/lib/audit-log';
 import { verifySameOriginRequest } from '@/lib/bot-protection';
 import { reportSystemError } from '@/lib/error-monitor';
 import {
   buildInternalParentEmail,
+  computeTempPasscodeExpiryIso,
   deriveSupabaseParentSecret,
   generateParentPasscode,
   isInternalParentEmail,
@@ -19,7 +21,7 @@ import {
   RATE_LIMIT_POLICIES,
 } from '@/lib/rate-limit';
 import { stripControlChars } from '@/lib/sanitize';
-import { hasStaffPermission } from '@/lib/staff-permissions';
+import { hasStaffPermission, isPrimaryTuitionOwner } from '@/lib/staff-permissions';
 import { getSupabaseAdminClient } from '@/lib/supabase/auto-absent-server';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
@@ -106,6 +108,10 @@ async function verifyAuthorizedTutor() {
 
   return {
     ok: true as const,
+    userId: profile.id,
+    actorName: profile.full_name,
+    actorIdentifier: profile.email || profile.phone,
+    isOwner: isPrimaryTuitionOwner(profile, tuition),
     tuitionId: profile.tuition_id,
     tuitionName: tuition.name || 'BatchFlow Class',
   };
@@ -168,11 +174,39 @@ export async function POST(req: NextRequest) {
     const body = parsed.data;
 
     if (body.action === 'reset_passcode') {
+      if (!auth.isOwner) {
+        await recordSecurityAuditLog(
+          {
+            eventType: 'unauthorized_passcode_reset_blocked',
+            severity: 'alert',
+            actorRole: 'tutor',
+            actorId: auth.userId,
+            actorName: auth.actorName,
+            actorIdentifier: auth.actorIdentifier,
+            tuitionId: auth.tuitionId,
+            tuitionName: auth.tuitionName,
+            portal: 'tutor',
+            details: 'Blocked non-owner staff attempt to reset Parent Passcode',
+          },
+          req
+        );
+        return attachRateLimitHeaders(
+          NextResponse.json(
+            {
+              ok: false,
+              error: 'Only the Primary Coaching Owner can reset Parent Portal passcodes.',
+            },
+            { status: 403 }
+          ),
+          rl
+        );
+      }
+
       const requestedCode = body.passcode.trim();
       if (requestedCode && !isValidParentPasscode(requestedCode)) {
         return attachRateLimitHeaders(
           NextResponse.json(
-            { ok: false, error: 'Parent Passcode must be exactly 6 digits.' },
+            { ok: false, error: 'Parent Passcode must be a non-repeating 6-digit number.' },
             { status: 400 }
           ),
           rl
@@ -213,11 +247,50 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      const expiresAtIso = computeTempPasscodeExpiryIso();
+      const nowIso = new Date().toISOString();
+      await admin
+        .from('profiles')
+        .update({
+          must_change_passcode: true,
+          temp_passcode_expires_at: expiresAtIso,
+        })
+        .eq('id', targetParent.id);
+
+      await admin
+        .from('parent_reset_requests')
+        .update({
+          status: 'resolved',
+          resolved_by: auth.userId,
+          resolved_at: nowIso,
+        })
+        .eq('tuition_id', auth.tuitionId)
+        .eq('parent_id', targetParent.id)
+        .eq('status', 'pending');
+
+      await recordSecurityAuditLog(
+        {
+          eventType: 'parent_temp_passcode_reset',
+          severity: 'info',
+          actorRole: 'tutor',
+          actorId: auth.userId,
+          actorName: auth.actorName,
+          actorIdentifier: auth.actorIdentifier,
+          tuitionId: auth.tuitionId,
+          tuitionName: auth.tuitionName,
+          portal: 'tutor',
+          details: `Primary Tutor reset 24h temporary passcode for parent ${targetParent.full_name} (${targetParent.phone || ''})`,
+        },
+        req
+      );
+
       return attachRateLimitHeaders(
         NextResponse.json({
           ok: true,
           parentId: targetParent.id,
           passcodeUsed: finalPasscode,
+          mustChangePasscode: true,
+          tempPasscodeExpiresAt: expiresAtIso,
         }),
         rl
       );
@@ -286,9 +359,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (!auth.isOwner) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          {
+            ok: false,
+            error:
+              'Only the Primary Coaching Owner can issue new Parent Portal credentials.',
+          },
+          { status: 403 }
+        ),
+        rl
+      );
+    }
+
     const finalPasscode = requestedCode || generateParentPasscode();
     const authSecret = deriveSupabaseParentSecret(finalPasscode);
     const nowIso = new Date().toISOString();
+    const tempExpiresIso = computeTempPasscodeExpiryIso();
 
     // 2. Check email availability before creation
     let targetEmail = optionalEmail || buildInternalParentEmail(cleanPhone10, auth.tuitionId);
@@ -324,6 +412,8 @@ export async function POST(req: NextRequest) {
               role: 'parent',
               full_name: cleanName,
               phone: cleanPhone10,
+              must_change_passcode: true,
+              temp_passcode_expires_at: tempExpiresIso,
             })
             .eq('id', existingProf.id)
             .select('*')
@@ -344,12 +434,29 @@ export async function POST(req: NextRequest) {
                 .eq('id', body.studentId)
                 .eq('tuition_id', auth.tuitionId);
             }
+            await recordSecurityAuditLog(
+              {
+                eventType: 'parent_temp_passcode_issued',
+                severity: 'info',
+                actorRole: 'tutor',
+                actorId: auth.userId,
+                actorName: auth.actorName,
+                actorIdentifier: auth.actorIdentifier,
+                tuitionId: auth.tuitionId,
+                tuitionName: auth.tuitionName,
+                portal: 'tutor',
+                details: `Primary Tutor re-issued 24h temporary passcode for parent ${cleanName} (${cleanPhone10})`,
+              },
+              req
+            );
             return attachRateLimitHeaders(
               NextResponse.json({
                 ok: true,
                 createdNew: true,
                 parentProfile: updatedProf,
                 passcodeUsed: finalPasscode,
+                mustChangePasscode: true,
+                tempPasscodeExpiresAt: tempExpiresIso,
               }),
               rl
             );
@@ -445,6 +552,8 @@ export async function POST(req: NextRequest) {
           phone: cleanPhone10,
           email: targetEmail,
           avatar_url: '',
+          must_change_passcode: true,
+          temp_passcode_expires_at: tempExpiresIso,
           created_at: nowIso,
         },
         { onConflict: 'id' }
@@ -478,6 +587,22 @@ export async function POST(req: NextRequest) {
         .eq('tuition_id', auth.tuitionId);
     }
 
+    await recordSecurityAuditLog(
+      {
+        eventType: 'parent_temp_passcode_issued',
+        severity: 'info',
+        actorRole: 'tutor',
+        actorId: auth.userId,
+        actorName: auth.actorName,
+        actorIdentifier: auth.actorIdentifier,
+        tuitionId: auth.tuitionId,
+        tuitionName: auth.tuitionName,
+        portal: 'tutor',
+        details: `Primary Tutor created Parent Login with 24h temporary passcode for ${cleanName} (${cleanPhone10})`,
+      },
+      req
+    );
+
     return attachRateLimitHeaders(
       NextResponse.json(
         {
@@ -485,6 +610,8 @@ export async function POST(req: NextRequest) {
           createdNew: true,
           parentProfile: insertedProfile,
           passcodeUsed: finalPasscode,
+          mustChangePasscode: true,
+          tempPasscodeExpiresAt: tempExpiresIso,
         },
         { status: 201 }
       ),

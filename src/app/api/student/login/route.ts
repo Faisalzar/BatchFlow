@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { recordSecurityAuditLog } from '@/lib/audit-log';
 import { verifyBotAndCsrf } from '@/lib/bot-protection';
 import { verifySaltedSecret } from '@/lib/crypto';
 import { reportSystemError } from '@/lib/error-monitor';
@@ -179,6 +180,21 @@ export async function POST(req: NextRequest) {
           mode: 'supabase',
         });
         const res = NextResponse.json({ student: identity, mode: 'supabase' });
+        await recordSecurityAuditLog(
+          {
+            eventType: 'student_login_success',
+            severity: 'info',
+            actorRole: 'student',
+            actorId: identity.id,
+            actorName: identity.full_name,
+            actorIdentifier: identity.student_code,
+            tuitionId: identity.tuition_id,
+            tuitionName: identity.tuition_name,
+            portal: 'student',
+            details: `Student ${identity.full_name} (${identity.student_code}) signed in via 4-digit PIN`,
+          },
+          req
+        );
         res.cookies.set(STUDENT_COOKIE_NAME, token, {
           httpOnly: true,
           sameSite: 'lax',
@@ -226,6 +242,21 @@ export async function POST(req: NextRequest) {
           mode: 'local',
         });
         const res = NextResponse.json({ student: identity, mode: 'local' });
+        await recordSecurityAuditLog(
+          {
+            eventType: 'student_login_success',
+            severity: 'info',
+            actorRole: 'student',
+            actorId: identity.id,
+            actorName: identity.full_name,
+            actorIdentifier: identity.student_code,
+            tuitionId: identity.tuition_id,
+            tuitionName: identity.tuition_name,
+            portal: 'student',
+            details: `Student ${identity.full_name} (${identity.student_code}) signed in via 4-digit PIN (local)`,
+          },
+          req
+        );
         res.cookies.set(STUDENT_COOKIE_NAME, token, {
           httpOnly: true,
           sameSite: 'lax',
@@ -238,6 +269,17 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    await recordSecurityAuditLog(
+      {
+        eventType: 'student_login_failed',
+        severity: 'warning',
+        actorRole: 'student',
+        actorIdentifier: studentCode,
+        portal: 'student',
+        details: `Invalid Student ID or 4-digit PIN attempt for ${studentCode}`,
+      },
+      req
+    );
     return attachRateLimitHeaders(
       NextResponse.json(
         { error: 'Invalid Student ID or 4-digit PIN, or Student Portal is disabled.' },

@@ -203,7 +203,12 @@ export function formatWhatsAppMessage(payload: WhatsAppPayload): string {
         ``,
         `*Parent Login Link:* ${parentLoginUrl}`,
         data.parentPhone ? `*Registered Mobile:* \`${data.parentPhone}\`` : '',
-        data.parentPasscode ? `*6-Digit Parent Passcode:* \`${data.parentPasscode}\`` : '',
+        data.parentPasscode
+          ? `*Temporary 6-Digit Passcode (Valid 24h):* \`${data.parentPasscode}\``
+          : '',
+        data.parentPasscode
+          ? `_Important: Log in and set your own private 6-digit PIN within 24 hours, otherwise this temporary passcode expires and logs you out._`
+          : '',
         data.studentCode ? `` : '',
         data.studentCode && data.studentPin
           ? `*Student Portal (Child Only · Zero Fees):* ${studentLoginUrl}\n*Student ID:* \`${data.studentCode}\` · *4-Digit PIN:* \`${data.studentPin}\``

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -61,6 +62,7 @@ const alphabet = loadTsModule('src/lib/alphabet.ts');
 const eod = loadTsModule('src/lib/attendance-eod.ts');
 const upi = loadTsModule('src/lib/upi.ts');
 const parentAuth = loadTsModule('src/lib/parent-auth.ts');
+const webauthnServer = loadTsModule('src/lib/webauthn-server.ts');
 
 console.log('===================================================================');
 console.log(' BATCHFLOW CORE BUSINESS LOGIC & TIMEZONE TEST SUITE');
@@ -191,5 +193,81 @@ assert(parentAuth.checkPortalRoleMismatch('parent', 'parent') === null, 'Parent 
 assert(parentAuth.checkPortalRoleMismatch('parent', 'tutor') !== null, 'Tutor credentials must be blocked on Parent portal');
 assert(parentAuth.checkPortalRoleMismatch('tutor', 'parent') !== null, 'Parent credentials must be blocked on Tutor portal');
 assert(parentAuth.checkPortalRoleMismatch('parent', 'super_admin') !== null, 'Admin credentials must be blocked on Parent portal');
-console.log('  [PASS] Tutor-issued parent passcodes, internal email hiding & strict portal role checks');
+
+// 8. 24-hour temp passcode TTL, custom 6-digit parent PIN, & WebAuthn P-256 assertion checks
+const baseNow = Date.parse('2026-12-20T10:00:00.000Z');
+const expIso = parentAuth.computeTempPasscodeExpiryIso(baseNow);
+assert(
+  Date.parse(expIso) - baseNow === parentAuth.TEMP_PASSCODE_TTL_MS,
+  '24h temporary passcode expiry calculation mismatch'
+);
+assert(
+  parentAuth.isTempPasscodeExpired(
+    { must_change_passcode: true, temp_passcode_expires_at: expIso },
+    baseNow + 23 * 60 * 60 * 1000
+  ) === false,
+  'Temp passcode should stay valid at 23h'
+);
+assert(
+  parentAuth.isTempPasscodeExpired(
+    { must_change_passcode: true, temp_passcode_expires_at: expIso },
+    baseNow + 24 * 60 * 60 * 1000 + 1000
+  ) === true,
+  'Temp passcode must expire after 24h'
+);
+assert(
+  parentAuth.isTempPasscodeExpired(
+    { must_change_passcode: false, temp_passcode_expires_at: expIso },
+    baseNow + 48 * 60 * 60 * 1000
+  ) === false,
+  'Changed private PIN must never auto-expire'
+);
+assert(
+  parentAuth.formatTempPasscodeRemaining(expIso, baseNow + 2 * 60 * 60 * 1000) === '22h 0m left',
+  'Remaining 24h timer formatting mismatch'
+);
+assert(parentAuth.validateCustomParentPasscode('492815') === null, 'Custom 6-digit parent PIN should be valid');
+assert(parentAuth.validateCustomParentPasscode('111111') !== null, 'Repeating 6-digit parent PIN must be rejected');
+assert(parentAuth.validateCustomParentPasscode('12345') !== null, '5-digit numeric PIN must be rejected');
+
+// WebAuthn P-256 signature verification roundtrip
+const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+const spkiBase64 = publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
+const rpHash = crypto.createHash('sha256').update('batchflow-app.vercel.app').digest();
+const flagsBuf = Buffer.from([0x05]); // UP + UV
+const counterBuf = Buffer.alloc(4);
+counterBuf.writeUInt32BE(3, 0);
+const authDataBuf = Buffer.concat([rpHash, flagsBuf, counterBuf]);
+const clientDataBuf = Buffer.from(
+  JSON.stringify({
+    type: 'webauthn.get',
+    challenge: 'test-challenge-123',
+    origin: 'https://batchflow-app.vercel.app',
+  }),
+  'utf8'
+);
+const clientHash = crypto.createHash('sha256').update(clientDataBuf).digest();
+const sigBuf = crypto.sign('sha256', Buffer.concat([authDataBuf, clientHash]), privateKey);
+assert(
+  webauthnServer.verifyPasskeyAssertionSignature({
+    spkiPublicKeyBase64: spkiBase64,
+    authenticatorDataB64Url: webauthnServer.toBase64Url(authDataBuf),
+    clientDataJSONB64Url: webauthnServer.toBase64Url(clientDataBuf),
+    signatureB64Url: webauthnServer.toBase64Url(sigBuf),
+  }) === true,
+  'Valid P-256 WebAuthn assertion signature rejected'
+);
+const tamperedSig = Buffer.from(sigBuf);
+tamperedSig[0] ^= 0xff;
+assert(
+  webauthnServer.verifyPasskeyAssertionSignature({
+    spkiPublicKeyBase64: spkiBase64,
+    authenticatorDataB64Url: webauthnServer.toBase64Url(authDataBuf),
+    clientDataJSONB64Url: webauthnServer.toBase64Url(clientDataBuf),
+    signatureB64Url: webauthnServer.toBase64Url(tamperedSig),
+  }) === false,
+  'Tampered WebAuthn assertion signature accepted'
+);
+
+console.log('  [PASS] Tutor-issued parent passcodes, 24h temp TTL, WebAuthn P-256 verification & strict portal role checks');
 console.log('ALL CORE BUSINESS LOGIC & TIMEZONE TESTS PASSED.');

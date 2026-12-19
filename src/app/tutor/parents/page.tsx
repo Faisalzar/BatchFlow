@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   KeyRound,
   Link2,
@@ -26,9 +27,12 @@ import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
 import {
   formatParentDisplayEmail,
+  formatTempPasscodeRemaining,
   generateParentPasscode,
+  isTempPasscodeExpired,
   isValidParentPasscode,
 } from '@/lib/parent-auth';
+import { isPrimaryTuitionOwner } from '@/lib/staff-permissions';
 import { sanitizePhoneInput } from '@/lib/phone';
 import { computeNetMonthlyFee, formatINR, getCurrentBillingMonth } from '@/lib/upi';
 import { sendWhatsAppNotification } from '@/lib/whatsapp';
@@ -50,17 +54,22 @@ interface FamilyGroup {
 
 export default function TutorParentsDirectoryPage() {
   const {
+    currentUser,
     activeTuition,
     students,
     fees,
     tuitionParents,
+    parentResetRequests,
     linkStudentToParentAccount,
     createOrLinkParentForTutor,
     resetParentPasscodeForTutor,
+    dismissParentResetRequest,
     sendPortalMessage,
     removeParentFromClass,
     removeStudentsFromClass,
   } = useClassora();
+
+  const isOwner = isPrimaryTuitionOwner(currentUser, activeTuition);
 
   const currMonth = getCurrentBillingMonth();
   const [searchQuery, setSearchQuery] = useState('');
@@ -80,6 +89,7 @@ export default function TutorParentsDirectoryPage() {
 
   // Parent Passcode & Credentials Modal
   const [passcodeFamily, setPasscodeFamily] = useState<FamilyGroup | null>(null);
+  const [activeResetRequestId, setActiveResetRequestId] = useState<string | null>(null);
   const [passcodeDraft, setPasscodeDraft] = useState('');
   const [issuedPasscode, setIssuedPasscode] = useState<string | null>(null);
   const [passcodeSaving, setPasscodeSaving] = useState(false);
@@ -242,6 +252,122 @@ export default function TutorParentsDirectoryPage() {
 
         <PeopleSubNav active="parents" />
 
+        {/* Alert: Parent Forgot Passcode Requests (Primary Owner Only) */}
+        {isOwner && parentResetRequests.length > 0 && (
+          <div className="rounded-2xl border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 p-4 space-y-2.5">
+            <h2 className="text-sm font-bold text-[#B45309] dark:text-amber-300 flex items-center gap-2">
+              <KeyRound className="h-4 w-4" />
+              Pending Passcode Reset Requests ({parentResetRequests.length})
+            </h2>
+            <p className="text-xs text-[#92400E] dark:text-amber-200/90">
+              These parents tapped &ldquo;Forgot passcode?&rdquo; using their registered mobile number. Only the Primary Coaching Owner can verify their call/message and issue a fresh 24-hour temporary 6-digit passcode.
+            </p>
+            <div className="space-y-2">
+              {parentResetRequests.map((req) => {
+                const reqPhone10 = sanitizePhoneInput(req.parent_phone).slice(-10);
+                const matchedFam =
+                  families.find(
+                    (f) =>
+                      (req.parent_id && f.parentProfile?.id === req.parent_id) ||
+                      (reqPhone10.length === 10 &&
+                        sanitizePhoneInput(f.parentPhone).slice(-10) === reqPhone10)
+                  ) ?? null;
+
+                return (
+                  <div
+                    key={req.id}
+                    className="rounded-xl border border-[#FDE68A] dark:border-amber-800/60 bg-white dark:bg-[#121215] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="space-y-0.5">
+                      <p className="font-semibold text-sm text-[#09090B] dark:text-white">
+                        {req.parent_name || matchedFam?.parentName || 'Parent Account'}{' '}
+                        <span className="font-mono-num text-xs text-[#52525B] dark:text-zinc-400">
+                          ({reqPhone10 || req.parent_phone})
+                        </span>
+                      </p>
+                      <p className="text-[#92400E] dark:text-amber-300 flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3 w-3" /> Requested{' '}
+                          {new Date(req.requested_at).toLocaleString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                        {matchedFam && matchedFam.children.length > 0 && (
+                          <span>
+                            · Child: {matchedFam.children.map((c) => c.full_name).join(', ')}
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (matchedFam?.parentProfile) {
+                            setPasscodeFamily(matchedFam);
+                            setActiveResetRequestId(req.id);
+                            setPasscodeDraft(generateParentPasscode());
+                            setIssuedPasscode(null);
+                            setCopiedParentCreds(false);
+                            return;
+                          }
+                          if (matchedFam && reqPhone10.length === 10) {
+                            const freshCode = generateParentPasscode();
+                            setIssuingFamilyKey(matchedFam.key);
+                            const res = await createOrLinkParentForTutor({
+                              parentName:
+                                matchedFam.parentName && !matchedFam.parentName.includes('Not Joined')
+                                  ? matchedFam.parentName
+                                  : `${matchedFam.children[0]?.full_name || 'Student'} Parent`,
+                              parentPhone: reqPhone10,
+                              passcode: freshCode,
+                              studentId: matchedFam.children[0]?.id,
+                            });
+                            setIssuingFamilyKey(null);
+                            if (!res.ok || !res.parentProfile) {
+                              toast.error(res.error || 'Could not create 24h temporary passcode.');
+                              return;
+                            }
+                            await dismissParentResetRequest(req.id);
+                            setPasscodeFamily({
+                              ...matchedFam,
+                              parentProfile: res.parentProfile,
+                              parentName: res.parentProfile.full_name,
+                              parentPhone: reqPhone10,
+                            });
+                            setPasscodeDraft(res.passcodeUsed || freshCode);
+                            setIssuedPasscode(res.passcodeUsed || freshCode);
+                            setCopiedParentCreds(false);
+                            toast.success('24h temporary parent passcode created!');
+                            return;
+                          }
+                          toast.error('No enrolled family matches this phone number yet.');
+                        }}
+                        className="inline-flex items-center gap-1 rounded-xl bg-[#B45309] hover:bg-amber-800 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                      >
+                        <KeyRound className="h-3.5 w-3.5" /> Issue 24h Temp Passcode
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await dismissParentResetRequest(req.id);
+                          toast.success('Passcode reset request dismissed.');
+                        }}
+                        className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1.5 text-xs font-semibold text-[#52525B] dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Alert: Students Unlinked by Wrong Parent ("Not my child") */}
         {parentUnlinkedAlerts.length > 0 && (
           <div className="rounded-2xl border border-[#FECDD3] dark:border-rose-900 bg-[#FFF1F2] dark:bg-rose-950/30 p-4 space-y-2.5">
@@ -358,6 +484,20 @@ export default function TutorParentsDirectoryPage() {
                       >
                         {fam.parentProfile ? 'Parent Login Ready ✓' : 'No Login Yet'}
                       </span>
+                      {fam.parentProfile?.must_change_passcode && (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                            isTempPasscodeExpired(fam.parentProfile)
+                              ? 'bg-[#FFF1F2] text-[#BE123C] border border-[#FECDD3] dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/70'
+                              : 'bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A] dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70'
+                          }`}
+                        >
+                          <Clock className="h-2.5 w-2.5" />
+                          {isTempPasscodeExpired(fam.parentProfile)
+                            ? '24h Temp PIN Expired'
+                            : `24h Temp PIN · ${formatTempPasscodeRemaining(fam.parentProfile.temp_passcode_expires_at)}`}
+                        </span>
+                      )}
                       {fam.children.length > 1 && (
                         <span className="rounded-full bg-[#F0F9FF] text-[#0369A1] border border-[#BAE6FD] px-2.5 py-0.5 text-[10px] font-semibold">
                           {fam.children.length} Siblings
@@ -408,19 +548,30 @@ export default function TutorParentsDirectoryPage() {
                     )}
 
                     {fam.parentProfile ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPasscodeFamily(fam);
-                          setPasscodeDraft(generateParentPasscode());
-                          setIssuedPasscode(null);
-                          setCopiedParentCreds(false);
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 hover:border-[#1D4ED8] px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                      >
-                        <KeyRound className="h-3.5 w-3.5 text-[#1D4ED8]" /> Passcode
-                      </button>
+                      isOwner ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPasscodeFamily(fam);
+                            setActiveResetRequestId(null);
+                            setPasscodeDraft(generateParentPasscode());
+                            setIssuedPasscode(null);
+                            setCopiedParentCreds(false);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 hover:border-[#1D4ED8] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                        >
+                          <KeyRound className="h-3.5 w-3.5 text-[#1D4ED8]" /> Passcode
+                        </button>
+                      ) : (
+                        <span
+                          title="Only the Primary Coaching Owner can issue or reset parent passcodes."
+                          className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-zinc-50 dark:bg-zinc-900/60 px-2.5 py-1.5 text-[11px] font-medium text-[#71717A]"
+                        >
+                          <KeyRound className="h-3 w-3" /> Owner Only
+                        </span>
+                      )
                     ) : (
+                      isOwner &&
                       sanitizePhoneInput(fam.parentPhone).slice(-10).length === 10 && (
                         <button
                           type="button"
@@ -443,13 +594,14 @@ export default function TutorParentsDirectoryPage() {
                               toast.error(res.error || 'Could not create parent login.');
                               return;
                             }
-                            toast.success(`Parent Login created for ${res.parentProfile.full_name}!`);
+                            toast.success(`24h Temp Parent Login created for ${res.parentProfile.full_name}!`);
                             setPasscodeFamily({
                               ...fam,
                               parentProfile: res.parentProfile,
                               parentName: res.parentProfile.full_name,
                               parentPhone: clean10,
                             });
+                            setActiveResetRequestId(null);
                             setPasscodeDraft(res.passcodeUsed || freshCode);
                             setIssuedPasscode(res.passcodeUsed || freshCode);
                             setCopiedParentCreds(false);
@@ -749,15 +901,16 @@ export default function TutorParentsDirectoryPage() {
         open={Boolean(passcodeFamily)}
         onClose={() => {
           setPasscodeFamily(null);
+          setActiveResetRequestId(null);
           setIssuedPasscode(null);
           setCopiedParentCreds(false);
         }}
         title={
           passcodeFamily
-            ? `Parent Login Passcode — ${passcodeFamily.parentName}`
-            : 'Parent Login Passcode'
+            ? `24h Temporary Passcode — ${passcodeFamily.parentName}`
+            : '24h Temporary Parent Passcode'
         }
-        subtitle="Parent logs in on /login?portal=parent using their 10-digit mobile number & 6-digit passcode."
+        subtitle="Parent logs in on /login?portal=parent with mobile + this 24-hour temporary 6-digit passcode, then sets a private 6-digit PIN within 24 hours."
         maxWidthClass="max-w-md"
       >
         {passcodeFamily && passcodeFamily.parentProfile && activeTuition && (
@@ -781,7 +934,7 @@ export default function TutorParentsDirectoryPage() {
 
             <div className="space-y-1.5">
               <label className="block text-xs font-semibold">
-                6-Digit Parent Passcode *
+                24-Hour Temporary 6-Digit Passcode *
               </label>
               <div className="flex items-center gap-2">
                 <input
@@ -806,10 +959,13 @@ export default function TutorParentsDirectoryPage() {
             {issuedPasscode && (
               <div className="rounded-xl border border-[#A7F3D0] dark:border-emerald-800 bg-[#ECFDF5]/80 dark:bg-emerald-950/40 p-3 text-xs space-y-2">
                 <p className="font-semibold text-[#059669] dark:text-emerald-300">
-                  Active 6-Digit Parent Passcode saved:{' '}
+                  24-Hour Temporary 6-Digit Passcode saved:{' '}
                   <span className="font-mono-num font-bold text-sm tracking-widest">
                     {issuedPasscode}
                   </span>
+                </p>
+                <p className="text-[11px] text-[#047857] dark:text-emerald-300/90">
+                  Parent must set their own private 6-digit PIN within 24 hours of sign-in or their session logs out automatically.
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -908,12 +1064,16 @@ export default function TutorParentsDirectoryPage() {
                   }
                   setIssuedPasscode(res.passcodeUsed);
                   setCopiedParentCreds(false);
-                  toast.success(`New 6-digit Parent Passcode saved (${res.passcodeUsed})!`);
+                  if (activeResetRequestId) {
+                    await dismissParentResetRequest(activeResetRequestId);
+                    setActiveResetRequestId(null);
+                  }
+                  toast.success(`New 24-hour temporary Parent Passcode saved (${res.passcodeUsed})!`);
                 }}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-xs font-semibold text-white disabled:opacity-60 cursor-pointer"
               >
                 <KeyRound className="h-3.5 w-3.5" />
-                {passcodeSaving ? 'Saving...' : 'Save New 6-Digit Passcode'}
+                {passcodeSaving ? 'Saving...' : 'Issue 24h Temp Passcode'}
               </button>
             </div>
           </div>

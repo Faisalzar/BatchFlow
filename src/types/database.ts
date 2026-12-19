@@ -88,6 +88,47 @@ export interface Profile {
   staff_title?: string | null;
   staff_active?: boolean;
   staff_permissions?: Partial<StaffPermissions> | null;
+  must_change_passcode?: boolean;
+  temp_passcode_expires_at?: string | null;
+  passcode_changed_at?: string | null;
+  created_at: string;
+}
+
+export interface ParentResetRequest {
+  id: string;
+  tuition_id: string;
+  parent_id: string;
+  parent_name: string;
+  parent_phone: string;
+  status: 'pending' | 'resolved' | 'dismissed';
+  resolved_by: string | null;
+  resolved_at: string | null;
+  requested_at: string;
+}
+
+export interface ParentPasskeySummary {
+  id: string;
+  user_id?: string;
+  credential_id: string;
+  device_label: string;
+  last_used_at: string | null;
+  created_at: string;
+}
+
+export interface SecurityAuditLog {
+  id: string;
+  event_type: string;
+  severity: 'info' | 'warning' | 'alert';
+  actor_role: string;
+  actor_id: string | null;
+  actor_name: string;
+  actor_identifier: string;
+  tuition_id: string | null;
+  tuition_name: string;
+  portal: string;
+  details: string;
+  ip_address: string;
+  user_agent: string;
   created_at: string;
 }
 
@@ -490,4 +531,5 @@ export interface ClassoraDataset {
   timetable_slots?: TimetableSlot[];
   schedule_updates?: ClassScheduleUpdate[];
   staff_invites?: StaffInvite[];
+  parent_reset_requests?: ParentResetRequest[];
 }

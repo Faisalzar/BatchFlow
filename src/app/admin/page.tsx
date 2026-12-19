@@ -17,6 +17,7 @@ import {
   HardDrive,
   Inbox,
   IndianRupee,
+  KeyRound,
   Lock,
   Mail,
   Phone,
@@ -55,7 +56,7 @@ import { sanitizePhoneInput } from '@/lib/phone';
 import { escapeCsvFormulaCell } from '@/lib/sanitize';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { formatINR, getTodayISO } from '@/lib/upi';
-import { ContactMessage, PlanTier, Tuition } from '@/types/database';
+import { ContactMessage, PlanTier, SecurityAuditLog, Tuition } from '@/types/database';
 
 const PLAN_PRICES: Record<PlanTier, number> = {
   free: 0,
@@ -176,6 +177,27 @@ export default function SuperAdminPage() {
   } | null>(null);
   const [loadingAlerts, setLoadingAlerts] = useState(false);
   const [sendingTestAlert, setSendingTestAlert] = useState(false);
+  const [auditLogs, setAuditLogs] = useState<SecurityAuditLog[]>([]);
+  const [loadingAuditLogs, setLoadingAuditLogs] = useState(false);
+  const [auditFilter, setAuditFilter] = useState<'all' | 'logins' | 'failed' | 'forgot' | 'resets'>('all');
+  const [auditSearch, setAuditSearch] = useState('');
+
+  const loadAuditLogs = React.useCallback(async () => {
+    if (currentUser?.role !== 'super_admin' || !adminMfaVerified) return;
+    setLoadingAuditLogs(true);
+    try {
+      const res = await fetch('/api/admin/audit-logs', { cache: 'no-store' });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        logs?: SecurityAuditLog[];
+      } | null;
+      if (res.ok && data?.ok && Array.isArray(data.logs)) {
+        setAuditLogs(data.logs);
+      }
+    } finally {
+      setLoadingAuditLogs(false);
+    }
+  }, [currentUser?.role, adminMfaVerified]);
 
   const loadIncidentAlerts = React.useCallback(async () => {
     if (currentUser?.role !== 'super_admin' || !adminMfaVerified) return;
@@ -283,7 +305,105 @@ export default function SuperAdminPage() {
   useEffect(() => {
     loadStorageStats();
     loadIncidentAlerts();
-  }, [loadStorageStats, loadIncidentAlerts, mode]);
+    loadAuditLogs();
+  }, [loadStorageStats, loadIncidentAlerts, loadAuditLogs, mode]);
+
+  const auditSummary = useMemo(() => {
+    const forgotCount = auditLogs.filter(
+      (l) => l.event_type === 'parent_forgot_passcode_request'
+    ).length;
+    const failedCount = auditLogs.filter(
+      (l) =>
+        l.severity === 'alert' ||
+        l.event_type.includes('failed') ||
+        l.event_type.includes('expired') ||
+        l.event_type.includes('mismatch')
+    ).length;
+    const passcodeChanges = auditLogs.filter(
+      (l) => l.event_type.includes('passcode') || l.event_type.includes('passkey')
+    ).length;
+    return { total: auditLogs.length, forgotCount, failedCount, passcodeChanges };
+  }, [auditLogs]);
+
+  const filteredAuditLogs = useMemo(() => {
+    const q = auditSearch.trim().toLowerCase();
+    return auditLogs.filter((entry) => {
+      if (auditFilter === 'logins') {
+        if (
+          !entry.event_type.includes('login_success') &&
+          !entry.event_type.includes('passkey_login')
+        ) {
+          return false;
+        }
+      } else if (auditFilter === 'failed') {
+        if (
+          entry.severity !== 'alert' &&
+          !entry.event_type.includes('failed') &&
+          !entry.event_type.includes('expired') &&
+          !entry.event_type.includes('mismatch')
+        ) {
+          return false;
+        }
+      } else if (auditFilter === 'forgot') {
+        if (entry.event_type !== 'parent_forgot_passcode_request') return false;
+      } else if (auditFilter === 'resets') {
+        if (
+          !entry.event_type.includes('passcode') &&
+          !entry.event_type.includes('passkey')
+        ) {
+          return false;
+        }
+      }
+      if (!q) return true;
+      return (
+        entry.event_type.toLowerCase().includes(q) ||
+        entry.actor_name.toLowerCase().includes(q) ||
+        entry.actor_identifier.toLowerCase().includes(q) ||
+        entry.actor_role.toLowerCase().includes(q) ||
+        entry.tuition_name.toLowerCase().includes(q) ||
+        entry.details.toLowerCase().includes(q) ||
+        entry.ip_address.toLowerCase().includes(q)
+      );
+    });
+  }, [auditLogs, auditFilter, auditSearch]);
+
+  const handleExportAuditLogsCsv = () => {
+    const headers = [
+      'Timestamp_IST',
+      'Event',
+      'Severity',
+      'Role',
+      'Name',
+      'Identifier',
+      'Portal',
+      'Tuition',
+      'Details',
+      'IP_Address',
+    ];
+    const rows = filteredAuditLogs.map((l) => [
+      escapeCsvCell(
+        new Date(l.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
+      ),
+      escapeCsvCell(l.event_type),
+      escapeCsvCell(l.severity),
+      escapeCsvCell(l.actor_role),
+      escapeCsvCell(l.actor_name),
+      escapeCsvCell(l.actor_identifier),
+      escapeCsvCell(l.portal),
+      escapeCsvCell(l.tuition_name),
+      escapeCsvCell(l.details),
+      escapeCsvCell(l.ip_address),
+    ]);
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `batchflow_security_audit_logs_${getTodayISO()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${filteredAuditLogs.length} security audit records.`);
+  };
 
   const handleUpdateContactStatus = async (
     msgId: string,
@@ -1019,6 +1139,187 @@ export default function SuperAdminPage() {
                   )}
                 </div>
               ))}
+            </div>
+          )}
+        </div>
+
+        {/* Security & Auth Audit Logs (Super Admin Only — never exposed to tutors, parents, or students) */}
+        <div
+          id="security-audit-logs"
+          className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-4"
+        >
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-[#09090B] dark:text-white flex items-center gap-2">
+                <KeyRound className="h-4 w-4 text-[#1D4ED8]" />
+                Security &amp; Auth Audit Logs (Admin-Only)
+              </h2>
+              <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5">
+                Immutable log of every portal sign-in, failed attempt, 24h temporary passcode issue/expiry, biometric passkey change, and parent forgot-passcode request.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleExportAuditLogsCsv}
+                disabled={filteredAuditLogs.length === 0}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-50 cursor-pointer"
+              >
+                <FileDown className="h-3.5 w-3.5 text-[#059669]" /> Export CSV
+              </button>
+              <button
+                type="button"
+                disabled={loadingAuditLogs}
+                onClick={loadAuditLogs}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loadingAuditLogs ? 'animate-spin' : ''}`} />
+                Refresh Logs
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <span className="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2.5 py-0.5 font-semibold text-[#09090B] dark:text-zinc-200">
+              Total Logged: {auditSummary.total}
+            </span>
+            <span className="rounded-full bg-[#FFFBEB] dark:bg-amber-950/50 px-2.5 py-0.5 font-semibold text-[#B45309] dark:text-amber-300">
+              Forgot Passcode Requests: {auditSummary.forgotCount}
+            </span>
+            <span className="rounded-full bg-[#FFF1F2] dark:bg-rose-950/50 px-2.5 py-0.5 font-semibold text-[#BE123C] dark:text-rose-300">
+              Failed / Expired Alerts: {auditSummary.failedCount}
+            </span>
+            <span className="rounded-full bg-[#ECFDF5] dark:bg-emerald-950/50 px-2.5 py-0.5 font-semibold text-[#059669] dark:text-emerald-300">
+              PIN &amp; Passkey Events: {auditSummary.passcodeChanges}
+            </span>
+          </div>
+
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+            <div className="flex flex-wrap gap-1.5 text-xs">
+              {[
+                { key: 'all' as const, label: 'All Events' },
+                { key: 'forgot' as const, label: 'Forgot Passcode' },
+                { key: 'logins' as const, label: 'Logins' },
+                { key: 'failed' as const, label: 'Failed / Expired' },
+                { key: 'resets' as const, label: 'PIN & Passkeys' },
+              ].map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setAuditFilter(tab.key)}
+                  className={`rounded-lg px-2.5 py-1 font-semibold cursor-pointer ${
+                    auditFilter === tab.key
+                      ? 'bg-[#1D4ED8] text-white'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-[#52525B] dark:text-zinc-300'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 md:w-80">
+              <Search className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+              <input
+                type="text"
+                value={auditSearch}
+                onChange={(e) => setAuditSearch(e.target.value)}
+                placeholder="Search mobile, email, actor, IP, or class..."
+                className="w-full bg-transparent text-xs outline-none"
+              />
+            </div>
+          </div>
+
+          {filteredAuditLogs.length === 0 ? (
+            <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/50 p-4 text-xs text-[#52525B] dark:text-zinc-400">
+              {loadingAuditLogs
+                ? 'Loading admin security audit stream...'
+                : 'No matching authentication or passcode events recorded yet.'}
+            </div>
+          ) : (
+            <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl border border-[#E4E4E7] dark:border-white/10">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="sticky top-0 bg-[#F9F9FB] dark:bg-zinc-900 border-b border-[#E4E4E7] dark:border-white/10 text-[11px] font-semibold text-[#52525B] dark:text-zinc-400">
+                  <tr>
+                    <th className="py-2.5 px-3">Time (IST)</th>
+                    <th className="py-2.5 px-3">Event</th>
+                    <th className="py-2.5 px-3">Actor &amp; Identifier</th>
+                    <th className="py-2.5 px-3">Class / Portal</th>
+                    <th className="py-2.5 px-3">Details &amp; IP</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E4E4E7] dark:divide-white/5">
+                  {filteredAuditLogs.map((entry) => {
+                    const badgeClass =
+                      entry.severity === 'alert'
+                        ? 'bg-[#FFF1F2] text-[#BE123C] dark:bg-rose-950/60 dark:text-rose-300'
+                        : entry.severity === 'warning'
+                          ? 'bg-[#FFFBEB] text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300'
+                          : 'bg-[#ECFDF5] text-[#059669] dark:bg-emerald-950/60 dark:text-emerald-300';
+                    return (
+                      <tr
+                        key={entry.id}
+                        className="hover:bg-zinc-50/80 dark:hover:bg-zinc-900/40 align-top"
+                      >
+                        <td className="py-2.5 px-3 whitespace-nowrap font-mono-num text-[11px] text-[#52525B] dark:text-zinc-400">
+                          {new Date(entry.created_at).toLocaleString('en-IN', {
+                            timeZone: 'Asia/Kolkata',
+                            day: '2-digit',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            second: '2-digit',
+                          })}
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${badgeClass}`}>
+                            {entry.event_type.replace(/_/g, ' ')}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <p className="font-semibold text-[#09090B] dark:text-white">
+                            {entry.actor_name || entry.actor_role || 'User'}
+                            {entry.actor_role && (
+                              <span className="ml-1.5 rounded bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 text-[10px] font-medium text-[#52525B] dark:text-zinc-300">
+                                {entry.actor_role}
+                              </span>
+                            )}
+                          </p>
+                          {entry.actor_identifier && (
+                            <p className="font-mono-num text-[11px] text-[#52525B] dark:text-zinc-400 mt-0.5">
+                              {entry.actor_identifier}
+                            </p>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <p className="font-medium text-[#09090B] dark:text-zinc-200">
+                            {entry.tuition_name || '—'}
+                          </p>
+                          {entry.portal && (
+                            <p className="text-[11px] text-[#52525B] dark:text-zinc-400">
+                              Portal: {entry.portal}
+                            </p>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 max-w-xs">
+                          <p className="text-[#09090B] dark:text-zinc-200 break-words">
+                            {entry.details || '—'}
+                          </p>
+                          {(entry.ip_address || entry.user_agent) && (
+                            <p
+                              title={entry.user_agent || undefined}
+                              className="font-mono-num text-[10px] text-[#71717A] mt-0.5 truncate"
+                            >
+                              IP: {entry.ip_address || 'unknown'}
+                              {entry.user_agent ? ` · ${entry.user_agent}` : ''}
+                            </p>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </div>

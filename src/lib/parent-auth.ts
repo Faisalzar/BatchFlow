@@ -1,6 +1,37 @@
+import { getFirstPasswordError } from './password';
 import { sanitizePhoneInput } from './phone';
 
 export const INTERNAL_PARENT_EMAIL_DOMAIN = 'parent.batchflow.internal';
+export const TEMP_PASSCODE_TTL_MS = 24 * 60 * 60 * 1000;
+
+export function computeTempPasscodeExpiryIso(fromMs: number = Date.now()): string {
+  return new Date(fromMs + TEMP_PASSCODE_TTL_MS).toISOString();
+}
+
+export function isTempPasscodeExpired(
+  profile?: { must_change_passcode?: boolean; temp_passcode_expires_at?: string | null } | null,
+  nowMs: number = Date.now()
+): boolean {
+  if (!profile?.must_change_passcode) return false;
+  if (!profile.temp_passcode_expires_at) return false;
+  const expMs = Date.parse(profile.temp_passcode_expires_at);
+  if (Number.isNaN(expMs)) return false;
+  return nowMs >= expMs;
+}
+
+export function formatTempPasscodeRemaining(
+  expiresAt?: string | null,
+  nowMs: number = Date.now()
+): string {
+  if (!expiresAt) return '24h';
+  const diff = Date.parse(expiresAt) - nowMs;
+  if (Number.isNaN(diff) || diff <= 0) return 'Expired';
+  const totalMins = Math.max(1, Math.floor(diff / 60000));
+  const hrs = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  if (hrs >= 1) return `${hrs}h ${mins}m left`;
+  return `${mins}m left`;
+}
 
 /**
  * Generates a cryptographically uniform 6-digit numeric parent passcode,
@@ -26,7 +57,31 @@ export function generateParentPasscode(): string {
 
 export function isValidParentPasscode(code?: string | null): boolean {
   if (!code) return false;
-  return /^\d{6}$/.test(code.trim());
+  const clean = code.trim();
+  if (!/^\d{6}$/.test(clean)) return false;
+  if (/^(\d)\1{5}$/.test(clean)) return false;
+  return true;
+}
+
+/**
+ * Parents may set either a custom non-repeating 6-digit PIN (preferred for mobile-only families)
+ * or an 8+ character strong password.
+ */
+export function validateCustomParentPasscode(rawSecret: string): string | null {
+  const trimmed = rawSecret.trim();
+  if (!trimmed) {
+    return 'Please enter a 6-digit PIN.';
+  }
+  if (/^\d+$/.test(trimmed)) {
+    if (trimmed.length !== 6) {
+      return 'Parent custom PIN must be exactly 6 digits.';
+    }
+    if (/^(\d)\1{5}$/.test(trimmed)) {
+      return 'Choose a 6-digit PIN with more than one repeating digit (not 000000 or 111111).';
+    }
+    return null;
+  }
+  return getFirstPasswordError(trimmed);
 }
 
 export function isInternalParentEmail(email?: string | null): boolean {

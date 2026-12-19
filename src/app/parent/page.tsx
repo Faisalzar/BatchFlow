@@ -32,6 +32,7 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
+import { ParentPasscodeSecurityCard } from '@/components/parent/ParentPasscodeSecurityCard';
 import { SiblingSwitcher } from '@/components/parent/SiblingSwitcher';
 import { UnlinkedParentConnectCard } from '@/components/parent/UnlinkedParentConnectCard';
 import { PushNotificationBanner } from '@/components/pwa/PushNotificationBanner';
@@ -269,6 +270,7 @@ export default function ParentDailyFeedPage() {
   return (
     <DashboardShell role="parent">
       <div className="space-y-6">
+        <ParentPasscodeSecurityCard />
         <SiblingSwitcher />
 
         {!activeChild ? (

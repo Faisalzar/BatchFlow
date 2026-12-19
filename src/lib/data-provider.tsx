@@ -26,6 +26,7 @@ import {
   HomeworkTargetType,
   Inquiry,
   InquiryStatus,
+  ParentResetRequest,
   PaymentMode,
   PaymentPref,
   PortalMessage,
@@ -57,8 +58,12 @@ import {
   buildInternalParentEmail,
   buildParentPasswordCandidates,
   checkPortalRoleMismatch,
+  computeTempPasscodeExpiryIso,
+  formatAccountIdentifier,
   generateParentPasscode,
+  isTempPasscodeExpired,
   isValidParentPasscode,
+  validateCustomParentPasscode,
 } from './parent-auth';
 import { getMobilePhoneError, sanitizePhoneInput } from './phone';
 import { validateUploadedFileBytes } from './file-validation';
@@ -132,6 +137,35 @@ function writeLocalParentPasscode(parentId: string, passcode: string) {
   } catch {
     // Ignore storage quota errors in demo mode
   }
+}
+
+function emitAuditEventBestEffort(payload: {
+  eventType:
+    | 'login_success'
+    | 'login_failed'
+    | 'parent_temp_passcode_issued'
+    | 'parent_temp_passcode_reset'
+    | 'parent_passcode_changed'
+    | 'parent_temp_passcode_expired_logout'
+    | 'parent_passkey_registered'
+    | 'parent_passkey_login'
+    | 'parent_forgot_passcode_request';
+  severity?: 'info' | 'warning' | 'alert';
+  actorRole?: string;
+  actorId?: string | null;
+  actorName?: string;
+  actorIdentifier?: string;
+  tuitionId?: string | null;
+  tuitionName?: string;
+  portal?: string;
+  details?: string;
+}) {
+  if (typeof window === 'undefined') return;
+  fetch('/api/auth/audit-event', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  }).catch(() => {});
 }
 const PENDING_TUTOR_SETUP_KEY = 'batchflow_pending_tutor_setup_v1';
 const REF_SNAPSHOT_PREFIX = 'batchflow_ref_swr_v1_';
@@ -349,6 +383,7 @@ function emptyDataset(): ClassoraDataset {
     timetable_slots: [],
     schedule_updates: [],
     staff_invites: [],
+    parent_reset_requests: [],
   };
 }
 
@@ -676,6 +711,7 @@ interface DataContextValue {
   scheduleUpdates: ClassScheduleUpdate[];
   staffMembers: Profile[];
   staffInvites: StaffInvite[];
+  parentResetRequests: ParentResetRequest[];
   canAccess: (permission: StaffPermissionKey) => boolean;
   // Parent multi-child & Tutor-registered parent roster
   tuitionParents: Profile[];
@@ -722,6 +758,20 @@ interface DataContextValue {
     currentPassword: string;
     newPassword: string;
   }) => Promise<{ ok: boolean; error?: string }>;
+  completeSessionWithTokens: (sessionTokens: {
+    access_token: string;
+    refresh_token: string;
+  }) => Promise<{ ok: boolean; role?: string; error?: string }>;
+  updateParentCustomPasscode: (input: {
+    currentPasscode?: string;
+    newPasscode: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  requestParentPasscodeReset: (input: {
+    phone: string;
+    honeypot?: string;
+    botToken?: string;
+  }) => Promise<{ ok: boolean; message?: string; error?: string }>;
+  dismissParentResetRequest: (requestId: string) => Promise<{ ok: boolean; error?: string }>;
   createOrLinkParentForTutor: (input: {
     parentName: string;
     parentPhone: string;
@@ -1383,6 +1433,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       timetableRes,
       scheduleUpdatesRes,
       staffInvitesRes,
+      parentResetRes,
     ] = await Promise.all([
       supabase.from('tuitions').select('*').eq('id', tid).single(),
       fetchStudentsForSession(
@@ -1447,6 +1498,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       profile.role === 'tutor' && isPrimaryTuitionOwner(profile)
         ? supabase.from('staff_invites').select('*').eq('tuition_id', tid).order('created_at', { ascending: false })
         : Promise.resolve({ data: [], error: null }),
+      profile.role === 'tutor' && isPrimaryTuitionOwner(profile)
+        ? supabase
+            .from('parent_reset_requests')
+            .select('*')
+            .eq('tuition_id', tid)
+            .eq('status', 'pending')
+            .order('requested_at', { ascending: false })
+        : Promise.resolve({ data: [], error: null }),
     ]);
 
     const nextDataset: ClassoraDataset = {
@@ -1483,6 +1542,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       staff_invites:
         !staffInvitesRes.error && Array.isArray(staffInvitesRes.data)
           ? (staffInvitesRes.data as StaffInvite[])
+          : [],
+      parent_reset_requests:
+        !parentResetRes.error && Array.isArray(parentResetRes.data)
+          ? (parentResetRes.data as ParentResetRequest[])
           : [],
     };
     setSupabaseDb(nextDataset);
@@ -2106,6 +2169,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         : [],
     [activeDb.staff_invites, tid]
   );
+  const parentResetRequests = useMemo(
+    () =>
+      tid
+        ? (activeDb.parent_reset_requests ?? []).filter(
+            (r) => r.tuition_id === tid && r.status === 'pending'
+          )
+        : [],
+    [activeDb.parent_reset_requests, tid]
+  );
   const canAccess = useCallback(
     (permission: StaffPermissionKey) =>
       hasStaffPermission(currentUser, permission, activeTuition),
@@ -2528,6 +2600,47 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     });
   }, [supabaseEnabled, persistSession]);
 
+  // Enforce 24-hour temporary passcode expiry automatically for logged-in Parents
+  const tempExpiryLockRef = useRef(false);
+  useEffect(() => {
+    if (!ready || !currentUser || currentUser.role !== 'parent') {
+      tempExpiryLockRef.current = false;
+      return;
+    }
+
+    const checkExpiry = async () => {
+      if (tempExpiryLockRef.current) return;
+      if (!isTempPasscodeExpired(currentUser)) return;
+      tempExpiryLockRef.current = true;
+      emitAuditEventBestEffort({
+        eventType: 'parent_temp_passcode_expired_logout',
+        severity: 'warning',
+        actorRole: 'parent',
+        actorId: currentUser.id,
+        actorName: currentUser.full_name,
+        actorIdentifier: formatAccountIdentifier(currentUser),
+        tuitionId: currentUser.tuition_id,
+        tuitionName: activeTuition?.name ?? '',
+        portal: 'parent',
+        details: 'Auto-logged out Parent Portal session after 24h temporary passcode expired',
+      });
+      await logout();
+      toast.error(
+        'Your 24-hour temporary passcode expired. Ask your Primary Tutor for a fresh temporary passcode.'
+      );
+      if (typeof window !== 'undefined') {
+        window.location.replace('/login?portal=parent');
+      }
+    };
+
+    void checkExpiry();
+    if (!currentUser.must_change_passcode) return;
+    const timer = window.setInterval(() => {
+      void checkExpiry();
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [ready, currentUser, activeTuition?.name, logout]);
+
   const checkSlugAvailable = useCallback(
     async (rawSlug: string): Promise<boolean> => {
       const s = slugify(rawSlug);
@@ -2932,6 +3045,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (wrongRoleLocal) {
         const mismatchMsg = checkPortalRoleMismatch(portal, wrongRoleLocal.role);
         if (mismatchMsg) {
+          emitAuditEventBestEffort({
+            eventType: 'login_failed',
+            severity: 'alert',
+            actorRole: wrongRoleLocal.role,
+            actorId: wrongRoleLocal.id,
+            actorName: wrongRoleLocal.full_name,
+            actorIdentifier: formatAccountIdentifier(wrongRoleLocal) || cleanEmail,
+            tuitionId: wrongRoleLocal.tuition_id,
+            portal,
+            details: `Blocked cross-portal login in local mode (${wrongRoleLocal.role} on ${portal})`,
+          });
           return { ok: false, error: mismatchMsg };
         }
       }
@@ -2966,6 +3090,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         localProfile = exactPasscodeMatch ?? noPasscodeSeedMatch ?? candidateProfiles[0];
         const expectedPasscode = passcodes[localProfile.id];
         if (expectedPasscode && password.trim() !== expectedPasscode) {
+          emitAuditEventBestEffort({
+            eventType: 'login_failed',
+            severity: 'warning',
+            actorRole: 'parent',
+            actorId: localProfile.id,
+            actorName: localProfile.full_name,
+            actorIdentifier: formatAccountIdentifier(localProfile) || cleanEmail,
+            tuitionId: localProfile.tuition_id,
+            portal: 'parent',
+            details: 'Incorrect 6-digit Parent Passcode entered (local mode)',
+          });
           return {
             ok: false,
             error:
@@ -2978,6 +3113,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         const roleMismatch = checkPortalRoleMismatch(portal, localProfile.role);
         if (roleMismatch) {
           return { ok: false, error: roleMismatch };
+        }
+        if (localProfile.role === 'parent' && isTempPasscodeExpired(localProfile)) {
+          emitAuditEventBestEffort({
+            eventType: 'parent_temp_passcode_expired_logout',
+            severity: 'warning',
+            actorRole: 'parent',
+            actorId: localProfile.id,
+            actorName: localProfile.full_name,
+            actorIdentifier: formatAccountIdentifier(localProfile) || cleanEmail,
+            tuitionId: localProfile.tuition_id,
+            portal: 'parent',
+            details: 'Blocked expired 24-hour temporary passcode login (local mode)',
+          });
+          return {
+            ok: false,
+            error:
+              'Your 24-hour temporary passcode has expired. Request a reset or talk to your Primary Tutor to get a new temporary passcode.',
+          };
         }
         const isAdminLocal = localProfile.role === 'super_admin';
         const firstChild =
@@ -2995,6 +3148,23 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           activeTuitionId: localProfile.tuition_id,
           activeChildId: firstChild?.id ?? null,
         });
+        const matchedTuitionName =
+          localDb.tuitions.find((t) => t.id === localProfile.tuition_id)?.name ?? '';
+        emitAuditEventBestEffort({
+          eventType: 'login_success',
+          severity: 'info',
+          actorRole: localProfile.role,
+          actorId: localProfile.id,
+          actorName: localProfile.full_name,
+          actorIdentifier: formatAccountIdentifier(localProfile) || cleanEmail,
+          tuitionId: localProfile.tuition_id,
+          tuitionName: matchedTuitionName,
+          portal,
+          details:
+            localProfile.role === 'parent' && localProfile.must_change_passcode
+              ? 'Parent signed in with 24h temporary passcode (local mode)'
+              : `Signed into ${portal} portal (local mode)`,
+        });
         if (portal === 'admin' && isAdminLocal) {
           setAdminMfaVerified(false);
           return {
@@ -3007,6 +3177,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         return { ok: true, role: localProfile.role };
       }
 
+      emitAuditEventBestEffort({
+        eventType: 'login_failed',
+        severity: 'warning',
+        actorRole: portal,
+        actorIdentifier: cleanEmail,
+        portal,
+        details: 'Account not found during login attempt (local mode)',
+      });
       return {
         ok: false,
         error:
@@ -3632,6 +3810,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }
 
       const finalPasscode = requestedPasscode || generateParentPasscode();
+      const tempExpiresIso = computeTempPasscodeExpiryIso();
+      if (!isPrimaryTuitionOwner(currentUser, activeTuition)) {
+        return {
+          ok: false,
+          error: 'Only the Primary Coaching Owner can issue new Parent Portal credentials.',
+        };
+      }
       const createdProf: Profile = {
         id: createUuid(),
         tuition_id: activeTuition.id,
@@ -3640,6 +3825,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         phone: clean10,
         email: cleanEmail || buildInternalParentEmail(clean10, activeTuition.id),
         avatar_url: '',
+        must_change_passcode: true,
+        temp_passcode_expires_at: tempExpiresIso,
         created_at: new Date().toISOString(),
       };
       writeLocalParentPasscode(createdProf.id, finalPasscode);
@@ -3664,6 +3851,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         ),
       }));
 
+      emitAuditEventBestEffort({
+        eventType: 'parent_temp_passcode_issued',
+        severity: 'info',
+        actorRole: 'tutor',
+        actorId: currentUser?.id ?? null,
+        actorName: currentUser?.full_name ?? '',
+        actorIdentifier: formatAccountIdentifier(currentUser),
+        tuitionId: activeTuition.id,
+        tuitionName: activeTuition.name,
+        portal: 'tutor',
+        details: `Issued 24h temporary Parent Passcode for ${cleanName} (${clean10})`,
+      });
+
       return {
         ok: true,
         createdNew: true,
@@ -3671,7 +3871,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         passcodeUsed: finalPasscode,
       };
     },
-    [activeTuition, session.mode, supabaseEnabled, activeDb.profiles, updateActiveDb]
+    [activeTuition, currentUser, session.mode, supabaseEnabled, activeDb.profiles, updateActiveDb]
   );
 
   const resetParentPasscodeForTutor = useCallback(
@@ -3680,9 +3880,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       passcode?: string;
     }): Promise<{ ok: boolean; passcodeUsed?: string; error?: string }> => {
       if (!activeTuition) return { ok: false, error: 'No active coaching workspace.' };
+      if (!isPrimaryTuitionOwner(currentUser, activeTuition)) {
+        return {
+          ok: false,
+          error: 'Only the Primary Coaching Owner can reset Parent Portal passcodes.',
+        };
+      }
       const requestedPasscode = (input.passcode ?? '').trim();
       if (requestedPasscode && !isValidParentPasscode(requestedPasscode)) {
-        return { ok: false, error: 'Parent Passcode must be exactly 6 digits.' };
+        return { ok: false, error: 'Parent Passcode must be a non-repeating 6-digit number.' };
       }
 
       if (session.mode === 'supabase' && supabaseEnabled) {
@@ -3699,12 +3905,25 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         const json = (await res?.json().catch(() => null)) as {
           ok?: boolean;
           passcodeUsed?: string;
+          tempPasscodeExpiresAt?: string;
           error?: string;
         } | null;
 
         if (!res || !res.ok || !json?.ok || !json.passcodeUsed) {
           return { ok: false, error: json?.error || 'Could not reset parent passcode.' };
         }
+        const expiresAt = json.tempPasscodeExpiresAt || computeTempPasscodeExpiryIso();
+        updateActiveDb((prev) => ({
+          ...prev,
+          profiles: prev.profiles.map((p) =>
+            p.id === input.parentId
+              ? { ...p, must_change_passcode: true, temp_passcode_expires_at: expiresAt }
+              : p
+          ),
+          parent_reset_requests: (prev.parent_reset_requests ?? []).filter(
+            (r) => !(r.tuition_id === activeTuition.id && r.parent_id === input.parentId)
+          ),
+        }));
         return { ok: true, passcodeUsed: json.passcodeUsed };
       }
 
@@ -3714,10 +3933,296 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (!targetParent) return { ok: false, error: 'Parent account not found in this class.' };
 
       const finalPasscode = requestedPasscode || generateParentPasscode();
+      const expiresAtIso = computeTempPasscodeExpiryIso();
       writeLocalParentPasscode(targetParent.id, finalPasscode);
+      updateActiveDb((prev) => ({
+        ...prev,
+        profiles: prev.profiles.map((p) =>
+          p.id === targetParent.id
+            ? { ...p, must_change_passcode: true, temp_passcode_expires_at: expiresAtIso }
+            : p
+        ),
+        parent_reset_requests: (prev.parent_reset_requests ?? []).filter(
+          (r) => !(r.tuition_id === activeTuition.id && r.parent_id === targetParent.id)
+        ),
+      }));
+      emitAuditEventBestEffort({
+        eventType: 'parent_temp_passcode_reset',
+        severity: 'info',
+        actorRole: 'tutor',
+        actorId: currentUser?.id ?? null,
+        actorName: currentUser?.full_name ?? '',
+        actorIdentifier: formatAccountIdentifier(currentUser),
+        tuitionId: activeTuition.id,
+        tuitionName: activeTuition.name,
+        portal: 'tutor',
+        details: `Primary Tutor reset 24h temporary passcode for ${targetParent.full_name} (${targetParent.phone})`,
+      });
       return { ok: true, passcodeUsed: finalPasscode };
     },
-    [activeTuition, session.mode, supabaseEnabled, activeDb.profiles]
+    [activeTuition, currentUser, session.mode, supabaseEnabled, activeDb.profiles, updateActiveDb]
+  );
+
+  const completeSessionWithTokens = useCallback(
+    async (sessionTokens: {
+      access_token: string;
+      refresh_token: string;
+    }): Promise<{ ok: boolean; role?: string; error?: string }> => {
+      if (!supabaseEnabled) {
+        return { ok: false, error: 'Supabase unavailable.' };
+      }
+      const supabase = getSupabaseBrowserClient();
+      if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+
+      const { error } = await supabase.auth.setSession({
+        access_token: sessionTokens.access_token,
+        refresh_token: sessionTokens.refresh_token,
+      });
+      if (error) {
+        return { ok: false, error: error.message || 'Could not establish session.' };
+      }
+      await loadSupabaseSession();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      const { data: prof } = user
+        ? await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
+        : { data: null };
+      return { ok: true, role: (prof?.role as string) || 'parent' };
+    },
+    [supabaseEnabled, loadSupabaseSession]
+  );
+
+  const updateParentCustomPasscode = useCallback(
+    async ({
+      currentPasscode,
+      newPasscode,
+    }: {
+      currentPasscode?: string;
+      newPasscode: string;
+    }): Promise<{ ok: boolean; error?: string }> => {
+      if (!currentUser || currentUser.role !== 'parent') {
+        return { ok: false, error: 'Parent account required.' };
+      }
+      const validationErr = validateCustomParentPasscode(newPasscode);
+      if (validationErr) return { ok: false, error: validationErr };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const res = await fetch('/api/auth/parent-passcode', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            currentPasscode: (currentPasscode ?? '').trim(),
+            newPasscode: newPasscode.trim(),
+          }),
+        }).catch(() => null);
+        const json = (await res?.json().catch(() => null)) as {
+          ok?: boolean;
+          code?: string;
+          error?: string;
+          passcodeChangedAt?: string;
+        } | null;
+
+        if (!res || !res.ok || !json?.ok) {
+          if (json?.code === 'TEMP_PASSCODE_EXPIRED') {
+            await logout();
+          }
+          return { ok: false, error: json?.error || 'Could not update your 6-digit PIN.' };
+        }
+        setSupabaseProfile((prev) =>
+          prev
+            ? {
+                ...prev,
+                must_change_passcode: false,
+                temp_passcode_expires_at: null,
+                passcode_changed_at: json.passcodeChangedAt ?? new Date().toISOString(),
+              }
+            : prev
+        );
+        updateActiveDb((prev) => ({
+          ...prev,
+          profiles: prev.profiles.map((p) =>
+            p.id === currentUser.id
+              ? {
+                  ...p,
+                  must_change_passcode: false,
+                  temp_passcode_expires_at: null,
+                  passcode_changed_at: json.passcodeChangedAt ?? new Date().toISOString(),
+                }
+              : p
+          ),
+        }));
+        return { ok: true };
+      }
+
+      if (isTempPasscodeExpired(currentUser)) {
+        await logout();
+        return {
+          ok: false,
+          error: 'Your 24-hour temporary passcode expired. Ask your Primary Tutor for a reset.',
+        };
+      }
+
+      const passcodes = readLocalParentPasscodes();
+      const expected = passcodes[currentUser.id];
+      if (!currentUser.must_change_passcode || (currentPasscode ?? '').trim().length > 0) {
+        if (expected && (currentPasscode ?? '').trim() !== expected) {
+          return { ok: false, error: 'Current PIN / passcode is incorrect.' };
+        }
+      }
+
+      const nowIso = new Date().toISOString();
+      writeLocalParentPasscode(currentUser.id, newPasscode.trim());
+      updateActiveDb((prev) => ({
+        ...prev,
+        profiles: prev.profiles.map((p) =>
+          p.id === currentUser.id
+            ? {
+                ...p,
+                must_change_passcode: false,
+                temp_passcode_expires_at: null,
+                passcode_changed_at: nowIso,
+              }
+            : p
+        ),
+      }));
+      emitAuditEventBestEffort({
+        eventType: 'parent_passcode_changed',
+        severity: 'info',
+        actorRole: 'parent',
+        actorId: currentUser.id,
+        actorName: currentUser.full_name,
+        actorIdentifier: formatAccountIdentifier(currentUser),
+        tuitionId: currentUser.tuition_id,
+        tuitionName: activeTuition?.name ?? '',
+        portal: 'parent',
+        details: currentUser.must_change_passcode
+          ? 'Parent set personal 6-digit PIN within 24h window (local mode)'
+          : 'Parent updated custom 6-digit PIN (local mode)',
+      });
+      return { ok: true };
+    },
+    [currentUser, activeTuition?.name, session.mode, supabaseEnabled, logout, updateActiveDb]
+  );
+
+  const requestParentPasscodeReset = useCallback(
+    async ({
+      phone,
+      honeypot,
+      botToken,
+    }: {
+      phone: string;
+      honeypot?: string;
+      botToken?: string;
+    }): Promise<{ ok: boolean; message?: string; error?: string }> => {
+      const phoneErr = getMobilePhoneError(phone, {
+        required: true,
+        label: 'Registered parent mobile number',
+      });
+      if (phoneErr) return { ok: false, error: phoneErr };
+
+      const clean10 = normalizePhone10(sanitizePhoneInput(phone));
+      const res = await fetch('/api/auth/parent-reset-request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: clean10,
+          ...(honeypot ? { honeypot } : {}),
+          ...(botToken ? { botToken } : {}),
+        }),
+      }).catch(() => null);
+
+      const json = (await res?.json().catch(() => null)) as {
+        ok?: boolean;
+        mode?: 'local' | 'supabase';
+        message?: string;
+        error?: string;
+      } | null;
+
+      if (!res || !res.ok || !json?.ok) {
+        return { ok: false, error: json?.error || 'Could not submit reset request.' };
+      }
+
+      if (json.mode === 'local' || !supabaseEnabled) {
+        const nowIso = new Date().toISOString();
+        const matchingParents = localDb.profiles.filter(
+          (p) =>
+            p.role === 'parent' &&
+            Boolean(p.tuition_id) &&
+            normalizePhone10(p.phone) === clean10
+        );
+        if (matchingParents.length > 0) {
+          persistLocalDb((prev) => {
+            const existingList = prev.parent_reset_requests ?? [];
+            let nextList = [...existingList];
+            for (const par of matchingParents) {
+              if (!par.tuition_id) continue;
+              const idx = nextList.findIndex(
+                (r) =>
+                  r.tuition_id === par.tuition_id &&
+                  r.parent_id === par.id &&
+                  r.status === 'pending'
+              );
+              if (idx >= 0) {
+                nextList[idx] = { ...nextList[idx], requested_at: nowIso, parent_phone: clean10 };
+              } else {
+                nextList = [
+                  {
+                    id: createUuid(),
+                    tuition_id: par.tuition_id,
+                    parent_id: par.id,
+                    parent_name: par.full_name,
+                    parent_phone: clean10,
+                    status: 'pending',
+                    resolved_by: null,
+                    resolved_at: null,
+                    requested_at: nowIso,
+                  },
+                  ...nextList,
+                ];
+              }
+            }
+            return { ...prev, parent_reset_requests: nextList };
+          });
+        }
+      }
+
+      return { ok: true, message: json.message };
+    },
+    [supabaseEnabled, localDb.profiles, persistLocalDb]
+  );
+
+  const dismissParentResetRequest = useCallback(
+    async (requestId: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      if (!isPrimaryTuitionOwner(currentUser, activeTuition)) {
+        return { ok: false, error: 'Only the Primary Coaching Owner can manage reset requests.' };
+      }
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        const { error } = await supabase
+          .from('parent_reset_requests')
+          .update({
+            status: 'dismissed',
+            resolved_by: currentUser?.id ?? null,
+            resolved_at: new Date().toISOString(),
+          })
+          .eq('id', requestId)
+          .eq('tuition_id', activeTuition.id);
+        if (error) return { ok: false, error: error.message };
+      }
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        parent_reset_requests: (prev.parent_reset_requests ?? []).filter(
+          (r) => r.id !== requestId
+        ),
+      }));
+      return { ok: true };
+    },
+    [activeTuition, currentUser, session.mode, supabaseEnabled, updateActiveDb]
   );
 
   const updateParentPhoneAndRelink = useCallback(
@@ -8239,6 +8744,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     scheduleUpdates,
     staffMembers,
     staffInvites,
+    parentResetRequests,
     canAccess,
     tuitionParents,
     parentChildren,
@@ -8255,6 +8761,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     createOrLinkParentForTutor,
     resetParentPasscodeForTutor,
     updateAccountPassword,
+    completeSessionWithTokens,
+    updateParentCustomPasscode,
+    requestParentPasscodeReset,
+    dismissParentResetRequest,
     updateTuitionSettings,
     addStudent,
     updateStudent,

@@ -67,7 +67,7 @@ import {
   downloadProgressReportPDF,
   downloadStudentQrIdCardsPDF,
 } from '@/lib/pdf-generator';
-import { buildDoorQrToken } from '@/lib/staff-permissions';
+import { buildDoorQrToken, isPrimaryTuitionOwner } from '@/lib/staff-permissions';
 import {
   formatParentDisplayEmail,
   generateParentPasscode,
@@ -82,6 +82,7 @@ import { PaymentPref, Profile, Student } from '@/types/database';
 export default function TutorStudentsPage() {
   const { theme } = useTheme();
   const {
+    currentUser,
     activeTuition,
     students,
     attendance,
@@ -105,6 +106,7 @@ export default function TutorStudentsPage() {
 
   const canViewFees = canAccess('fees');
   const canEditStudents = canAccess('students_edit');
+  const isOwner = isPrimaryTuitionOwner(currentUser, activeTuition);
   const [printingQrPdf, setPrintingQrPdf] = useState(false);
 
   const levels = activeTuition?.levels_offered ?? [];
@@ -500,6 +502,7 @@ export default function TutorStudentsPage() {
 
     const cleanParent10 = sanitizePhoneInput(parentPhone).slice(-10);
     const shouldProvisionParent =
+      isOwner &&
       cleanParent10.length === 10 &&
       createParentLogin &&
       !selectedParentAccountId &&
@@ -1101,7 +1104,7 @@ export default function TutorStudentsPage() {
                         </td>
                         <td className="px-4 py-3 text-right">
                           <div className="inline-flex items-center justify-end gap-1.5">
-                            {!stu.parent_id && (stu.parent_phone || stu.student_phone) && (
+                            {isOwner && !stu.parent_id && (stu.parent_phone || stu.student_phone) && (
                               <button
                                 type="button"
                                 disabled={issuingParentForId === stu.id}
@@ -1227,7 +1230,7 @@ export default function TutorStudentsPage() {
                         <span className="text-xs text-[#52525B]">{stu.usual_slot}</span>
                       )}
                       <div className="flex items-center gap-1.5">
-                        {!stu.parent_id && (stu.parent_phone || stu.student_phone) && (
+                        {isOwner && !stu.parent_id && (stu.parent_phone || stu.student_phone) && (
                           <button
                             type="button"
                             disabled={issuingParentForId === stu.id}
@@ -1540,7 +1543,8 @@ export default function TutorStudentsPage() {
             </div>
           )}
 
-          {sanitizePhoneInput(parentPhone).slice(-10).length === 10 &&
+          {isOwner &&
+            sanitizePhoneInput(parentPhone).slice(-10).length === 10 &&
             !selectedParentAccountId &&
             !livePhoneMatch?.matchedParent &&
             (!editingStudent || !editingStudent.parent_id) && (
@@ -1548,10 +1552,10 @@ export default function TutorStudentsPage() {
                 <label className="flex items-center justify-between gap-3 cursor-pointer">
                   <div>
                     <p className="text-sm font-semibold text-[#09090B] dark:text-white">
-                      Create Parent Portal Login (Mobile + Passcode)
+                      Create Parent Portal Login (24h Temporary Passcode)
                     </p>
                     <p className="text-xs text-[#52525B] dark:text-zinc-400">
-                      Issue a tutor-verified Parent Login right now — separate from Student ID &amp; 4-digit PIN.
+                      Issue a tutor-verified 24-hour temporary passcode — parent sets their own private 6-digit PIN within 24h (auto-logout if unchanged).
                     </p>
                   </div>
                   <input
@@ -1566,7 +1570,7 @@ export default function TutorStudentsPage() {
                   <div className="grid gap-3 sm:grid-cols-2 pt-1">
                     <div>
                       <label className="block text-[11px] font-semibold text-[#0369A1] dark:text-sky-300 mb-1">
-                        6-Digit Parent Passcode *
+                        24h Temporary 6-Digit Passcode *
                       </label>
                       <div className="flex items-center gap-2">
                         <input
@@ -1727,13 +1731,21 @@ export default function TutorStudentsPage() {
                   </div>
                   <div className="rounded-xl bg-white dark:bg-[#121215] border border-[#E4E4E7] dark:border-white/10 p-2.5">
                     <p className="text-[10px] text-[#52525B] dark:text-zinc-400">
-                      6-Digit Passcode
+                      {credentialsSummary.parentPasscode
+                        ? '6-Digit Temp Passcode (24h)'
+                        : '6-Digit Passcode'}
                     </p>
                     <p className="font-mono-num font-bold text-sm text-[#059669] dark:text-emerald-300 mt-0.5 tracking-wider">
                       {credentialsSummary.parentPasscode || 'Existing Passcode'}
                     </p>
                   </div>
                 </div>
+
+                {credentialsSummary.parentPasscode && (
+                  <p className="text-[11px] text-[#047857] dark:text-emerald-300/90">
+                    Temporary passcode expires in 24 hours — parent will be prompted to create their own private 6-digit PIN after sign-in.
+                  </p>
+                )}
 
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -1749,8 +1761,8 @@ export default function TutorStudentsPage() {
                         `Login URL: ${origin}/login?portal=parent`,
                         `Mobile: ${credentialsSummary.parentPhone}`,
                         credentialsSummary.parentPasscode
-                          ? `6-Digit Passcode: ${credentialsSummary.parentPasscode}`
-                          : `Passcode: Use your existing Parent Passcode (or ask tutor to reset)`,
+                          ? `24h Temporary 6-Digit Passcode: ${credentialsSummary.parentPasscode} (change to your private 6-digit PIN within 24h)`
+                          : `Passcode: Use your existing Parent Passcode (or ask coaching owner to reset)`,
                       ].join('\n');
                       try {
                         await navigator.clipboard.writeText(lines);
@@ -2240,7 +2252,7 @@ export default function TutorStudentsPage() {
                         >
                           <Unlink className="h-3 w-3" /> Unlink Parent
                         </button>
-                      ) : (drawerStudent.parent_phone || drawerStudent.student_phone) ? (
+                      ) : isOwner && (drawerStudent.parent_phone || drawerStudent.student_phone) ? (
                         <button
                           type="button"
                           disabled={issuingParentForId === drawerStudent.id}

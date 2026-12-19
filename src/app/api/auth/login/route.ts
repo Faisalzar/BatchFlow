@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { recordSecurityAuditLog } from '@/lib/audit-log';
 import { verifyBotAndCsrf } from '@/lib/bot-protection';
 import { reportSystemError } from '@/lib/error-monitor';
-import { buildParentPasswordCandidates, checkPortalRoleMismatch } from '@/lib/parent-auth';
+import {
+  buildParentPasswordCandidates,
+  checkPortalRoleMismatch,
+  formatAccountIdentifier,
+  isTempPasscodeExpired,
+} from '@/lib/parent-auth';
 import { normalizePhone10, sanitizePhoneInput } from '@/lib/phone';
 import {
   attachRateLimitHeaders,
@@ -228,6 +234,17 @@ export async function POST(req: NextRequest) {
     }
 
     if (error || !data?.user || !data?.session) {
+      await recordSecurityAuditLog(
+        {
+          eventType: 'login_failed',
+          severity: 'warning',
+          actorRole: portal,
+          actorIdentifier: cleanPhone10 || cleanEmail,
+          portal,
+          details: 'Invalid credentials submitted on login screen',
+        },
+        req
+      );
       return attachRateLimitHeaders(
         NextResponse.json(
           {
@@ -253,20 +270,76 @@ export async function POST(req: NextRequest) {
 
     const { data: prof } = await authedClient
       .from('profiles')
-      .select('role')
+      .select('id, role, full_name, phone, email, tuition_id, must_change_passcode, temp_passcode_expires_at')
       .eq('id', data.user.id)
       .maybeSingle();
 
     const resolvedRole = (prof?.role as string) ?? 'tutor';
     const isAdminRole = resolvedRole === 'super_admin' || resolvedRole === 'admin';
 
+    const { data: tuitionMeta } =
+      prof?.tuition_id
+        ? await authedClient
+            .from('tuitions')
+            .select('name')
+            .eq('id', prof.tuition_id)
+            .maybeSingle()
+        : { data: null };
+
+    const tuitionName = (tuitionMeta?.name as string) || '';
+
     const roleError = checkPortalRoleMismatch(portal, resolvedRole);
     if (roleError) {
+      await recordSecurityAuditLog(
+        {
+          eventType: 'login_failed',
+          severity: 'alert',
+          actorRole: resolvedRole,
+          actorId: prof?.id ?? data.user.id,
+          actorName: (prof?.full_name as string) || '',
+          actorIdentifier: formatAccountIdentifier(prof) || cleanPhone10 || cleanEmail,
+          tuitionId: (prof?.tuition_id as string | null) ?? null,
+          tuitionName,
+          portal,
+          details: `Blocked cross-portal login attempt (${resolvedRole} on ${portal} portal)`,
+        },
+        req
+      );
       return attachRateLimitHeaders(
         NextResponse.json(
           {
             ok: false,
             error: roleError,
+          },
+          { status: 403 }
+        ),
+        ipLimit
+      );
+    }
+
+    if (resolvedRole === 'parent' && isTempPasscodeExpired(prof)) {
+      await recordSecurityAuditLog(
+        {
+          eventType: 'parent_temp_passcode_expired_logout',
+          severity: 'warning',
+          actorRole: 'parent',
+          actorId: prof?.id ?? data.user.id,
+          actorName: (prof?.full_name as string) || '',
+          actorIdentifier: formatAccountIdentifier(prof) || cleanPhone10 || cleanEmail,
+          tuitionId: (prof?.tuition_id as string | null) ?? null,
+          tuitionName,
+          portal: 'parent',
+          details: 'Blocked parent sign-in because 24-hour temporary passcode expired',
+        },
+        req
+      );
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          {
+            ok: false,
+            code: 'TEMP_PASSCODE_EXPIRED',
+            error:
+              'Your 24-hour temporary passcode has expired. Request a reset or talk to your Primary Tutor to get a new temporary passcode.',
           },
           { status: 403 }
         ),
@@ -311,6 +384,25 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    await recordSecurityAuditLog(
+      {
+        eventType: 'login_success',
+        severity: 'info',
+        actorRole: resolvedRole,
+        actorId: prof?.id ?? data.user.id,
+        actorName: (prof?.full_name as string) || '',
+        actorIdentifier: formatAccountIdentifier(prof) || cleanPhone10 || cleanEmail,
+        tuitionId: (prof?.tuition_id as string | null) ?? null,
+        tuitionName,
+        portal,
+        details:
+          resolvedRole === 'parent' && prof?.must_change_passcode
+            ? 'Parent signed in with 24h temporary passcode (must set custom PIN)'
+            : `Signed into ${portal} portal`,
+      },
+      req
+    );
+
     return attachRateLimitHeaders(
       NextResponse.json({
         ok: true,
@@ -318,6 +410,8 @@ export async function POST(req: NextRequest) {
         role: resolvedRole,
         mfaStatus,
         factorId,
+        mustChangePasscode: Boolean(prof?.must_change_passcode),
+        tempPasscodeExpiresAt: prof?.temp_passcode_expires_at ?? null,
         session: {
           access_token: data.session.access_token,
           refresh_token: data.session.refresh_token,
