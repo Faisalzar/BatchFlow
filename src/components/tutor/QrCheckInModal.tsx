@@ -121,11 +121,11 @@ export function QrCheckInModal({
           if (soundEnabled) playCheckInChime(false);
           setBanner({
             tone: 'rose',
-            title: 'Badge Not Recognized',
-            subtitle: res.error || 'Try holding steady or enter Student Code manually.',
+            title: 'QR Pass Rejected',
+            subtitle: res.error || 'Ask student to show their live 20-second QR Pass inside Student Portal.',
           });
           if (!fromCamera) {
-            toast.error(res.error || 'Student code not found.');
+            toast.error(res.error || 'Live 20-second QR Pass required.');
           }
           return;
         }
@@ -186,7 +186,7 @@ export function QrCheckInModal({
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
         setCameraState('error');
         setCameraError(
-          'Live camera preview is unavailable on this browser. Use a USB scanner or enter Student ID below.'
+          'Live camera preview is unavailable on this browser. Connect a hardware USB QR scanner gun and click the box below, or mark Present on the list.'
         );
         return;
       }
@@ -238,8 +238,8 @@ export function QrCheckInModal({
         setCameraState('error');
         setCameraError(
           err instanceof Error && /denied|permission|notallowed/i.test(err.message)
-            ? 'Camera permission denied. Allow camera access or enter Student Code below.'
-            : 'Could not start camera. You can still type or scan with a USB scanner below.'
+            ? 'Camera permission denied. Allow camera access above, or scan using a hardware USB QR scanner below.'
+            : 'Could not start camera. Scan with a hardware USB QR scanner below, or mark Present on the list.'
         );
       }
     }
@@ -345,21 +345,26 @@ export function QrCheckInModal({
             </div>
           )}
 
-          {/* USB Scanner / Manual Student Code Fallback */}
-          <form onSubmit={handleManualSubmit} className="flex gap-2">
-            <input
-              value={manualInput}
-              onChange={(e) => setManualInput(e.target.value)}
-              placeholder="Scan/paste Live 20s Student QR token (BFQR2:...)..."
-              className="flex-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none focus:border-[#1D4ED8]"
-            />
-            <button
-              type="submit"
-              className="rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
-            >
-              Check In
-            </button>
-          </form>
+          {/* Optional Hardware USB QR Scanner Input */}
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-medium text-[#52525B] dark:text-zinc-400">
+              Hardware USB QR Scanner (optional — phone/laptop camera scans automatically above)
+            </p>
+            <form onSubmit={handleManualSubmit} className="flex gap-2">
+              <input
+                value={manualInput}
+                onChange={(e) => setManualInput(e.target.value)}
+                placeholder="Click here only if using a handheld USB QR scanner..."
+                className="flex-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-mono-num outline-none focus:border-[#1D4ED8]"
+              />
+              <button
+                type="submit"
+                className="rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+              >
+                Check In
+              </button>
+            </form>
+          </div>
         </div>
 
         {/* Right Live Check-In Feed */}
