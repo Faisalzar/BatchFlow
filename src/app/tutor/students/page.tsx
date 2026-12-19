@@ -19,7 +19,6 @@ import {
   Link2,
   Phone,
   Plus,
-  QrCode,
   RefreshCw,
   Search,
   Share2,
@@ -37,7 +36,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { PeopleSubNav } from '@/components/tutor/PeopleSubNav';
@@ -65,9 +63,8 @@ import {
   buildStudentProgressPayload,
   downloadFeeReceiptPDF,
   downloadProgressReportPDF,
-  downloadStudentQrIdCardsPDF,
 } from '@/lib/pdf-generator';
-import { buildDoorQrToken, isPrimaryTuitionOwner } from '@/lib/staff-permissions';
+import { isPrimaryTuitionOwner } from '@/lib/staff-permissions';
 import {
   formatParentDisplayEmail,
   generateParentPasscode,
@@ -107,7 +104,6 @@ export default function TutorStudentsPage() {
   const canViewFees = canAccess('fees');
   const canEditStudents = canAccess('students_edit');
   const isOwner = isPrimaryTuitionOwner(currentUser, activeTuition);
-  const [printingQrPdf, setPrintingQrPdf] = useState(false);
 
   const levels = activeTuition?.levels_offered ?? [];
   const sessions = activeTuition?.sessions_offered ?? ['Morning', 'Evening'];
@@ -731,28 +727,6 @@ export default function TutorStudentsPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {activeTuition && filteredStudents.length > 0 && (
-              <button
-                type="button"
-                disabled={printingQrPdf}
-                onClick={async () => {
-                  setPrintingQrPdf(true);
-                  try {
-                    await downloadStudentQrIdCardsPDF({
-                      tuition: activeTuition,
-                      students: filteredStudents,
-                    });
-                    toast.success(`Downloaded printable Door Check-In QR cards for ${filteredStudents.length} student(s)!`);
-                  } finally {
-                    setPrintingQrPdf(false);
-                  }
-                }}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[#1D4ED8] dark:text-sky-300 hover:bg-[#E0F2FE] disabled:opacity-50 cursor-pointer"
-              >
-                <QrCode className="h-4 w-4" />
-                {printingQrPdf ? 'Building QR PDF...' : 'Print QR ID Badges'}
-              </button>
-            )}
             {canEditStudents && (
               <button
                 type="button"
@@ -2278,34 +2252,15 @@ export default function TutorStudentsPage() {
                       </div>
                     </div>
                   ) : (
-                    <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3 flex items-center justify-between gap-2">
-                      <div>
-                        <p className="text-[#52525B] dark:text-zinc-400">Door Check-In Pass</p>
-                        <p className="font-mono-num font-bold text-sm mt-1">{drawerStudent.student_code}</p>
-                        <p className="text-[11px] text-[#52525B]">Scan at Entrance</p>
-                      </div>
-                      <div className="rounded-lg bg-white p-1.5 border border-[#E4E4E7]">
-                        <QRCodeSVG value={buildDoorQrToken(activeTuition.id, drawerStudent.student_code)} size={54} />
-                      </div>
+                    <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3">
+                      <p className="text-[#52525B] dark:text-zinc-400">Student ID</p>
+                      <p className="font-mono-num font-bold text-sm mt-1">{drawerStudent.student_code}</p>
+                      <p className="text-[11px] text-[#52525B]">
+                        Live 20s Door QR available exclusively in Student Portal
+                      </p>
                     </div>
                   )}
                 </div>
-
-                {canViewFees && (
-                  <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/50 p-3.5 flex items-center justify-between gap-3">
-                    <div className="text-xs">
-                      <p className="font-semibold text-[#09090B] dark:text-white flex items-center gap-1.5">
-                        <QrCode className="h-4 w-4 text-[#1D4ED8]" /> Classroom Door Check-In QR Pass
-                      </p>
-                      <p className="text-[#52525B] dark:text-zinc-400 mt-0.5">
-                        Scan with <strong>Attendance → 1-Sec QR Check-In</strong> to mark {drawerStudent.full_name} present in 1 second.
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-white p-2 border border-[#E4E4E7] shrink-0">
-                      <QRCodeSVG value={buildDoorQrToken(activeTuition.id, drawerStudent.student_code)} size={64} />
-                    </div>
-                  </div>
-                )}
 
                 {/* Student Portal & Parent Portal Link Box */}
                 <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800/70 bg-[#F0F9FF]/50 dark:bg-sky-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

@@ -12,6 +12,7 @@ import {
   Clock,
   FileDown,
   HelpCircle,
+  Lock,
   Pencil,
   Plus,
   Repeat,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
+import { CorrectionRequestModal } from '@/components/ui/CorrectionRequestModal';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
@@ -42,6 +44,7 @@ function emptyQuestion(): QuizQuestion {
 
 export default function TutorTestsPage() {
   const {
+    currentUser,
     activeTuition,
     students,
     attendance,
@@ -54,10 +57,23 @@ export default function TutorTestsPage() {
     createTest,
     updateTest,
     upsertTestScore,
+    submitCorrectionRequest,
     createQuiz,
     updateQuiz,
     toggleQuizActive,
   } = useClassora();
+
+  const [scoreCorrectionTarget, setScoreCorrectionTarget] = useState<{
+    testId: string;
+    testTitle: string;
+    maxMarks: number;
+    studentId: string;
+    studentName: string;
+    currentMarks: number;
+    currentRemarks: string;
+  } | null>(null);
+  const [reqMarksInput, setReqMarksInput] = useState('');
+  const [reqRemarksInput, setReqRemarksInput] = useState('');
 
   const levels = useMemo(
     () => activeTuition?.levels_offered ?? [],
@@ -612,15 +628,17 @@ export default function TutorTestsPage() {
                                   type="number"
                                   min={0}
                                   max={activeTest.max_marks}
+                                  disabled={Boolean(existing)}
                                   value={marksVal}
                                   onChange={(e) =>
                                     setDraftMarks((prev) => ({ ...prev, [stu.id]: e.target.value }))
                                   }
                                   placeholder={`/${activeTest.max_marks}`}
-                                  className="w-24 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-sm font-mono-num font-bold outline-none"
+                                  className="w-24 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-sm font-mono-num font-bold outline-none disabled:opacity-70"
                                 />
                                 <input
                                   type="text"
+                                  disabled={Boolean(existing)}
                                   value={remarksVal}
                                   onChange={(e) =>
                                     setDraftRemarks((prev) => ({
@@ -629,15 +647,37 @@ export default function TutorTestsPage() {
                                     }))
                                   }
                                   placeholder="Tutor remarks..."
-                                  className="flex-1 min-w-[140px] rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs outline-none"
+                                  className="flex-1 min-w-[140px] rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs outline-none disabled:opacity-70"
                                 />
-                                <button
-                                  type="button"
-                                  onClick={() => handleSaveMark(stu.id)}
-                                  className="rounded-xl bg-[#059669] hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
-                                >
-                                  Save
-                                </button>
+                                {existing ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setScoreCorrectionTarget({
+                                        testId: activeTest.id,
+                                        testTitle: activeTest.title,
+                                        maxMarks: activeTest.max_marks,
+                                        studentId: stu.id,
+                                        studentName: stu.full_name,
+                                        currentMarks: Number(existing.marks_obtained),
+                                        currentRemarks: existing.remarks ?? '',
+                                      });
+                                      setReqMarksInput(String(existing.marks_obtained));
+                                      setReqRemarksInput(existing.remarks ?? '');
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-xl border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 px-3 py-1.5 text-xs font-semibold text-[#B45309] dark:text-amber-300 hover:bg-amber-100 cursor-pointer shrink-0"
+                                  >
+                                    <Lock className="h-3 w-3" /> Locked · Request Edit
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSaveMark(stu.id)}
+                                    className="rounded-xl bg-[#059669] hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                                  >
+                                    Save
+                                  </button>
+                                )}
                               </div>
                             </div>
                           );
@@ -1296,6 +1336,84 @@ export default function TutorTestsPage() {
           </div>
         )}
       </Modal>
+
+      <CorrectionRequestModal
+        open={Boolean(scoreCorrectionTarget && activeTuition)}
+        onClose={() => setScoreCorrectionTarget(null)}
+        title="Request Test Marks Edit"
+        summaryText={
+          scoreCorrectionTarget
+            ? `${scoreCorrectionTarget.studentName} scored ${scoreCorrectionTarget.currentMarks}/${scoreCorrectionTarget.maxMarks} in "${scoreCorrectionTarget.testTitle}". Saved marks are locked to Super Admin.`
+            : ''
+        }
+        onSubmitReason={async (reason) => {
+          if (!scoreCorrectionTarget || !activeTuition) {
+            return { ok: false, error: 'Missing marks target.' };
+          }
+          const parsedMarks = Number(reqMarksInput);
+          if (
+            Number.isNaN(parsedMarks) ||
+            parsedMarks < 0 ||
+            parsedMarks > scoreCorrectionTarget.maxMarks
+          ) {
+            return {
+              ok: false,
+              error: `Marks must be between 0 and ${scoreCorrectionTarget.maxMarks}.`,
+            };
+          }
+          return submitCorrectionRequest({
+            tuitionId: activeTuition.id,
+            recordType: 'test_score',
+            recordId: `${scoreCorrectionTarget.testId}|${scoreCorrectionTarget.studentId}`,
+            studentId: scoreCorrectionTarget.studentId,
+            studentName: scoreCorrectionTarget.studentName,
+            summaryTitle: `Test Marks (${scoreCorrectionTarget.testTitle}) — ${scoreCorrectionTarget.studentName}`,
+            currentValue: {
+              marksObtained: scoreCorrectionTarget.currentMarks,
+              remarks: scoreCorrectionTarget.currentRemarks,
+            },
+            requestedValue: {
+              testId: scoreCorrectionTarget.testId,
+              studentId: scoreCorrectionTarget.studentId,
+              marksObtained: parsedMarks,
+              remarks: reqRemarksInput.trim(),
+            },
+            reason,
+            requestedByRole: 'tutor',
+            requestedByName: currentUser?.full_name || 'Tutor',
+            requestedById: currentUser?.id ?? null,
+          });
+        }}
+      >
+        {scoreCorrectionTarget && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                Requested Marks (out of {scoreCorrectionTarget.maxMarks}) *
+              </label>
+              <input
+                type="number"
+                required
+                min={0}
+                max={scoreCorrectionTarget.maxMarks}
+                value={reqMarksInput}
+                onChange={(e) => setReqMarksInput(e.target.value)}
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-mono-num font-bold outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Updated Remarks</label>
+              <input
+                type="text"
+                value={reqRemarksInput}
+                onChange={(e) => setReqRemarksInput(e.target.value)}
+                placeholder="Optional remark"
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs outline-none"
+              />
+            </div>
+          </div>
+        )}
+      </CorrectionRequestModal>
     </DashboardShell>
   );
 }

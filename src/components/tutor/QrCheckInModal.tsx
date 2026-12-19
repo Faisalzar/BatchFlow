@@ -350,7 +350,7 @@ export function QrCheckInModal({
             <input
               value={manualInput}
               onChange={(e) => setManualInput(e.target.value)}
-              placeholder="Type or USB-scan Student ID (e.g. CLS-101)..."
+              placeholder="Scan/paste Live 20s Student QR token (BFQR2:...)..."
               className="flex-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none focus:border-[#1D4ED8]"
             />
             <button
@@ -378,7 +378,7 @@ export function QrCheckInModal({
               <div className="py-12 text-center space-y-2">
                 <QrCode className="h-7 w-7 mx-auto text-zinc-400" />
                 <p className="text-xs text-[#52525B] dark:text-zinc-400">
-                  Students show their BatchFlow ID Pass QR card at the door to mark Present instantly (+1 Daily Star).
+                  Students open their live 20-second QR Pass inside the Student Portal to mark Present once (+1 Daily Star).
                 </p>
               </div>
             ) : (
@@ -412,7 +412,7 @@ export function QrCheckInModal({
           </div>
 
           <p className="text-[11px] text-[#52525B] dark:text-zinc-400 border-t border-[#E4E4E7] dark:border-white/10 pt-2">
-            Students can open their scannable QR code in the Student Portal, Parent Portal, or printed Door ID cards.
+            Door QR Passes refresh every 20 seconds exclusively inside the Student Portal — screenshots &amp; printed QRs are rejected.
           </p>
         </div>
       </div>

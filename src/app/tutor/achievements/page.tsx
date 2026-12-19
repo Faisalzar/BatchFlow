@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
+import { CorrectionRequestModal } from '@/components/ui/CorrectionRequestModal';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { SpotlightCard } from '@/components/reactbits';
 import { ImageLightboxModal } from '@/components/ui/ImageLightboxModal';
@@ -48,14 +49,18 @@ const TITLE_SUGGESTIONS = [
 export default function TutorAchievementsPage() {
   const { theme } = useTheme();
   const {
+    currentUser,
     activeTuition,
     students,
     certificates,
     createCertificate,
-    updateCertificate,
-    deleteCertificate,
+    submitCorrectionRequest,
     uploadMediaFile,
   } = useClassora();
+
+  const [certCorrectionTarget, setCertCorrectionTarget] = useState<StudentCertificate | null>(null);
+  const [certCorrectionOp, setCertCorrectionOp] = useState<'delete' | 'update'>('delete');
+  const [certNewTitle, setCertNewTitle] = useState('');
 
   const activeStudents = useMemo(
     () =>
@@ -187,37 +192,20 @@ export default function TutorAchievementsPage() {
     }
     setSaving(true);
     try {
-      if (editingCert) {
-        const res = await updateCertificate(editingCert.id, {
-          studentId: formStudentId,
-          title: formTitle,
-          category: formCategory,
-          description: formDescription,
-          issuedDate: formDate,
-          photoUrl: formPhotos[0] ?? null,
-          photoUrls: formPhotos,
-        });
-        if (!res.ok) {
-          toast.error(res.error || 'Could not update certificate.');
-          return;
-        }
-        toast.success('Certificate & ceremony memory updated!');
-      } else {
-        const res = await createCertificate({
-          studentId: formStudentId,
-          title: formTitle,
-          category: formCategory,
-          description: formDescription,
-          issuedDate: formDate,
-          photoUrl: formPhotos[0] ?? null,
-          photoUrls: formPhotos,
-        });
-        if (!res.ok) {
-          toast.error(res.error || 'Could not record certificate.');
-          return;
-        }
-        toast.success('Certificate & memory published to Parent & Student portals!');
+      const res = await createCertificate({
+        studentId: formStudentId,
+        title: formTitle,
+        category: formCategory,
+        description: formDescription,
+        issuedDate: formDate,
+        photoUrl: formPhotos[0] ?? null,
+        photoUrls: formPhotos,
+      });
+      if (!res.ok) {
+        toast.error(res.error || 'Could not record certificate.');
+        return;
       }
+      toast.success('Certificate & memory published to Parent & Student portals!');
       setModalOpen(false);
     } finally {
       setSaving(false);
@@ -527,35 +515,15 @@ export default function TutorAchievementsPage() {
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => openEditModal(cert)}
-                        aria-label={`Edit ${cert.title}`}
-                        className="rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 p-1.5 text-[#52525B] dark:text-zinc-300 hover:border-[#1D4ED8] hover:text-[#1D4ED8] cursor-pointer"
+                        onClick={() => {
+                          setCertCorrectionTarget(cert);
+                          setCertCorrectionOp('delete');
+                          setCertNewTitle(cert.title);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 px-2.5 py-1 text-[11px] font-semibold text-[#B45309] dark:text-amber-300 hover:bg-amber-100 cursor-pointer"
                       >
-                        <Edit2 className="h-3.5 w-3.5" />
+                        Request Admin Edit
                       </button>
-                      {confirmingDelete ? (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const res = await deleteCertificate(cert.id);
-                            setConfirmDeleteId(null);
-                            if (res.ok) toast.info('Certificate deleted.');
-                            else toast.error(res.error || 'Could not delete certificate.');
-                          }}
-                          className="rounded-lg bg-[#BE123C] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
-                        >
-                          Confirm
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(cert.id)}
-                          aria-label={`Delete ${cert.title}`}
-                          className="rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 p-1.5 text-zinc-500 hover:border-[#FECDD3] hover:text-[#BE123C] cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
                     </div>
                   </div>
                 </div>
@@ -722,6 +690,68 @@ export default function TutorAchievementsPage() {
         title={lightbox?.title}
         onClose={() => setLightbox(null)}
       />
+
+      <CorrectionRequestModal
+        open={Boolean(certCorrectionTarget && activeTuition)}
+        onClose={() => setCertCorrectionTarget(null)}
+        title="Request Certificate Edit / Removal"
+        summaryText={
+          certCorrectionTarget
+            ? `Certificate "${certCorrectionTarget.title}" has already been awarded and logged to student Stars. Only Super Admin can edit or remove issued awards.`
+            : ''
+        }
+        onSubmitReason={async (reason) => {
+          if (!certCorrectionTarget || !activeTuition) {
+            return { ok: false, error: 'Missing certificate target.' };
+          }
+          const stu = students.find((s) => s.id === certCorrectionTarget.student_id);
+          return submitCorrectionRequest({
+            tuitionId: activeTuition.id,
+            recordType: 'certificate',
+            recordId: certCorrectionTarget.id,
+            studentId: certCorrectionTarget.student_id,
+            studentName: stu?.full_name || 'Student',
+            summaryTitle: `${certCorrectionOp === 'delete' ? 'Remove' : 'Update'} Award: ${certCorrectionTarget.title}`,
+            currentValue: {
+              title: certCorrectionTarget.title,
+              category: certCorrectionTarget.category,
+            },
+            requestedValue:
+              certCorrectionOp === 'delete'
+                ? { operation: 'delete' }
+                : { operation: 'update', title: certNewTitle.trim() || certCorrectionTarget.title },
+            reason,
+            requestedByRole: 'tutor',
+            requestedByName: currentUser?.full_name || 'Tutor',
+            requestedById: currentUser?.id ?? null,
+          });
+        }}
+      >
+        <div className="space-y-3">
+          <div>
+            <label className="block text-xs font-semibold mb-1">Requested Admin Action *</label>
+            <select
+              value={certCorrectionOp}
+              onChange={(e) => setCertCorrectionOp(e.target.value as 'delete' | 'update')}
+              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none"
+            >
+              <option value="delete">Remove Erroneous Certificate</option>
+              <option value="update">Rename Certificate Title</option>
+            </select>
+          </div>
+          {certCorrectionOp === 'update' && (
+            <div>
+              <label className="block text-xs font-semibold mb-1">Corrected Certificate Title</label>
+              <input
+                type="text"
+                value={certNewTitle}
+                onChange={(e) => setCertNewTitle(e.target.value)}
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs outline-none"
+              />
+            </div>
+          )}
+        </div>
+      </CorrectionRequestModal>
     </DashboardShell>
   );
 }

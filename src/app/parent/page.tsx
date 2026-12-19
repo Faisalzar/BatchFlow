@@ -19,8 +19,8 @@ import {
   FolderOpen,
   IndianRupee,
   KeyRound,
+  Lock,
   MessageSquare,
-  QrCode,
   RotateCcw,
   Star,
   Trophy,
@@ -29,7 +29,6 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
-import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { ParentPasscodeSecurityCard } from '@/components/parent/ParentPasscodeSecurityCard';
@@ -38,12 +37,12 @@ import { UnlinkedParentConnectCard } from '@/components/parent/UnlinkedParentCon
 import { PushNotificationBanner } from '@/components/pwa/PushNotificationBanner';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { AnimatedList, BlurText, Magnet, SpotlightCard } from '@/components/reactbits';
+import { CorrectionRequestModal } from '@/components/ui/CorrectionRequestModal';
 import { ImageLightboxModal } from '@/components/ui/ImageLightboxModal';
 import { Modal } from '@/components/ui/Modal';
 import { computeStudentAttendanceStats } from '@/lib/alphabet';
 import { isHolidayOrWeeklyOffDate } from '@/lib/attendance-eod';
 import { useClassora } from '@/lib/data-provider';
-import { buildDoorQrToken } from '@/lib/staff-permissions';
 import {
   getStudentXpSummary,
   isHomeworkOverdue,
@@ -69,11 +68,16 @@ export default function ParentDailyFeedPage() {
     certificates,
     portalMessages,
     updateHomeworkStatus,
+    submitCorrectionRequest,
     uploadMediaFile,
     unlinkWrongChildFromParent,
   } = useClassora();
 
-  const [qrPassOpen, setQrPassOpen] = useState(false);
+  const [reopenHwTarget, setReopenHwTarget] = useState<{
+    id: string;
+    title: string;
+    status: string;
+  } | null>(null);
 
   const [uploadingHwId, setUploadingHwId] = useState<string | null>(null);
   const [hwFilter, setHwFilter] = useState<'all' | 'done' | 'not_done'>('all');
@@ -363,13 +367,6 @@ export default function ParentDailyFeedPage() {
                     >
                       <FolderOpen className="h-3.5 w-3.5" /> Notes &amp; Timetable ({childMaterialsCount})
                     </Link>
-                    <button
-                      type="button"
-                      onClick={() => setQrPassOpen(true)}
-                      className="inline-flex items-center gap-1 rounded-xl bg-[#09090B] dark:bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
-                    >
-                      <QrCode className="h-3.5 w-3.5 text-[#3B82F6]" /> Door Check-In QR
-                    </button>
                   </div>
                 );
               })()}
@@ -740,7 +737,10 @@ export default function ParentDailyFeedPage() {
                       (hs) => hs.homework_id === hw.id && hs.student_id === activeChild.id
                     );
                     const statusVal = st?.status ?? 'pending';
-                    const done = statusVal === 'submitted' || statusVal === 'checked';
+                    const done =
+                      statusVal === 'submitted' ||
+                      statusVal === 'checked' ||
+                      statusVal === 'needs_revision';
                     const isChecked = statusVal === 'checked';
                     const needsRevision = statusVal === 'needs_revision';
                     const isOverdue = isHomeworkOverdue(hw.due_date, statusVal, today);
@@ -950,14 +950,17 @@ export default function ParentDailyFeedPage() {
                             ) : (
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setEditingHwId(isEditingThis ? null : hw.id);
-                                  setEditDraftUrls(subImages);
-                                }}
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                                onClick={() =>
+                                  setReopenHwTarget({
+                                    id: hw.id,
+                                    title: hw.title,
+                                    status: statusVal,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 px-3 py-2 text-xs font-semibold text-[#B45309] dark:text-amber-300 cursor-pointer hover:bg-amber-100"
                               >
-                                <Edit2 className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                                {isEditingThis ? 'Close Edit' : 'Edit Pages'}
+                                <Lock className="h-3.5 w-3.5" />
+                                Locked · Request Reopen
                               </button>
                             )}
                           </div>
@@ -1084,32 +1087,36 @@ export default function ParentDailyFeedPage() {
         onClose={() => setLightbox(null)}
       />
 
-      <Modal
-        open={qrPassOpen && Boolean(activeChild && activeTuition)}
-        onClose={() => setQrPassOpen(false)}
-        title={`${activeChild?.full_name ?? 'Student'} — Classroom Door QR`}
-        subtitle="Show this pass at class entrance for 1-second Present check-in"
-        maxWidthClass="max-w-sm"
-      >
-        {activeChild && activeTuition && (
-          <div className="flex flex-col items-center text-center space-y-3 py-2">
-            <div className="rounded-2xl bg-white p-4 border-2 border-[#E4E4E7] shadow-sm">
-              <QRCodeSVG
-                value={buildDoorQrToken(activeTuition.id, activeChild.student_code)}
-                size={200}
-              />
-            </div>
-            <div>
-              <p className="font-bold text-base text-[#09090B] dark:text-white">
-                {activeChild.full_name}
-              </p>
-              <p className="font-mono-num text-xs font-semibold text-[#1D4ED8]">
-                {activeChild.student_code} · {activeChild.level} ({activeChild.usual_slot})
-              </p>
-            </div>
-          </div>
-        )}
-      </Modal>
+      <CorrectionRequestModal
+        open={Boolean(reopenHwTarget && activeChild && activeTuition)}
+        onClose={() => setReopenHwTarget(null)}
+        title="Request Homework Reopen"
+        summaryText={
+          reopenHwTarget && activeChild
+            ? `${activeChild.full_name}'s submission for "${reopenHwTarget.title}" is locked (${reopenHwTarget.status}). Only Super Admin can reopen it.`
+            : ''
+        }
+        submitLabel="Request Admin Reopen"
+        onSubmitReason={async (reason) => {
+          if (!reopenHwTarget || !activeChild || !activeTuition) {
+            return { ok: false, error: 'Missing active child.' };
+          }
+          return submitCorrectionRequest({
+            tuitionId: activeTuition.id,
+            recordType: 'homework_reopen',
+            recordId: `${reopenHwTarget.id}|${activeChild.id}`,
+            studentId: activeChild.id,
+            studentName: activeChild.full_name,
+            summaryTitle: `Reopen Homework: ${reopenHwTarget.title}`,
+            currentValue: { status: reopenHwTarget.status },
+            requestedValue: { homeworkId: reopenHwTarget.id, studentId: activeChild.id, status: 'pending' },
+            reason,
+            requestedByRole: 'parent',
+            requestedByName: currentUser?.full_name || 'Parent',
+            requestedById: currentUser?.id ?? null,
+          });
+        }}
+      />
     </DashboardShell>
   );
 }

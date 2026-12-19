@@ -507,6 +507,38 @@ export interface PortalMessage {
   created_at: string;
 }
 
+export type CorrectionRequestRecordType =
+  | 'attendance'
+  | 'homework_reopen'
+  | 'homework_review'
+  | 'fee'
+  | 'fee_installment'
+  | 'test_score'
+  | 'certificate';
+
+export type CorrectionRequestStatus = 'pending' | 'approved' | 'rejected';
+
+export interface CorrectionRequest {
+  id: string;
+  tuition_id: string;
+  requested_by_id: string | null;
+  requested_by_role: 'tutor' | 'student' | 'parent';
+  requested_by_name: string;
+  record_type: CorrectionRequestRecordType;
+  record_id: string;
+  student_id: string | null;
+  student_name: string;
+  summary_title: string;
+  current_value: Record<string, unknown>;
+  requested_value: Record<string, unknown>;
+  reason: string;
+  status: CorrectionRequestStatus;
+  reviewed_by: string | null;
+  admin_note: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+}
+
 export interface ClassoraDataset {
   tuitions: Tuition[];
   profiles: Profile[];
@@ -532,4 +564,5 @@ export interface ClassoraDataset {
   schedule_updates?: ClassScheduleUpdate[];
   staff_invites?: StaffInvite[];
   parent_reset_requests?: ParentResetRequest[];
+  correction_requests?: CorrectionRequest[];
 }

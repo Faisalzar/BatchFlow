@@ -56,7 +56,7 @@ import { sanitizePhoneInput } from '@/lib/phone';
 import { escapeCsvFormulaCell } from '@/lib/sanitize';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { formatINR, getTodayISO } from '@/lib/upi';
-import { ContactMessage, PlanTier, SecurityAuditLog, Tuition } from '@/types/database';
+import { ContactMessage, CorrectionRequest, PlanTier, SecurityAuditLog, Tuition } from '@/types/database';
 
 const PLAN_PRICES: Record<PlanTier, number> = {
   free: 0,
@@ -93,6 +93,7 @@ export default function SuperAdminPage() {
     logout,
     adminUpdateTuition,
     adminDeleteTuition,
+    applyAdminCorrectionLocal,
   } = useClassora();
 
   // Feature 1: Search, Filters & Sort
@@ -181,6 +182,29 @@ export default function SuperAdminPage() {
   const [loadingAuditLogs, setLoadingAuditLogs] = useState(false);
   const [auditFilter, setAuditFilter] = useState<'all' | 'logins' | 'failed' | 'forgot' | 'resets'>('all');
   const [auditSearch, setAuditSearch] = useState('');
+  const [correctionQueue, setCorrectionQueue] = useState<CorrectionRequest[]>([]);
+  const [loadingCorrections, setLoadingCorrections] = useState(false);
+  const [correctionFilter, setCorrectionFilter] = useState<'pending' | 'all'>('pending');
+  const [busyCorrectionId, setBusyCorrectionId] = useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<CorrectionRequest | null>(null);
+  const [rejectNote, setRejectNote] = useState('');
+
+  const loadCorrectionQueue = React.useCallback(async () => {
+    if (currentUser?.role !== 'super_admin' || !adminMfaVerified) return;
+    setLoadingCorrections(true);
+    try {
+      const res = await fetch('/api/admin/corrections', { cache: 'no-store' });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        requests?: CorrectionRequest[];
+      } | null;
+      if (res.ok && data?.ok && Array.isArray(data.requests)) {
+        setCorrectionQueue(data.requests);
+      }
+    } finally {
+      setLoadingCorrections(false);
+    }
+  }, [currentUser?.role, adminMfaVerified]);
 
   const loadAuditLogs = React.useCallback(async () => {
     if (currentUser?.role !== 'super_admin' || !adminMfaVerified) return;
@@ -306,7 +330,66 @@ export default function SuperAdminPage() {
     loadStorageStats();
     loadIncidentAlerts();
     loadAuditLogs();
-  }, [loadStorageStats, loadIncidentAlerts, loadAuditLogs, mode]);
+    loadCorrectionQueue();
+  }, [loadStorageStats, loadIncidentAlerts, loadAuditLogs, loadCorrectionQueue, mode]);
+
+  const handleAdminCorrectionAction = async (
+    reqRow: CorrectionRequest,
+    action: 'approve' | 'reject',
+    adminNote?: string
+  ) => {
+    setBusyCorrectionId(reqRow.id);
+    try {
+      const res = await fetch('/api/admin/corrections', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          requestId: reqRow.id,
+          ...(adminNote ? { adminNote } : {}),
+        }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        mode?: 'local' | 'supabase';
+        request?: CorrectionRequest;
+        error?: string;
+      } | null;
+      if (!res.ok || !json?.ok) {
+        toast.error(json?.error || 'Could not process correction request.');
+        return;
+      }
+
+      if (json.mode === 'local') {
+        applyAdminCorrectionLocal({
+          request: reqRow,
+          action,
+          adminNote,
+        });
+      }
+
+      setCorrectionQueue((prev) =>
+        prev.map((r) =>
+          r.id === reqRow.id
+            ? {
+                ...r,
+                status: action === 'approve' ? 'approved' : 'rejected',
+                admin_note: adminNote || null,
+                reviewed_at: new Date().toISOString(),
+              }
+            : r
+        )
+      );
+      toast.success(
+        action === 'approve'
+          ? `Approved & applied correction for ${reqRow.summary_title}!`
+          : `Rejected request for ${reqRow.summary_title}.`
+      );
+      void loadAuditLogs();
+    } finally {
+      setBusyCorrectionId(null);
+    }
+  };
 
   const auditSummary = useMemo(() => {
     const forgotCount = auditLogs.filter(
@@ -1141,6 +1224,141 @@ export default function SuperAdminPage() {
               ))}
             </div>
           )}
+        </div>
+
+        {/* Admin-Only Corrections & Homework Reopen Queue */}
+        <div
+          id="admin-correction-queue"
+          className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-[#09090B] dark:text-white flex items-center gap-2">
+                <Lock className="h-4 w-4 text-[#B45309]" />
+                Admin Corrections &amp; Homework Reopen Queue
+              </h2>
+              <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5">
+                Tutors &amp; students cannot edit locked Attendance, Auto-Absent EOD, Homework, Marks, Paid Fees, or Certificates. Review and approve requests here.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex rounded-xl border border-[#E4E4E7] dark:border-white/10 p-0.5 text-xs">
+                {(['pending', 'all'] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setCorrectionFilter(k)}
+                    className={`rounded-lg px-2.5 py-1 font-semibold cursor-pointer ${
+                      correctionFilter === k
+                        ? 'bg-[#B45309] text-white'
+                        : 'text-[#52525B] dark:text-zinc-300'
+                    }`}
+                  >
+                    {k === 'pending'
+                      ? `Pending (${correctionQueue.filter((c) => c.status === 'pending').length})`
+                      : `All (${correctionQueue.length})`}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={loadingCorrections}
+                onClick={loadCorrectionQueue}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loadingCorrections ? 'animate-spin' : ''}`} />
+                Refresh Queue
+              </button>
+            </div>
+          </div>
+
+          {(() => {
+            const visibleReqs = correctionQueue.filter((r) =>
+              correctionFilter === 'pending' ? r.status === 'pending' : true
+            );
+            if (visibleReqs.length === 0) {
+              return (
+                <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/50 p-4 text-xs text-[#059669] flex items-center gap-2 font-medium">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  No pending correction or reopen requests right now.
+                </div>
+              );
+            }
+
+            return (
+              <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+                {visibleReqs.map((reqRow) => (
+                  <div
+                    key={reqRow.id}
+                    className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/60 p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-[#FFFBEB] dark:bg-amber-950/60 px-2 py-0.5 text-[10px] font-bold uppercase text-[#B45309] dark:text-amber-300">
+                          {reqRow.record_type.replace(/_/g, ' ')}
+                        </span>
+                        <span className="font-semibold text-[#09090B] dark:text-white">
+                          {reqRow.summary_title}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                            reqRow.status === 'approved'
+                              ? 'bg-[#ECFDF5] text-[#059669]'
+                              : reqRow.status === 'rejected'
+                                ? 'bg-[#FFF1F2] text-[#BE123C]'
+                                : 'bg-sky-100 text-[#0369A1]'
+                          }`}
+                        >
+                          {reqRow.status}
+                        </span>
+                      </div>
+                      <p className="text-[#52525B] dark:text-zinc-300">
+                        Requested by <strong>{reqRow.requested_by_name}</strong> ({reqRow.requested_by_role})
+                        {' · '}
+                        {new Date(reqRow.created_at).toLocaleString('en-IN', {
+                          timeZone: 'Asia/Kolkata',
+                          day: '2-digit',
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </p>
+                      <p className="text-[#09090B] dark:text-zinc-200 font-medium">
+                        Reason: &ldquo;{reqRow.reason}&rdquo;
+                      </p>
+                      <p className="font-mono-num text-[11px] text-[#52525B] dark:text-zinc-400">
+                        Requested change: {JSON.stringify(reqRow.requested_value)}
+                      </p>
+                    </div>
+
+                    {reqRow.status === 'pending' && (
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={busyCorrectionId === reqRow.id}
+                          onClick={() => void handleAdminCorrectionAction(reqRow, 'approve')}
+                          className="rounded-xl bg-[#059669] hover:bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+                        >
+                          {busyCorrectionId === reqRow.id ? 'Applying...' : 'Approve & Apply'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyCorrectionId === reqRow.id}
+                          onClick={() => {
+                            setRejectTarget(reqRow);
+                            setRejectNote('');
+                          }}
+                          className="rounded-xl border border-[#FECDD3] bg-[#FFF1F2] hover:bg-rose-100 px-3 py-1.5 text-xs font-semibold text-[#BE123C] disabled:opacity-50 cursor-pointer"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
         </div>
 
         {/* Security & Auth Audit Logs (Super Admin Only — never exposed to tutors, parents, or students) */}
@@ -2039,6 +2257,54 @@ export default function SuperAdminPage() {
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 {deleting ? 'Deleting...' : 'Permanently Delete'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(rejectTarget)}
+        onClose={() => setRejectTarget(null)}
+        title="Reject Correction Request"
+        subtitle={rejectTarget?.summary_title}
+        maxWidthClass="max-w-md"
+      >
+        {rejectTarget && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (rejectNote.trim().length < 3) {
+                toast.error('Please enter a short reason for rejecting.');
+                return;
+              }
+              const target = rejectTarget;
+              setRejectTarget(null);
+              await handleAdminCorrectionAction(target, 'reject', rejectNote.trim());
+            }}
+            className="space-y-4"
+          >
+            <textarea
+              rows={3}
+              required
+              value={rejectNote}
+              onChange={(e) => setRejectNote(e.target.value)}
+              placeholder="Explain why this correction request was rejected..."
+              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs outline-none focus:border-[#BE123C]"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setRejectTarget(null)}
+                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-[#BE123C] hover:bg-rose-800 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+              >
+                Confirm Rejection
               </button>
             </div>
           </form>

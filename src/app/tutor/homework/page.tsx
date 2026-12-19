@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Copy,
   Edit2,
+  Lock,
   MessageSquare,
   Plus,
   RotateCcw,
@@ -19,6 +20,7 @@ import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { AnimatedList } from '@/components/reactbits';
+import { CorrectionRequestModal } from '@/components/ui/CorrectionRequestModal';
 import { ImageLightboxModal } from '@/components/ui/ImageLightboxModal';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
@@ -39,6 +41,7 @@ export default function TutorHomeworkPage() {
   const {
     mode,
     supabaseEnabled,
+    currentUser,
     activeTuition,
     students,
     homework,
@@ -47,8 +50,21 @@ export default function TutorHomeworkPage() {
     createHomework,
     updateHomework,
     updateHomeworkStatus,
+    submitCorrectionRequest,
     uploadMediaFile,
   } = useClassora();
+
+  const [hwCorrectionTarget, setHwCorrectionTarget] = useState<{
+    homeworkId: string;
+    homeworkTitle: string;
+    studentId: string;
+    studentName: string;
+    currentStatus: string;
+    currentFeedback: string;
+  } | null>(null);
+  const [hwCorrectionKind, setHwCorrectionKind] = useState<'homework_reopen' | 'homework_review'>('homework_reopen');
+  const [hwCorrectionStatus, setHwCorrectionStatus] = useState<'checked' | 'needs_revision'>('needs_revision');
+  const [hwCorrectionFeedback, setHwCorrectionFeedback] = useState('');
 
   const [missingNoteSchema, setMissingNoteSchema] = useState(false);
 
@@ -874,73 +890,90 @@ NOTIFY pgrst, 'reload schema';`;
                     </div>
                   )}
 
-                  <div className="space-y-2 pt-1">
-                    <input
-                      type="text"
-                      value={draft}
-                      onChange={(e) =>
-                        setFeedbackDraft((prev) => ({ ...prev, [draftKey]: e.target.value }))
-                      }
-                      placeholder="Remark / feedback (required if marking Wrong)"
-                      className="w-full min-w-0 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-2 text-xs outline-none focus:border-[#1D4ED8]"
-                    />
-                    <div className="flex flex-wrap items-center justify-end gap-2">
+                  {statusVal === 'checked' || statusVal === 'needs_revision' ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white/80 dark:bg-zinc-900/70 px-3 py-2 text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#52525B] dark:text-zinc-300">
+                        <Lock className="h-3.5 w-3.5 text-[#059669]" />
+                        Review Locked ({statusVal === 'checked' ? 'Approved ✓' : 'Marked Wrong'})
+                      </span>
                       <button
                         type="button"
-                        onClick={async () => {
-                          if (!draft.trim()) {
-                            toast.error(
-                              'Please enter a remark explaining what is wrong so the student knows what to fix and resubmit.'
-                            );
-                            return;
-                          }
-                          await updateHomeworkStatus({
+                        onClick={() => {
+                          setHwCorrectionTarget({
                             homeworkId: inspectHw.id,
+                            homeworkTitle: inspectHw.title,
                             studentId: stu.id,
-                            status: 'needs_revision',
-                            tutorFeedback: draft.trim(),
+                            studentName: stu.full_name,
+                            currentStatus: statusVal,
+                            currentFeedback: st?.tutor_feedback ?? '',
                           });
-                          toast.warning(
-                            `Marked ${stu.full_name}'s homework Wrong — student can fix & resubmit!`
-                          );
+                          setHwCorrectionKind('homework_reopen');
+                          setHwCorrectionStatus(statusVal === 'checked' ? 'needs_revision' : 'checked');
+                          setHwCorrectionFeedback(st?.tutor_feedback ?? '');
                         }}
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#FECDD3] dark:border-rose-800 bg-[#FFF1F2] dark:bg-rose-950/60 hover:bg-rose-100 px-3 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-rose-300 cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 px-2.5 py-1 text-[11px] font-semibold text-[#B45309] dark:text-amber-300 hover:bg-amber-100 cursor-pointer"
                       >
-                        <RotateCcw className="h-3.5 w-3.5" /> Wrong · Resubmit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const alreadyRewarded = Boolean(
-                            st?.star_awarded ?? st?.status === 'checked'
-                          );
-                          const res = await updateHomeworkStatus({
-                            homeworkId: inspectHw.id,
-                            studentId: stu.id,
-                            status: 'checked',
-                            tutorFeedback: draft.trim() || 'Checked ⭐',
-                          });
-                          const awarded = res.starsAwarded;
-                          toast.success(
-                            alreadyRewarded
-                              ? `Updated review for ${stu.full_name}.`
-                              : `Approved ${stu.full_name}'s homework! +${awarded} Stars & +${awarded * 10} XP awarded!`
-                          );
-                        }}
-                        className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer ${
-                          statusVal === 'checked'
-                            ? 'bg-[#047857] hover:bg-emerald-800'
-                            : 'bg-[#059669] hover:bg-emerald-700'
-                        }`}
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        <Star className="h-3 w-3" />{' '}
-                        {statusVal === 'checked'
-                          ? 'Update Review'
-                          : `Approve Done (+${computeHomeworkApprovalStars(inspectHw.due_date, today)}⭐)`}
+                        Request Admin Reopen / Update
                       </button>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="space-y-2 pt-1">
+                      <input
+                        type="text"
+                        value={draft}
+                        onChange={(e) =>
+                          setFeedbackDraft((prev) => ({ ...prev, [draftKey]: e.target.value }))
+                        }
+                        placeholder="Remark / feedback (required if marking Wrong)"
+                        className="w-full min-w-0 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-2 text-xs outline-none focus:border-[#1D4ED8]"
+                      />
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!draft.trim()) {
+                              toast.error(
+                                'Please enter a remark explaining what is wrong so the student knows what to fix.'
+                              );
+                              return;
+                            }
+                            await updateHomeworkStatus({
+                              homeworkId: inspectHw.id,
+                              studentId: stu.id,
+                              status: 'needs_revision',
+                              tutorFeedback: draft.trim(),
+                            });
+                            toast.warning(
+                              `Marked ${stu.full_name}'s homework Wrong — review locked.`
+                            );
+                          }}
+                          className="inline-flex items-center gap-1 rounded-xl border border-[#FECDD3] dark:border-rose-800 bg-[#FFF1F2] dark:bg-rose-950/60 hover:bg-rose-100 px-3 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-rose-300 cursor-pointer"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" /> Wrong · Lock Review
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await updateHomeworkStatus({
+                              homeworkId: inspectHw.id,
+                              studentId: stu.id,
+                              status: 'checked',
+                              tutorFeedback: draft.trim() || 'Checked ⭐',
+                            });
+                            const awarded = res.starsAwarded;
+                            toast.success(
+                              `Approved ${stu.full_name}'s homework! +${awarded} Stars & +${awarded * 10} XP awarded!`
+                            );
+                          }}
+                          className="inline-flex items-center gap-1 rounded-xl bg-[#059669] hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <Star className="h-3 w-3" />{' '}
+                          Approve Done (+{computeHomeworkApprovalStars(inspectHw.due_date, today)}⭐)
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -955,6 +988,88 @@ NOTIFY pgrst, 'reload schema';`;
         title={lightbox?.title}
         onClose={() => setLightbox(null)}
       />
+
+      <CorrectionRequestModal
+        open={Boolean(hwCorrectionTarget && activeTuition)}
+        onClose={() => setHwCorrectionTarget(null)}
+        title="Request Homework Reopen / Review Update"
+        summaryText={
+          hwCorrectionTarget
+            ? `${hwCorrectionTarget.studentName}'s submission for "${hwCorrectionTarget.homeworkTitle}" is locked (${hwCorrectionTarget.currentStatus}). Only Super Admin can reopen or change a graded review.`
+            : ''
+        }
+        onSubmitReason={async (reason) => {
+          if (!hwCorrectionTarget || !activeTuition) {
+            return { ok: false, error: 'Missing homework correction target.' };
+          }
+          return submitCorrectionRequest({
+            tuitionId: activeTuition.id,
+            recordType: hwCorrectionKind,
+            recordId: `${hwCorrectionTarget.homeworkId}|${hwCorrectionTarget.studentId}`,
+            studentId: hwCorrectionTarget.studentId,
+            studentName: hwCorrectionTarget.studentName,
+            summaryTitle: `${hwCorrectionKind === 'homework_reopen' ? 'Reopen Homework' : 'Update HW Review'}: ${hwCorrectionTarget.homeworkTitle}`,
+            currentValue: {
+              status: hwCorrectionTarget.currentStatus,
+              tutorFeedback: hwCorrectionTarget.currentFeedback,
+            },
+            requestedValue:
+              hwCorrectionKind === 'homework_reopen'
+                ? {
+                    homeworkId: hwCorrectionTarget.homeworkId,
+                    studentId: hwCorrectionTarget.studentId,
+                    status: 'pending',
+                  }
+                : {
+                    homeworkId: hwCorrectionTarget.homeworkId,
+                    studentId: hwCorrectionTarget.studentId,
+                    status: hwCorrectionStatus,
+                    tutorFeedback: hwCorrectionFeedback.trim() || reason,
+                  },
+            reason,
+            requestedByRole: 'tutor',
+            requestedByName: currentUser?.full_name || 'Tutor',
+            requestedById: currentUser?.id ?? null,
+          });
+        }}
+      >
+        <div className="space-y-3">
+          <div>
+            <label className="block text-xs font-semibold mb-1">Requested Action *</label>
+            <select
+              value={hwCorrectionKind}
+              onChange={(e) =>
+                setHwCorrectionKind(e.target.value as 'homework_reopen' | 'homework_review')
+              }
+              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none focus:border-[#1D4ED8]"
+            >
+              <option value="homework_reopen">Reopen Submission (Let Student Upload Again)</option>
+              <option value="homework_review">Update Review Status / Feedback</option>
+            </select>
+          </div>
+          {hwCorrectionKind === 'homework_review' && (
+            <div className="grid gap-2">
+              <select
+                value={hwCorrectionStatus}
+                onChange={(e) =>
+                  setHwCorrectionStatus(e.target.value as 'checked' | 'needs_revision')
+                }
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none"
+              >
+                <option value="checked">Approved (Checked ⭐)</option>
+                <option value="needs_revision">Marked Wrong</option>
+              </select>
+              <input
+                type="text"
+                value={hwCorrectionFeedback}
+                onChange={(e) => setHwCorrectionFeedback(e.target.value)}
+                placeholder="Updated tutor feedback remark..."
+                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs outline-none"
+              />
+            </div>
+          )}
+        </div>
+      </CorrectionRequestModal>
     </DashboardShell>
   );
 }

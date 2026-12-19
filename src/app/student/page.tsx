@@ -40,6 +40,7 @@ import { toast } from 'sonner';
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { BlurText, GlareHover, SpotlightCard, TiltedCard } from '@/components/reactbits';
+import { CorrectionRequestModal } from '@/components/ui/CorrectionRequestModal';
 import { ImageLightboxModal } from '@/components/ui/ImageLightboxModal';
 import { Modal } from '@/components/ui/Modal';
 import { useClassora } from '@/lib/data-provider';
@@ -60,7 +61,6 @@ import {
   downloadProgressReportPDF,
   downloadStudentCertificatePDF,
 } from '@/lib/pdf-generator';
-import { buildDoorQrToken } from '@/lib/staff-permissions';
 import { getTodayISO } from '@/lib/upi';
 import {
   HomeworkStatus,
@@ -84,6 +84,7 @@ export default function StudentPortalPage() {
     ready,
     getDatasetForStudentPortal,
     updateHomeworkStatus,
+    submitCorrectionRequest,
     startQuizAttemptLocal,
     saveQuizAnswerLocal,
     finishQuizAttemptLocal,
@@ -103,6 +104,18 @@ export default function StudentPortalPage() {
     'homework' | 'quizzes' | 'materials' | 'schedule' | 'attendance' | 'scores' | 'achievements'
   >('homework');
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [liveQrToken, setLiveQrToken] = useState<string>('');
+  const liveQrExpiresAtRef = useRef<number>(0);
+  const qrFetchingRef = useRef<boolean>(false);
+  const [qrCountdownSec, setQrCountdownSec] = useState<number>(20);
+  const [qrClockText, setQrClockText] = useState<string>('');
+  const [qrLoading, setQrLoading] = useState<boolean>(false);
+  const [qrError, setQrError] = useState<string>('');
+  const [reopenHwTarget, setReopenHwTarget] = useState<{
+    id: string;
+    title: string;
+    status: string;
+  } | null>(null);
   const [matCatFilter, setMatCatFilter] = useState<'all' | StudyMaterialCategory>('all');
   const today = getTodayISO();
 
@@ -812,6 +825,77 @@ export default function StudentPortalPage() {
     await finalizeActiveQuiz('completed');
   };
 
+  const fetchLiveQrTicket = useCallback(async () => {
+    if (qrFetchingRef.current) return;
+    qrFetchingRef.current = true;
+    setQrLoading(true);
+    setQrError('');
+    try {
+      const res = await fetch('/api/student/qr', { cache: 'no-store' });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        token?: string;
+        expiresAt?: number;
+        ttlSeconds?: number;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.ok || !data.token || !data.expiresAt) {
+        liveQrExpiresAtRef.current = 0;
+        setQrError(data?.error || 'Could not load live Door QR Pass.');
+        return;
+      }
+      setLiveQrToken(data.token);
+      liveQrExpiresAtRef.current = data.expiresAt;
+      setQrCountdownSec(Math.max(1, Math.ceil((data.expiresAt - Date.now()) / 1000)));
+    } catch {
+      liveQrExpiresAtRef.current = 0;
+      setQrError('Network issue loading 20-second QR ticket.');
+    } finally {
+      qrFetchingRef.current = false;
+      setQrLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!qrModalOpen) {
+      setLiveQrToken('');
+      liveQrExpiresAtRef.current = 0;
+      setQrError('');
+      return;
+    }
+
+    setQrClockText(
+      new Date().toLocaleTimeString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true,
+      })
+    );
+    void fetchLiveQrTicket();
+    const tick = window.setInterval(() => {
+      setQrClockText(
+        new Date().toLocaleTimeString('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: true,
+        })
+      );
+      const expAt = liveQrExpiresAtRef.current;
+      if (!expAt) return;
+      const left = Math.max(0, Math.ceil((expAt - Date.now()) / 1000));
+      setQrCountdownSec(left);
+      if (left <= 0) {
+        void fetchLiveQrTicket();
+      }
+    }, 500);
+
+    return () => window.clearInterval(tick);
+  }, [qrModalOpen, fetchLiveQrTicket]);
+
   const handleLogout = async () => {
     await fetch('/api/student/logout', { method: 'POST' });
     router.replace('/student-login');
@@ -1192,7 +1276,8 @@ export default function StudentPortalPage() {
                 const statusVal = st?.status ?? 'pending';
                 const isChecked = statusVal === 'checked';
                 const needsRevision = statusVal === 'needs_revision';
-                const isSubmittedOrChecked = statusVal === 'submitted' || isChecked;
+                const isSubmittedOrChecked =
+                  statusVal === 'submitted' || isChecked || needsRevision;
                 const isOverdue = isHomeworkOverdue(hw.due_date, statusVal, today);
                 const hwImages = normalizeMediaUrls(hw.attachment_urls, hw.attachment_url);
                 const subImages = normalizeMediaUrls(
@@ -1429,14 +1514,17 @@ export default function StudentPortalPage() {
                         ) : (
                           <button
                             type="button"
-                            onClick={() => {
-                              setEditingSubHwId(isEditingThis ? null : hw.id);
-                              setEditDraftUrls(subImages);
-                            }}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+                            onClick={() =>
+                              setReopenHwTarget({
+                                id: hw.id,
+                                title: hw.title,
+                                status: statusVal,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 px-3 py-2 text-xs font-semibold text-[#B45309] dark:text-amber-300 hover:bg-amber-100 cursor-pointer"
                           >
-                            <Edit2 className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                            {isEditingThis ? 'Close Edit' : 'Edit Submission'}
+                            <Lock className="h-3.5 w-3.5" />
+                            Locked · Request Reopen
                           </button>
                         )}
                       </div>
@@ -2391,17 +2479,49 @@ export default function StudentPortalPage() {
       <Modal
         open={qrModalOpen}
         onClose={() => setQrModalOpen(false)}
-        title="My Classroom Door QR Pass"
-        subtitle="Show this code at class entrance for 1-second Present check-in"
+        title="Live 20-Second Door QR Pass"
+        subtitle="Single-use live QR refreshes every 20 seconds — screenshots expire immediately."
         maxWidthClass="max-w-sm"
       >
         <div className="flex flex-col items-center text-center space-y-3 py-2">
-          <div className="rounded-2xl bg-white p-4 border-2 border-[#E4E4E7] shadow-sm">
-            <QRCodeSVG
-              value={buildDoorQrToken(tuition.id, student.student_code)}
-              size={210}
+          <div className="w-full flex items-center justify-between gap-2 rounded-xl border border-[#A7F3D0] dark:border-emerald-800/70 bg-[#ECFDF5] dark:bg-emerald-950/40 px-3 py-1.5 text-[11px] font-semibold text-[#059669] dark:text-emerald-300">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-[#059669] animate-ping" />
+              LIVE DOOR PASS
+            </span>
+            <span className="font-mono-num">
+              {qrClockText || 'IST'} · {qrCountdownSec}s
+            </span>
+          </div>
+
+          <div className="w-full h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+            <div
+              className="h-full bg-[#059669] transition-all duration-300"
+              style={{ width: `${Math.min(100, Math.max(5, (qrCountdownSec / 20) * 100))}%` }}
             />
           </div>
+
+          {qrError ? (
+            <div className="rounded-2xl border border-[#FECDD3] bg-[#FFF1F2] p-4 text-xs text-[#BE123C] space-y-2">
+              <p>{qrError}</p>
+              <button
+                type="button"
+                onClick={() => void fetchLiveQrTicket()}
+                className="rounded-lg bg-[#BE123C] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+              >
+                Retry Live QR
+              </button>
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-white p-4 border-2 border-[#059669]/40 shadow-sm min-h-[246px] flex items-center justify-center">
+              {liveQrToken ? (
+                <QRCodeSVG value={liveQrToken} size={210} />
+              ) : (
+                <span className="text-xs text-[#52525B]">Generating 20s ticket...</span>
+              )}
+            </div>
+          )}
+
           <div>
             <p className="font-bold text-base text-[#09090B] dark:text-white">
               {student.full_name}
@@ -2409,9 +2529,52 @@ export default function StudentPortalPage() {
             <p className="font-mono-num text-xs font-semibold text-[#1D4ED8]">
               {student.student_code} · {student.level} ({student.usual_slot})
             </p>
+            <p className="text-[11px] text-[#52525B] dark:text-zinc-400 mt-1">
+              Valid once at the classroom scanner for 20 seconds only.
+            </p>
           </div>
+
+          <button
+            type="button"
+            disabled={qrLoading}
+            onClick={() => void fetchLiveQrTicket()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-50"
+          >
+            <RotateCcw className={`h-3.5 w-3.5 ${qrLoading ? 'animate-spin' : ''}`} />
+            Refresh Ticket Now
+          </button>
         </div>
       </Modal>
+
+      <CorrectionRequestModal
+        open={Boolean(reopenHwTarget)}
+        onClose={() => setReopenHwTarget(null)}
+        title="Request Homework Reopen"
+        summaryText={
+          reopenHwTarget
+            ? `Homework "${reopenHwTarget.title}" is currently "${reopenHwTarget.status}" and locked. Only Super Admin can reopen a submitted assignment.`
+            : ''
+        }
+        submitLabel="Request Admin Reopen"
+        onSubmitReason={async (reason) => {
+          if (!reopenHwTarget) return { ok: false, error: 'Missing homework target.' };
+          const res = await submitCorrectionRequest({
+            tuitionId: student.tuition_id,
+            recordType: 'homework_reopen',
+            recordId: `${reopenHwTarget.id}|${student.id}`,
+            studentId: student.id,
+            studentName: student.full_name,
+            summaryTitle: `Reopen Homework: ${reopenHwTarget.title}`,
+            currentValue: { status: reopenHwTarget.status },
+            requestedValue: { homeworkId: reopenHwTarget.id, studentId: student.id, status: 'pending' },
+            reason,
+            requestedByRole: 'student',
+            requestedByName: student.full_name,
+            requestedById: student.id,
+          });
+          return res;
+        }}
+      />
     </div>
   );
 }

@@ -15,6 +15,8 @@ import {
   AttendanceStatus,
   ClassoraDataset,
   ClassScheduleUpdate,
+  CorrectionRequest,
+  CorrectionRequestRecordType,
   ExpenseCategory,
   Fee,
   FeeInstallment,
@@ -384,6 +386,7 @@ function emptyDataset(): ClassoraDataset {
     schedule_updates: [],
     staff_invites: [],
     parent_reset_requests: [],
+    correction_requests: [],
   };
 }
 
@@ -712,7 +715,28 @@ interface DataContextValue {
   staffMembers: Profile[];
   staffInvites: StaffInvite[];
   parentResetRequests: ParentResetRequest[];
+  correctionRequests: CorrectionRequest[];
   canAccess: (permission: StaffPermissionKey) => boolean;
+  submitCorrectionRequest: (input: {
+    tuitionId?: string;
+    recordType: CorrectionRequestRecordType;
+    recordId: string;
+    studentId?: string | null;
+    studentName?: string;
+    summaryTitle: string;
+    currentValue?: Record<string, unknown>;
+    requestedValue?: Record<string, unknown>;
+    reason: string;
+    requestedByRole?: 'tutor' | 'student' | 'parent';
+    requestedByName?: string;
+    requestedById?: string | null;
+  }) => Promise<{ ok: boolean; request?: CorrectionRequest; error?: string }>;
+  applyAdminCorrectionLocal: (input: {
+    request: CorrectionRequest;
+    action: 'approve' | 'reject';
+    adminNote?: string;
+    overridePayload?: Record<string, unknown>;
+  }) => void;
   // Parent multi-child & Tutor-registered parent roster
   tuitionParents: Profile[];
   parentChildren: Student[];
@@ -1434,6 +1458,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       scheduleUpdatesRes,
       staffInvitesRes,
       parentResetRes,
+      correctionReqRes,
     ] = await Promise.all([
       supabase.from('tuitions').select('*').eq('id', tid).single(),
       fetchStudentsForSession(
@@ -1506,6 +1531,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             .eq('status', 'pending')
             .order('requested_at', { ascending: false })
         : Promise.resolve({ data: [], error: null }),
+      supabase
+        .from('correction_requests')
+        .select('*')
+        .eq('tuition_id', tid)
+        .order('created_at', { ascending: false })
+        .limit(250),
     ]);
 
     const nextDataset: ClassoraDataset = {
@@ -1546,6 +1577,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       parent_reset_requests:
         !parentResetRes.error && Array.isArray(parentResetRes.data)
           ? (parentResetRes.data as ParentResetRequest[])
+          : [],
+      correction_requests:
+        !correctionReqRes.error && Array.isArray(correctionReqRes.data)
+          ? (correctionReqRes.data as CorrectionRequest[])
           : [],
     };
     setSupabaseDb(nextDataset);
@@ -2177,6 +2212,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           )
         : [],
     [activeDb.parent_reset_requests, tid]
+  );
+  const correctionRequests = useMemo(
+    () =>
+      tid
+        ? (activeDb.correction_requests ?? []).filter((r) => r.tuition_id === tid)
+        : [],
+    [activeDb.correction_requests, tid]
   );
   const canAccess = useCallback(
     (permission: StaffPermissionKey) =>
@@ -5009,6 +5051,28 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       notes?: string;
     }): Promise<boolean> => {
       if (!activeTuition) return false;
+      const todayIst = getTodayISO();
+      if (params.date !== todayIst) {
+        toast.error(
+          `Tutors can only mark attendance for Today (${todayIst} IST). Request Super Admin approval for past dates.`
+        );
+        return false;
+      }
+
+      const existingAtt = activeDb.attendance.find(
+        (a) =>
+          a.tuition_id === activeTuition.id &&
+          a.student_id === params.studentId &&
+          a.attendance_date === params.date &&
+          a.session === params.session
+      );
+      if (existingAtt) {
+        toast.error(
+          'Attendance is locked once marked (including Auto-Absent EOD). Submit a Super Admin correction request to edit it.'
+        );
+        return false;
+      }
+
       const opGen = workspaceGenRef.current;
       const tidNow = activeTuition.id;
       const nowIso = new Date().toISOString();
@@ -5174,6 +5238,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     },
     [
       activeTuition,
+      activeDb.attendance,
       session.mode,
       supabaseEnabled,
       ensureStudentDayBaseline,
@@ -5183,122 +5248,42 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const clearAttendance = useCallback(
-    async (params: { studentId: string; date: string; session: string }): Promise<boolean> => {
-      if (!activeTuition) return false;
-      const opGen = workspaceGenRef.current;
-      const tidNow = activeTuition.id;
-      const opId = attNextOpIdRef.current++;
-      const floorDay = addDaysISO(getLocalISODate(new Date(), WORKSPACE_TIMEZONE), -31);
-      const sdKey = ensureStudentDayBaseline(tidNow, params.studentId, params.date);
-
-      const intent: PendingAttIntent = {
-        opId,
-        type: 'clear',
-        session: params.session,
-      };
-
-      const currPending = attSdPendingRef.current.get(sdKey) ?? [];
-      attSdPendingRef.current.set(sdKey, [...currPending, intent]);
-      sdTouchTimeRef.current.set(sdKey, Date.now());
-      syncStudentDayState(tidNow, [{ studentId: params.studentId, date: params.date }], floorDay);
-
-      const prevTail = attSdQueueRef.current.get(sdKey) ?? Promise.resolve();
-      let succeeded = false;
-
-      const taskPromise = prevTail
-        .catch(() => undefined)
-        .then(async () => {
-          if (workspaceGenRef.current !== opGen) return;
-
-          const confirmedBefore = attSdConfirmedRef.current.get(sdKey) ?? [];
-          let commitSuccess = false;
-          let freshConfirmedFromServer: Attendance[] | null = null;
-
-          if (session.mode === 'supabase' && supabaseEnabled) {
-            const supabase = getSupabaseBrowserClient();
-            if (!supabase) {
-              toast.error('Supabase client is unavailable. Please retry.');
-            } else {
-              const rpcRes = await supabase.rpc('tutor_clear_attendance_with_exclusion', {
-                p_tuition_id: tidNow,
-                p_student_id: params.studentId,
-                p_date: params.date,
-                p_session: params.session,
-              });
-              if (
-                rpcRes.error &&
-                (rpcRes.error.code === '42883' || rpcRes.error.code === 'PGRST202')
-              ) {
-                toast.error(
-                  'Database migration 006_attendance_eod_exclusions.sql is required before clearing attendance.'
-                );
-              } else if (rpcRes.error) {
-                toast.error(rpcRes.error.message || 'Could not clear attendance. Please retry.');
-              } else {
-                commitSuccess = true;
-                const { data: sdRows, error: sdReadErr } = await supabase
-                  .from('attendance')
-                  .select('*')
-                  .eq('tuition_id', tidNow)
-                  .eq('student_id', params.studentId)
-                  .eq('attendance_date', params.date);
-                if (!sdReadErr && Array.isArray(sdRows)) {
-                  freshConfirmedFromServer = sdRows as Attendance[];
-                }
-                await syncStudentStarsFromServer(tidNow, [params.studentId]);
-              }
-            }
-          } else {
-            commitSuccess = true;
-          }
-
-          if (workspaceGenRef.current !== opGen) return;
-          sdTouchTimeRef.current.set(sdKey, Date.now());
-
-          if (commitSuccess) {
-            const nextConfirmed =
-              freshConfirmedFromServer ??
-              applySingleAttendanceIntent(confirmedBefore, intent, true);
-            attSdConfirmedRef.current.set(sdKey, nextConfirmed);
-            attSdConfirmedExclRef.current.set(sdKey, true);
-          }
-
-          const remaining = (attSdPendingRef.current.get(sdKey) ?? []).filter(
-            (it) => it.opId !== opId
-          );
-          if (remaining.length) {
-            attSdPendingRef.current.set(sdKey, remaining);
-          } else {
-            attSdPendingRef.current.delete(sdKey);
-          }
-          syncStudentDayState(tidNow, [{ studentId: params.studentId, date: params.date }], floorDay);
-          succeeded = commitSuccess;
-        });
-
-      attSdQueueRef.current.set(sdKey, taskPromise);
-      await taskPromise;
-      if (attSdQueueRef.current.get(sdKey) === taskPromise) {
-        attSdQueueRef.current.delete(sdKey);
-      }
-      return succeeded;
+    async (_params: { studentId: string; date: string; session: string }): Promise<boolean> => {
+      toast.error(
+        'Marked attendance cannot be cleared by a tutor. Submit a Super Admin correction request to edit it.'
+      );
+      return false;
     },
-    [
-      activeTuition,
-      session.mode,
-      supabaseEnabled,
-      ensureStudentDayBaseline,
-      syncStudentDayState,
-      syncStudentStarsFromServer,
-    ]
+    []
   );
 
   const markAllRegularsPresent = useCallback(
     async ({ date, session: slot }: { date: string; session: string }): Promise<number> => {
       if (!activeTuition) return 0;
+      const todayIst = getTodayISO();
+      if (date !== todayIst) {
+        toast.error(
+          `Tutors can only mark attendance for Today (${todayIst} IST). Past dates require Super Admin approval.`
+        );
+        return 0;
+      }
+
+      const alreadyMarkedIds = new Set(
+        activeDb.attendance
+          .filter(
+            (a) =>
+              a.tuition_id === activeTuition.id &&
+              a.attendance_date === date &&
+              a.session === slot
+          )
+          .map((a) => a.student_id)
+      );
+
       const regulars = students.filter(
         (s) =>
           s.is_active &&
           isStudentJoinedOnDate(s, date) &&
+          !alreadyMarkedIds.has(s.id) &&
           (s.usual_slot.toLowerCase() === slot.toLowerCase() || s.usual_slot.toLowerCase() === 'both')
       );
       if (!regulars.length) return 0;
@@ -5706,12 +5691,35 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (!targetTuitionId) return { starsAwarded: 0 };
       const nowIso = new Date().toISOString();
 
-      const currentExisting = homeworkStatus.find(
+      const hsPool = params.tuitionIdOverride ? localDb.homework_status : homeworkStatus;
+      const currentExisting = hsPool.find(
         (hs) =>
           hs.tuition_id === targetTuitionId &&
           hs.homework_id === params.homeworkId &&
           hs.student_id === params.studentId
       );
+
+      if (
+        (params.status === 'checked' || params.status === 'needs_revision') &&
+        (currentExisting?.status === 'checked' || currentExisting?.status === 'needs_revision')
+      ) {
+        toast.error(
+          'Homework review is already locked. Submit a Super Admin correction request to update review or reopen.'
+        );
+        return { starsAwarded: 0 };
+      }
+
+      if (
+        params.status === 'submitted' &&
+        (currentExisting?.status === 'submitted' ||
+          currentExisting?.status === 'checked' ||
+          currentExisting?.status === 'needs_revision')
+      ) {
+        toast.error(
+          'Homework submission is locked once submitted. Request Super Admin to reopen this assignment.'
+        );
+        return { starsAwarded: 0 };
+      }
 
       let resolvedUrls: string[] = [];
       if (params.submissionPhotoUrls !== undefined) {
@@ -6187,6 +6195,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const switchFeePaymentMode = useCallback(
     async (feeId: string, newMode: PaymentMode) => {
       if (!activeTuition) return;
+      const target = fees.find((f) => f.id === feeId && f.tuition_id === activeTuition.id);
+      if (target && (target.amount_paid > 0 || target.status === 'paid' || target.status === 'partial')) {
+        toast.error(
+          'Payment mode is locked after receipt recording. Request Super Admin approval to modify.'
+        );
+        return;
+      }
       let prevFee: Fee | null = null;
       updateActiveDb((prev) => {
         prevFee = prev.fees.find((f) => f.id === feeId && f.tuition_id === activeTuition.id) ?? null;
@@ -6402,21 +6417,26 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const existing = testScores.find(
         (ts) => ts.test_id === params.testId && ts.student_id === params.studentId
       );
+      if (existing) {
+        toast.error(
+          'Saved test marks are locked and cannot be overwritten by a tutor. Submit a Super Admin correction request.'
+        );
+        return;
+      }
       const targetTest = tests.find((t) => t.id === params.testId);
       const cleanMarks = Number(params.marksObtained) || 0;
       const computedStars = computeTestScoreStars(cleanMarks, targetTest?.max_marks ?? 100);
-      const prevAwarded = existing?.stars_awarded ?? 0;
-      const starDelta = computedStars - prevAwarded;
+      const starDelta = computedStars;
 
       const optRow: TestScore = {
-        id: existing?.id ?? createUuid(),
+        id: createUuid(),
         tuition_id: activeTuition.id,
         test_id: params.testId,
         student_id: params.studentId,
         marks_obtained: cleanMarks,
-        remarks: params.remarks?.trim() ?? existing?.remarks ?? '',
+        remarks: params.remarks?.trim() ?? '',
         stars_awarded: computedStars,
-        created_at: existing?.created_at ?? new Date().toISOString(),
+        created_at: new Date().toISOString(),
       };
 
       const isMatch = (ts: TestScore) =>
@@ -7388,8 +7408,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const updateCertificate = useCallback(
     async (
-      certId: string,
-      input: {
+      _certId: string,
+      _input: {
         studentId: string;
         title: string;
         category: string;
@@ -7399,84 +7419,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         photoUrls?: string[] | null;
       }
     ): Promise<{ ok: boolean; certificate?: StudentCertificate; error?: string }> => {
-      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
-      const existing = certificates.find((c) => c.id === certId);
-      if (!existing) return { ok: false, error: 'Certificate not found.' };
-
-      const urls =
-        input.photoUrls !== undefined || input.photoUrl !== undefined
-          ? normalizeMediaUrls(input.photoUrls, input.photoUrl)
-          : normalizeMediaUrls(existing.photo_urls, existing.photo_url);
-
-      const updated: StudentCertificate = {
-        ...existing,
-        student_id: input.studentId,
-        title: input.title.trim(),
-        category: input.category.trim() || existing.category,
-        description: input.description.trim(),
-        issued_date: input.issuedDate || existing.issued_date,
-        photo_url: urls[0] ?? null,
-        photo_urls: urls,
+      return {
+        ok: false,
+        error:
+          'Issued certificates and star awards are locked. Submit a Super Admin correction request to edit.',
       };
-
-      let committed = updated;
-      const res = await runOptimisticSlice(
-        'certificates',
-        (list) => list.map((c) => (c.id === certId ? updated : c)),
-        (list) => list.map((c) => (c.id === certId ? existing : c)),
-        async () => {
-          const supabase = getSupabaseBrowserClient();
-          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
-          const { data, error } = await supabase
-            .from('student_certificates')
-            .update({
-              student_id: updated.student_id,
-              title: updated.title,
-              category: updated.category,
-              description: updated.description,
-              issued_date: updated.issued_date,
-              photo_url: updated.photo_url,
-              photo_urls: updated.photo_urls,
-            })
-            .eq('id', certId)
-            .eq('tuition_id', activeTuition.id)
-            .select('*')
-            .maybeSingle();
-          if (error) return { ok: false, error: error.message };
-          committed = (data as StudentCertificate) ?? updated;
-          return {
-            ok: true,
-            reconcileList: (list) => list.map((c) => (c.id === certId ? committed : c)),
-          };
-        }
-      );
-
-      return res.ok ? { ok: true, certificate: committed } : res;
     },
-    [activeTuition, certificates, runOptimisticSlice]
+    []
   );
 
   const deleteCertificate = useCallback(
-    async (certId: string): Promise<{ ok: boolean; error?: string }> => {
-      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
-      const existing = certificates.find((c) => c.id === certId);
-      return runOptimisticSlice(
-        'certificates',
-        (list) => list.filter((c) => c.id !== certId),
-        (list) => (existing ? [existing, ...list] : list),
-        async () => {
-          const supabase = getSupabaseBrowserClient();
-          if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
-          const { error } = await supabase
-            .from('student_certificates')
-            .delete()
-            .eq('id', certId)
-            .eq('tuition_id', activeTuition.id);
-          return error ? { ok: false, error: error.message } : { ok: true };
-        }
-      );
+    async (_certId: string): Promise<{ ok: boolean; error?: string }> => {
+      return {
+        ok: false,
+        error:
+          'Issued certificates and star awards are locked. Submit a Super Admin correction request to remove.',
+      };
     },
-    [activeTuition, certificates, runOptimisticSlice]
+    []
   );
 
   const uploadMediaFile = useCallback(
@@ -7828,55 +7788,499 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       error?: string;
     }> => {
       if (!activeTuition) return { ok: false, error: 'No active workspace.' };
-      const parsed = normalizeDoorQrToken(params.rawToken);
-      if (!parsed.studentCode) {
-        return { ok: false, error: 'Unrecognized QR badge or Student Code.' };
-      }
-      if (parsed.tuitionId && parsed.tuitionId !== activeTuition.id) {
+      const targetDate = params.date || getTodayISO();
+      if (targetDate !== getTodayISO()) {
         return {
           ok: false,
-          error: 'This QR ID badge belongs to a different BatchFlow tuition class.',
+          error: `Tutors can only scan QR check-ins for Today (${getTodayISO()} IST). Past dates require Super Admin.`,
         };
       }
 
+      const res = await fetch('/api/tutor/qr-checkin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          rawToken: params.rawToken,
+          session: params.session,
+          date: targetDate,
+          tuitionId: activeTuition.id,
+        }),
+      }).catch(() => null);
+
+      if (!res) {
+        return { ok: false, error: 'Network error while verifying live QR ticket.' };
+      }
+
+      const json = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        mode?: 'local' | 'supabase';
+        studentId?: string;
+        studentCode?: string;
+        student?: Student;
+        record?: Attendance;
+        alreadyPresent?: boolean;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !json?.ok) {
+        return {
+          ok: false,
+          error: json?.error || 'QR pass expired or rejected.',
+        };
+      }
+
+      if (json.mode === 'supabase' && json.student) {
+        const stu = json.student;
+        if (json.record) {
+          const rec = json.record;
+          const sdKey = `${activeTuition.id}:${stu.id}:${rec.attendance_date}`;
+          const prevConfirmed = attSdConfirmedRef.current.get(sdKey) ?? [];
+          if (!prevConfirmed.some((a) => a.id === rec.id)) {
+            attSdConfirmedRef.current.set(sdKey, [rec, ...prevConfirmed]);
+          }
+          updateActiveDb((prev) => ({
+            ...prev,
+            attendance: [
+              rec,
+              ...prev.attendance.filter(
+                (a) =>
+                  !(
+                    a.student_id === rec.student_id &&
+                    a.attendance_date === rec.attendance_date &&
+                    a.session === rec.session
+                  )
+              ),
+            ],
+          }));
+          await syncStudentStarsFromServer(activeTuition.id, [stu.id]);
+        }
+        return {
+          ok: true,
+          student: stu,
+          alreadyPresent: Boolean(json.alreadyPresent),
+        };
+      }
+
+      // Local workspace mode after server verified HMAC + 20s TTL + single-use jti
       const student = students.find(
         (s) =>
           s.is_active &&
-          s.student_code.trim().toUpperCase() === parsed.studentCode
+          (s.id === json.studentId ||
+            s.student_code.trim().toUpperCase() === (json.studentCode ?? '').toUpperCase())
       );
       if (!student) {
         return {
           ok: false,
-          error: `No active student found for code "${parsed.studentCode}".`,
+          error: `No active student found for code "${json.studentCode || ''}".`,
         };
       }
 
-      const targetDate = params.date || getTodayISO();
-      const existing = attendance.find(
+      const existing = activeDb.attendance.find(
         (a) =>
+          a.tuition_id === activeTuition.id &&
           a.student_id === student.id &&
           a.attendance_date === targetDate &&
           a.session === params.session
       );
-
-      if (existing && (existing.status === 'present' || existing.status === 'late')) {
-        return { ok: true, student, alreadyPresent: true };
+      if (existing) {
+        if (existing.status === 'present' || existing.status === 'late') {
+          return { ok: true, student, alreadyPresent: true };
+        }
+        return {
+          ok: false,
+          student,
+          error: `Attendance for ${student.full_name} (${params.session}) is already marked "${existing.status}" and locked. Request Admin correction.`,
+        };
       }
 
-      const ok = await markAttendance({
+      const savedOk = await markAttendance({
         studentId: student.id,
         date: targetDate,
         session: params.session,
         status: 'present',
-        notes: 'QR Door Check-In',
+        notes: 'Live 20s QR Door Check-In',
       });
-
-      if (!ok) {
+      if (!savedOk) {
         return { ok: false, student, error: 'Could not save QR check-in.' };
       }
       return { ok: true, student, alreadyPresent: false };
     },
-    [activeTuition, attendance, markAttendance, students]
+    [
+      activeTuition,
+      activeDb.attendance,
+      markAttendance,
+      students,
+      syncStudentStarsFromServer,
+      updateActiveDb,
+    ]
+  );
+
+  const submitCorrectionRequest = useCallback(
+    async (input: {
+      tuitionId?: string;
+      recordType: CorrectionRequestRecordType;
+      recordId: string;
+      studentId?: string | null;
+      studentName?: string;
+      summaryTitle: string;
+      currentValue?: Record<string, unknown>;
+      requestedValue?: Record<string, unknown>;
+      reason: string;
+      requestedByRole?: 'tutor' | 'student' | 'parent';
+      requestedByName?: string;
+      requestedById?: string | null;
+    }): Promise<{ ok: boolean; request?: CorrectionRequest; error?: string }> => {
+      const targetTid = input.tuitionId || activeTuition?.id;
+      if (!targetTid) {
+        return { ok: false, error: 'Active coaching workspace required.' };
+      }
+      const res = await fetch('/api/correction-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...input,
+          tuitionId: targetTid,
+          requestedByRole:
+            input.requestedByRole ??
+            (currentUser?.role === 'parent' ? 'parent' : 'tutor'),
+          requestedByName: input.requestedByName ?? currentUser?.full_name ?? 'User',
+          requestedById: input.requestedById ?? currentUser?.id ?? null,
+        }),
+      }).catch(() => null);
+
+      const json = (await res?.json().catch(() => null)) as {
+        ok?: boolean;
+        request?: CorrectionRequest;
+        error?: string;
+      } | null;
+
+      if (!res?.ok || !json?.ok || !json.request) {
+        return { ok: false, error: json?.error || 'Could not submit correction request.' };
+      }
+
+      const saved = json.request;
+      if (session.mode === 'local' || !supabaseEnabled) {
+        persistLocalDb((prev) => ({
+          ...prev,
+          correction_requests: [saved, ...(prev.correction_requests ?? [])],
+        }));
+      } else {
+        setSupabaseDb((prev) => ({
+          ...prev,
+          correction_requests: [saved, ...(prev.correction_requests ?? [])],
+        }));
+      }
+
+      return { ok: true, request: saved };
+    },
+    [
+      activeTuition?.id,
+      currentUser?.full_name,
+      currentUser?.id,
+      currentUser?.role,
+      persistLocalDb,
+      session.mode,
+      supabaseEnabled,
+    ]
+  );
+
+  const applyAdminCorrectionLocal = useCallback(
+    (input: {
+      request: CorrectionRequest;
+      action: 'approve' | 'reject';
+      adminNote?: string;
+      overridePayload?: Record<string, unknown>;
+    }) => {
+      const { request: reqRow, action, adminNote, overridePayload } = input;
+      const nowIso = new Date().toISOString();
+      const target = { ...reqRow.requested_value, ...(overridePayload ?? {}) };
+
+      persistLocalDb((prev) => {
+        const nextCorrections = (prev.correction_requests ?? []).map((r) =>
+          r.id === reqRow.id
+            ? {
+                ...r,
+                status: (action === 'approve' ? 'approved' : 'rejected') as 'approved' | 'rejected',
+                reviewed_by: currentUser?.id ?? 'local-super-admin',
+                admin_note: adminNote || null,
+                reviewed_at: nowIso,
+              }
+            : r
+        );
+
+        if (action === 'reject') {
+          return { ...prev, correction_requests: nextCorrections };
+        }
+
+        if (reqRow.record_type === 'attendance') {
+          const [parsedStu, parsedDate, parsedSess] = reqRow.record_id.split('|');
+          const studentId = (target.studentId as string) || reqRow.student_id || parsedStu;
+          const date = (target.date as string) || parsedDate;
+          const sess = (target.session as string) || parsedSess || 'Morning';
+          const status = String(target.status || 'present').toLowerCase();
+
+          const filtered = prev.attendance.filter(
+            (a) =>
+              !(
+                a.tuition_id === reqRow.tuition_id &&
+                a.student_id === studentId &&
+                a.attendance_date === date &&
+                a.session === sess
+              )
+          );
+
+          const hadPresentBefore = prev.attendance.some(
+            (a) =>
+              a.tuition_id === reqRow.tuition_id &&
+              a.student_id === studentId &&
+              a.attendance_date === date &&
+              a.status === 'present'
+          );
+
+          const nextAttendance =
+            status === 'clear'
+              ? filtered
+              : [
+                  {
+                    id: createUuid(),
+                    tuition_id: reqRow.tuition_id,
+                    student_id: studentId,
+                    attendance_date: date,
+                    session: sess,
+                    status: status as AttendanceStatus,
+                    marked_at: nowIso,
+                    notes: `Admin override: ${reqRow.reason.slice(0, 120)}`,
+                    is_auto_eod: false,
+                  },
+                  ...filtered,
+                ];
+
+          const hasPresentAfter = nextAttendance.some(
+            (a) =>
+              a.tuition_id === reqRow.tuition_id &&
+              a.student_id === studentId &&
+              a.attendance_date === date &&
+              a.status === 'present'
+          );
+          const starDelta = (hasPresentAfter ? 1 : 0) - (hadPresentBefore ? 1 : 0);
+
+          return {
+            ...prev,
+            correction_requests: nextCorrections,
+            attendance: nextAttendance,
+            eod_exclusions:
+              status === 'clear'
+                ? Array.from(
+                    new Set([...(prev.eod_exclusions ?? []), `${reqRow.tuition_id}|${studentId}|${date}`])
+                  )
+                : prev.eod_exclusions,
+            students:
+              starDelta !== 0
+                ? prev.students.map((s) =>
+                    s.id === studentId
+                      ? { ...s, stars_count: Math.max(0, s.stars_count + starDelta) }
+                      : s
+                  )
+                : prev.students,
+          };
+        }
+
+        if (reqRow.record_type === 'homework_reopen') {
+          const [parsedHwId, parsedStuId] = reqRow.record_id.split('|');
+          const homeworkId = (target.homeworkId as string) || parsedHwId;
+          const studentId = (target.studentId as string) || reqRow.student_id || parsedStuId;
+          return {
+            ...prev,
+            correction_requests: nextCorrections,
+            homework_status: prev.homework_status.map((hs) =>
+              hs.tuition_id === reqRow.tuition_id &&
+              hs.homework_id === homeworkId &&
+              hs.student_id === studentId
+                ? {
+                    ...hs,
+                    status: 'pending' as HomeworkStatusType,
+                    tutor_feedback: `Reopened by Super Admin (${reqRow.reason.slice(0, 100)})`,
+                    updated_at: nowIso,
+                  }
+                : hs
+            ),
+          };
+        }
+
+        if (reqRow.record_type === 'homework_review') {
+          const [parsedHwId, parsedStuId] = reqRow.record_id.split('|');
+          const homeworkId = (target.homeworkId as string) || parsedHwId;
+          const studentId = (target.studentId as string) || reqRow.student_id || parsedStuId;
+          const nextStatus = (String(target.status || 'needs_revision') as HomeworkStatusType);
+          const nextFeedback = String(target.tutorFeedback ?? '').trim() || reqRow.reason;
+          return {
+            ...prev,
+            correction_requests: nextCorrections,
+            homework_status: prev.homework_status.map((hs) =>
+              hs.tuition_id === reqRow.tuition_id &&
+              hs.homework_id === homeworkId &&
+              hs.student_id === studentId
+                ? {
+                    ...hs,
+                    status: nextStatus,
+                    tutor_feedback: nextFeedback,
+                    updated_at: nowIso,
+                  }
+                : hs
+            ),
+          };
+        }
+
+        if (reqRow.record_type === 'test_score') {
+          const [parsedTestId, parsedStuId] = reqRow.record_id.split('|');
+          const testId = (target.testId as string) || parsedTestId;
+          const studentId = (target.studentId as string) || reqRow.student_id || parsedStuId;
+          const marksObtained = Number(target.marksObtained) || 0;
+          const remarks = String(target.remarks ?? '').trim();
+          const tObj = prev.tests.find((t) => t.id === testId);
+          const existingTs = prev.test_scores.find(
+            (ts) => ts.test_id === testId && ts.student_id === studentId
+          );
+          const nextStars = computeTestScoreStars(marksObtained, tObj?.max_marks ?? 100);
+          const delta = nextStars - (existingTs?.stars_awarded ?? 0);
+
+          return {
+            ...prev,
+            correction_requests: nextCorrections,
+            test_scores: existingTs
+              ? prev.test_scores.map((ts) =>
+                  ts.id === existingTs.id
+                    ? { ...ts, marks_obtained: marksObtained, remarks, stars_awarded: nextStars }
+                    : ts
+                )
+              : [
+                  {
+                    id: createUuid(),
+                    tuition_id: reqRow.tuition_id,
+                    test_id: testId,
+                    student_id: studentId,
+                    marks_obtained: marksObtained,
+                    remarks,
+                    stars_awarded: nextStars,
+                    created_at: nowIso,
+                  },
+                  ...prev.test_scores,
+                ],
+            students:
+              delta !== 0
+                ? prev.students.map((s) =>
+                    s.id === studentId
+                      ? { ...s, stars_count: Math.max(0, s.stars_count + delta) }
+                      : s
+                  )
+                : prev.students,
+          };
+        }
+
+        if (reqRow.record_type === 'fee') {
+          return {
+            ...prev,
+            correction_requests: nextCorrections,
+            fees: prev.fees.map((f) => {
+              if (f.id !== reqRow.record_id) return f;
+              const nextPaid =
+                target.amountPaid !== undefined ? Math.max(0, Number(target.amountPaid)) : f.amount_paid;
+              const nextDue =
+                target.amountDue !== undefined ? Math.max(0, Number(target.amountDue)) : f.amount_due;
+              const nextMode =
+                target.paymentMode === 'upi' || target.paymentMode === 'cash'
+                  ? (target.paymentMode as PaymentMode)
+                  : target.paymentMode === null
+                    ? null
+                    : f.payment_mode;
+              const nextStatus =
+                nextPaid === 0
+                  ? ('unpaid' as FeeStatus)
+                  : typeof target.status === 'string'
+                    ? (target.status as FeeStatus)
+                    : nextPaid >= nextDue
+                      ? ('paid' as FeeStatus)
+                      : ('partial' as FeeStatus);
+              return {
+                ...f,
+                amount_paid: nextPaid,
+                amount_due: nextDue,
+                payment_mode: nextMode,
+                status: nextStatus,
+                paid_at: nextPaid === 0 ? null : f.paid_at,
+                receipt_number: nextPaid === 0 ? null : f.receipt_number,
+              };
+            }),
+          };
+        }
+
+        if (reqRow.record_type === 'fee_installment') {
+          if (target.operation === 'delete_plan') {
+            const planId = String(target.planId || reqRow.record_id);
+            return {
+              ...prev,
+              correction_requests: nextCorrections,
+              fee_plans: (prev.fee_plans ?? []).filter((p) => p.id !== planId),
+              fee_installments: (prev.fee_installments ?? []).filter((fi) => fi.plan_id !== planId),
+            };
+          }
+          return {
+            ...prev,
+            correction_requests: nextCorrections,
+            fee_installments: (prev.fee_installments ?? []).map((fi) => {
+              if (fi.id !== reqRow.record_id) return fi;
+              const nextPaid =
+                target.amountPaid !== undefined ? Math.max(0, Number(target.amountPaid)) : fi.amount_paid;
+              return {
+                ...fi,
+                amount_paid: nextPaid,
+                payment_mode:
+                  target.paymentMode === 'upi' || target.paymentMode === 'cash'
+                    ? (target.paymentMode as PaymentMode)
+                    : fi.payment_mode,
+                status:
+                  nextPaid === 0
+                    ? 'unpaid'
+                    : typeof target.status === 'string'
+                      ? (target.status as FeeStatus)
+                      : fi.status,
+              };
+            }),
+          };
+        }
+
+        if (reqRow.record_type === 'certificate') {
+          if (target.operation === 'delete') {
+            return {
+              ...prev,
+              correction_requests: nextCorrections,
+              certificates: (prev.certificates ?? []).filter((c) => c.id !== reqRow.record_id),
+            };
+          }
+          return {
+            ...prev,
+            correction_requests: nextCorrections,
+            certificates: (prev.certificates ?? []).map((c) =>
+              c.id === reqRow.record_id
+                ? {
+                    ...c,
+                    title: typeof target.title === 'string' && target.title.trim() ? target.title.trim() : c.title,
+                    category:
+                      typeof target.category === 'string' && target.category.trim()
+                        ? target.category.trim()
+                        : c.category,
+                    description:
+                      typeof target.description === 'string' ? target.description.trim() : c.description,
+                  }
+                : c
+            ),
+          };
+        }
+
+        return { ...prev, correction_requests: nextCorrections };
+      });
+    },
+    [currentUser?.id, persistLocalDb]
   );
 
   const createFeePlanWithInstallments = useCallback(
@@ -8000,6 +8404,21 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (!activeTuition) return { ok: false, error: 'No active workspace.' };
       const prevPlan = (feePlans ?? []).find((p) => p.id === planId);
       const prevInsts = (feeInstallments ?? []).filter((fi) => fi.plan_id === planId);
+      if (
+        prevInsts.some(
+          (fi) =>
+            Number(fi.amount_paid || 0) > 0 ||
+            fi.status === 'paid' ||
+            fi.status === 'partial' ||
+            fi.status === 'verification_pending'
+        )
+      ) {
+        return {
+          ok: false,
+          error:
+            'This installment plan has recorded or submitted payments and is locked. Request Super Admin approval to remove it.',
+        };
+      }
       updateActiveDb((prev) => ({
         ...prev,
         fee_plans: (prev.fee_plans ?? []).filter((p) => p.id !== planId),
@@ -8112,6 +8531,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (!activeTuition) return;
       const target = feeInstallments.find((fi) => fi.id === installmentId);
       if (!target) return;
+      if (Number(target.amount_paid || 0) > 0 || target.status === 'paid' || target.status === 'partial') {
+        toast.error(
+          'Installment payment mode is locked after receipt recording. Request Super Admin approval.'
+        );
+        return;
+      }
       const res = await runOptimisticSlice(
         'fee_installments',
         (list) => list.map((fi) => (fi.id === installmentId ? { ...fi, payment_mode: mode } : fi)),
@@ -8745,7 +9170,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     staffMembers,
     staffInvites,
     parentResetRequests,
+    correctionRequests,
     canAccess,
+    submitCorrectionRequest,
+    applyAdminCorrectionLocal,
     tuitionParents,
     parentChildren,
     activeChild,

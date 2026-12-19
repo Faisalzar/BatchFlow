@@ -28,6 +28,7 @@ export const RATE_LIMIT_POLICIES: Record<string, RateLimitPolicy> = {
   inquiries: { name: 'inquiries', maxRequests: 6, windowSeconds: 300 },
   staff_invite: { name: 'staff_invite', maxRequests: 12, windowSeconds: 60 },
   student_upload: { name: 'student_upload', maxRequests: 30, windowSeconds: 60 },
+  student_qr: { name: 'student_qr', maxRequests: 60, windowSeconds: 300 },
   push: { name: 'push', maxRequests: 30, windowSeconds: 60 },
   client_error: { name: 'client_error', maxRequests: 15, windowSeconds: 60 },
   admin_alerts: { name: 'admin_alerts', maxRequests: 30, windowSeconds: 60 },

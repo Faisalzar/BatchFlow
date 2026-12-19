@@ -10,7 +10,6 @@ import {
   Clock,
   Lock,
   QrCode,
-  RotateCcw,
   Search,
   UserPlus,
   X,
@@ -23,6 +22,7 @@ import {
 } from '@/components/tutor/AlphabetJumpBar';
 import { QrCheckInModal } from '@/components/tutor/QrCheckInModal';
 import { ClickSpark } from '@/components/reactbits';
+import { CorrectionRequestModal } from '@/components/ui/CorrectionRequestModal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import {
   formatJoinDateShort,
@@ -66,15 +66,16 @@ function AnimatedCheckIcon({ active }: { active: boolean }) {
 
 export default function TutorAttendancePage() {
   const {
+    currentUser,
     activeTuition,
     students,
     attendance,
     holidays,
     canAccess,
     markAttendance,
-    clearAttendance,
     markAllRegularsPresent,
     checkInStudentByQr,
+    submitCorrectionRequest,
   } = useClassora();
 
   const canManageAttendance = canAccess('attendance');
@@ -82,7 +83,16 @@ export default function TutorAttendancePage() {
   const levels = activeTuition?.levels_offered ?? [];
 
   const todayRef = useRef(getTodayISO());
+  const todayIst = getTodayISO();
   const [selectedDate, setSelectedDate] = useState(todayRef.current);
+  const isTodaySelected = selectedDate === todayIst;
+  const [attCorrectionTarget, setAttCorrectionTarget] = useState<{
+    studentId: string;
+    studentName: string;
+    currentStatus: AttendanceStatus | null;
+    isAutoEod: boolean;
+  } | null>(null);
+  const [reqAttStatus, setReqAttStatus] = useState<AttendanceStatus | 'clear'>('present');
   const [activeSession, setActiveSession] = useState(() => detectActiveSession(sessions));
   const [qrOpen, setQrOpen] = useState(false);
 
@@ -171,104 +181,24 @@ export default function TutorAttendancePage() {
     return getRecordFor(studentId, sessionName)?.status ?? null;
   };
 
-  const handleClear = async (
-    studentId: string,
-    override?: { date?: string; session?: string }
-  ) => {
-    const targetDate = override?.date ?? selectedDate;
-    const targetSession = override?.session ?? effectiveSession;
-    const prevRecord = attendance.find(
-      (a) =>
-        a.student_id === studentId &&
-        a.attendance_date === targetDate &&
-        a.session === targetSession
-    );
-    const previousStatus = prevRecord?.status ?? null;
-    if (!previousStatus) return;
-
-    const stu = students.find((s) => s.id === studentId);
-    const ok = await clearAttendance({
-      studentId,
-      date: targetDate,
-      session: targetSession,
-    });
-    if (!ok) return;
-
-    toast.info(
-      `Cleared ${targetSession} attendance for ${stu?.full_name ?? 'Student'}`,
-      {
-        duration: 5000,
-        action: {
-          label: 'Undo',
-          onClick: async () => {
-            const restored = await markAttendance({
-              studentId,
-              date: targetDate,
-              session: targetSession,
-              status: previousStatus,
-            });
-            if (restored) {
-              toast.success(
-                `Restored ${stu?.full_name ?? 'Student'} to ${previousStatus.toUpperCase()}`
-              );
-            }
-          },
-        },
-      }
-    );
-  };
-
   const handleMark = async (studentId: string, status: AttendanceStatus) => {
     const targetDate = selectedDate;
     const targetSession = effectiveSession;
     const previousRecord = getRecordFor(studentId, targetSession);
-    const previousStatus = previousRecord?.status ?? null;
-    const wasAutoEod = isAutoEodRecord(previousRecord);
     const stu = students.find((s) => s.id === studentId);
 
-    // Clicking an already manually marked status should not re-mark or offer a no-op Undo
-    if (previousStatus === status && !wasAutoEod) {
-      toast.info(
-        `${stu?.full_name ?? 'Student'} is already marked ${status.toUpperCase()} (${targetSession})`,
-        {
-          duration: 3500,
-          action: {
-            label: 'Clear',
-            onClick: () => {
-              void handleClear(studentId, { date: targetDate, session: targetSession });
-            },
-          },
-        }
+    if (targetDate !== getTodayISO()) {
+      toast.error('Past dates are locked. Request Super Admin correction to mark or edit past attendance.');
+      return;
+    }
+
+    if (previousRecord) {
+      toast.error(
+        `Attendance for ${stu?.full_name ?? 'Student'} (${targetSession}) is locked once marked. Request Super Admin to edit.`
       );
       return;
     }
 
-    // Confirming an EOD auto-absent mark manually promotes it cleanly and offers Clear instead of a misleading Undo-to-Absent
-    if (previousStatus === 'absent' && status === 'absent' && wasAutoEod) {
-      const ok = await markAttendance({
-        studentId,
-        date: targetDate,
-        session: targetSession,
-        status: 'absent',
-      });
-      if (!ok) return;
-
-      toast.success(
-        `${stu?.full_name ?? 'Student'} confirmed ABSENT (${targetSession})`,
-        {
-          duration: 4500,
-          action: {
-            label: 'Clear',
-            onClick: () => {
-              void handleClear(studentId, { date: targetDate, session: targetSession });
-            },
-          },
-        }
-      );
-      return;
-    }
-
-    // Optimistic UI mark + 5-second Undo toast only if save committed
     const ok = await markAttendance({
       studentId,
       date: targetDate,
@@ -278,34 +208,7 @@ export default function TutorAttendancePage() {
     if (!ok) return;
 
     toast.success(
-      `${stu?.full_name ?? 'Student'} marked ${status.toUpperCase()} (${targetSession})`,
-      {
-        duration: 5000,
-        action: {
-          label: 'Undo',
-          onClick: async () => {
-            const reverted = previousStatus
-              ? await markAttendance({
-                  studentId,
-                  date: targetDate,
-                  session: targetSession,
-                  status: previousStatus,
-                })
-              : await clearAttendance({
-                  studentId,
-                  date: targetDate,
-                  session: targetSession,
-                });
-            if (reverted) {
-              toast.info(
-                previousStatus
-                  ? `Reverted ${stu?.full_name ?? 'Student'} back to ${previousStatus.toUpperCase()}`
-                  : `Cleared attendance for ${stu?.full_name ?? 'Student'}`
-              );
-            }
-          },
-        },
-      }
+      `${stu?.full_name ?? 'Student'} marked ${status.toUpperCase()} (${targetSession}) — Locked ✓`
     );
   };
 
@@ -389,11 +292,16 @@ export default function TutorAttendancePage() {
             <button
               type="button"
               onClick={() => setQrOpen(true)}
-              disabled={activeStudents.length === 0}
+              disabled={activeStudents.length === 0 || !isTodaySelected}
+              title={
+                !isTodaySelected
+                  ? 'Live 20s QR check-in works for Today only'
+                  : 'Scan Live 20s Student QR Pass'
+              }
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm disabled:opacity-50 cursor-pointer"
             >
               <QrCode className="h-4 w-4" />
-              1-Sec QR Check-In
+              Live QR Check-In
             </button>
 
             <ClickSpark shape="star" sparkColor={['#059669', '#34D399', '#10B981']} sparkCount={10}>
@@ -401,15 +309,24 @@ export default function TutorAttendancePage() {
                 whileTap={{ scale: 0.96 }}
                 type="button"
                 onClick={handleMarkAllRegulars}
-                disabled={activeStudents.length === 0}
+                disabled={activeStudents.length === 0 || !isTodaySelected}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#059669] hover:bg-emerald-700 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm disabled:opacity-50 cursor-pointer"
               >
                 <CheckCheck className="h-4 w-4" />
-                Mark All Regulars Present
+                Mark Unmarked Regulars Present
               </motion.button>
             </ClickSpark>
           </div>
         </div>
+
+        {!isTodaySelected && (
+          <div className="rounded-2xl border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#92400E] dark:text-amber-200">
+            <span className="flex items-center gap-2">
+              <Lock className="h-4 w-4 shrink-0 text-[#B45309]" />
+              <strong>Viewing Locked Date ({selectedDate}):</strong> Tutors can only mark Today ({todayIst} IST). Use <strong>Request Admin Edit</strong> on any student to adjust past attendance.
+            </span>
+          </div>
+        )}
 
         {selectedOffStatus.isOff && (
           <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/40 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#0369A1] dark:text-sky-200">
@@ -613,64 +530,82 @@ export default function TutorAttendancePage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <ClickSpark shape="star" sparkColor={['#059669', '#34D399', '#10B981']} sparkCount={10}>
-                      <motion.button
-                        whileTap={{ scale: 0.94 }}
-                        type="button"
-                        onClick={() => handleMark(stu.id, 'present')}
-                        className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                          currentStatus === 'present'
-                            ? 'bg-[#059669] text-white shadow-sm'
-                            : 'border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 text-[#09090B] dark:text-zinc-200 hover:bg-[#ECFDF5] hover:text-[#059669]'
-                        }`}
-                      >
-                        <AnimatedCheckIcon active={currentStatus === 'present'} />
-                        Present
-                      </motion.button>
-                    </ClickSpark>
+                    {(() => {
+                      const isRowLocked = currentStatus !== null || !isTodaySelected;
+                      if (isRowLocked) {
+                        return (
+                          <>
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold ${
+                                currentStatus === 'present'
+                                  ? 'bg-[#059669] text-white'
+                                  : currentStatus === 'late'
+                                    ? 'bg-[#D97706] text-white'
+                                    : currentStatus === 'absent'
+                                      ? 'bg-[#BE123C] text-white'
+                                      : 'border border-[#E4E4E7] dark:border-white/10 bg-zinc-100 dark:bg-zinc-900 text-[#52525B] dark:text-zinc-300'
+                              }`}
+                            >
+                              <Lock className="h-3.5 w-3.5" />
+                              {currentStatus
+                                ? `${currentStatus.toUpperCase()} · Locked`
+                                : 'Past Date · Locked'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAttCorrectionTarget({
+                                  studentId: stu.id,
+                                  studentName: stu.full_name,
+                                  currentStatus,
+                                  isAutoEod: isAutoEodAbsent,
+                                });
+                                setReqAttStatus(currentStatus === 'absent' || !currentStatus ? 'present' : 'absent');
+                              }}
+                              className="inline-flex items-center gap-1 rounded-xl border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 px-3 py-2 text-xs font-semibold text-[#B45309] dark:text-amber-300 hover:bg-amber-100 cursor-pointer"
+                            >
+                              Request Admin Edit
+                            </button>
+                          </>
+                        );
+                      }
 
-                    <motion.button
-                      whileTap={{ scale: 0.94 }}
-                      type="button"
-                      onClick={() => handleMark(stu.id, 'late')}
-                      className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                        currentStatus === 'late'
-                          ? 'bg-[#D97706] text-white shadow-sm'
-                          : 'border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 text-[#09090B] dark:text-zinc-200 hover:bg-[#FFFBEB] hover:text-[#B45309]'
-                      }`}
-                    >
-                      <Clock className="h-3.5 w-3.5" />
-                      Late
-                    </motion.button>
+                      return (
+                        <>
+                          <ClickSpark shape="star" sparkColor={['#059669', '#34D399', '#10B981']} sparkCount={10}>
+                            <motion.button
+                              whileTap={{ scale: 0.94 }}
+                              type="button"
+                              onClick={() => handleMark(stu.id, 'present')}
+                              className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-[#09090B] dark:text-zinc-200 hover:bg-[#ECFDF5] hover:text-[#059669] transition-colors cursor-pointer"
+                            >
+                              <AnimatedCheckIcon active={false} />
+                              Present
+                            </motion.button>
+                          </ClickSpark>
 
-                    <motion.button
-                      whileTap={{ scale: 0.94 }}
-                      type="button"
-                      onClick={() => handleMark(stu.id, 'absent')}
-                      className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                        currentStatus === 'absent'
-                          ? 'bg-[#BE123C] text-white shadow-sm'
-                          : 'border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 text-[#09090B] dark:text-zinc-200 hover:bg-[#FFF1F2] hover:text-[#BE123C]'
-                      }`}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                      Absent
-                    </motion.button>
+                          <motion.button
+                            whileTap={{ scale: 0.94 }}
+                            type="button"
+                            onClick={() => handleMark(stu.id, 'late')}
+                            className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold text-[#09090B] dark:text-zinc-200 hover:bg-[#FFFBEB] hover:text-[#B45309] transition-colors cursor-pointer"
+                          >
+                            <Clock className="h-3.5 w-3.5" />
+                            Late
+                          </motion.button>
 
-                    {currentStatus !== null && (
-                      <motion.button
-                        initial={{ opacity: 0, scale: 0.92 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        whileTap={{ scale: 0.94 }}
-                        type="button"
-                        onClick={() => handleClear(stu.id)}
-                        title={`Clear ${effectiveSession} attendance mark`}
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-2.5 py-2 text-xs font-medium text-[#52525B] dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-[#09090B] dark:hover:text-white transition-colors cursor-pointer"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        Clear
-                      </motion.button>
-                    )}
+                          <motion.button
+                            whileTap={{ scale: 0.94 }}
+                            type="button"
+                            onClick={() => handleMark(stu.id, 'absent')}
+                            className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold text-[#09090B] dark:text-zinc-200 hover:bg-[#FFF1F2] hover:text-[#BE123C] transition-colors cursor-pointer"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                            Absent
+                          </motion.button>
+                        </>
+                      );
+                    })()}
 
                     {currentStatus === 'absent' && activeTuition && (
                       <motion.button
@@ -721,6 +656,62 @@ export default function TutorAttendancePage() {
           })
         }
       />
+
+      <CorrectionRequestModal
+        open={Boolean(attCorrectionTarget && activeTuition)}
+        onClose={() => setAttCorrectionTarget(null)}
+        title="Request Attendance Correction"
+        summaryText={
+          attCorrectionTarget
+            ? `${attCorrectionTarget.studentName} (${effectiveSession} · ${selectedDate}) is currently ${attCorrectionTarget.currentStatus ? attCorrectionTarget.currentStatus.toUpperCase() : 'UNMARKED (Past Date)'}${attCorrectionTarget.isAutoEod ? ' · Auto-Absent EOD' : ''}.`
+            : ''
+        }
+        onSubmitReason={async (reason) => {
+          if (!attCorrectionTarget || !activeTuition) {
+            return { ok: false, error: 'Missing attendance target.' };
+          }
+          return submitCorrectionRequest({
+            tuitionId: activeTuition.id,
+            recordType: 'attendance',
+            recordId: `${attCorrectionTarget.studentId}|${selectedDate}|${effectiveSession}`,
+            studentId: attCorrectionTarget.studentId,
+            studentName: attCorrectionTarget.studentName,
+            summaryTitle: `Attendance (${selectedDate} · ${effectiveSession}) — ${attCorrectionTarget.studentName}`,
+            currentValue: {
+              status: attCorrectionTarget.currentStatus ?? 'unmarked',
+              isAutoEod: attCorrectionTarget.isAutoEod,
+              date: selectedDate,
+              session: effectiveSession,
+            },
+            requestedValue: {
+              studentId: attCorrectionTarget.studentId,
+              date: selectedDate,
+              session: effectiveSession,
+              status: reqAttStatus,
+            },
+            reason,
+            requestedByRole: 'tutor',
+            requestedByName: currentUser?.full_name || 'Tutor',
+            requestedById: currentUser?.id ?? null,
+          });
+        }}
+      >
+        <div>
+          <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
+            Requested New Attendance Status *
+          </label>
+          <select
+            value={reqAttStatus}
+            onChange={(e) => setReqAttStatus(e.target.value as AttendanceStatus | 'clear')}
+            className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none focus:border-[#1D4ED8]"
+          >
+            <option value="present">Present</option>
+            <option value="late">Late</option>
+            <option value="absent">Absent</option>
+            <option value="clear">Clear / Remove Mark</option>
+          </select>
+        </div>
+      </CorrectionRequestModal>
     </DashboardShell>
   );
 }

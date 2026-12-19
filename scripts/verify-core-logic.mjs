@@ -63,6 +63,7 @@ const eod = loadTsModule('src/lib/attendance-eod.ts');
 const upi = loadTsModule('src/lib/upi.ts');
 const parentAuth = loadTsModule('src/lib/parent-auth.ts');
 const webauthnServer = loadTsModule('src/lib/webauthn-server.ts');
+const qrTokenLib = loadTsModule('src/lib/qr-token.ts');
 
 console.log('===================================================================');
 console.log(' BATCHFLOW CORE BUSINESS LOGIC & TIMEZONE TEST SUITE');
@@ -270,4 +271,39 @@ assert(
 );
 
 console.log('  [PASS] Tutor-issued parent passcodes, 24h temp TTL, WebAuthn P-256 verification & strict portal role checks');
+
+// 9. 20-second single-use signed Student Door QR verification
+const qrNow = Date.parse('2026-12-20T10:00:00.000Z');
+const mintedQr = qrTokenLib.mintDoorQrToken({
+  tuitionId: '11111111-1111-4111-8111-111111111111',
+  studentId: '22222222-2222-4222-8222-222222222222',
+  studentCode: 'VSH-101',
+  nowMs: qrNow,
+});
+assert(mintedQr.ttlSeconds === 20, 'Door QR TTL must be 20 seconds');
+assert(
+  qrTokenLib.parseAndVerifyDoorQrTokenSignature(mintedQr.token, qrNow + 19_000).ok === true,
+  'Live QR should remain valid at 19s'
+);
+assert(
+  qrTokenLib.parseAndVerifyDoorQrTokenSignature(mintedQr.token, qrNow + 20_500).ok === false,
+  'QR screenshot must expire cleanly after 20s'
+);
+assert(
+  qrTokenLib.parseAndVerifyDoorQrTokenSignature('BFQR:111:VSH-101', qrNow).reason === 'static_disabled',
+  'Static legacy QR codes must be disabled'
+);
+const firstScan = await qrTokenLib.verifyAndConsumeDoorQrToken({
+  rawToken: mintedQr.token,
+  expectedTuitionId: '11111111-1111-4111-8111-111111111111',
+  nowMs: qrNow + 5_000,
+});
+assert(firstScan.ok === true, 'First valid scan within 20s must succeed');
+const replayScan = await qrTokenLib.verifyAndConsumeDoorQrToken({
+  rawToken: mintedQr.token,
+  expectedTuitionId: '11111111-1111-4111-8111-111111111111',
+  nowMs: qrNow + 8_000,
+});
+assert(replayScan.ok === false, 'Replayed screenshot within 20s must be blocked after single scan');
+console.log('  [PASS] 20-second single-use rotating Student Door QR security');
 console.log('ALL CORE BUSINESS LOGIC & TIMEZONE TESTS PASSED.');

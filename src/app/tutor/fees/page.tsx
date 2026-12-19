@@ -27,6 +27,7 @@ import { useTheme } from '@/components/providers/ThemeProvider';
 import { ClickSpark, Counter, Magnet, SpotlightCard } from '@/components/reactbits';
 import { FeeStatusBadge, PaymentModeBadge } from '@/components/ui/Badge';
 import { BatchFlowLoader } from '@/components/ui/BatchFlowLoader';
+import { CorrectionRequestModal } from '@/components/ui/CorrectionRequestModal';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
@@ -49,6 +50,7 @@ function TutorFeesContent() {
   const { theme } = useTheme();
   const searchParams = useSearchParams();
   const {
+    currentUser,
     activeTuition,
     students,
     fees,
@@ -58,8 +60,16 @@ function TutorFeesContent() {
     getStudentArrearsBreakdown,
     generateMonthlyFees,
     recordFeePayment,
-    switchFeePaymentMode,
+    submitCorrectionRequest,
   } = useClassora();
+
+  const [feeCorrectionTarget, setFeeCorrectionTarget] = useState<{
+    fee: Fee;
+    studentName: string;
+  } | null>(null);
+  const [reqFeePaid, setReqFeePaid] = useState('');
+  const [reqFeeDue, setReqFeeDue] = useState('');
+  const [reqFeeMode, setReqFeeMode] = useState<PaymentMode>('upi');
 
   const canFees = canAccess('fees');
   const canExpenses = canAccess('expenses') || canFees;
@@ -731,19 +741,20 @@ function TutorFeesContent() {
                       </motion.button>
                     )}
 
-                    {(fee.status === 'paid' || fee.status === 'partial') && fee.payment_mode && (
+                    {(fee.status === 'paid' || fee.status === 'partial') && (
                       <button
                         type="button"
-                        onClick={async () => {
-                          const nextMode: PaymentMode = fee.payment_mode === 'upi' ? 'cash' : 'upi';
-                          await switchFeePaymentMode(fee.id, nextMode);
-                          toast.success(`Switched payment mode to ${nextMode.toUpperCase()}`);
+                        onClick={() => {
+                          setFeeCorrectionTarget({ fee, studentName: stu.full_name });
+                          setReqFeePaid(String(fee.amount_paid));
+                          setReqFeeDue(String(fee.amount_due));
+                          setReqFeeMode(fee.payment_mode === 'cash' ? 'upi' : 'cash');
                         }}
-                        title="Switch UPI / Cash if logged by mistake"
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-2.5 py-2 text-xs font-semibold hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800 cursor-pointer"
+                        title="Paid receipts are locked — request Super Admin correction"
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 px-2.5 py-2 text-xs font-semibold text-[#B45309] dark:text-amber-300 hover:bg-amber-100 cursor-pointer"
                       >
-                        <ArrowLeftRight className="h-3.5 w-3.5 text-zinc-500" />
-                        Switch to {fee.payment_mode === 'upi' ? 'Cash' : 'UPI'}
+                        <Lock className="h-3.5 w-3.5" />
+                        Locked · Request Edit
                       </button>
                     )}
 
@@ -1084,6 +1095,83 @@ function TutorFeesContent() {
           )}
         </div>
       </Modal>
+
+      <CorrectionRequestModal
+        open={Boolean(feeCorrectionTarget && activeTuition)}
+        onClose={() => setFeeCorrectionTarget(null)}
+        title="Request Fee Ledger Correction"
+        summaryText={
+          feeCorrectionTarget
+            ? `Receipt ${feeCorrectionTarget.fee.receipt_number || '(Pending)'} for ${feeCorrectionTarget.studentName} (${formatBillingMonthLabel(feeCorrectionTarget.fee.billing_month)} · Paid ${formatINR(feeCorrectionTarget.fee.amount_paid)} / Due ${formatINR(feeCorrectionTarget.fee.amount_due)}) is locked to Super Admin.`
+            : ''
+        }
+        onSubmitReason={async (reason) => {
+          if (!feeCorrectionTarget || !activeTuition) {
+            return { ok: false, error: 'Missing fee record.' };
+          }
+          const { fee, studentName } = feeCorrectionTarget;
+          const nextPaid = Math.max(0, Number(reqFeePaid) || 0);
+          const nextDue = Math.max(0, Number(reqFeeDue) || 0);
+          return submitCorrectionRequest({
+            tuitionId: activeTuition.id,
+            recordType: 'fee',
+            recordId: fee.id,
+            studentId: fee.student_id,
+            studentName,
+            summaryTitle: `Fee Adjustment (${formatBillingMonthLabel(fee.billing_month)}) — ${studentName}`,
+            currentValue: {
+              amountPaid: fee.amount_paid,
+              amountDue: fee.amount_due,
+              paymentMode: fee.payment_mode,
+              status: fee.status,
+            },
+            requestedValue: {
+              amountPaid: nextPaid,
+              amountDue: nextDue,
+              paymentMode: nextPaid === 0 ? null : reqFeeMode,
+              status: nextPaid === 0 ? 'unpaid' : nextPaid >= nextDue ? 'paid' : 'partial',
+            },
+            reason,
+            requestedByRole: 'tutor',
+            requestedByName: currentUser?.full_name || 'Tutor',
+            requestedById: currentUser?.id ?? null,
+          });
+        }}
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label className="block text-[11px] font-semibold mb-1">Requested Paid (₹)</label>
+            <input
+              type="number"
+              min={0}
+              value={reqFeePaid}
+              onChange={(e) => setReqFeePaid(e.target.value)}
+              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-2 text-xs font-mono-num font-bold outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold mb-1">Requested Due (₹)</label>
+            <input
+              type="number"
+              min={0}
+              value={reqFeeDue}
+              onChange={(e) => setReqFeeDue(e.target.value)}
+              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-2 text-xs font-mono-num font-bold outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold mb-1">Mode</label>
+            <select
+              value={reqFeeMode}
+              onChange={(e) => setReqFeeMode(e.target.value as PaymentMode)}
+              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-2 text-xs font-semibold outline-none"
+            >
+              <option value="upi">UPI</option>
+              <option value="cash">Cash</option>
+            </select>
+          </div>
+        </div>
+      </CorrectionRequestModal>
     </DashboardShell>
   );
 }

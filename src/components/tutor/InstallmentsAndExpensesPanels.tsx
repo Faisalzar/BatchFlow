@@ -9,6 +9,7 @@ import {
   FileDown,
   IndianRupee,
   Layers,
+  Lock,
   Plus,
   Receipt,
   Smartphone,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { FeeStatusBadge, PaymentModeBadge } from '@/components/ui/Badge';
+import { CorrectionRequestModal } from '@/components/ui/CorrectionRequestModal';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
@@ -41,6 +43,7 @@ const EXPENSE_CATEGORIES: Array<{ value: ExpenseCategory; label: string }> = [
 
 export function InstallmentsPanel() {
   const {
+    currentUser,
     activeTuition,
     students,
     feePlans,
@@ -48,8 +51,17 @@ export function InstallmentsPanel() {
     createFeePlanWithInstallments,
     deleteFeePlan,
     recordInstallmentPayment,
-    switchInstallmentPaymentMode,
+    submitCorrectionRequest,
   } = useClassora();
+
+  const [instCorrectionTarget, setInstCorrectionTarget] = useState<{
+    recordId: string;
+    studentId: string;
+    studentName: string;
+    summaryTitle: string;
+    currentValue: Record<string, unknown>;
+    requestedValue: Record<string, unknown>;
+  } | null>(null);
 
   const activeStudents = useMemo(
     () =>
@@ -274,13 +286,41 @@ export function InstallmentsPanel() {
                       <strong className="text-[#BE123C]">{formatINR(Math.max(0, netPkg - paidPkg))}</strong>
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void deleteFeePlan(plan.id)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] bg-[#FFF1F2] px-2.5 py-1.5 text-xs font-semibold text-[#BE123C] cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" /> Remove Plan
-                  </button>
+                  {items.some(
+                    (fi) =>
+                      Number(fi.amount_paid || 0) > 0 ||
+                      fi.status === 'paid' ||
+                      fi.status === 'partial' ||
+                      fi.status === 'verification_pending'
+                  ) ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setInstCorrectionTarget({
+                          recordId: plan.id,
+                          studentId: plan.student_id,
+                          studentName: stu?.full_name ?? 'Student',
+                          summaryTitle: `Remove Paid Fee Package: ${plan.plan_name} — ${stu?.full_name ?? 'Student'}`,
+                          currentValue: { paidAmount: paidPkg, planName: plan.plan_name },
+                          requestedValue: { operation: 'delete_plan', planId: plan.id },
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1.5 text-xs font-semibold text-[#B45309] cursor-pointer"
+                    >
+                      <Lock className="h-3.5 w-3.5" /> Locked · Request Edit
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await deleteFeePlan(plan.id);
+                        if (!res.ok) toast.error(res.error || 'Could not remove plan.');
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] bg-[#FFF1F2] px-2.5 py-1.5 text-xs font-semibold text-[#BE123C] cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Remove Plan
+                    </button>
+                  )}
                 </div>
 
                 <div className="space-y-2">
@@ -319,14 +359,25 @@ export function InstallmentsPanel() {
                           <button
                             type="button"
                             onClick={() =>
-                              void switchInstallmentPaymentMode(
-                                inst.id,
-                                inst.payment_mode === 'upi' ? 'cash' : 'upi'
-                              )
+                              setInstCorrectionTarget({
+                                recordId: inst.id,
+                                studentId: inst.student_id,
+                                studentName: stu?.full_name ?? 'Student',
+                                summaryTitle: `Adjust Installment #${inst.installment_no} (${inst.title}) — ${stu?.full_name ?? 'Student'}`,
+                                currentValue: {
+                                  amountPaid: inst.amount_paid,
+                                  paymentMode: inst.payment_mode,
+                                  status: inst.status,
+                                },
+                                requestedValue: {
+                                  operation: 'adjust_installment',
+                                  paymentMode: inst.payment_mode === 'upi' ? 'cash' : 'upi',
+                                },
+                              })
                             }
-                            className="rounded-lg border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1.5 text-[11px] font-semibold text-[#B45309] cursor-pointer"
                           >
-                            Switch UPI/Cash
+                            <Lock className="h-3 w-3" /> Locked · Request Edit
                           </button>
                         )}
                         {activeTuition && stu && inst.amount_paid > 0 && (
@@ -641,6 +692,32 @@ export function InstallmentsPanel() {
           </form>
         )}
       </Modal>
+
+      <CorrectionRequestModal
+        open={Boolean(instCorrectionTarget && activeTuition)}
+        onClose={() => setInstCorrectionTarget(null)}
+        title="Request Installment Plan / Payment Correction"
+        summaryText={instCorrectionTarget?.summaryTitle ?? ''}
+        onSubmitReason={async (reason) => {
+          if (!instCorrectionTarget || !activeTuition) {
+            return { ok: false, error: 'Missing installment target.' };
+          }
+          return submitCorrectionRequest({
+            tuitionId: activeTuition.id,
+            recordType: 'fee_installment',
+            recordId: instCorrectionTarget.recordId,
+            studentId: instCorrectionTarget.studentId,
+            studentName: instCorrectionTarget.studentName,
+            summaryTitle: instCorrectionTarget.summaryTitle,
+            currentValue: instCorrectionTarget.currentValue,
+            requestedValue: instCorrectionTarget.requestedValue,
+            reason,
+            requestedByRole: 'tutor',
+            requestedByName: currentUser?.full_name || 'Tutor',
+            requestedById: currentUser?.id ?? null,
+          });
+        }}
+      />
     </div>
   );
 }

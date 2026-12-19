@@ -129,6 +129,33 @@ export async function POST(req: NextRequest) {
     }
 
     if (body.action === 'submit_homework') {
+      const adminCheck = getSupabaseAdminClient();
+      if (adminCheck) {
+        const { data: existingHw } = await adminCheck
+          .from('homework_status')
+          .select('id, status')
+          .eq('homework_id', body.homeworkId)
+          .eq('student_id', session.studentId)
+          .maybeSingle();
+        const existingStatus = (existingHw as { status?: string } | null)?.status;
+        if (
+          existingStatus === 'submitted' ||
+          existingStatus === 'checked' ||
+          existingStatus === 'needs_revision'
+        ) {
+          return attachRateLimitHeaders(
+            NextResponse.json(
+              {
+                error:
+                  'Homework submission is locked once submitted. Request Super Admin to reopen this assignment.',
+              },
+              { status: 409 }
+            ),
+            rl
+          );
+        }
+      }
+
       const hasArrayPayload = Array.isArray(body.photoUrls);
       const safeArray = hasArrayPayload ? sanitizeMediaUrlList(body.photoUrls) : undefined;
       const safeSingle = sanitizeSafeUrl(body.photoUrl ?? null, {
