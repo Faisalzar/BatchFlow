@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { verifySameOriginRequest } from '@/lib/bot-protection';
+import { isSupersededStaticChunk } from '@/lib/chunk-server-check';
 import {
   getLocalIncidentAlerts,
   reportSystemError,
@@ -108,6 +109,36 @@ export async function GET(req: NextRequest) {
         ...dbAlerts,
         ...localAlerts.filter((a) => !seenFingerprints.has(a.fingerprint)),
       ];
+    }
+  }
+
+  // Automatically resolve superseded deployment ChunkLoadError alerts whose old chunk hash now 404s
+  const unresolvedChunkCandidates = alerts.filter((a) => !a.resolved && /chunk/i.test(a.message));
+  if (unresolvedChunkCandidates.length > 0) {
+    const staleChecks = await Promise.all(
+      unresolvedChunkCandidates.map(async (a) => ({
+        id: a.id,
+        isStale: await isSupersededStaticChunk(req.nextUrl.origin, a.message),
+      }))
+    );
+    const staleIds = staleChecks.filter((c) => c.isStale).map((c) => c.id);
+    if (staleIds.length > 0) {
+      const staleIdSet = new Set(staleIds);
+      for (const id of staleIds) {
+        resolveLocalIncidentAlert(id);
+      }
+      if (auth.mode === 'supabase') {
+        const dbClient = getSupabaseAdminClient() || auth.supabase;
+        try {
+          await dbClient
+            .from('system_error_alerts')
+            .update({ resolved: true, resolved_at: new Date().toISOString() })
+            .in('id', staleIds);
+        } catch {
+          // Best-effort auto-resolve
+        }
+      }
+      alerts = alerts.map((a) => (staleIdSet.has(a.id) ? { ...a, resolved: true } : a));
     }
   }
 

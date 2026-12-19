@@ -1,7 +1,11 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import { isChunkLoadError, tryRecoverFromChunkError } from '@/lib/chunk-recovery';
+import {
+  isChunkLoadError,
+  isChunkRecoveryInFlight,
+  tryRecoverFromChunkError,
+} from '@/lib/chunk-recovery';
 
 export default function GlobalError({
   error,
@@ -17,7 +21,7 @@ export default function GlobalError({
     if (reportedRef.current) return;
     reportedRef.current = true;
 
-    if (chunkMismatch && tryRecoverFromChunkError()) {
+    if (chunkMismatch && (tryRecoverFromChunkError() || isChunkRecoveryInFlight())) {
       return;
     }
 

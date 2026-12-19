@@ -4,7 +4,11 @@ import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Home, RotateCcw } from 'lucide-react';
 import { ClassoraLogo } from '@/components/brand/Logo';
-import { isChunkLoadError, tryRecoverFromChunkError } from '@/lib/chunk-recovery';
+import {
+  isChunkLoadError,
+  isChunkRecoveryInFlight,
+  tryRecoverFromChunkError,
+} from '@/lib/chunk-recovery';
 
 export default function AppErrorBoundary({
   error,
@@ -20,7 +24,7 @@ export default function AppErrorBoundary({
     if (reportedRef.current) return;
     reportedRef.current = true;
 
-    if (chunkMismatch && tryRecoverFromChunkError()) {
+    if (chunkMismatch && (tryRecoverFromChunkError() || isChunkRecoveryInFlight())) {
       return;
     }
 
@@ -50,10 +54,12 @@ export default function AppErrorBoundary({
         </div>
         <div>
           <h1 className="text-lg font-bold text-[#09090B] dark:text-white">
-            Something hit an unexpected snag
+            {chunkMismatch ? 'New BatchFlow update ready' : 'Something hit an unexpected snag'}
           </h1>
           <p className="mt-1.5 text-sm text-[#52525B] dark:text-zinc-400">
-            Our monitoring team has been alerted automatically. You can retry loading this screen or return home.
+            {chunkMismatch
+              ? 'A newer version of BatchFlow was just deployed. Reload to load the latest screen.'
+              : 'Our monitoring team has been alerted automatically. You can retry loading this screen or return home.'}
           </p>
           {error.digest && (
             <p className="mt-2 font-mono-num text-[11px] text-[#71717A]">

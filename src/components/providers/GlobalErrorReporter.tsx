@@ -1,7 +1,11 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { isChunkLoadError, tryRecoverFromChunkError } from '@/lib/chunk-recovery';
+import {
+  isChunkLoadError,
+  isChunkRecoveryInFlight,
+  tryRecoverFromChunkError,
+} from '@/lib/chunk-recovery';
 
 const CLIENT_DEDUPE_MS = 30_000;
 
@@ -19,7 +23,7 @@ export function GlobalErrorReporter() {
       // Ignore benign browser cancellation noise
       if (/ResizeObserver loop|AbortError|cancelled/i.test(msg)) return;
       // After a fresh deploy, an open old tab can hit stale chunk URLs; auto-reload once before alerting
-      if (isChunkLoadError(msg) && tryRecoverFromChunkError()) return;
+      if (isChunkLoadError(msg) && (tryRecoverFromChunkError() || isChunkRecoveryInFlight())) return;
 
       const key = msg.slice(0, 140);
       const now = Date.now();

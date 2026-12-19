@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { isSupersededStaticChunk } from '@/lib/chunk-server-check';
 import { reportSystemError } from '@/lib/error-monitor';
+import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import {
   attachRateLimitHeaders,
   checkDistributedRateLimit,
@@ -43,6 +45,34 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const staleDeployChunk = await isSupersededStaticChunk(
+      req.nextUrl.origin,
+      parsed.data.message
+    );
+    if (staleDeployChunk) {
+      const admin = getSupabaseAdminClient();
+      if (admin) {
+        try {
+          await admin
+            .from('system_error_alerts')
+            .update({ resolved: true, resolved_at: new Date().toISOString() })
+            .eq('resolved', false)
+            .eq('message', parsed.data.message.slice(0, 2000));
+        } catch {
+          // Best-effort cleanup of older deploy chunk alerts
+        }
+      }
+      return attachRateLimitHeaders(
+        NextResponse.json({
+          ok: true,
+          ignoredStaleChunk: true,
+          alertId: null,
+          notified: false,
+        }),
+        rl
+      );
+    }
+
     const res = await reportSystemError({
       severity: parsed.data.severity,
       source: parsed.data.source,
@@ -51,6 +81,7 @@ export async function POST(req: NextRequest) {
       stack: parsed.data.stack,
       context: {
         ...(parsed.data.context ?? {}),
+        buildSha: process.env.VERCEL_GIT_COMMIT_SHA || 'local',
         userAgent: (req.headers.get('user-agent') || '').slice(0, 120),
       },
     });
