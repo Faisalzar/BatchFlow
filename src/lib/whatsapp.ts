@@ -8,6 +8,7 @@ export type WhatsAppNotificationType =
   | 'fee_paid_confirmation'
   | 'test_result'
   | 'student_portal_login'
+  | 'parent_portal_credentials'
   | 'parent_portal_invite'
   | 'certificate_awarded'
   | 'study_material'
@@ -42,6 +43,9 @@ export interface WhatsAppPayload {
     remarks?: string;
     studentCode?: string;
     studentPin?: string;
+    parentPhone?: string;
+    parentPasscode?: string;
+    parentPortalUrl?: string;
     portalUrl?: string;
     inviteCode?: string;
     inviteUrl?: string;
@@ -187,22 +191,50 @@ export function formatWhatsAppMessage(payload: WhatsAppPayload): string {
         .join('\n');
     }
 
-    case 'parent_portal_invite': {
-      const joinLink =
-        data.inviteUrl ||
-        `https://batchflow-app.vercel.app/join${data.inviteCode ? `/${data.inviteCode}` : ''}`;
+    case 'parent_portal_credentials': {
+      const parentLoginUrl =
+        data.parentPortalUrl || 'https://batchflow-app.vercel.app/login?portal=parent';
+      const studentLoginUrl = data.portalUrl || 'https://batchflow-app.vercel.app/student-login';
       return [
-        `*Parent Portal Invite — ${className}*`,
+        `*Parent Portal Login — ${className}*`,
         ``,
         `Namaste! *${data.studentName}*${data.level ? ` (${data.level})` : ''} has been enrolled at *${className}*.`,
-        `Join our Parent Portal in 30 seconds using this mobile number to track daily attendance, homework, report cards & fees:`,
+        `Your Parent Portal login is ready — view daily attendance, homework approvals, fee ledger & PDF report cards:`,
         ``,
-        `*Join Link:* ${joinLink}`,
-        data.inviteCode ? `*Class Invite Code:* \`${data.inviteCode}\`` : '',
+        `*Parent Login Link:* ${parentLoginUrl}`,
+        data.parentPhone ? `*Registered Mobile:* \`${data.parentPhone}\`` : '',
+        data.parentPasscode ? `*6-Digit Parent Passcode:* \`${data.parentPasscode}\`` : '',
+        data.studentCode ? `` : '',
+        data.studentCode && data.studentPin
+          ? `*Student Portal (Child Only · Zero Fees):* ${studentLoginUrl}\n*Student ID:* \`${data.studentCode}\` · *4-Digit PIN:* \`${data.studentPin}\``
+          : data.studentCode
+            ? `*Student ID:* \`${data.studentCode}\``
+            : '',
+        ``,
+        `Keep your Parent Passcode private. Feel free to reply here for any help. — ${className}`,
+      ]
+        .filter((line) => line !== undefined)
+        .filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''))
+        .join('\n')
+        .trim();
+    }
+
+    case 'parent_portal_invite': {
+      const parentLoginUrl =
+        data.parentPortalUrl || 'https://batchflow-app.vercel.app/login?portal=parent';
+      return [
+        `*Parent Portal Login — ${className}*`,
+        ``,
+        `Namaste! *${data.studentName}*${data.level ? ` (${data.level})` : ''} is enrolled at *${className}*.`,
+        `Sign in to our Parent Portal using this mobile number to track daily attendance, homework, report cards & fees:`,
+        ``,
+        `*Parent Login Link:* ${parentLoginUrl}`,
+        data.parentPhone ? `*Registered Mobile:* \`${data.parentPhone}\`` : '',
+        data.parentPasscode ? `*6-Digit Parent Passcode:* \`${data.parentPasscode}\`` : '',
         data.studentCode ? `*Student ID:* \`${data.studentCode}\`` : '',
         data.studentPin ? `*Student PIN:* \`${data.studentPin}\`` : '',
         ``,
-        `If you don't see your child's profile right after joining, please reply so we can verify your phone number. — ${className}`,
+        `Ask us anytime if you need a fresh 6-digit Parent Passcode. — ${className}`,
       ]
         .filter(Boolean)
         .join('\n');

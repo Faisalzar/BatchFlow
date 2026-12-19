@@ -53,6 +53,12 @@ import {
 import { getSupabaseBrowserClient } from './supabase/client';
 import { isSupabaseConfigured } from './supabase/config';
 import { getFirstPasswordError } from './password';
+import {
+  buildInternalParentEmail,
+  buildParentPasswordCandidates,
+  generateParentPasscode,
+  isValidParentPasscode,
+} from './parent-auth';
 import { getMobilePhoneError, sanitizePhoneInput } from './phone';
 import { validateUploadedFileBytes } from './file-validation';
 import {
@@ -104,6 +110,28 @@ interface SessionState {
 
 const SESSION_STORAGE_KEY = 'classora_session_state_v1';
 const LOCAL_DB_KEY = 'classora_local_db_v1';
+const LOCAL_PARENT_PASSCODE_KEY = 'batchflow_local_parent_passcodes_v1';
+
+function readLocalParentPasscodes(): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(LOCAL_PARENT_PASSCODE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalParentPasscode(parentId: string, passcode: string) {
+  if (typeof window === 'undefined') return;
+  try {
+    const map = readLocalParentPasscodes();
+    map[parentId] = passcode.trim();
+    window.localStorage.setItem(LOCAL_PARENT_PASSCODE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota errors in demo mode
+  }
+}
 const PENDING_TUTOR_SETUP_KEY = 'batchflow_pending_tutor_setup_v1';
 const REF_SNAPSHOT_PREFIX = 'batchflow_ref_swr_v1_';
 const PUBLIC_CACHE_TTL_MS = 3 * 60 * 1000;
@@ -693,6 +721,27 @@ interface DataContextValue {
     currentPassword: string;
     newPassword: string;
   }) => Promise<{ ok: boolean; error?: string }>;
+  createOrLinkParentForTutor: (input: {
+    parentName: string;
+    parentPhone: string;
+    parentEmail?: string;
+    passcode?: string;
+    studentId?: string;
+  }) => Promise<{
+    ok: boolean;
+    createdNew?: boolean;
+    parentProfile?: Profile;
+    passcodeUsed?: string;
+    error?: string;
+  }>;
+  resetParentPasscodeForTutor: (input: {
+    parentId: string;
+    passcode?: string;
+  }) => Promise<{
+    ok: boolean;
+    passcodeUsed?: string;
+    error?: string;
+  }>;
   // Tenant operations
   updateTuitionSettings: (patch: Partial<Tuition>) => Promise<void>;
   addStudent: (input: AddStudentInput) => Promise<Student | null>;
@@ -2825,6 +2874,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (supabaseEnabled) {
         const supabase = getSupabaseBrowserClient();
         if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
+        if (!cleanEmail.includes('@')) {
+          return {
+            ok: false,
+            error:
+              portal === 'parent'
+                ? 'Invalid parent mobile number or 6-digit passcode.'
+                : 'Enter a valid email address.',
+          };
+        }
         const { data, error } = await supabase.auth.signInWithPassword({
           email: cleanEmail,
           password,
@@ -2870,8 +2928,30 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         return { ok: true, role: resolvedRole };
       }
 
-      const localProfile = localDb.profiles.find((p) => p.email.toLowerCase() === cleanEmail);
+      const cleanPhoneInput = normalizePhone10(sanitizePhoneInput(cleanEmail));
+      const localProfile = localDb.profiles.find((p) => {
+        if (p.email.toLowerCase() === cleanEmail) return true;
+        if (
+          portal === 'parent' &&
+          p.role === 'parent' &&
+          cleanPhoneInput.length === 10 &&
+          normalizePhone10(p.phone) === cleanPhoneInput
+        ) {
+          return true;
+        }
+        return false;
+      });
       if (localProfile) {
+        if (portal === 'parent' && localProfile.role === 'parent') {
+          const passcodes = readLocalParentPasscodes();
+          const expectedPasscode = passcodes[localProfile.id];
+          if (expectedPasscode && password.trim() !== expectedPasscode) {
+            return {
+              ok: false,
+              error: 'Incorrect 6-digit Parent Passcode. Ask your tutor or check your WhatsApp details.',
+            };
+          }
+        }
         const isAdminLocal = localProfile.role === 'super_admin';
         if (isAdminLocal && portal !== 'admin') {
           return {
@@ -2950,11 +3030,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           return { ok: false, error: 'Unable to verify active account session.' };
         }
 
-        const { error: verifyErr } = await supabase.auth.signInWithPassword({
-          email: currentUser.email,
-          password: currentPassword,
-        });
-        if (verifyErr) {
+        let verifiedCurrent = false;
+        for (const candidatePwd of buildParentPasswordCandidates(currentPassword)) {
+          const { error: verifyErr } = await supabase.auth.signInWithPassword({
+            email: currentUser.email,
+            password: candidatePwd,
+          });
+          if (!verifyErr) {
+            verifiedCurrent = true;
+            break;
+          }
+        }
+        if (!verifiedCurrent) {
           return { ok: false, error: 'Current password is incorrect.' };
         }
 
@@ -3039,7 +3126,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const registerParentAccount = useCallback(
-    async (input: {
+    async (_input: {
       fullName: string;
       phone: string;
       email: string;
@@ -3053,271 +3140,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       needsEmailConfirm?: boolean;
       alreadyRegistered?: boolean;
     }> => {
-      const phoneErr = getMobilePhoneError(input.phone, {
-        required: true,
-        label: 'Registered parent mobile number',
-      });
-      if (phoneErr) return { ok: false, error: phoneErr };
-
-      const pwdErr = getFirstPasswordError(input.password);
-      if (pwdErr) return { ok: false, error: pwdErr };
-
-      const cleanEmail = input.email.trim().toLowerCase();
-      const cleanPhoneDigits = sanitizePhoneInput(input.phone);
-      const tuition = await getPublicTuitionByInviteCode(input.inviteCode);
-      if (!tuition) {
-        return {
-          ok: false,
-          error: 'Class invite code not found or this institute is currently paused.',
-        };
-      }
-
-      const nowIso = new Date().toISOString();
-
-      if (supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return { ok: false, error: 'Supabase unavailable.' };
-
-        const apiRes = await fetch('/api/auth/register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            mode: 'parent',
-            fullName: input.fullName,
-            phone: cleanPhoneDigits,
-            email: cleanEmail,
-            password: input.password,
-            inviteCode: input.inviteCode.trim().toUpperCase(),
-            ...(input.honeypot ? { honeypot: input.honeypot } : {}),
-            ...(input.botToken ? { botToken: input.botToken } : {}),
-          }),
-        }).catch(() => null);
-
-        if (apiRes) {
-          const payload = (await apiRes.json().catch(() => null)) as {
-            ok?: boolean;
-            error?: string;
-            needsEmailConfirm?: boolean;
-            alreadyRegistered?: boolean;
-            session?: { access_token: string; refresh_token: string } | null;
-          } | null;
-
-          if (apiRes.ok && payload?.ok) {
-            if (payload.session?.access_token && payload.session?.refresh_token) {
-              await supabase.auth.setSession({
-                access_token: payload.session.access_token,
-                refresh_token: payload.session.refresh_token,
-              });
-              await loadSupabaseSession();
-              return { ok: true };
-            }
-            return {
-              ok: true,
-              needsEmailConfirm: Boolean(payload.needsEmailConfirm),
-              error: payload.needsEmailConfirm
-                ? 'Parent account created! Please confirm your email from your inbox and then sign in.'
-                : undefined,
-            };
-          }
-
-          // If not alreadyRegistered orphan-recovery candidate, return clean API error
-          if (!payload?.alreadyRegistered) {
-            return { ok: false, error: payload?.error || 'Unable to sign up.' };
-          }
-        }
-
-        // Confirm tuition exists in live Postgres before orphan recovery or fallback signup
-        const { data: realTuitionRow } = await supabase
-          .from('public_tuitions')
-          .select('id')
-          .eq('id', tuition.id)
-          .maybeSingle();
-
-        if (realTuitionRow?.id) {
-          const realTuitionId = realTuitionRow.id;
-          const pendingParentMeta = {
-            tuition_id: realTuitionId,
-            full_name: input.fullName.trim(),
-            phone: cleanPhoneDigits,
-            email: cleanEmail,
-          };
-
-          const { data: authData, error: authErr } = await supabase.auth.signUp({
-            email: cleanEmail,
-            password: input.password,
-            options: {
-              data: {
-                full_name: input.fullName.trim(),
-                phone: cleanPhoneDigits,
-                role: 'parent',
-                pending_parent: pendingParentMeta,
-              },
-            },
-          });
-
-          const isAlreadyRegistered =
-            (authErr && /already registered|already exists/i.test(authErr.message)) ||
-            (authData?.user &&
-              Array.isArray(authData.user.identities) &&
-              authData.user.identities.length === 0);
-
-          if (isAlreadyRegistered) {
-            // Attempt seamless recovery if auth user exists without a profile row (or already belongs to this class)
-            const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
-              email: cleanEmail,
-              password: input.password,
-            });
-            if (signInErr || !signInData.user) {
-              return {
-                ok: false,
-                alreadyRegistered: true,
-                error:
-                  'You have already registered with this email! Please sign in on the Parent Login page.',
-              };
-            }
-
-            const { data: existingProf } = await supabase
-              .from('profiles')
-              .select('id, role, tuition_id')
-              .eq('id', signInData.user.id)
-              .maybeSingle();
-
-            if (existingProf) {
-              await supabase.auth.signOut();
-              if (existingProf.role !== 'parent') {
-                return {
-                  ok: false,
-                  alreadyRegistered: true,
-                  error:
-                    'This email is already registered as a Tutor/Admin account. Please sign in on Login or use a different Parent email.',
-                };
-              }
-              return {
-                ok: false,
-                alreadyRegistered: true,
-                error:
-                  'You have already registered with this email! Please sign in on the Parent Login page.',
-              };
-            }
-
-            // Orphaned auth user (e.g. previous interrupted signup): finish creating profile cleanly!
-            const recoveredProfile: Profile = {
-              id: signInData.user.id,
-              tuition_id: realTuitionId,
-              role: 'parent',
-              full_name: input.fullName.trim(),
-              phone: cleanPhoneDigits,
-              email: cleanEmail,
-              avatar_url: '',
-              created_at: nowIso,
-            };
-            const { error: recErr } = await supabase
-              .from('profiles')
-              .upsert(recoveredProfile, { onConflict: 'id' });
-            if (recErr) return { ok: false, error: recErr.message };
-            await loadSupabaseSession();
-            return { ok: true };
-          }
-
-          if (authErr || !authData.user) {
-            return { ok: false, error: authErr?.message || 'Unable to sign up.' };
-          }
-          if (!authData.session) {
-            return {
-              ok: true,
-              needsEmailConfirm: true,
-              error: 'Parent account created! Please confirm your email from your inbox and then sign in.',
-            };
-          }
-
-          const profile: Profile = {
-            id: authData.user.id,
-            tuition_id: realTuitionId,
-            role: 'parent',
-            full_name: input.fullName.trim(),
-            phone: cleanPhoneDigits,
-            email: cleanEmail,
-            avatar_url: '',
-            created_at: nowIso,
-          };
-          const { error: pErr } = await supabase
-            .from('profiles')
-            .upsert(profile, { onConflict: 'id' });
-          if (pErr) return { ok: false, error: pErr.message };
-          await loadSupabaseSession();
-          return { ok: true };
-        }
-      }
-
-      // Local fallback (when Supabase env vars are not configured)
-      const cleanPhone = normalizePhone10(input.phone);
-      const duplicateProfile = localDb.profiles.find(
-        (p) =>
-          p.email.trim().toLowerCase() === cleanEmail ||
-          (p.role === 'parent' &&
-            p.tuition_id === tuition.id &&
-            cleanPhone !== '' &&
-            normalizePhone10(p.phone) === cleanPhone)
-      );
-
-      if (duplicateProfile) {
-        return {
-          ok: false,
-          alreadyRegistered: true,
-          error:
-            'You have already registered with these details! Redirecting to the Parent Login page.',
-        };
-      }
-
-      const parentId = createUuid();
-      const newProfile: Profile = {
-        id: parentId,
-        tuition_id: tuition.id,
-        role: 'parent',
-        full_name: input.fullName.trim(),
-        phone: cleanPhoneDigits,
-        email: cleanEmail,
-        avatar_url: '',
-        created_at: nowIso,
+      void _input;
+      return {
+        ok: false,
+        error:
+          'Parent self-registration is disabled. Your coaching tutor creates your Parent Login and shares your mobile number + 6-digit passcode.',
       };
-
-      let firstMatchedChildId: string | null = null;
-
-      persistLocalDb((prev) => {
-        const updatedStudents = prev.students.map((s) => {
-          if (
-            s.tuition_id === tuition.id &&
-            cleanPhone !== '' &&
-            normalizePhone10(s.parent_phone) === cleanPhone
-          ) {
-            if (!firstMatchedChildId) firstMatchedChildId = s.id;
-            return { ...s, parent_id: parentId };
-          }
-          return s;
-        });
-        return {
-          ...prev,
-          profiles: [...prev.profiles, newProfile],
-          students: updatedStudents,
-        };
-      });
-
-      persistSession({
-        mode: 'local',
-        currentUserId: parentId,
-        activeTuitionId: tuition.id,
-        activeChildId: firstMatchedChildId,
-      });
-      return { ok: true };
     },
-    [
-      getPublicTuitionByInviteCode,
-      supabaseEnabled,
-      loadSupabaseSession,
-      localDb.profiles,
-      persistLocalDb,
-      persistSession,
-    ]
+    []
   );
 
   // ---------------- TUTOR / TENANT MUTATIONS ----------------
@@ -3667,6 +3497,213 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       return { ok: res.ok, error: res.error };
     },
     [activeTuition, activeDb.profiles, students, updateStudent]
+  );
+
+  const createOrLinkParentForTutor = useCallback(
+    async (input: {
+      parentName: string;
+      parentPhone: string;
+      parentEmail?: string;
+      passcode?: string;
+      studentId?: string;
+    }): Promise<{
+      ok: boolean;
+      createdNew?: boolean;
+      parentProfile?: Profile;
+      passcodeUsed?: string;
+      error?: string;
+    }> => {
+      if (!activeTuition) return { ok: false, error: 'No active coaching workspace.' };
+      const phoneErr = getMobilePhoneError(input.parentPhone, {
+        required: true,
+        label: 'Parent mobile number',
+      });
+      if (phoneErr) return { ok: false, error: phoneErr };
+
+      const cleanName = input.parentName.trim() || 'Parent / Guardian';
+      const cleanPhone = sanitizePhoneInput(input.parentPhone);
+      const clean10 = normalizePhone10(cleanPhone);
+      const cleanEmail = (input.parentEmail ?? '').trim().toLowerCase();
+      const requestedPasscode = (input.passcode ?? '').trim();
+      if (requestedPasscode && !isValidParentPasscode(requestedPasscode)) {
+        return { ok: false, error: 'Parent Passcode must be exactly 6 digits.' };
+      }
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const res = await fetch('/api/tutor/parents', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create_or_link',
+            parentName: cleanName,
+            parentPhone: clean10,
+            parentEmail: cleanEmail,
+            passcode: requestedPasscode,
+            ...(input.studentId ? { studentId: input.studentId } : {}),
+          }),
+        }).catch(() => null);
+
+        const json = (await res?.json().catch(() => null)) as {
+          ok?: boolean;
+          createdNew?: boolean;
+          parentProfile?: Profile;
+          passcodeUsed?: string;
+          error?: string;
+        } | null;
+
+        if (!res || !res.ok || !json?.ok || !json.parentProfile) {
+          return { ok: false, error: json?.error || 'Could not create parent portal login.' };
+        }
+
+        const savedProf = json.parentProfile;
+        updateActiveDb((prev) => {
+          const exists = prev.profiles.some((p) => p.id === savedProf.id);
+          const nextProfiles = exists
+            ? prev.profiles.map((p) => (p.id === savedProf.id ? savedProf : p))
+            : [...prev.profiles, savedProf];
+          const nextStudents = prev.students.map((s) =>
+            s.tuition_id === activeTuition.id &&
+            ((input.studentId && s.id === input.studentId) ||
+              normalizePhone10(s.parent_phone) === clean10)
+              ? {
+                  ...s,
+                  parent_id: savedProf.id,
+                  parent_name: s.parent_name || savedProf.full_name,
+                  parent_phone: s.parent_phone || savedProf.phone,
+                  unlinked_by_parent_at: null,
+                  unlinked_by_parent_name: null,
+                  unlinked_phone_snapshot: null,
+                }
+              : s
+          );
+          return { ...prev, profiles: nextProfiles, students: nextStudents };
+        });
+
+        return {
+          ok: true,
+          createdNew: Boolean(json.createdNew),
+          parentProfile: savedProf,
+          passcodeUsed: json.passcodeUsed,
+        };
+      }
+
+      // Local demo mode fallback: reuse existing parent on same mobile or create cleanly
+      const existingParent = activeDb.profiles.find(
+        (p) =>
+          p.tuition_id === activeTuition.id &&
+          p.role === 'parent' &&
+          normalizePhone10(p.phone) === clean10
+      );
+
+      if (existingParent) {
+        if (input.studentId) {
+          updateActiveDb((prev) => ({
+            ...prev,
+            students: prev.students.map((s) =>
+              s.id === input.studentId
+                ? {
+                    ...s,
+                    parent_id: existingParent.id,
+                    parent_name: s.parent_name || existingParent.full_name,
+                    parent_phone: s.parent_phone || existingParent.phone,
+                    unlinked_by_parent_at: null,
+                    unlinked_by_parent_name: null,
+                    unlinked_phone_snapshot: null,
+                  }
+                : s
+            ),
+          }));
+        }
+        return { ok: true, createdNew: false, parentProfile: existingParent };
+      }
+
+      const finalPasscode = requestedPasscode || generateParentPasscode();
+      const createdProf: Profile = {
+        id: createUuid(),
+        tuition_id: activeTuition.id,
+        role: 'parent',
+        full_name: cleanName,
+        phone: clean10,
+        email: cleanEmail || buildInternalParentEmail(clean10, activeTuition.id),
+        avatar_url: '',
+        created_at: new Date().toISOString(),
+      };
+      writeLocalParentPasscode(createdProf.id, finalPasscode);
+
+      updateActiveDb((prev) => ({
+        ...prev,
+        profiles: [...prev.profiles, createdProf],
+        students: prev.students.map((s) =>
+          s.tuition_id === activeTuition.id &&
+          ((input.studentId && s.id === input.studentId) ||
+            normalizePhone10(s.parent_phone) === clean10)
+            ? {
+                ...s,
+                parent_id: createdProf.id,
+                parent_name: s.parent_name || createdProf.full_name,
+                parent_phone: s.parent_phone || createdProf.phone,
+                unlinked_by_parent_at: null,
+                unlinked_by_parent_name: null,
+                unlinked_phone_snapshot: null,
+              }
+            : s
+        ),
+      }));
+
+      return {
+        ok: true,
+        createdNew: true,
+        parentProfile: createdProf,
+        passcodeUsed: finalPasscode,
+      };
+    },
+    [activeTuition, session.mode, supabaseEnabled, activeDb.profiles, updateActiveDb]
+  );
+
+  const resetParentPasscodeForTutor = useCallback(
+    async (input: {
+      parentId: string;
+      passcode?: string;
+    }): Promise<{ ok: boolean; passcodeUsed?: string; error?: string }> => {
+      if (!activeTuition) return { ok: false, error: 'No active coaching workspace.' };
+      const requestedPasscode = (input.passcode ?? '').trim();
+      if (requestedPasscode && !isValidParentPasscode(requestedPasscode)) {
+        return { ok: false, error: 'Parent Passcode must be exactly 6 digits.' };
+      }
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        const res = await fetch('/api/tutor/parents', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'reset_passcode',
+            parentId: input.parentId,
+            passcode: requestedPasscode,
+          }),
+        }).catch(() => null);
+
+        const json = (await res?.json().catch(() => null)) as {
+          ok?: boolean;
+          passcodeUsed?: string;
+          error?: string;
+        } | null;
+
+        if (!res || !res.ok || !json?.ok || !json.passcodeUsed) {
+          return { ok: false, error: json?.error || 'Could not reset parent passcode.' };
+        }
+        return { ok: true, passcodeUsed: json.passcodeUsed };
+      }
+
+      const targetParent = activeDb.profiles.find(
+        (p) => p.id === input.parentId && p.tuition_id === activeTuition.id && p.role === 'parent'
+      );
+      if (!targetParent) return { ok: false, error: 'Parent account not found in this class.' };
+
+      const finalPasscode = requestedPasscode || generateParentPasscode();
+      writeLocalParentPasscode(targetParent.id, finalPasscode);
+      return { ok: true, passcodeUsed: finalPasscode };
+    },
+    [activeTuition, session.mode, supabaseEnabled, activeDb.profiles]
   );
 
   const updateParentPhoneAndRelink = useCallback(
@@ -8201,6 +8238,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     registerTutorWorkspace,
     loginAccount,
     registerParentAccount,
+    createOrLinkParentForTutor,
+    resetParentPasscodeForTutor,
     updateAccountPassword,
     updateTuitionSettings,
     addStudent,

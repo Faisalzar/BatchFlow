@@ -33,11 +33,11 @@ export async function generateMetadata({
 
   if (!tuition) {
     return {
-      title: `Join Parent Portal (${inviteCode}) — BatchFlow`,
-      description: 'Connect your parent account to view attendance, homework & fee receipts on BatchFlow.',
+      title: `Parent Portal Access (${inviteCode}) — BatchFlow`,
+      description: 'Parent logins are created directly by your coaching tutor. Sign in on BatchFlow using your registered mobile number and 6-digit passcode.',
       openGraph: {
-        title: `Join Parent Portal — BatchFlow`,
-        description: 'Connect your parent account on BatchFlow.',
+        title: `Parent Portal Access — BatchFlow`,
+        description: 'Sign in to your Parent Portal with tutor-issued mobile & passcode.',
         type: 'website',
         siteName: 'BatchFlow',
         images: ['/icon.svg'],
@@ -45,8 +45,8 @@ export async function generateMetadata({
     };
   }
 
-  const title = `Join ${tuition.name} Parent Portal — BatchFlow`;
-  const description = `Sign up with invite code ${tuition.invite_code} to automatically link your child profiles, track attendance, homework & pay fees at 0% commission.`;
+  const title = `${tuition.name} Parent Portal — BatchFlow`;
+  const description = `Parent logins for ${tuition.name} are issued directly by your coaching tutor. Sign in with your registered mobile number & 6-digit passcode.`;
 
   return {
     title,

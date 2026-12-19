@@ -60,6 +60,7 @@ const sanitize = loadTsModule('src/lib/sanitize.ts');
 const alphabet = loadTsModule('src/lib/alphabet.ts');
 const eod = loadTsModule('src/lib/attendance-eod.ts');
 const upi = loadTsModule('src/lib/upi.ts');
+const parentAuth = loadTsModule('src/lib/parent-auth.ts');
 
 console.log('===================================================================');
 console.log(' BATCHFLOW CORE BUSINESS LOGIC & TIMEZONE TEST SUITE');
@@ -165,4 +166,25 @@ assert(
   'Unpaid months formula formatting mismatch'
 );
 console.log('  [PASS] IST session detection, INR formatting & itemized fee breakdown');
+
+// 7. Tutor-issued Option B parent auth helpers
+const synthEmail = parentAuth.buildInternalParentEmail('9876543210', '9c1130e9-1234-5678-aaaa-bbbbccccdddd');
+assert(parentAuth.isInternalParentEmail(synthEmail) === true, 'Synthetic parent domain check failed');
+assert(parentAuth.formatParentDisplayEmail(synthEmail) === '', 'Synthetic parent email leaked in display helper');
+assert(parentAuth.formatParentDisplayEmail('family@example.com') === 'family@example.com', 'Real parent email display failed');
+assert(
+  parentAuth.formatAccountIdentifier({ email: synthEmail, phone: '9876543210' }) === '9876543210',
+  'Account identifier exposed internal synthetic domain instead of mobile'
+);
+for (let i = 0; i < 20; i += 1) {
+  const code = parentAuth.generateParentPasscode();
+  assert(parentAuth.isValidParentPasscode(code), `Invalid 6-digit parent passcode generated: ${code}`);
+}
+const secret = parentAuth.deriveSupabaseParentSecret('482910');
+assert(secret.length >= 8 && secret !== '482910', 'Derived secret must satisfy strict policy length');
+assert(
+  parentAuth.buildParentPasswordCandidates('482910')[0] === secret,
+  'Passcode candidate lookup order mismatch'
+);
+console.log('  [PASS] Tutor-issued parent passcodes, internal email hiding & credential helpers');
 console.log('ALL CORE BUSINESS LOGIC & TIMEZONE TESTS PASSED.');

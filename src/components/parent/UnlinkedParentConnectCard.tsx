@@ -62,7 +62,7 @@ export function UnlinkedParentConnectCard() {
       toast.success(`Found and linked ${res.linkedCount} child profile(s)!`);
     } else {
       toast.warning(
-        `Saved mobile ${sanitizePhoneInput(phone)}. No enrolled child matched yet — notify your tutor or link with Student ID & PIN below.`
+        `Saved mobile ${sanitizePhoneInput(phone)}. No enrolled child matched yet — ask your tutor to check the parent phone saved on your child's profile.`
       );
     }
   };
@@ -90,7 +90,7 @@ export function UnlinkedParentConnectCard() {
   const tutorWaPhone = normalizeIndianPhone(activeTuition?.phone);
   const tutorWaUrl = tutorWaPhone
     ? `https://wa.me/${tutorWaPhone}?text=${encodeURIComponent(
-        `Namaste! I registered on BatchFlow Parent Portal for *${
+        `Namaste! I signed in to BatchFlow Parent Portal for *${
           activeTuition?.name ?? 'your class'
         }* (${currentUser?.full_name ?? 'Parent'}, Mobile: ${
           currentUser?.phone || sanitizePhoneInput(phone) || 'Not provided'

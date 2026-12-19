@@ -271,12 +271,12 @@ export default function TutorOverviewPage() {
               <button
                 type="button"
                 onClick={() =>
-                  copyShareUrl(`/join/${activeTuition.invite_code}`, 'Parent Invite Link')
+                  copyShareUrl('/login?portal=parent', 'Parent Portal Login URL')
                 }
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-3.5 py-2 text-xs font-semibold text-white shadow-sm cursor-pointer"
               >
                 <Copy className="h-3.5 w-3.5" />
-                Copy Parent Invite Link
+                Copy Parent Login URL
               </button>
             </div>
           )}
@@ -308,26 +308,22 @@ export default function TutorOverviewPage() {
                 </div>
               </Link>
 
-              <button
-                type="button"
-                onClick={() =>
-                  activeTuition &&
-                  copyShareUrl(`/join/${activeTuition.invite_code}`, 'Parent Invite Link')
-                }
-                className="flex items-start gap-3 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-4 text-left hover:border-[#1D4ED8] transition-colors cursor-pointer"
+              <Link
+                href="/tutor/parents"
+                className="flex items-start gap-3 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-4 text-left hover:border-[#1D4ED8] transition-colors"
               >
                 <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1D4ED8] text-xs font-bold text-white font-mono-num">
                   2
                 </span>
                 <div>
                   <p className="text-sm font-semibold text-[#09090B] dark:text-white">
-                    Share Parent Invite Link
+                    Share Parent Mobile Login
                   </p>
                   <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5">
-                    Parents auto-link their kids via phone
+                    Send 6-digit passcode via 1-tap WhatsApp
                   </p>
                 </div>
-              </button>
+              </Link>
 
               <Link
                 href="/tutor/attendance"

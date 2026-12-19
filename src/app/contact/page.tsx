@@ -693,11 +693,11 @@ export default function ContactPage() {
                   Tutor Sign Up →
                 </Link>
                 <Link
-                  href="/join"
+                  href="/login?portal=parent"
                   data-cursor="cta"
                   className="rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/80 dark:bg-[#260912]/80 px-3.5 py-1.5 text-xs font-medium text-[#1B0D11] dark:text-rose-100 hover:border-[#BE123C] transition-colors backdrop-blur-sm"
                 >
-                  Parent Invite →
+                  Parent Login →
                 </Link>
                 <Link
                   href="/student-login"
@@ -1089,8 +1089,8 @@ export default function ContactPage() {
                     <Link href="/register" className="hover:text-[#BE123C] dark:hover:text-white transition-colors">
                       Tutor Sign Up
                     </Link>
-                    <Link href="/join" className="hover:text-[#BE123C] dark:hover:text-white transition-colors">
-                      Parent Invite Join
+                    <Link href="/login?portal=parent" className="hover:text-[#BE123C] dark:hover:text-white transition-colors">
+                      Parent Portal Login
                     </Link>
                     <Link href="/student-login" className="hover:text-[#BE123C] dark:hover:text-white transition-colors">
                       Student PIN Login

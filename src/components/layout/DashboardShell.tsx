@@ -337,10 +337,10 @@ export function DashboardShell({
           )}
           {role === 'parent' && (
             <Link
-              href="/join"
+              href="/student-login"
               className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-5 py-2.5 text-sm font-semibold text-[#09090B] dark:text-white"
             >
-              Join with Invite Code
+              Student PIN Portal
             </Link>
           )}
           <Link
@@ -372,10 +372,10 @@ export function DashboardShell({
           <div className="flex flex-wrap justify-center gap-2.5 pt-1">
             {role === 'parent' && (
               <Link
-                href="/join"
+                href="/contact"
                 className="rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-sm font-semibold text-white shadow-sm"
               >
-                Join Class with Invite Code
+                Ask Tutor / Support
               </Link>
             )}
             <button

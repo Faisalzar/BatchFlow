@@ -14,6 +14,21 @@ export function sanitizePhoneInput(raw: string): string {
 }
 
 /**
+ * Extracts normalized 10-digit Indian mobile number from nullable DB/user input.
+ */
+export function normalizePhone10(raw?: string | null): string {
+  const digits = (raw ?? '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length === 12 && digits.startsWith('91')) {
+    return digits.slice(2);
+  }
+  if (digits.length === 11 && digits.startsWith('0')) {
+    return digits.slice(1);
+  }
+  return digits.length >= 10 ? digits.slice(-10) : digits;
+}
+
+/**
  * Validates that a phone number (when required or non-empty) has exactly 10 digits
  * and is not a trivial repeated-digit placeholder like 0000000000.
  */

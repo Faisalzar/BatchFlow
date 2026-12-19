@@ -125,14 +125,14 @@ const SHOWCASE_CONFIG: Record<
     eyebrow: 'Parent Transparency',
     heading: 'See your child’s daily classes, marks, and clear fee receipts',
     summary:
-      'Parents connect through their tutor’s Invite Code in under a minute — monitoring attendance rates, priority announcements, approved work streaks, and downloadable PDFs without calling for updates.',
+      'Tutors create Parent Logins right inside enrollment — parents sign in with mobile number & 6-digit passcode to monitor attendance rates, priority announcements, approved work streaks, and downloadable PDFs.',
     points: [
-      'Switch siblings under one parent account cleanly',
+      'Switch siblings under one parent mobile number cleanly',
       'Inspect exact pending months, direct UPI QR & instant PDF receipts',
       'Download custom multi-month PDF report cards & view award photos',
     ],
-    primaryHref: '/join',
-    primaryLabel: 'Join via Invite Code',
+    primaryHref: '/login?portal=parent',
+    primaryLabel: 'Parent Mobile Login',
     bars: [88, 92, 84, 96, 90, 95, 98],
     chartTitle: 'Ananya Sharma · Weekly Report',
     chartBadge: 'Parent View',
@@ -179,7 +179,7 @@ const PRICING_PLANS = [
       'Up to 20 active students',
       'Morning, Evening & custom sessions',
       'Zero-fee UPI QR & Cash ledger',
-      'Parent Invite Code + Student PIN portals',
+      'Tutor-issued Parent Mobile + Student PIN portals',
       'Public class website & lead inquiry form',
     ],
   },
@@ -426,7 +426,7 @@ export function HomeAscendClient() {
       {
         id: 'features',
         label: 'Portals & Roles',
-        caption: 'Tutor, Parent Invite & Student PIN capabilities',
+        caption: 'Tutor, Parent Mobile & Student PIN capabilities',
         active: activeNavIndex === 1,
         onSelect: () => scrollToSection('features'),
       },
@@ -1045,16 +1045,16 @@ export function HomeAscendClient() {
                 labelSign: 'Tutor Sign Up',
                 hrefLog: '/login?portal=tutor',
                 labelLog: 'Tutor Login',
-                desc: 'Create batches, manage UPI & cash fees, schedule holidays, review homework, and issue parent invite codes.',
+                desc: 'Create batches, manage UPI & cash fees, schedule holidays, review homework, and issue parent & student logins.',
                 icon: UserCheck,
               },
               {
                 role: 'Parent / Guardian',
-                tag: 'Invite Code',
-                hrefSign: '/join',
-                labelSign: 'Parent Sign Up',
-                hrefLog: '/login?portal=parent',
-                labelLog: 'Parent Login',
+                tag: 'Mobile + Passcode',
+                hrefSign: '/login?portal=parent',
+                labelSign: 'Parent Login',
+                hrefLog: '/contact',
+                labelLog: 'Need Access?',
                 desc: 'Track child attendance, view priority messages, check fee breakdowns, download receipts & report cards.',
                 icon: Users,
               },
@@ -1290,8 +1290,8 @@ export function HomeAscendClient() {
                     <Link href="/register" className="hover:text-[#BE123C] dark:hover:text-white transition-colors">
                       Tutor Sign Up
                     </Link>
-                    <Link href="/join" className="hover:text-[#BE123C] dark:hover:text-white transition-colors">
-                      Parent Invite Join
+                    <Link href="/login?portal=parent" className="hover:text-[#BE123C] dark:hover:text-white transition-colors">
+                      Parent Portal Login
                     </Link>
                     <Link href="/student-login" className="hover:text-[#BE123C] dark:hover:text-white transition-colors">
                       Student PIN Login

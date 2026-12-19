@@ -24,7 +24,11 @@ function pickEdgePolicy(pathname: string): RateLimitPolicy | null {
   if (pathname.startsWith('/api/auth/register')) return RATE_LIMIT_POLICIES.auth_register;
   if (pathname.startsWith('/api/contact')) return RATE_LIMIT_POLICIES.contact;
   if (pathname.startsWith('/api/inquiries')) return RATE_LIMIT_POLICIES.inquiries;
-  if (pathname.startsWith('/api/tutor/join-staff') || pathname.startsWith('/api/tutor/staff')) {
+  if (
+    pathname.startsWith('/api/tutor/join-staff') ||
+    pathname.startsWith('/api/tutor/staff') ||
+    pathname.startsWith('/api/tutor/parents')
+  ) {
     return RATE_LIMIT_POLICIES.staff_invite;
   }
   if (pathname.startsWith('/api/student/upload') || pathname.startsWith('/api/student/action')) {

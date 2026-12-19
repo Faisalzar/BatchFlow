@@ -956,6 +956,7 @@ export default function StudentPortalPage() {
           flipOnClick={true}
           gyroscope={true}
           radius={22}
+          intro={false}
           glare={theme === 'dark' ? 0.28 : 0.2}
           backContent={
             <div className="h-full w-full bg-[#121215] border border-zinc-800 text-white p-5 sm:p-6 flex flex-col justify-between">

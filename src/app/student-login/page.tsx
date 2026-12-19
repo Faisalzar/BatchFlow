@@ -260,14 +260,14 @@ function StudentLoginContent() {
                   <div className="rounded-2xl border border-rose-950/12 dark:border-rose-200/14 bg-white/75 dark:bg-[#14050B]/80 p-3.5 flex items-start gap-2.5">
                     <CheckCircle2 className="h-4 w-4 text-[#BE123C] dark:text-[#FB7185] shrink-0 mt-0.5" />
                     <div>
-                      <p className="font-semibold">2. Parents can join with a Class Invite Code</p>
+                      <p className="font-semibold">2. Parents log in with Mobile &amp; Passcode</p>
                       <p className="text-[#5C3A45] dark:text-rose-200/70 mt-0.5 leading-relaxed">
-                        For attendance alerts and fee receipts, parents sign up via{' '}
+                        For attendance alerts and fee receipts, parents use their tutor-issued mobile &amp; 6-digit passcode via{' '}
                         <Link
-                          href="/join"
+                          href="/login?portal=parent"
                           className="font-semibold text-[#BE123C] dark:text-[#FDA4AF] underline"
                         >
-                          Parent Sign Up →
+                          Parent Login →
                         </Link>
                       </p>
                     </div>
@@ -297,8 +297,8 @@ function StudentLoginContent() {
         <footer className="relative z-10 text-center text-xs text-rose-100/70 flex flex-wrap items-center justify-center gap-3 pb-1">
           <span>&copy; 2026 BatchFlow &middot; Zariwala Coaching OS</span>
           <span>&middot;</span>
-          <Link href="/join" className="hover:text-white underline underline-offset-2">
-            Parent Join
+          <Link href="/login?portal=parent" className="hover:text-white underline underline-offset-2">
+            Parent Login
           </Link>
           <span>&middot;</span>
           <Link href="/contact" className="hover:text-white underline underline-offset-2">

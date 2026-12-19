@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useClassora } from '@/lib/data-provider';
+import { formatAccountIdentifier } from '@/lib/parent-auth';
 import {
   evaluatePasswordStrength,
   generateUniqueStrongPassword,
@@ -96,7 +97,7 @@ export function ChangePasswordCard() {
           <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5">
             Signed in as{' '}
             <strong className="font-mono-num text-[#09090B] dark:text-zinc-200">
-              {currentUser?.email || 'account'}
+              {formatAccountIdentifier(currentUser)}
             </strong>{' '}
             ({currentUser?.role === 'super_admin' ? 'Super Admin' : currentUser?.role || 'Account'})
           </p>

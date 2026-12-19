@@ -4,10 +4,14 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
+  KeyRound,
   Link2,
   MessageSquare,
   Phone,
+  RefreshCw,
   Search,
   Send,
   Trash2,
@@ -20,6 +24,11 @@ import { PeopleSubNav } from '@/components/tutor/PeopleSubNav';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
+import {
+  formatParentDisplayEmail,
+  generateParentPasscode,
+  isValidParentPasscode,
+} from '@/lib/parent-auth';
 import { sanitizePhoneInput } from '@/lib/phone';
 import { computeNetMonthlyFee, formatINR, getCurrentBillingMonth } from '@/lib/upi';
 import { sendWhatsAppNotification } from '@/lib/whatsapp';
@@ -46,6 +55,8 @@ export default function TutorParentsDirectoryPage() {
     fees,
     tuitionParents,
     linkStudentToParentAccount,
+    createOrLinkParentForTutor,
+    resetParentPasscodeForTutor,
     sendPortalMessage,
     removeParentFromClass,
     removeStudentsFromClass,
@@ -66,6 +77,14 @@ export default function TutorParentsDirectoryPage() {
   const [msgBody, setMsgBody] = useState('');
   const [msgImportant, setMsgImportant] = useState(false);
   const [msgSending, setMsgSending] = useState(false);
+
+  // Parent Passcode & Credentials Modal
+  const [passcodeFamily, setPasscodeFamily] = useState<FamilyGroup | null>(null);
+  const [passcodeDraft, setPasscodeDraft] = useState('');
+  const [issuedPasscode, setIssuedPasscode] = useState<string | null>(null);
+  const [passcodeSaving, setPasscodeSaving] = useState(false);
+  const [issuingFamilyKey, setIssuingFamilyKey] = useState<string | null>(null);
+  const [copiedParentCreds, setCopiedParentCreds] = useState(false);
 
   const activeStudents = useMemo(() => students.filter((s) => s.is_active), [students]);
 
@@ -107,7 +126,7 @@ export default function TutorParentsDirectoryPage() {
         parentProfile: prof,
         parentName: prof.full_name,
         parentPhone: prof.phone || linkedKids[0]?.parent_phone || '',
-        parentEmail: prof.email,
+        parentEmail: formatParentDisplayEmail(prof.email),
         children: linkedKids,
         ...stats,
         hasUnlinkAlert: linkedKids.some((c) => Boolean(c.unlinked_by_parent_at)),
@@ -203,13 +222,22 @@ export default function TutorParentsDirectoryPage() {
               See every parent, their enrolled children, combined family fees, and send direct messages.
             </p>
           </div>
-          <Link
-            href="/tutor/messages"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm w-fit"
-          >
-            <MessageSquare className="h-4 w-4" />
-            Open Messages Inbox
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/tutor/students?add=1"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-4 py-2.5 text-xs sm:text-sm font-semibold hover:border-[#1D4ED8] transition-colors"
+            >
+              <UserPlus className="h-4 w-4 text-[#1D4ED8]" />
+              Enroll Student &amp; Parent
+            </Link>
+            <Link
+              href="/tutor/messages"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm w-fit"
+            >
+              <MessageSquare className="h-4 w-4" />
+              Open Messages Inbox
+            </Link>
+          </div>
         </div>
 
         <PeopleSubNav active="parents" />
@@ -270,8 +298,8 @@ export default function TutorParentsDirectoryPage() {
           <div className="flex flex-wrap gap-2 text-xs">
             {[
               { key: 'all' as const, label: `All Families (${families.length})` },
-              { key: 'joined' as const, label: 'App Joined ✓' },
-              { key: 'unjoined' as const, label: 'Not Joined App' },
+              { key: 'joined' as const, label: 'Parent Login Active ✓' },
+              { key: 'unjoined' as const, label: 'Needs Parent Login' },
               { key: 'pending_fees' as const, label: 'Fees Pending' },
               { key: 'paid' as const, label: 'All Fees Paid ✓' },
             ].map((tab) => (
@@ -299,8 +327,14 @@ export default function TutorParentsDirectoryPage() {
               No Families Found
             </h2>
             <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400 max-w-md mx-auto">
-              Enroll students with parent phones or share your Class Invite Link (<code className="font-mono-num">/join/{activeTuition?.invite_code}</code>) so parents appear here.
+              Enroll students with 10-digit parent mobile numbers to automatically create Parent Portal logins and link siblings here.
             </p>
+            <Link
+              href="/tutor/students?add=1"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-xs font-semibold text-white shadow-sm"
+            >
+              <UserPlus className="h-3.5 w-3.5" /> Enroll First Student &amp; Parent
+            </Link>
           </div>
         ) : (
           <div className="space-y-3">
@@ -322,7 +356,7 @@ export default function TutorParentsDirectoryPage() {
                             : 'bg-[#FFFBEB] text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300'
                         }`}
                       >
-                        {fam.parentProfile ? 'Parent App Active ✓' : 'Not Registered Yet'}
+                        {fam.parentProfile ? 'Parent Login Ready ✓' : 'No Login Yet'}
                       </span>
                       {fam.children.length > 1 && (
                         <span className="rounded-full bg-[#F0F9FF] text-[#0369A1] border border-[#BAE6FD] px-2.5 py-0.5 text-[10px] font-semibold">
@@ -373,47 +407,83 @@ export default function TutorParentsDirectoryPage() {
                       </button>
                     )}
 
-                    {(fam.parentPhone || fam.children[0]?.student_phone) && activeTuition && (
+                    {fam.parentProfile ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPasscodeFamily(fam);
+                          setPasscodeDraft(generateParentPasscode());
+                          setIssuedPasscode(null);
+                          setCopiedParentCreds(false);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 hover:border-[#1D4ED8] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                      >
+                        <KeyRound className="h-3.5 w-3.5 text-[#1D4ED8]" /> Passcode
+                      </button>
+                    ) : (
+                      sanitizePhoneInput(fam.parentPhone).slice(-10).length === 10 && (
+                        <button
+                          type="button"
+                          disabled={issuingFamilyKey === fam.key}
+                          onClick={async () => {
+                            const clean10 = sanitizePhoneInput(fam.parentPhone).slice(-10);
+                            const freshCode = generateParentPasscode();
+                            setIssuingFamilyKey(fam.key);
+                            const res = await createOrLinkParentForTutor({
+                              parentName:
+                                fam.parentName && !fam.parentName.includes('Not Joined')
+                                  ? fam.parentName
+                                  : `${fam.children[0]?.full_name || 'Student'} Parent`,
+                              parentPhone: clean10,
+                              passcode: freshCode,
+                              studentId: fam.children[0]?.id,
+                            });
+                            setIssuingFamilyKey(null);
+                            if (!res.ok || !res.parentProfile) {
+                              toast.error(res.error || 'Could not create parent login.');
+                              return;
+                            }
+                            toast.success(`Parent Login created for ${res.parentProfile.full_name}!`);
+                            setPasscodeFamily({
+                              ...fam,
+                              parentProfile: res.parentProfile,
+                              parentName: res.parentProfile.full_name,
+                              parentPhone: clean10,
+                            });
+                            setPasscodeDraft(res.passcodeUsed || freshCode);
+                            setIssuedPasscode(res.passcodeUsed || freshCode);
+                            setCopiedParentCreds(false);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#059669] hover:bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60 cursor-pointer"
+                        >
+                          <KeyRound className="h-3.5 w-3.5" />
+                          {issuingFamilyKey === fam.key ? 'Creating...' : 'Create Parent Login'}
+                        </button>
+                      )
+                    )}
+
+                    {(fam.parentPhone || fam.children[0]?.student_phone) && activeTuition && fam.totalPending > 0 && fam.children[0] && (
                       <button
                         type="button"
                         onClick={() => {
                           const childSummary = fam.children.map((c) => c.full_name).join(', ');
-                          if (fam.totalPending > 0 && fam.children[0]) {
-                            sendWhatsAppNotification({
-                              tuition: activeTuition,
-                              recipientPhone: fam.parentPhone,
-                              fallbackStudentPhone: fam.children[0].student_phone,
-                              type: 'fee_reminder',
-                              data: {
-                                studentName: childSummary || fam.parentName,
-                                level: fam.children[0].level,
-                                billingMonth: currMonth,
-                                amountDue: fam.totalPending,
-                              },
-                            });
-                          } else if (fam.children[0]) {
-                            const origin =
-                              typeof window !== 'undefined'
-                                ? window.location.origin
-                                : 'https://batchflow-app.vercel.app';
-                            sendWhatsAppNotification({
-                              tuition: activeTuition,
-                              recipientPhone: fam.parentPhone,
-                              fallbackStudentPhone: fam.children[0].student_phone,
-                              type: 'parent_portal_invite',
-                              data: {
-                                studentName: childSummary,
-                                inviteCode: activeTuition.invite_code,
-                                inviteUrl: `${origin}/join/${activeTuition.invite_code}`,
-                                studentCode: fam.children[0].student_code,
-                              },
-                            });
-                          }
+                          sendWhatsAppNotification({
+                            tuition: activeTuition,
+                            recipientPhone: fam.parentPhone,
+                            fallbackStudentPhone: fam.children[0].student_phone,
+                            type: 'fee_reminder',
+                            data: {
+                              studentName: childSummary || fam.parentName,
+                              level: fam.children[0].level,
+                              billingMonth: currMonth,
+                              amountDue: fam.totalPending,
+                            },
+                          });
                         }}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
                       >
                         <WhatsAppIcon className="h-3.5 w-3.5" />
-                        {fam.totalPending > 0 ? 'WhatsApp Fee Due' : 'WhatsApp Invite'}
+                        WhatsApp Fee Due
                       </button>
                     )}
 
@@ -669,6 +739,181 @@ export default function TutorParentsDirectoryPage() {
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 {removingFamily ? 'Removing...' : 'Confirm Remove'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+      {/* Parent Passcode & Credentials Modal */}
+      <Modal
+        open={Boolean(passcodeFamily)}
+        onClose={() => {
+          setPasscodeFamily(null);
+          setIssuedPasscode(null);
+          setCopiedParentCreds(false);
+        }}
+        title={
+          passcodeFamily
+            ? `Parent Login Passcode — ${passcodeFamily.parentName}`
+            : 'Parent Login Passcode'
+        }
+        subtitle="Parent logs in on /login?portal=parent using their 10-digit mobile number & 6-digit passcode."
+        maxWidthClass="max-w-md"
+      >
+        {passcodeFamily && passcodeFamily.parentProfile && activeTuition && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3.5 text-xs space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[#52525B] dark:text-zinc-400">Parent Mobile (Login ID)</span>
+                <span className="font-mono-num font-bold text-sm text-[#09090B] dark:text-white">
+                  {passcodeFamily.parentPhone || passcodeFamily.parentProfile.phone}
+                </span>
+              </div>
+              {passcodeFamily.children.length > 0 && (
+                <div className="flex items-center justify-between">
+                  <span className="text-[#52525B] dark:text-zinc-400">Linked Children</span>
+                  <span className="font-semibold text-[#09090B] dark:text-white truncate max-w-[60%]">
+                    {passcodeFamily.children.map((c) => c.full_name).join(', ')}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold">
+                6-Digit Parent Passcode *
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={passcodeDraft}
+                  onChange={(e) => setPasscodeDraft(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="Enter 6-digit passcode"
+                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num tracking-widest outline-none focus:border-[#1D4ED8]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setPasscodeDraft(generateParentPasscode())}
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-2 text-xs font-semibold hover:border-[#1D4ED8] shrink-0 cursor-pointer"
+                >
+                  <RefreshCw className="h-3.5 w-3.5 text-[#1D4ED8]" /> Generate
+                </button>
+              </div>
+            </div>
+
+            {issuedPasscode && (
+              <div className="rounded-xl border border-[#A7F3D0] dark:border-emerald-800 bg-[#ECFDF5]/80 dark:bg-emerald-950/40 p-3 text-xs space-y-2">
+                <p className="font-semibold text-[#059669] dark:text-emerald-300">
+                  Active 6-Digit Parent Passcode saved:{' '}
+                  <span className="font-mono-num font-bold text-sm tracking-widest">
+                    {issuedPasscode}
+                  </span>
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const origin =
+                        typeof window !== 'undefined'
+                          ? window.location.origin
+                          : 'https://batchflow-app.vercel.app';
+                      const lines = [
+                        `${activeTuition.name} — Parent Portal Login`,
+                        `Parent: ${passcodeFamily.parentName}`,
+                        `Login URL: ${origin}/login?portal=parent`,
+                        `Mobile: ${passcodeFamily.parentPhone || passcodeFamily.parentProfile?.phone || ''}`,
+                        `6-Digit Passcode: ${issuedPasscode}`,
+                      ].join('\n');
+                      try {
+                        await navigator.clipboard.writeText(lines);
+                        setCopiedParentCreds(true);
+                        setTimeout(() => setCopiedParentCreds(false), 1800);
+                        toast.success('Parent Portal credentials copied!');
+                      } catch {
+                        toast.info('Copy the credentials manually.');
+                      }
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold cursor-pointer"
+                  >
+                    {copiedParentCreds ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-[#059669]" /> Copied!
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" /> Copy Details
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const origin =
+                        typeof window !== 'undefined'
+                          ? window.location.origin
+                          : 'https://batchflow-app.vercel.app';
+                      sendWhatsAppNotification({
+                        tuition: activeTuition,
+                        recipientPhone:
+                          passcodeFamily.parentPhone || passcodeFamily.parentProfile?.phone,
+                        fallbackStudentPhone: passcodeFamily.children[0]?.student_phone,
+                        type: 'parent_portal_credentials',
+                        data: {
+                          studentName:
+                            passcodeFamily.children.map((c) => c.full_name).join(', ') ||
+                            passcodeFamily.parentName,
+                          parentPortalUrl: `${origin}/login?portal=parent`,
+                          parentPhone:
+                            passcodeFamily.parentPhone || passcodeFamily.parentProfile?.phone || '',
+                          parentPasscode: issuedPasscode,
+                        },
+                      });
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-emerald-700 px-3 py-2 text-xs font-semibold text-white cursor-pointer"
+                  >
+                    <WhatsAppIcon className="h-3.5 w-3.5" /> WhatsApp Parent
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setPasscodeFamily(null)}
+                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                disabled={passcodeSaving}
+                onClick={async () => {
+                  if (!isValidParentPasscode(passcodeDraft)) {
+                    toast.error('Enter or generate a 6-digit numeric passcode.');
+                    return;
+                  }
+                  if (!passcodeFamily.parentProfile) return;
+                  setPasscodeSaving(true);
+                  const res = await resetParentPasscodeForTutor({
+                    parentId: passcodeFamily.parentProfile.id,
+                    passcode: passcodeDraft.trim(),
+                  });
+                  setPasscodeSaving(false);
+                  if (!res.ok || !res.passcodeUsed) {
+                    toast.error(res.error || 'Could not reset passcode.');
+                    return;
+                  }
+                  setIssuedPasscode(res.passcodeUsed);
+                  setCopiedParentCreds(false);
+                  toast.success(`New 6-digit Parent Passcode saved (${res.passcodeUsed})!`);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-xs font-semibold text-white disabled:opacity-60 cursor-pointer"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                {passcodeSaving ? 'Saving...' : 'Save New 6-Digit Passcode'}
               </button>
             </div>
           </div>

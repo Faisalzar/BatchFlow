@@ -163,10 +163,10 @@ export function MiniSiteClient({
           <div className="flex items-center gap-2.5">
             <ThemeToggle />
             <Link
-              href={`/join/${tuition.invite_code}`}
+              href="/login?portal=parent"
               className="hidden sm:inline-flex items-center rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3.5 py-2 text-xs font-semibold hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800"
             >
-              Existing Parent? Join
+              Parent Login
             </Link>
             <button
               type="button"

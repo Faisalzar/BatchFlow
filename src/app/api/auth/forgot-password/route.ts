@@ -14,6 +14,7 @@ import {
 import { reportSystemError } from '@/lib/error-monitor';
 import { sendTransactionalEmail } from '@/lib/mailer';
 import { getFirstPasswordError } from '@/lib/password';
+import { isInternalParentEmail } from '@/lib/parent-auth';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 import {
   attachRateLimitHeaders,
@@ -223,6 +224,17 @@ export async function POST(req: NextRequest) {
         }
         targetEmail = resObj.email.toLowerCase();
         if (resObj.role === 'parent') matchedRoleLabel = 'Parent Portal';
+      }
+
+      if (isInternalParentEmail(targetEmail)) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              'Phone-only Parent Portal accounts use a tutor-issued 6-digit passcode instead of email OTP. Ask your coaching tutor to reset your Parent Passcode.',
+          },
+          { status: 400 }
+        );
       }
 
       const resetToken = signResetToken({

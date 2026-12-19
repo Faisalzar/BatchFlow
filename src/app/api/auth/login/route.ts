@@ -3,6 +3,8 @@ import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { verifyBotAndCsrf } from '@/lib/bot-protection';
 import { reportSystemError } from '@/lib/error-monitor';
+import { buildParentPasswordCandidates } from '@/lib/parent-auth';
+import { normalizePhone10, sanitizePhoneInput } from '@/lib/phone';
 import {
   attachRateLimitHeaders,
   checkDistributedRateLimit,
@@ -16,8 +18,12 @@ import { getSupabaseAdminClient } from '@/lib/supabase/server';
 export const runtime = 'nodejs';
 
 const LoginPayloadSchema = z.object({
-  email: z.string().trim().email('Please enter a valid email address.').max(160),
-  password: z.string().min(1, 'Password is required.').max(256),
+  email: z
+    .string()
+    .trim()
+    .min(3, 'Enter your email address or 10-digit parent mobile.')
+    .max(160),
+  password: z.string().min(1, 'Password or passcode is required.').max(256),
   portal: z.enum(['tutor', 'parent', 'admin']).optional().default('tutor'),
   honeypot: z.string().max(120).optional(),
   botToken: z.string().max(512).optional(),
@@ -51,7 +57,44 @@ export async function POST(req: NextRequest) {
     }
 
     const { password, portal, honeypot, botToken, turnstileToken } = parsed.data;
-    const cleanEmail = parsed.data.email.trim().toLowerCase();
+    const rawIdentifier = parsed.data.email.trim();
+    const isEmailIdentifier = rawIdentifier.includes('@');
+    const cleanPhone10 =
+      portal === 'parent' && !isEmailIdentifier
+        ? normalizePhone10(sanitizePhoneInput(rawIdentifier))
+        : '';
+
+    if ((portal !== 'parent' || isEmailIdentifier) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawIdentifier)) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          {
+            ok: false,
+            error:
+              portal === 'parent'
+                ? 'Enter a valid 10-digit parent mobile number or email address.'
+                : 'Please enter a valid email address.',
+          },
+          { status: 400 }
+        ),
+        ipLimit
+      );
+    }
+
+    if (portal === 'parent' && !isEmailIdentifier && cleanPhone10.length !== 10) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          {
+            ok: false,
+            error: 'Enter your registered 10-digit parent mobile number (or email).',
+          },
+          { status: 400 }
+        ),
+        ipLimit
+      );
+    }
+
+    const cleanEmail = isEmailIdentifier ? rawIdentifier.toLowerCase() : '';
+    const cleanIdentifierKey = cleanPhone10 ? `phone:${cleanPhone10}` : cleanEmail;
 
     const botCheck = await verifyBotAndCsrf({
       req,
@@ -71,7 +114,7 @@ export async function POST(req: NextRequest) {
 
     // Per-email credential stuffing protection across distributed IPs (max 5 failed attempts / 10 mins)
     const acctLimit = await checkDistributedRateLimit(
-      `api:auth_login_acct:${cleanEmail}`,
+      `api:auth_login_acct:${cleanIdentifierKey}`,
       RATE_LIMIT_POLICIES.auth_login_account
     );
     if (!acctLimit.allowed) {
@@ -96,15 +139,89 @@ export async function POST(req: NextRequest) {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
-    const { data, error } = await anonClient.auth.signInWithPassword({
-      email: cleanEmail,
-      password,
-    });
+    let data: Awaited<ReturnType<typeof anonClient.auth.signInWithPassword>>['data'] | null = null;
+    let error: Awaited<ReturnType<typeof anonClient.auth.signInWithPassword>>['error'] | null = null;
 
-    if (error || !data.user || !data.session) {
+    if (portal === 'parent' && cleanPhone10) {
+      const adminLookup = getSupabaseAdminClient();
+      if (!adminLookup) {
+        return attachRateLimitHeaders(
+          NextResponse.json(
+            {
+              ok: false,
+              error:
+                'Mobile login requires server admin configuration (SUPABASE_SERVICE_ROLE_KEY).',
+            },
+            { status: 503 }
+          ),
+          ipLimit
+        );
+      }
+
+      const { data: parentMatches } = await adminLookup
+        .from('profiles')
+        .select('id, email, phone, tuition_id, role')
+        .eq('role', 'parent');
+
+      const candidates = (parentMatches ?? [])
+        .filter((p) => normalizePhone10(p.phone) === cleanPhone10 && Boolean(p.email))
+        .sort((a, b) => Number(Boolean(b.tuition_id)) - Number(Boolean(a.tuition_id)));
+
+      const passwordCandidates = buildParentPasswordCandidates(password);
+      for (const candidateProfile of candidates) {
+        for (const candidateSecret of passwordCandidates) {
+          const attempt = await anonClient.auth.signInWithPassword({
+            email: candidateProfile.email,
+            password: candidateSecret,
+          });
+          if (!attempt.error && attempt.data.user && attempt.data.session) {
+            data = attempt.data;
+            error = null;
+            break;
+          }
+          error = attempt.error;
+        }
+        if (data?.user && data?.session) break;
+      }
+
+      if (!data?.user && candidates.length === 0) {
+        return attachRateLimitHeaders(
+          NextResponse.json(
+            {
+              ok: false,
+              error: 'No Parent Portal account found with that mobile number. Ask your tutor to verify your enrolled phone & 6-digit passcode.',
+            },
+            { status: 401 }
+          ),
+          ipLimit
+        );
+      }
+    } else {
+      const passwordCandidates =
+        portal === 'parent' ? buildParentPasswordCandidates(password) : [password];
+      for (const candidateSecret of passwordCandidates) {
+        const attempt = await anonClient.auth.signInWithPassword({
+          email: cleanEmail,
+          password: candidateSecret,
+        });
+        data = attempt.data;
+        error = attempt.error;
+        if (!attempt.error && attempt.data.user && attempt.data.session) {
+          break;
+        }
+      }
+    }
+
+    if (error || !data?.user || !data?.session) {
       return attachRateLimitHeaders(
         NextResponse.json(
-          { ok: false, error: 'Invalid email or password.' },
+          {
+            ok: false,
+            error:
+              portal === 'parent'
+                ? 'Invalid parent mobile/email or 6-digit passcode.'
+                : 'Invalid email or password.',
+          },
           { status: 401 }
         ),
         ipLimit

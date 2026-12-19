@@ -173,7 +173,7 @@ export function RubyMobileDrawer({
                     </span>
                   </Link>
                   <Link
-                    href="/join"
+                    href="/login?portal=parent"
                     onClick={onClose}
                     className="rounded-2xl border border-emerald-500/25 bg-emerald-50/90 dark:bg-emerald-950/40 p-2.5 text-center space-y-1"
                   >
@@ -182,7 +182,7 @@ export function RubyMobileDrawer({
                       Parent
                     </span>
                     <span className="block text-[10px] text-[#059669] dark:text-emerald-300">
-                      Invite Join
+                      6-Digit Passcode
                     </span>
                   </Link>
                   <Link

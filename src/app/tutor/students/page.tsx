@@ -68,6 +68,11 @@ import {
   downloadStudentQrIdCardsPDF,
 } from '@/lib/pdf-generator';
 import { buildDoorQrToken } from '@/lib/staff-permissions';
+import {
+  formatParentDisplayEmail,
+  generateParentPasscode,
+  isValidParentPasscode,
+} from '@/lib/parent-auth';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
 import { computeNetMonthlyFee, formatBillingMonthLabel, formatINR, getTodayISO } from '@/lib/upi';
 import { generateRandomPin } from '@/lib/utils';
@@ -94,6 +99,7 @@ export default function TutorStudentsPage() {
     removeStudentFromClass,
     shareStudentLoginToParent,
     linkStudentToParentAccount,
+    createOrLinkParentForTutor,
     updateTuitionSettings,
   } = useClassora();
 
@@ -123,6 +129,9 @@ export default function TutorStudentsPage() {
       if (qSearch) {
         setSearchQuery(qSearch);
       }
+      if (sp.get('add') === '1') {
+        setFormOpen(true);
+      }
     }
   }, []);
 
@@ -145,6 +154,21 @@ export default function TutorStudentsPage() {
   const [shareWithParent, setShareWithParent] = useState(true);
   const [pinInput, setPinInput] = useState(() => generateRandomPin());
   const [selectedParentAccountId, setSelectedParentAccountId] = useState('');
+  const [createParentLogin, setCreateParentLogin] = useState(true);
+  const [parentPasscodeInput, setParentPasscodeInput] = useState(() => generateParentPasscode());
+  const [parentEmailInput, setParentEmailInput] = useState('');
+  const [savingStudent, setSavingStudent] = useState(false);
+  const [issuingParentForId, setIssuingParentForId] = useState<string | null>(null);
+  const [credentialsSummary, setCredentialsSummary] = useState<{
+    student: Student;
+    studentPin: string | null;
+    parentName: string;
+    parentPhone: string;
+    parentPasscode?: string;
+    parentCreatedNew: boolean;
+    parentLinkedExisting: boolean;
+  } | null>(null);
+  const [copiedSummaryKind, setCopiedSummaryKind] = useState<'parent' | 'student' | null>(null);
 
   const [shareModalStudentId, setShareModalStudentId] = useState<string | null>(null);
   const [shareModalEnablePortal, setShareModalEnablePortal] = useState(true);
@@ -201,23 +225,42 @@ export default function TutorStudentsPage() {
     return { matchedParent, matchedSiblings, nameMismatch };
   }, [parentPhone, parentName, tuitionParents, students, editingStudent]);
 
-  const sendParentInviteOnWhatsApp = (stu: Student) => {
-    if (!activeTuition) return;
-    const origin =
-      typeof window !== 'undefined' ? window.location.origin : 'https://batchflow-app.vercel.app';
-    sendWhatsAppNotification({
-      tuition: activeTuition,
-      recipientPhone: stu.parent_phone,
-      fallbackStudentPhone: stu.student_phone,
-      type: 'parent_portal_invite',
-      data: {
-        studentName: stu.full_name,
-        level: stu.level,
-        inviteCode: activeTuition.invite_code,
-        inviteUrl: `${origin}/join/${activeTuition.invite_code}`,
-        studentCode: stu.student_code,
-        studentPin: (stu.student_portal_pin || stu.portal_pin_display || '').trim() || undefined,
-      },
+  const handleIssueParentLoginForStudent = async (stu: Student) => {
+    const rawPhone = stu.parent_phone || stu.student_phone || '';
+    const clean10 = sanitizePhoneInput(rawPhone).slice(-10);
+    if (clean10.length !== 10) {
+      toast.error('Add a 10-digit parent mobile number first via Edit.');
+      return;
+    }
+    setIssuingParentForId(stu.id);
+    const res = await createOrLinkParentForTutor({
+      parentName: stu.parent_name || `${stu.full_name} Parent`,
+      parentPhone: clean10,
+      passcode: generateParentPasscode(),
+      studentId: stu.id,
+    });
+    setIssuingParentForId(null);
+
+    if (!res.ok || !res.parentProfile) {
+      toast.error(res.error || 'Could not issue Parent Portal login.');
+      return;
+    }
+
+    toast.success(
+      res.createdNew
+        ? `Parent Login created for ${res.parentProfile.full_name}!`
+        : `Linked to existing Parent Login (${res.parentProfile.full_name})!`
+    );
+    setCredentialsSummary({
+      student: { ...stu, parent_id: res.parentProfile.id },
+      studentPin: stu.student_portal_enabled
+        ? (stu.student_portal_pin ?? stu.portal_pin_display ?? '').trim() || null
+        : null,
+      parentName: res.parentProfile.full_name,
+      parentPhone: clean10,
+      parentPasscode: res.passcodeUsed,
+      parentCreatedNew: Boolean(res.createdNew),
+      parentLinkedExisting: !res.createdNew,
     });
   };
 
@@ -274,6 +317,9 @@ export default function TutorStudentsPage() {
     setShareWithParent(true);
     setPinInput(generateRandomPin());
     setSelectedParentAccountId('');
+    setCreateParentLogin(true);
+    setParentPasscodeInput(generateParentPasscode());
+    setParentEmailInput('');
     setShowInlineLevel(false);
     setFormOpen(true);
   };
@@ -295,6 +341,9 @@ export default function TutorStudentsPage() {
     setShareWithParent(true);
     setPinInput(generateRandomPin());
     setSelectedParentAccountId(parent.id);
+    setCreateParentLogin(false);
+    setParentPasscodeInput(generateParentPasscode());
+    setParentEmailInput(formatParentDisplayEmail(parent.email));
     setShowInlineLevel(false);
     setFormOpen(true);
   };
@@ -316,6 +365,9 @@ export default function TutorStudentsPage() {
     setShareWithParent(stu.portal_shared_with_parent ?? stu.student_portal_enabled);
     setPinInput(stu.student_portal_pin ?? stu.portal_pin_display ?? '');
     setSelectedParentAccountId(stu.parent_id ?? '');
+    setCreateParentLogin(!stu.parent_id);
+    setParentPasscodeInput(generateParentPasscode());
+    setParentEmailInput('');
     setShowInlineLevel(false);
     setFormOpen(true);
   };
@@ -446,90 +498,183 @@ export default function TutorStudentsPage() {
       return;
     }
 
-    if (editingStudent) {
-      const prevPhone10 = sanitizePhoneInput(editingStudent.parent_phone ?? '').slice(-10);
-      const nextPhone10 = sanitizePhoneInput(parentPhone).slice(-10);
-      const phoneChanged = prevPhone10 !== nextPhone10;
-      const origParentId = editingStudent.parent_id ?? '';
-      const dropdownChanged = selectedParentAccountId !== origParentId;
+    const cleanParent10 = sanitizePhoneInput(parentPhone).slice(-10);
+    const shouldProvisionParent =
+      cleanParent10.length === 10 &&
+      createParentLogin &&
+      !selectedParentAccountId &&
+      !livePhoneMatch?.matchedParent;
 
-      const updatePatch: Partial<Student> & { newPin?: string } = {
-        full_name: fullName.trim(),
-        level: level.trim(),
-        stream_or_board: streamOrBoard.trim() || null,
-        usual_slot: usualSlot,
-        monthly_fee: Number(monthlyFee) || 0,
-        sibling_discount: Number(siblingDiscount) || 0,
-        joined_at: joinedAt || getTodayISO(),
-        preferred_payment_mode: preferredPayMode,
-        parent_name: parentName.trim() || null,
-        parent_phone: parentPhone.trim() || null,
-        student_phone: studentPhone.trim() || null,
-        student_portal_enabled: portalEnabled,
-        portal_shared_with_parent: portalEnabled ? shareWithParent : false,
-        newPin: /^\d{4}$/.test(pinInput) ? pinInput : undefined,
-      };
-
-      if (dropdownChanged) {
-        updatePatch.parent_id = selectedParentAccountId || null;
-      } else if (!phoneChanged && selectedParentAccountId) {
-        updatePatch.parent_id = selectedParentAccountId;
-      }
-      // Note: if phoneChanged && !dropdownChanged, leave parent_id undefined so updateStudent()
-      // automatically unlinks the old parent and re-links strictly to the new parent phone!
-
-      const res = await updateStudent(editingStudent.id, updatePatch);
-      if (!res.ok) {
-        toast.error(res.error || 'Could not update student.');
-        return;
-      }
-      if (phoneChanged && editingStudent.parent_id) {
-        toast.success(
-          `Updated ${fullName.trim()} — previous parent was safely unlinked and re-matched to the new mobile number.`
-        );
-      } else {
-        toast.success(`Updated ${fullName.trim()}`);
-      }
-    } else {
-      const resolvedPin = /^\d{4}$/.test(pinInput) ? pinInput : generateRandomPin();
-      const created = await addStudent({
-        full_name: fullName.trim(),
-        level: level.trim(),
-        stream_or_board: streamOrBoard.trim(),
-        usual_slot: usualSlot,
-        monthly_fee: Number(monthlyFee) || 0,
-        sibling_discount: Number(siblingDiscount) || 0,
-        joined_at: joinedAt || getTodayISO(),
-        preferred_payment_mode: preferredPayMode,
-        parent_name: parentName.trim(),
-        parent_phone: parentPhone.trim(),
-        student_phone: studentPhone.trim(),
-        student_portal_enabled: portalEnabled,
-        portal_shared_with_parent: portalEnabled ? shareWithParent : false,
-        pin: resolvedPin,
-      });
-      if (created) {
-        let finalLinked = Boolean(created.parent_id);
-        if (selectedParentAccountId && created.parent_id !== selectedParentAccountId) {
-          const linkedRes = await linkStudentToParentAccount(created.id, selectedParentAccountId);
-          if (linkedRes.ok) finalLinked = true;
-        }
-        toast.success(
-          `Enrolled ${created.full_name} (${created.student_code})${
-            created.student_portal_enabled ? ` · Portal PIN: ${resolvedPin}` : ''
-          }`,
-          !finalLinked && created.parent_phone
-            ? {
-                action: {
-                  label: 'WhatsApp Invite',
-                  onClick: () => sendParentInviteOnWhatsApp(created),
-                },
-              }
-            : undefined
-        );
-      }
+    if (shouldProvisionParent && !isValidParentPasscode(parentPasscodeInput)) {
+      toast.error('Parent Portal Passcode must be exactly 6 digits.');
+      return;
     }
-    setFormOpen(false);
+
+    if (
+      shouldProvisionParent &&
+      parentEmailInput.trim() &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parentEmailInput.trim())
+    ) {
+      toast.error('Please enter a valid optional Parent Email or leave it blank.');
+      return;
+    }
+
+    setSavingStudent(true);
+    try {
+      if (editingStudent) {
+        const prevPhone10 = sanitizePhoneInput(editingStudent.parent_phone ?? '').slice(-10);
+        const nextPhone10 = sanitizePhoneInput(parentPhone).slice(-10);
+        const phoneChanged = prevPhone10 !== nextPhone10;
+        const origParentId = editingStudent.parent_id ?? '';
+        const dropdownChanged = selectedParentAccountId !== origParentId;
+
+        const updatePatch: Partial<Student> & { newPin?: string } = {
+          full_name: fullName.trim(),
+          level: level.trim(),
+          stream_or_board: streamOrBoard.trim() || null,
+          usual_slot: usualSlot,
+          monthly_fee: Number(monthlyFee) || 0,
+          sibling_discount: Number(siblingDiscount) || 0,
+          joined_at: joinedAt || getTodayISO(),
+          preferred_payment_mode: preferredPayMode,
+          parent_name: parentName.trim() || null,
+          parent_phone: parentPhone.trim() || null,
+          student_phone: studentPhone.trim() || null,
+          student_portal_enabled: portalEnabled,
+          portal_shared_with_parent: portalEnabled ? shareWithParent : false,
+          newPin: /^\d{4}$/.test(pinInput) ? pinInput : undefined,
+        };
+
+        if (dropdownChanged) {
+          updatePatch.parent_id = selectedParentAccountId || null;
+        } else if (!phoneChanged && selectedParentAccountId) {
+          updatePatch.parent_id = selectedParentAccountId;
+        }
+
+        const res = await updateStudent(editingStudent.id, updatePatch);
+        if (!res.ok) {
+          toast.error(res.error || 'Could not update student.');
+          return;
+        }
+
+        let issuedFromEdit: { parentName: string; passcodeUsed?: string; createdNew?: boolean } | null = null;
+        if (shouldProvisionParent) {
+          const pRes = await createOrLinkParentForTutor({
+            parentName: parentName.trim() || `${fullName.trim()} Parent`,
+            parentPhone: cleanParent10,
+            parentEmail: parentEmailInput.trim() || undefined,
+            passcode: parentPasscodeInput.trim(),
+            studentId: editingStudent.id,
+          });
+          if (!pRes.ok) {
+            toast.warning(`Student updated, but Parent Login was not created: ${pRes.error}`);
+          } else if (pRes.parentProfile) {
+            issuedFromEdit = {
+              parentName: pRes.parentProfile.full_name,
+              passcodeUsed: pRes.passcodeUsed,
+              createdNew: pRes.createdNew,
+            };
+          }
+        }
+
+        if (issuedFromEdit?.createdNew && issuedFromEdit.passcodeUsed) {
+          toast.success(`Updated ${fullName.trim()} & created Parent Login!`);
+          setCredentialsSummary({
+            student: {
+              ...editingStudent,
+              ...updatePatch,
+            },
+            studentPin: portalEnabled
+              ? (/^\d{4}$/.test(pinInput) ? pinInput : editingStudent.student_portal_pin ?? editingStudent.portal_pin_display ?? null)
+              : null,
+            parentName: issuedFromEdit.parentName,
+            parentPhone: cleanParent10,
+            parentPasscode: issuedFromEdit.passcodeUsed,
+            parentCreatedNew: true,
+            parentLinkedExisting: false,
+          });
+        } else if (phoneChanged && editingStudent.parent_id) {
+          toast.success(
+            `Updated ${fullName.trim()} — previous parent was safely unlinked and re-matched to the new mobile number.`
+          );
+        } else {
+          toast.success(`Updated ${fullName.trim()}`);
+        }
+      } else {
+        const resolvedPin = /^\d{4}$/.test(pinInput) ? pinInput : generateRandomPin();
+        const created = await addStudent({
+          full_name: fullName.trim(),
+          level: level.trim(),
+          stream_or_board: streamOrBoard.trim(),
+          usual_slot: usualSlot,
+          monthly_fee: Number(monthlyFee) || 0,
+          sibling_discount: Number(siblingDiscount) || 0,
+          joined_at: joinedAt || getTodayISO(),
+          preferred_payment_mode: preferredPayMode,
+          parent_name: parentName.trim(),
+          parent_phone: parentPhone.trim(),
+          student_phone: studentPhone.trim(),
+          student_portal_enabled: portalEnabled,
+          portal_shared_with_parent: portalEnabled ? shareWithParent : false,
+          pin: resolvedPin,
+        });
+        if (created) {
+          let finalParentName = parentName.trim() || 'Parent / Guardian';
+          let parentCreatedNew = false;
+          let parentLinkedExisting = Boolean(created.parent_id);
+          let parentPasscodeUsed: string | undefined;
+
+          if (selectedParentAccountId && created.parent_id !== selectedParentAccountId) {
+            const linkedRes = await linkStudentToParentAccount(created.id, selectedParentAccountId);
+            if (linkedRes.ok) parentLinkedExisting = true;
+            const matched = tuitionParents.find((p) => p.id === selectedParentAccountId);
+            if (matched) finalParentName = matched.full_name;
+          } else if (shouldProvisionParent) {
+            const parentRes = await createOrLinkParentForTutor({
+              parentName: finalParentName,
+              parentPhone: cleanParent10,
+              parentEmail: parentEmailInput.trim() || undefined,
+              passcode: parentPasscodeInput.trim(),
+              studentId: created.id,
+            });
+            if (!parentRes.ok) {
+              toast.warning(
+                `${created.full_name} enrolled, but Parent Login couldn't be created: ${parentRes.error}`
+              );
+            } else if (parentRes.parentProfile) {
+              finalParentName = parentRes.parentProfile.full_name;
+              parentCreatedNew = Boolean(parentRes.createdNew);
+              parentLinkedExisting = !parentRes.createdNew;
+              parentPasscodeUsed = parentRes.passcodeUsed;
+            }
+          } else if (livePhoneMatch?.matchedParent) {
+            finalParentName = livePhoneMatch.matchedParent.full_name;
+            parentLinkedExisting = true;
+          }
+
+          toast.success(
+            `Enrolled ${created.full_name} (${created.student_code})${
+              created.student_portal_enabled ? ` · Student PIN: ${resolvedPin}` : ''
+            }`
+          );
+
+          if (created.student_portal_enabled || parentCreatedNew || cleanParent10.length === 10) {
+            setCredentialsSummary({
+              student: created,
+              studentPin: created.student_portal_enabled ? resolvedPin : null,
+              parentName: finalParentName,
+              parentPhone: cleanParent10 || sanitizePhoneInput(created.student_phone ?? '').slice(-10),
+              parentPasscode: parentPasscodeUsed,
+              parentCreatedNew,
+              parentLinkedExisting,
+            });
+          }
+        }
+      }
+      setFormOpen(false);
+    } finally {
+      setSavingStudent(false);
+    }
   };
 
   const drawerStats = useMemo(() => {
@@ -959,14 +1104,16 @@ export default function TutorStudentsPage() {
                             {!stu.parent_id && (stu.parent_phone || stu.student_phone) && (
                               <button
                                 type="button"
+                                disabled={issuingParentForId === stu.id}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  sendParentInviteOnWhatsApp(stu);
+                                  handleIssueParentLoginForStudent(stu);
                                 }}
-                                title="Send Parent Invite on WhatsApp & verify phone number"
-                                className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] hover:bg-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                                title="Create tutor-issued Parent Mobile & 6-digit Passcode login"
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] hover:bg-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-60 cursor-pointer"
                               >
-                                <WhatsAppIcon className="h-3 w-3" /> Invite
+                                <KeyRound className="h-3 w-3" />{' '}
+                                {issuingParentForId === stu.id ? 'Creating...' : 'Parent Login'}
                               </button>
                             )}
                             {canEditStudents && (
@@ -1083,13 +1230,15 @@ export default function TutorStudentsPage() {
                         {!stu.parent_id && (stu.parent_phone || stu.student_phone) && (
                           <button
                             type="button"
+                            disabled={issuingParentForId === stu.id}
                             onClick={(e) => {
                               e.stopPropagation();
-                              sendParentInviteOnWhatsApp(stu);
+                              handleIssueParentLoginForStudent(stu);
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1 text-xs font-semibold text-white"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-60"
                           >
-                            <WhatsAppIcon className="h-3 w-3" /> Invite
+                            <KeyRound className="h-3 w-3" />{' '}
+                            {issuingParentForId === stu.id ? 'Creating...' : 'Parent Login'}
                           </button>
                         )}
                         {canEditStudents && (
@@ -1301,7 +1450,7 @@ export default function TutorStudentsPage() {
                 <option value="">Auto-match by Parent Phone below</option>
                 {tuitionParents.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.full_name} ({p.phone || p.email})
+                    {p.full_name} ({p.phone || formatParentDisplayEmail(p.email) || 'Parent Portal'})
                   </option>
                 ))}
               </select>
@@ -1385,12 +1534,78 @@ export default function TutorStudentsPage() {
                 </>
               ) : (
                 <span>
-                  No Parent Portal account with this phone yet — after saving, send a 1-tap{' '}
-                  <strong>WhatsApp Invite</strong> to verify the number immediately on Day 1.
+                  New parent family — enable <strong>Create Parent Portal Login</strong> below to issue their Mobile + 6-digit Passcode directly.
                 </span>
               )}
             </div>
           )}
+
+          {sanitizePhoneInput(parentPhone).slice(-10).length === 10 &&
+            !selectedParentAccountId &&
+            !livePhoneMatch?.matchedParent &&
+            (!editingStudent || !editingStudent.parent_id) && (
+              <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800/70 bg-[#F0F9FF]/70 dark:bg-sky-950/30 p-3.5 space-y-3">
+                <label className="flex items-center justify-between gap-3 cursor-pointer">
+                  <div>
+                    <p className="text-sm font-semibold text-[#09090B] dark:text-white">
+                      Create Parent Portal Login (Mobile + Passcode)
+                    </p>
+                    <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                      Issue a tutor-verified Parent Login right now — separate from Student ID &amp; 4-digit PIN.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={createParentLogin}
+                    onChange={(e) => setCreateParentLogin(e.target.checked)}
+                    className="h-4 w-4 accent-[#1D4ED8]"
+                  />
+                </label>
+
+                {createParentLogin && (
+                  <div className="grid gap-3 sm:grid-cols-2 pt-1">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#0369A1] dark:text-sky-300 mb-1">
+                        6-Digit Parent Passcode *
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={parentPasscodeInput}
+                          onChange={(e) =>
+                            setParentPasscodeInput(e.target.value.replace(/\D/g, '').slice(0, 6))
+                          }
+                          placeholder="6-digit passcode"
+                          className="w-full rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-1.5 text-sm font-mono-num tracking-widest outline-none focus:border-[#1D4ED8]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setParentPasscodeInput(generateParentPasscode())}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-2.5 py-1.5 text-xs font-semibold hover:border-[#1D4ED8] shrink-0 cursor-pointer"
+                        >
+                          <RefreshCw className="h-3 w-3 text-[#1D4ED8]" /> New
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#52525B] dark:text-zinc-400 mb-1">
+                        Parent Recovery Email (Optional)
+                      </label>
+                      <input
+                        type="email"
+                        value={parentEmailInput}
+                        onChange={(e) => setParentEmailInput(e.target.value)}
+                        placeholder="Optional — leave empty for mobile-only"
+                        className="w-full rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-1.5 text-xs outline-none focus:border-[#1D4ED8]"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
           <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3.5 space-y-3">
             <label className="flex items-center justify-between cursor-pointer">
@@ -1459,12 +1674,221 @@ export default function TutorStudentsPage() {
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-5 py-2 text-sm font-semibold text-white shadow-sm cursor-pointer"
+              disabled={savingStudent}
+              className="rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-5 py-2 text-sm font-semibold text-white shadow-sm disabled:opacity-60 cursor-pointer"
             >
-              {editingStudent ? 'Save Changes' : 'Enroll Student'}
+              {savingStudent
+                ? 'Saving...'
+                : editingStudent
+                  ? 'Save Changes'
+                  : 'Enroll Student'}
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Post-Enrollment / Parent Credentials Ready Modal */}
+      <Modal
+        open={Boolean(credentialsSummary)}
+        onClose={() => {
+          setCredentialsSummary(null);
+          setCopiedSummaryKind(null);
+        }}
+        title={
+          credentialsSummary
+            ? `Portal Credentials Ready — ${credentialsSummary.student.full_name}`
+            : 'Portal Credentials Ready'
+        }
+        subtitle="Parent Portal and Student Portal have separate credentials — never share fee access with students."
+        maxWidthClass="max-w-md"
+      >
+        {credentialsSummary && activeTuition && (
+          <div className="space-y-4">
+            {/* Parent Login Block */}
+            {credentialsSummary.parentPhone && (
+              <div className="rounded-2xl border border-[#A7F3D0] dark:border-emerald-800 bg-[#ECFDF5]/60 dark:bg-emerald-950/30 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#059669] dark:text-emerald-300">
+                    Parent Portal Login
+                  </span>
+                  <span className="rounded-full bg-[#059669]/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#059669] dark:text-emerald-300">
+                    {credentialsSummary.parentCreatedNew
+                      ? 'New Account Created ✓'
+                      : 'Linked to Existing Parent ✓'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-xl bg-white dark:bg-[#121215] border border-[#E4E4E7] dark:border-white/10 p-2.5">
+                    <p className="text-[10px] text-[#52525B] dark:text-zinc-400">Parent Mobile (ID)</p>
+                    <p className="font-mono-num font-bold text-sm text-[#09090B] dark:text-white mt-0.5">
+                      {credentialsSummary.parentPhone}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-white dark:bg-[#121215] border border-[#E4E4E7] dark:border-white/10 p-2.5">
+                    <p className="text-[10px] text-[#52525B] dark:text-zinc-400">
+                      6-Digit Passcode
+                    </p>
+                    <p className="font-mono-num font-bold text-sm text-[#059669] dark:text-emerald-300 mt-0.5 tracking-wider">
+                      {credentialsSummary.parentPasscode || 'Existing Passcode'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const origin =
+                        typeof window !== 'undefined'
+                          ? window.location.origin
+                          : 'https://batchflow-app.vercel.app';
+                      const lines = [
+                        `${activeTuition.name} — Parent Portal Login`,
+                        `Parent: ${credentialsSummary.parentName} (for ${credentialsSummary.student.full_name})`,
+                        `Login URL: ${origin}/login?portal=parent`,
+                        `Mobile: ${credentialsSummary.parentPhone}`,
+                        credentialsSummary.parentPasscode
+                          ? `6-Digit Passcode: ${credentialsSummary.parentPasscode}`
+                          : `Passcode: Use your existing Parent Passcode (or ask tutor to reset)`,
+                      ].join('\n');
+                      try {
+                        await navigator.clipboard.writeText(lines);
+                        setCopiedSummaryKind('parent');
+                        setTimeout(() => setCopiedSummaryKind(null), 1800);
+                        toast.success('Parent Portal login copied!');
+                      } catch {
+                        toast.info('Copy the Parent Mobile & Passcode above manually.');
+                      }
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold cursor-pointer"
+                  >
+                    {copiedSummaryKind === 'parent' ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-[#059669]" /> Copied!
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" /> Copy Parent
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const origin =
+                        typeof window !== 'undefined'
+                          ? window.location.origin
+                          : 'https://batchflow-app.vercel.app';
+                      sendWhatsAppNotification({
+                        tuition: activeTuition,
+                        recipientPhone: credentialsSummary.parentPhone,
+                        fallbackStudentPhone: credentialsSummary.student.student_phone,
+                        type: 'parent_portal_credentials',
+                        data: {
+                          studentName: credentialsSummary.student.full_name,
+                          level: credentialsSummary.student.level,
+                          parentPortalUrl: `${origin}/login?portal=parent`,
+                          parentPhone: credentialsSummary.parentPhone,
+                          parentPasscode: credentialsSummary.parentPasscode,
+                        },
+                      });
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-emerald-700 px-3 py-2 text-xs font-semibold text-white cursor-pointer"
+                  >
+                    <WhatsAppIcon className="h-3.5 w-3.5" /> WhatsApp Parent
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Separate Student PIN Block */}
+            {credentialsSummary.studentPin && (
+              <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF]/70 dark:bg-sky-950/30 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#1D4ED8] dark:text-sky-300">
+                    Student Portal (No Fees Shown)
+                  </span>
+                  <span className="rounded-full bg-[#1D4ED8]/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#1D4ED8] dark:text-sky-300">
+                    Separate PIN
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-xl bg-white dark:bg-[#121215] border border-[#E4E4E7] dark:border-white/10 p-2.5">
+                    <p className="text-[10px] text-[#52525B] dark:text-zinc-400">Student ID</p>
+                    <p className="font-mono-num font-bold text-sm text-[#09090B] dark:text-white mt-0.5">
+                      {credentialsSummary.student.student_code}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-white dark:bg-[#121215] border border-[#E4E4E7] dark:border-white/10 p-2.5">
+                    <p className="text-[10px] text-[#52525B] dark:text-zinc-400">4-Digit PIN</p>
+                    <p className="font-mono-num font-bold text-sm text-[#1D4ED8] dark:text-sky-300 mt-0.5 tracking-widest">
+                      {credentialsSummary.studentPin}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleCopyCredentials(
+                        credentialsSummary.student,
+                        credentialsSummary.studentPin
+                      );
+                      setCopiedSummaryKind('student');
+                      setTimeout(() => setCopiedSummaryKind(null), 1800);
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold cursor-pointer"
+                  >
+                    {copiedSummaryKind === 'student' ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-[#059669]" /> Copied!
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" /> Copy Student
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      sendWhatsAppNotification({
+                        tuition: activeTuition,
+                        recipientPhone: credentialsSummary.student.student_phone,
+                        fallbackStudentPhone: credentialsSummary.parentPhone,
+                        type: 'student_portal_login',
+                        data: {
+                          studentName: credentialsSummary.student.full_name,
+                          level: credentialsSummary.student.level,
+                          studentCode: credentialsSummary.student.student_code,
+                          studentPin: credentialsSummary.studentPin ?? undefined,
+                          portalUrl: getStudentLoginOrigin(),
+                        },
+                      })
+                    }
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-3 py-2 text-xs font-semibold text-white cursor-pointer"
+                  >
+                    <WhatsAppIcon className="h-3.5 w-3.5" /> WhatsApp Student
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setCredentialsSummary(null);
+                setCopiedSummaryKind(null);
+              }}
+              className="w-full rounded-xl bg-[#09090B] dark:bg-white dark:text-[#09090B] py-2.5 text-xs font-semibold text-white cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        )}
       </Modal>
 
       {/* Share Student Portal Login Modal */}
@@ -1819,10 +2243,14 @@ export default function TutorStudentsPage() {
                       ) : (drawerStudent.parent_phone || drawerStudent.student_phone) ? (
                         <button
                           type="button"
-                          onClick={() => sendParentInviteOnWhatsApp(drawerStudent)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] px-2 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                          disabled={issuingParentForId === drawerStudent.id}
+                          onClick={() => handleIssueParentLoginForStudent(drawerStudent)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
                         >
-                          <WhatsAppIcon className="h-3 w-3" /> WhatsApp Parent Invite
+                          <KeyRound className="h-3 w-3" />{' '}
+                          {issuingParentForId === drawerStudent.id
+                            ? 'Creating...'
+                            : 'Create Parent Login'}
                         </button>
                       ) : null}
                     </div>

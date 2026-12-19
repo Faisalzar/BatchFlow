@@ -861,7 +861,7 @@ export default function RegisterPage() {
                         </div>
                         <div>
                           <label htmlFor="reg-invite" className="block text-xs font-semibold text-[#3A1B24] dark:text-rose-100/90 mb-1.5">
-                            Parent Invite Code
+                            Class Workspace Code
                           </label>
                           <input
                             id="reg-invite"
@@ -1415,7 +1415,7 @@ export default function RegisterPage() {
                       3 Dedicated Portals Out of the Box
                     </p>
                     <p className="text-xs text-[#5C3A45] dark:text-rose-200/70 mt-0.5 leading-relaxed">
-                      Share invite code <span className="font-mono-num font-semibold">{previewInvite}</span> for parents and 4-digit PINs for students.
+                      Issue 6-digit Parent Mobile Passcodes and separate 4-digit Student PINs directly on enrollment (<span className="font-mono-num font-semibold">{previewInvite}</span>).
                     </p>
                   </div>
                 </div>
@@ -1432,8 +1432,8 @@ export default function RegisterPage() {
               <Link href="/login" className="hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
                 Tutor &amp; Parent Login
               </Link>
-              <Link href="/join" className="hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
-                Join as Parent
+              <Link href="/login?portal=parent" className="hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
+                Parent Portal Login
               </Link>
               <Link href="/contact" className="hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
                 Need Migration Help?

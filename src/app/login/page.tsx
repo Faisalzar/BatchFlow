@@ -17,7 +17,6 @@ import {
   Mail,
   Phone,
   Sparkles,
-  Ticket,
   Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -40,6 +39,7 @@ import './login-keylight.css';
 type PortalTab = 'tutor' | 'parent' | 'student';
 
 const REMEMBER_EMAIL_KEY = 'batchflow_remembered_login_email';
+const REMEMBER_PARENT_KEY = 'batchflow_remembered_parent_id';
 
 const KEYLIGHT_TESTIMONIALS = [
   {
@@ -179,7 +179,15 @@ function LoginHubContent() {
     if (initialEmailParam) {
       setEmail(initialEmailParam);
     } else if (typeof window !== 'undefined') {
-      const saved = window.localStorage.getItem(REMEMBER_EMAIL_KEY);
+      const targetPortal =
+        initialPortalParam === 'parent'
+          ? 'parent'
+          : initialPortalParam === 'student'
+            ? 'student'
+            : 'tutor';
+      const saved = window.localStorage.getItem(
+        targetPortal === 'parent' ? REMEMBER_PARENT_KEY : REMEMBER_EMAIL_KEY
+      );
       if (saved) setEmail(saved);
     }
   }, [initialPortalParam, initialEmailParam]);
@@ -443,10 +451,11 @@ function LoginHubContent() {
     e.preventDefault();
     setLoading(true);
     if (typeof window !== 'undefined') {
+      const storeKey = portal === 'parent' ? REMEMBER_PARENT_KEY : REMEMBER_EMAIL_KEY;
       if (rememberMe && email.trim()) {
-        window.localStorage.setItem(REMEMBER_EMAIL_KEY, email.trim());
+        window.localStorage.setItem(storeKey, email.trim());
       } else {
-        window.localStorage.removeItem(REMEMBER_EMAIL_KEY);
+        window.localStorage.removeItem(storeKey);
       }
     }
     const res = await loginAccount({
@@ -585,7 +594,7 @@ function LoginHubContent() {
                   {portal === 'student'
                     ? 'Enter your Tutor-issued Student ID & 4-digit PIN (zero fees shown).'
                     : portal === 'parent'
-                      ? 'Sign in to check attendance, homework approvals, and receipts.'
+                      ? 'Sign in with your registered mobile & 6-digit passcode issued by your tutor.'
                       : 'Sign in to carry on with your tuition batches.'}
                 </p>
               </div>
@@ -636,7 +645,9 @@ function LoginHubContent() {
                 <span>
                   {portal === 'student'
                     ? 'Unlock Student PIN Access'
-                    : 'Or use your password'}
+                    : portal === 'parent'
+                      ? 'Tutor-issued Mobile & Passcode'
+                      : 'Or use your password'}
                 </span>
                 <span className="kl-divider-line" />
               </div>
@@ -654,19 +665,28 @@ function LoginHubContent() {
                       htmlFor="login-email"
                       className="block text-xs font-semibold text-[var(--ink)] mb-1.5"
                     >
-                      Email address
+                      {portal === 'parent'
+                        ? 'Registered Parent Mobile (or Email)'
+                        : 'Email address'}
                     </label>
                     <div className="kl-input-shell">
-                      <Mail className="h-4 w-4 text-[var(--icon)] shrink-0" />
+                      {portal === 'parent' ? (
+                        <Phone className="h-4 w-4 text-[var(--icon)] shrink-0" />
+                      ) : (
+                        <Mail className="h-4 w-4 text-[var(--icon)] shrink-0" />
+                      )}
                       <input
                         id="login-email"
-                        type="email"
+                        type={portal === 'parent' ? 'text' : 'email'}
+                        inputMode={portal === 'parent' ? 'tel' : 'email'}
                         required
-                        autoComplete="email"
+                        autoComplete={portal === 'parent' ? 'tel' : 'email'}
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder={
-                          portal === 'tutor' ? 'tutor@coachingclass.in' : 'parent@family.in'
+                          portal === 'parent'
+                            ? '10-digit mobile (e.g. 9876543210)'
+                            : 'tutor@coachingclass.in'
                         }
                         className="w-full bg-transparent text-sm text-[var(--ink)] placeholder:text-[var(--muted-soft)] outline-none"
                       />
@@ -678,18 +698,21 @@ function LoginHubContent() {
                       htmlFor="login-password"
                       className="block text-xs font-semibold text-[var(--ink)] mb-1.5"
                     >
-                      Password
+                      {portal === 'parent' ? '6-Digit Passcode (or Password)' : 'Password'}
                     </label>
                     <div className="kl-input-shell">
                       <Lock className="h-4 w-4 text-[var(--icon)] shrink-0" />
                       <input
                         id="login-password"
                         type={showPassword ? 'text' : 'password'}
+                        inputMode={portal === 'parent' && /^\d*$/.test(password) ? 'numeric' : undefined}
                         required
                         autoComplete="current-password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="••••••••"
+                        placeholder={
+                          portal === 'parent' ? '6-digit passcode' : '••••••••'
+                        }
                         className="w-full bg-transparent text-sm text-[var(--ink)] placeholder:text-[var(--muted-soft)] outline-none"
                       />
                       <button
@@ -718,7 +741,7 @@ function LoginHubContent() {
                       >
                         {rememberMe && <Check className="h-3 w-3" strokeWidth={2.75} />}
                       </button>
-                      <span>Remember email</span>
+                      <span>{portal === 'parent' ? 'Remember mobile' : 'Remember email'}</span>
                     </label>
 
                     <button
@@ -727,7 +750,7 @@ function LoginHubContent() {
                       data-cursor="cta"
                       className="font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:underline cursor-pointer"
                     >
-                      Forgot password?
+                      {portal === 'parent' ? 'Forgot passcode?' : 'Forgot password?'}
                     </button>
                   </div>
 
@@ -828,14 +851,15 @@ function LoginHubContent() {
               </div>
 
               <div className="grid grid-cols-2 gap-2.5" data-kl-anim="fade">
-                <Link
-                  href="/join"
+                <button
+                  type="button"
+                  onClick={() => setPortal(portal === 'parent' ? 'tutor' : 'parent')}
                   data-cursor="cta"
-                  className="inline-flex items-center justify-center gap-2 rounded-[13px] border border-[var(--line)] bg-[var(--paper-card)] px-3 py-2.5 text-xs font-semibold text-[var(--ink)] shadow-xs hover:border-[#BE123C]/45 transition-colors"
+                  className="inline-flex items-center justify-center gap-2 rounded-[13px] border border-[var(--line)] bg-[var(--paper-card)] px-3 py-2.5 text-xs font-semibold text-[var(--ink)] shadow-xs hover:border-[#BE123C]/45 transition-colors cursor-pointer"
                 >
-                  <Ticket className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" />
-                  <span>Parent Invite</span>
-                </Link>
+                  <Users className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" />
+                  <span>{portal === 'parent' ? 'Tutor Sign In' : 'Parent Login'}</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setPortal(portal === 'student' ? 'tutor' : 'student')}
