@@ -264,6 +264,7 @@ END;
 $$;
 
 -- Restrict clearing attendance strictly to Super Admin
+DROP FUNCTION IF EXISTS public.tutor_clear_attendance_with_exclusion(uuid, uuid, date, text);
 CREATE OR REPLACE FUNCTION public.tutor_clear_attendance_with_exclusion(
   p_tuition_id uuid,
   p_student_id uuid,
@@ -289,6 +290,9 @@ BEGIN
   RETURN jsonb_build_object('ok', true);
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.tutor_clear_attendance_with_exclusion(uuid, uuid, date, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.tutor_clear_attendance_with_exclusion(uuid, uuid, date, text) TO authenticated;
 
 -- 5. Homework Submission & Review Immutability Trigger:
 --    - Once submitted, students/parents cannot edit files/notes or unsubmit.
@@ -415,6 +419,7 @@ $$;
 GRANT EXECUTE ON FUNCTION public.submit_student_homework(uuid, uuid, uuid, text, jsonb, text) TO anon, authenticated;
 
 -- Update tutor_review_homework RPC to enforce single-shot grading lock
+DROP FUNCTION IF EXISTS public.tutor_review_homework(uuid, uuid, uuid, text, text);
 CREATE OR REPLACE FUNCTION public.tutor_review_homework(
   p_tuition_id uuid,
   p_homework_id uuid,
@@ -646,3 +651,9 @@ CREATE TRIGGER trg_guard_certificates_anti_corruption
   BEFORE UPDATE OR DELETE ON public.student_certificates
   FOR EACH ROW
   EXECUTE FUNCTION public.guard_certificates_anti_corruption();
+
+GRANT EXECUTE ON FUNCTION public.tutor_review_homework(uuid, uuid, uuid, text, text) TO authenticated;
+REVOKE ALL ON FUNCTION public.tutor_mark_attendance_batch(uuid, jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.tutor_mark_attendance_batch(uuid, jsonb) TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
