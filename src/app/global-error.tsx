@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
+import { isChunkLoadError, tryRecoverFromChunkError } from '@/lib/chunk-recovery';
 
 export default function GlobalError({
   error,
@@ -10,10 +11,15 @@ export default function GlobalError({
   reset: () => void;
 }) {
   const reportedRef = useRef(false);
+  const chunkMismatch = isChunkLoadError(error.message);
 
   useEffect(() => {
     if (reportedRef.current) return;
     reportedRef.current = true;
+
+    if (chunkMismatch && tryRecoverFromChunkError()) {
+      return;
+    }
 
     fetch('/api/client-error', {
       method: 'POST',
@@ -28,7 +34,7 @@ export default function GlobalError({
       }),
       keepalive: true,
     }).catch(() => null);
-  }, [error]);
+  }, [error, chunkMismatch]);
 
   return (
     <html lang="en">
@@ -40,7 +46,13 @@ export default function GlobalError({
           </p>
           <button
             type="button"
-            onClick={reset}
+            onClick={() => {
+              if (chunkMismatch) {
+                window.location.reload();
+              } else {
+                reset();
+              }
+            }}
             className="rounded-xl bg-[#1D4ED8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
           >
             Reload Application

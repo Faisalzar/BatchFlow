@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Home, RotateCcw } from 'lucide-react';
 import { ClassoraLogo } from '@/components/brand/Logo';
+import { isChunkLoadError, tryRecoverFromChunkError } from '@/lib/chunk-recovery';
 
 export default function AppErrorBoundary({
   error,
@@ -13,10 +14,15 @@ export default function AppErrorBoundary({
   reset: () => void;
 }) {
   const reportedRef = useRef(false);
+  const chunkMismatch = isChunkLoadError(error.message);
 
   useEffect(() => {
     if (reportedRef.current) return;
     reportedRef.current = true;
+
+    if (chunkMismatch && tryRecoverFromChunkError()) {
+      return;
+    }
 
     fetch('/api/client-error', {
       method: 'POST',
@@ -31,7 +37,7 @@ export default function AppErrorBoundary({
       }),
       keepalive: true,
     }).catch(() => null);
-  }, [error]);
+  }, [error, chunkMismatch]);
 
   return (
     <div className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] flex items-center justify-center p-6">
@@ -58,7 +64,13 @@ export default function AppErrorBoundary({
         <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
           <button
             type="button"
-            onClick={reset}
+            onClick={() => {
+              if (chunkMismatch) {
+                window.location.reload();
+              } else {
+                reset();
+              }
+            }}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
           >
             <RotateCcw className="h-4 w-4" />
