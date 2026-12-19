@@ -462,8 +462,8 @@ export function HomeAscendClient() {
       <BatchFlowBootSplash onComplete={() => setBootReady(true)} />
       <StudioCursor isDark={theme === 'dark'} accent="ruby" />
 
-      {/* Fixed Full-Viewport Real Hardcover Open-to-Closed-to-Open Book */}
-      <AscendBookCanvas isDark={theme === 'dark'} startOpen={bootReady} />
+      {/* Fixed Full-Viewport Real 3D Open-to-Closed-to-Open Coaching Register Book */}
+      <AscendBookCanvas isDark={theme === 'dark'} />
 
       <div className="ascend-page">
         {/* ================================================================
@@ -589,7 +589,7 @@ export function HomeAscendClient() {
         {/* ================================================================
             SECTION 1 · HERO (FLOATS OVER TOP HALF OF OPEN 3D BOOK)
            ================================================================ */}
-        <section className="ascend-hero px-4 sm:px-6 pt-4 sm:pt-7 pb-6">
+        <section className="ascend-hero px-4 sm:px-6 pt-8 sm:pt-12 pb-8">
           <div className="mx-auto max-w-4xl text-center flex flex-col items-center">
             <div
               data-reveal=""
@@ -607,7 +607,7 @@ export function HomeAscendClient() {
             <p
               data-reveal=""
               style={{ '--rd': '180ms' } as CSSProperties}
-              className="mt-3 max-w-2xl text-balance text-sm sm:text-lg text-[#4B3239] dark:text-rose-100/80 leading-relaxed"
+              className="mt-4 max-w-2xl text-balance text-sm sm:text-lg text-[#4B3239] dark:text-rose-100/80 leading-relaxed"
             >
               Replace paper attendance with one live register connecting{' '}
               <strong className="font-semibold text-[#1B0D11] dark:text-white">tutors</strong>,{' '}
@@ -618,7 +618,7 @@ export function HomeAscendClient() {
             <div
               data-reveal=""
               style={{ '--rd': '260ms' } as CSSProperties}
-              className="mt-5 flex flex-wrap items-center justify-center gap-3"
+              className="mt-6 flex flex-wrap items-center justify-center gap-3"
             >
               <Magnet>
                 <ClickSpark sparkColor={['#BE123C', '#E11D48', '#FDA4AF']} sparkCount={10}>
@@ -648,11 +648,11 @@ export function HomeAscendClient() {
               </button>
             </div>
 
-            {/* Subtle stream labels preserving generous lower half for open book */}
+            {/* Subtle stream labels preserving generous lower half for open 3D book */}
             <div
               data-reveal=""
               style={{ '--rd': '340ms' } as CSSProperties}
-              className="mt-4 inline-flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 rounded-full border border-rose-950/12 dark:border-rose-200/15 bg-white/80 dark:bg-[#19050B]/80 backdrop-blur-md px-4 py-1.5 text-xs font-medium text-[#5E454C] dark:text-rose-200/85 shadow-xs"
+              className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-[#5E454C] dark:text-rose-200/70"
             >
               <span className="uppercase tracking-[0.16em] text-[10px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                 Built for Every Stream
@@ -664,8 +664,8 @@ export function HomeAscendClient() {
             </div>
           </div>
 
-          {/* Open breathing floor so the wide-open real book dominates cleanly below Hero controls */}
-          <div className="min-h-[42vh] sm:min-h-[50vh]" aria-hidden="true" />
+          {/* Open breathing floor so the top half of the real wide-open 3D book dominates */}
+          <div className="min-h-[34vh] sm:min-h-[38vh]" aria-hidden="true" />
         </section>
 
         {/* ================================================================
@@ -1269,8 +1269,8 @@ export function HomeAscendClient() {
             </div>
           </div>
 
-          {/* Open-Air Visual Showcase Window so re-opened book gleams unobstructed above Footer */}
-          <div className="min-h-[260px] sm:min-h-[340px]" aria-hidden="true" />
+          {/* Open-Air Visual Showcase Window so re-opened 3D Book gleams unobstructed above Footer */}
+          <div className="min-h-[220px] sm:min-h-[290px]" aria-hidden="true" />
 
           <footer className="relative z-20 rounded-3xl border border-rose-950/15 dark:border-rose-200/15 bg-[#EBE3E2]/95 dark:bg-[#0E0307]/95 backdrop-blur-xl p-6 sm:p-9 shadow-sm">
             <div className="flex flex-col md:flex-row items-start justify-between gap-8">
