@@ -599,46 +599,48 @@ function LoginHubContent() {
                 </p>
               </div>
 
-              {/* Keylight Signature Featured Dark Button Slot -> Instant Portal Role Bar */}
-              <div className="mt-5" data-kl-anim="fade">
-                <div
-                  role="tablist"
-                  aria-label="Choose BatchFlow portal"
-                  className="kl-btn-featured-dark"
-                >
-                  {(
-                    [
-                      { id: 'tutor', label: 'Tutor Workspace', icon: LayoutDashboard, badge: 'Faculty' },
-                      { id: 'parent', label: 'Parent Portal', icon: Users, badge: 'Family' },
-                    ] as const
-                  ).map(({ id, label, icon: Icon, badge }) => {
-                    const active = portal === id;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => setPortal(id)}
-                        data-cursor="cta"
-                        className={`flex-1 inline-flex items-center justify-center gap-2 rounded-[10px] py-2 px-2.5 text-xs font-semibold transition-all cursor-pointer ${
-                          active
-                            ? 'bg-gradient-to-r from-[#BE123C] to-[#E11D48] text-white shadow-sm'
-                            : 'text-rose-100/70 hover:text-white'
-                        }`}
-                      >
-                        <Icon className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate">{label}</span>
-                        {active && (
-                          <span className="hidden sm:inline-flex rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-medium">
-                            {badge}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
+              {/* Quick Portal Switcher for Tutor / Parent only — never shown in Student PIN mode */}
+              {portal !== 'student' && (
+                <div className="mt-5" data-kl-anim="fade">
+                  <div
+                    role="tablist"
+                    aria-label="Choose BatchFlow portal"
+                    className="kl-btn-featured-dark"
+                  >
+                    {(
+                      [
+                        { id: 'tutor', label: 'Tutor Workspace', icon: LayoutDashboard, badge: 'Faculty' },
+                        { id: 'parent', label: 'Parent Portal', icon: Users, badge: 'Family' },
+                      ] as const
+                    ).map(({ id, label, icon: Icon, badge }) => {
+                      const active = portal === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setPortal(id)}
+                          data-cursor="cta"
+                          className={`flex-1 inline-flex items-center justify-center gap-2 rounded-[10px] py-2 px-2.5 text-xs font-semibold transition-all cursor-pointer ${
+                            active
+                              ? 'bg-gradient-to-r from-[#BE123C] to-[#E11D48] text-white shadow-sm'
+                              : 'text-rose-100/70 hover:text-white'
+                          }`}
+                        >
+                          <Icon className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{label}</span>
+                          {active && (
+                            <span className="hidden sm:inline-flex rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-medium">
+                              {badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="kl-divider my-5" data-kl-anim="fade">
                 <span className="kl-divider-line" />
@@ -843,44 +845,56 @@ function LoginHubContent() {
                 </form>
               )}
 
-              {/* Quick Portal Row (Keylight secondary providers slot -> Real BatchFlow portals!) */}
-              <div className="kl-divider my-5" data-kl-anim="fade">
-                <span className="kl-divider-line" />
-                <span>Quick portal links</span>
-                <span className="kl-divider-line" />
-              </div>
+              {portal !== 'student' ? (
+                <>
+                  <div className="kl-divider my-5" data-kl-anim="fade">
+                    <span className="kl-divider-line" />
+                    <span>Quick portal links</span>
+                    <span className="kl-divider-line" />
+                  </div>
 
-              <div className="grid grid-cols-2 gap-2.5" data-kl-anim="fade">
-                <button
-                  type="button"
-                  onClick={() => setPortal(portal === 'parent' ? 'tutor' : 'parent')}
-                  data-cursor="cta"
-                  className="inline-flex items-center justify-center gap-2 rounded-[13px] border border-[var(--line)] bg-[var(--paper-card)] px-3 py-2.5 text-xs font-semibold text-[var(--ink)] shadow-xs hover:border-[#BE123C]/45 transition-colors cursor-pointer"
-                >
-                  <Users className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" />
-                  <span>{portal === 'parent' ? 'Tutor Sign In' : 'Parent Login'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPortal(portal === 'student' ? 'tutor' : 'student')}
-                  data-cursor="cta"
-                  className="inline-flex items-center justify-center gap-2 rounded-[13px] border border-[var(--line)] bg-[var(--paper-card)] px-3 py-2.5 text-xs font-semibold text-[var(--ink)] shadow-xs hover:border-[#BE123C]/45 transition-colors cursor-pointer"
-                >
-                  <GraduationCap className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" />
-                  <span>{portal === 'student' ? 'Tutor Sign In' : 'Student PIN'}</span>
-                </button>
-              </div>
+                  <div className="grid grid-cols-2 gap-2.5" data-kl-anim="fade">
+                    <button
+                      type="button"
+                      onClick={() => setPortal(portal === 'parent' ? 'tutor' : 'parent')}
+                      data-cursor="cta"
+                      className="inline-flex items-center justify-center gap-2 rounded-[13px] border border-[var(--line)] bg-[var(--paper-card)] px-3 py-2.5 text-xs font-semibold text-[var(--ink)] shadow-xs hover:border-[#BE123C]/45 transition-colors cursor-pointer"
+                    >
+                      <Users className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" />
+                      <span>{portal === 'parent' ? 'Tutor Sign In' : 'Parent Login'}</span>
+                    </button>
+                    <Link
+                      href="/student-login"
+                      data-cursor="cta"
+                      className="inline-flex items-center justify-center gap-2 rounded-[13px] border border-[var(--line)] bg-[var(--paper-card)] px-3 py-2.5 text-xs font-semibold text-[var(--ink)] shadow-xs hover:border-[#BE123C]/45 transition-colors"
+                    >
+                      <GraduationCap className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" />
+                      <span>Student PIN</span>
+                    </Link>
+                  </div>
 
-              <div className="mt-5 text-center text-xs text-[var(--muted)]" data-kl-anim="fade">
-                No BatchFlow class yet?{' '}
-                <Link
-                  href="/register"
-                  data-cursor="cta"
-                  className="inline-flex items-center gap-1 font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:underline"
+                  <div className="mt-5 text-center text-xs text-[var(--muted)]" data-kl-anim="fade">
+                    No BatchFlow class yet?{' '}
+                    <Link
+                      href="/register"
+                      data-cursor="cta"
+                      className="inline-flex items-center gap-1 font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:underline"
+                    >
+                      <Sparkles className="h-3 w-3" /> Open a free space
+                    </Link>
+                  </div>
+                </>
+              ) : (
+                <div
+                  className="mt-5 rounded-2xl border border-[var(--line)] bg-[var(--paper-card)] p-3.5 text-xs text-[var(--muted)] leading-relaxed"
+                  data-kl-anim="fade"
                 >
-                  <Sparkles className="h-3 w-3" /> Open a free space
-                </Link>
-              </div>
+                  <p className="font-semibold text-[var(--ink)]">Academic Study Access Only</p>
+                  <p className="mt-1">
+                    Use the Student ID (like <span className="font-mono-num font-semibold">CLS-101</span>) and 4-digit PIN given by your tutor to view homework, quizzes, notes, and certificates.
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Bottom Legal Links */}

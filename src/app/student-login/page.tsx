@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
-  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Flame,
@@ -91,14 +90,6 @@ function StudentLoginContent() {
           </div>
           <div className="flex items-center gap-2.5 sm:gap-3">
             <ThemeToggle variant="ruby" />
-            <Link
-              href="/login"
-              data-cursor="cta"
-              className="inline-flex items-center gap-1.5 rounded-full border border-rose-200/25 bg-black/45 backdrop-blur-md px-3.5 py-2 text-xs font-semibold text-white hover:border-rose-300/60 hover:bg-black/65 transition-all"
-            >
-              <ArrowLeft className="h-3.5 w-3.5 hidden sm:inline" />
-              <span>Tutor / Parent Login</span>
-            </Link>
           </div>
         </header>
 
@@ -260,15 +251,9 @@ function StudentLoginContent() {
                   <div className="rounded-2xl border border-rose-950/12 dark:border-rose-200/14 bg-white/75 dark:bg-[#14050B]/80 p-3.5 flex items-start gap-2.5">
                     <CheckCircle2 className="h-4 w-4 text-[#BE123C] dark:text-[#FB7185] shrink-0 mt-0.5" />
                     <div>
-                      <p className="font-semibold">2. Parents log in with Mobile &amp; Passcode</p>
+                      <p className="font-semibold">2. Distraction-free academic portal</p>
                       <p className="text-[#5C3A45] dark:text-rose-200/70 mt-0.5 leading-relaxed">
-                        For attendance alerts and fee receipts, parents use their tutor-issued mobile &amp; 6-digit passcode via{' '}
-                        <Link
-                          href="/login?portal=parent"
-                          className="font-semibold text-[#BE123C] dark:text-[#FDA4AF] underline"
-                        >
-                          Parent Login →
-                        </Link>
+                        Once signed in, submit notebook photos, take timed exit quizzes (progress saves across reloads), revise PYQ notes, and unlock stars &amp; certificates.
                       </p>
                     </div>
                   </div>
@@ -295,15 +280,9 @@ function StudentLoginContent() {
 
         {/* Grounded Minimal Cinema Footer */}
         <footer className="relative z-10 text-center text-xs text-rose-100/70 flex flex-wrap items-center justify-center gap-3 pb-1">
-          <span>&copy; 2026 BatchFlow &middot; Zariwala Coaching OS</span>
+          <span>&copy; 2026 BatchFlow &middot; Scholar Academic Portal</span>
           <span>&middot;</span>
-          <Link href="/login?portal=parent" className="hover:text-white underline underline-offset-2">
-            Parent Login
-          </Link>
-          <span>&middot;</span>
-          <Link href="/contact" className="hover:text-white underline underline-offset-2">
-            Support
-          </Link>
+          <span>Tutor-Issued ID &amp; 4-Digit PIN Only</span>
         </footer>
       </div>
     </AuthRedirectGuard>
