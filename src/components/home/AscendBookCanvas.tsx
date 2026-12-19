@@ -7,28 +7,41 @@ interface Stop {
   v: number;
 }
 
-const BOOK_VIDEO_SRC = '/videos/hero-book.mp4';
-const BOOK_POSTER_SRC = '/videos/hero-book-poster.jpg';
-const VIDEO_DURATION = 10.0;
-const INTRO_START_TIME = 8.45;
-const INTRO_END_TIME = 9.96;
-const INTRO_DURATION_SEC = 1.48;
-const VIDEO_ASPECT = 1280 / 720;
+const POSTER_SRC = '/videos/hero-book-poster.webp';
+const ATLAS_SRCS = [
+  '/videos/book-atlas-0.webp',
+  '/videos/book-atlas-1.webp',
+  '/videos/book-atlas-2.webp',
+  '/videos/book-atlas-3.webp',
+];
+const TOTAL_FRAMES = 144;
+const TILE_W = 576;
+const TILE_H = 440;
+const BOOK_TILE_ASPECT = TILE_W / TILE_H;
+const OPEN_BOOK_WIDTH_RATIO = 804 / 880; // ~0.9136 inside cropped atlas tile
 
-// Timeline inside hero-book.mp4 (0s -> 10s):
-//   0.00s - 3.35s : Wide-open BatchFlow coaching ledger spread with natural page turn
-//   3.35s - 4.25s : Hardcover book smoothly closes onto embossed BatchFlow front cover
-//   4.25s - 8.35s : Continuous 360° turntable rotation showing Front -> Spine -> Back -> Front
-//   8.35s - 9.96s : Book swings back wide open onto crisp ledger spread at page end
-const STOPS_VIDEO_TIME: Stop[] = [
-  { p: 0.0, v: 0.0 },
-  { p: 0.24, v: 3.3 },
-  { p: 0.44, v: 4.25 },
-  { p: 0.78, v: 8.35 },
-  { p: 1.0, v: 9.96 },
+const INTRO_START_FRAME = 121;
+const INTRO_END_FRAME = 143;
+const INTRO_DURATION_SEC = 1.42;
+
+// Continuous scroll choreography over 144 extracted frames (0..143)
+// Notice 114 -> 60 turns smoothly back around the spine instead of hitting the raw video's 120->121 cut;
+// then p ∈ [0.77, 0.82] smoothly crossfades front cover 60 -> 121 before 121 -> 143 opens wide at bottom.
+const FRAME_SEGMENTS: {
+  p0: number;
+  p1: number;
+  f0: number;
+  f1: number;
+  crossfade?: boolean;
+}[] = [
+  { p0: 0.0, p1: 0.25, f0: 0, f1: 42 },
+  { p0: 0.25, p1: 0.43, f0: 42, f1: 56 },
+  { p0: 0.43, p1: 0.63, f0: 56, f1: 114 },
+  { p0: 0.63, p1: 0.77, f0: 114, f1: 60 },
+  { p0: 0.77, p1: 0.82, f0: 60, f1: 121, crossfade: true },
+  { p0: 0.82, p1: 1.0, f0: 121, f1: 143 },
 ];
 
-// Normalized viewport center X offset (-0.5..+0.5 of viewW; scaled cleanly on mobile)
 const STOPS_CENTER_X: Stop[] = [
   { p: 0.0, v: 0.0 },
   { p: 0.24, v: -0.23 },
@@ -38,16 +51,14 @@ const STOPS_CENTER_X: Stop[] = [
   { p: 1.0, v: 0.0 },
 ];
 
-// Normalized viewport center Y (0 = top, 1 = bottom)
 const STOPS_CENTER_Y: Stop[] = [
-  { p: 0.0, v: 0.77 },
-  { p: 0.24, v: 0.54 },
-  { p: 0.46, v: 0.52 },
-  { p: 0.72, v: 0.52 },
-  { p: 1.0, v: 0.6 },
+  { p: 0.0, v: 0.745 },
+  { p: 0.24, v: 0.53 },
+  { p: 0.46, v: 0.51 },
+  { p: 0.72, v: 0.51 },
+  { p: 1.0, v: 0.58 },
 ];
 
-// Visible open/closed book width factor relative to viewport dimensions
 const STOPS_SIZE_MULT: Stop[] = [
   { p: 0.0, v: 1.0 },
   { p: 0.24, v: 0.92 },
@@ -79,6 +90,34 @@ function sampleStops(stops: Stop[], p: number): number {
   return stops[stops.length - 1].v;
 }
 
+function sampleFramePair(p: number): { fA: number; fB: number; mix: number; exact: number } {
+  const cp = clamp(p, 0, 1);
+  for (const seg of FRAME_SEGMENTS) {
+    if (cp <= seg.p1 || seg.p1 === 1.0) {
+      const t = clamp((cp - seg.p0) / Math.max(1e-5, seg.p1 - seg.p0), 0, 1);
+      if (seg.crossfade) {
+        return {
+          fA: seg.f0,
+          fB: seg.f1,
+          mix: t * t * (3 - 2 * t),
+          exact: seg.f0,
+        };
+      }
+      const exact = lerp(seg.f0, seg.f1, t);
+      const fLo = clamp(Math.floor(exact), 0, TOTAL_FRAMES - 1);
+      const fHi = clamp(fLo + (seg.f1 >= seg.f0 ? 1 : -1), 0, TOTAL_FRAMES - 1);
+      const rawFrac = exact >= fLo ? exact - fLo : fLo - exact;
+      return {
+        fA: fLo,
+        fB: fHi,
+        mix: clamp(rawFrac, 0, 1),
+        exact,
+      };
+    }
+  }
+  return { fA: TOTAL_FRAMES - 1, fB: TOTAL_FRAMES - 1, mix: 0, exact: TOTAL_FRAMES - 1 };
+}
+
 const VERTEX_SHADER = `
   attribute vec2 aPos;
   varying vec2 vScreenUv;
@@ -93,10 +132,15 @@ const FRAGMENT_SHADER = `
 
   varying vec2 vScreenUv;
 
-  uniform sampler2D uVideoTex;
+  uniform sampler2D uAtlas0;
+  uniform sampler2D uAtlas1;
+  uniform sampler2D uAtlas2;
+  uniform sampler2D uAtlas3;
   uniform sampler2D uPosterTex;
-  uniform float uPosterMix;
-  uniform float uUseVideo;
+  uniform float uAtlasesReady;
+  uniform float uFrameA;
+  uniform float uFrameB;
+  uniform float uFrameMix;
   uniform vec2 uViewSize;
   uniform vec4 uBookRect; // (centerX_norm, centerY_from_bottom_norm, quadW_norm, quadH_norm)
   uniform float uIsDark;
@@ -108,30 +152,54 @@ const FRAGMENT_SHADER = `
     return fract((p3.x + p3.y) * p3.z);
   }
 
+  vec3 sampleAtlasTile(float frameIdx, vec2 topDownUv) {
+    if (frameIdx < -0.5) {
+      return texture2D(uPosterTex, topDownUv).rgb;
+    }
+    float clampedIdx = clamp(floor(frameIdx + 0.5), 0.0, 143.0);
+    float atlasIdx = floor(clampedIdx / 36.0);
+    float localIdx = clampedIdx - atlasIdx * 36.0;
+    float row = floor(localIdx / 6.0);
+    float col = localIdx - row * 6.0;
+
+    // Half-texel clamp inside each 576x440 tile so linear filtering never bleeds from neighbor tiles
+    vec2 safeUv = clamp(topDownUv, vec2(0.0012, 0.0015), vec2(0.9988, 0.9985));
+    vec2 atlasUv = vec2((col + safeUv.x) / 6.0, (row + safeUv.y) / 6.0);
+
+    if (atlasIdx < 0.5) return texture2D(uAtlas0, atlasUv).rgb;
+    if (atlasIdx < 1.5) return texture2D(uAtlas1, atlasUv).rgb;
+    if (atlasIdx < 2.5) return texture2D(uAtlas2, atlasUv).rgb;
+    return texture2D(uAtlas3, atlasUv).rgb;
+  }
+
   vec4 keyBookSample(vec2 vidUv) {
     if (vidUv.x < 0.0 || vidUv.x > 1.0 || vidUv.y < 0.0 || vidUv.y > 1.0) {
       return vec4(0.0);
     }
-    // WebGL Y=0 is bottom; images/videos draw top-down -> flip Y cleanly
-    vec2 texUv = vec2(vidUv.x, 1.0 - vidUv.y);
-    vec3 posterCol = texture2D(uPosterTex, texUv).rgb;
-    vec3 vidCol = uUseVideo > 0.5 ? texture2D(uVideoTex, texUv).rgb : posterCol;
-    vec3 col = mix(vidCol, posterCol, clamp(uPosterMix, 0.0, 1.0));
+    vec2 topDownUv = vec2(vidUv.x, 1.0 - vidUv.y);
+    vec3 col;
+    if (uAtlasesReady < 0.5) {
+      col = texture2D(uPosterTex, topDownUv).rgb;
+    } else if (uFrameMix <= 0.001) {
+      col = sampleAtlasTile(uFrameA, topDownUv);
+    } else {
+      vec3 cA = sampleAtlasTile(uFrameA, topDownUv);
+      vec3 cB = sampleAtlasTile(uFrameB, topDownUv);
+      col = mix(cA, cB, clamp(uFrameMix, 0.0, 1.0));
+    }
 
     float maxRB = max(col.r, col.b);
     float gExcess = col.g - maxRB;
     float gRatio = gExcess / max(col.g, 0.001);
 
-    // Tuned chroma threshold: removes studio green & AA halo cleanly while keeping leather/cream solid
     float bgScore = gRatio * 0.72 + gExcess * 0.85;
     float alpha = 1.0 - smoothstep(0.185, 0.315, bgScore);
 
-    // Subtle green-spill suppression on outer 1px anti-aliased fringe
     float spill = smoothstep(0.02, 0.24, gExcess);
     col.g = mix(col.g, min(col.g, maxRB * 1.02 + 0.015), spill * 0.88);
     col.r += spill * 0.03 * alpha;
 
-    // Eliminate olive studio-floor bounce tint on shadowed curved page edges without touching warm cream/leather
+    // Eliminate green studio-floor bounce tint on shadowed bottom paper edges
     float oliveBounce = max(0.0, col.g - col.r * 0.97);
     if (oliveBounce > 0.0 && alpha > 0.01) {
       float warmPaperLum = col.r * 0.955;
@@ -146,7 +214,6 @@ const FRAGMENT_SHADER = `
   void main() {
     vec2 screen = vScreenUv;
 
-    // 1. Ruby Editorial Background + Subtle Ambient Bloom
     vec3 bgBase = uIsDark > 0.5
       ? vec3(0.055, 0.012, 0.027)   // #0E0307
       : vec3(0.922, 0.890, 0.886);  // #EBE3E2
@@ -155,14 +222,12 @@ const FRAGMENT_SHADER = `
     float vignette = 1.0 - (uIsDark > 0.5 ? 0.34 : 0.06) * dot(centered, centered);
     vec3 backdrop = bgBase * vignette;
 
-    // Ambient ruby halo tracks behind the floating book
     vec2 deltaBook = (screen - uBookRect.xy) * vec2(uViewSize.x / max(uViewSize.y, 1.0), 1.0);
     float distBook = length(deltaBook);
     float bookHalo = exp(-distBook * distBook * 5.2);
     vec3 haloColor = uIsDark > 0.5 ? vec3(0.62, 0.08, 0.24) : vec3(0.75, 0.07, 0.24);
     backdrop += haloColor * bookHalo * (uIsDark > 0.5 ? 0.26 : 0.075);
 
-    // Subtle twinkling warm motes in dark mode
     if (uIsDark > 0.5) {
       vec2 gridUv = screen * vec2(uViewSize.x / 180.0, uViewSize.y / 180.0);
       vec2 cellId = floor(gridUv);
@@ -177,22 +242,16 @@ const FRAGMENT_SHADER = `
       }
     }
 
-    // 2. Book Video UV Mapping
     vec2 vidUv = (screen - uBookRect.xy) / max(uBookRect.zw, vec2(0.0001)) + 0.5;
 
-    // Soft grounded shadow / depth separation directly beneath the book
     vec2 shadowUv = vidUv - vec2(0.0, -0.026);
     vec4 shadowSample = keyBookSample(shadowUv);
     float shadowMask = shadowSample.a * (uIsDark > 0.5 ? 0.46 : 0.26);
     backdrop *= 1.0 - shadowMask * 0.68;
 
-    // Crisp keyed real book foreground
     vec4 book = keyBookSample(vidUv);
-
-    // Gentle contrast harmonization in dark mode so highlights glow richly without clipping
     vec3 bookCol = book.rgb;
     if (uIsDark < 0.5) {
-      // Keep light-mode contrast natural and bright
       bookCol = mix(bookCol, bookCol * 1.03, 0.5);
     }
 
@@ -274,7 +333,7 @@ export function AscendBookCanvas({
     gl.enableVertexAttribArray(aPosLoc);
     gl.vertexAttribPointer(aPosLoc, 2, gl.FLOAT, false, 0, 0);
 
-    const createTex = (unit: number) => {
+    const createSeededTex = (unit: number) => {
       const tex = gl.createTexture();
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -282,7 +341,6 @@ export function AscendBookCanvas({
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      // Seed 1x1 transparent-green pixel so WebGL never logs texture-incomplete warnings
       gl.texImage2D(
         gl.TEXTURE_2D,
         0,
@@ -297,90 +355,53 @@ export function AscendBookCanvas({
       return tex;
     };
 
-    const posterTex = createTex(0);
-    const videoTex = createTex(1);
+    const atlasTextures = ATLAS_SRCS.map((_, idx) => createSeededTex(idx));
+    const posterTex = createSeededTex(4);
 
-    const uVideoTexLoc = gl.getUniformLocation(program, 'uVideoTex');
-    const uPosterTexLoc = gl.getUniformLocation(program, 'uPosterTex');
-    const uPosterMixLoc = gl.getUniformLocation(program, 'uPosterMix');
-    const uUseVideoLoc = gl.getUniformLocation(program, 'uUseVideo');
+    gl.uniform1i(gl.getUniformLocation(program, 'uAtlas0'), 0);
+    gl.uniform1i(gl.getUniformLocation(program, 'uAtlas1'), 1);
+    gl.uniform1i(gl.getUniformLocation(program, 'uAtlas2'), 2);
+    gl.uniform1i(gl.getUniformLocation(program, 'uAtlas3'), 3);
+    gl.uniform1i(gl.getUniformLocation(program, 'uPosterTex'), 4);
+
+    const uAtlasesReadyLoc = gl.getUniformLocation(program, 'uAtlasesReady');
+    const uFrameALoc = gl.getUniformLocation(program, 'uFrameA');
+    const uFrameBLoc = gl.getUniformLocation(program, 'uFrameB');
+    const uFrameMixLoc = gl.getUniformLocation(program, 'uFrameMix');
     const uViewSizeLoc = gl.getUniformLocation(program, 'uViewSize');
     const uBookRectLoc = gl.getUniformLocation(program, 'uBookRect');
     const uIsDarkLoc = gl.getUniformLocation(program, 'uIsDark');
     const uTimeLoc = gl.getUniformLocation(program, 'uTime');
 
-    gl.uniform1i(uPosterTexLoc, 0);
-    gl.uniform1i(uVideoTexLoc, 1);
-
     let disposed = false;
-    let posterReady = false;
-    let videoFrameAvailable = false;
-    let lastUploadedVideoTime = -1;
+    const atlasLoaded = [false, false, false, false];
+    let allAtlasesReady = false;
 
-    // Immediate crisp poster frame before the MP4 buffers
-    const posterImg = new Image();
-    posterImg.decoding = 'async';
-    posterImg.onload = () => {
-      if (disposed) return;
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, posterTex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, posterImg);
-      posterReady = true;
-    };
-    posterImg.src = BOOK_POSTER_SRC;
-
-    // Hidden HTML5 video for GPU chroma-key scrubbing
-    const video = document.createElement('video');
-    video.src = BOOK_VIDEO_SRC;
-    video.muted = true;
-    video.playsInline = true;
-    video.preload = 'auto';
-    video.crossOrigin = 'anonymous';
-    video.load();
-
-    let desiredVideoTime = prefersReduced ? 0 : INTRO_START_TIME;
-    let introStartedAt: number | null = null;
-    let introCompleted = prefersReduced;
-    let introUserCancelled = false;
-
-    const pushVideoFrameIfReady = () => {
-      if (disposed || video.readyState < 2) return;
-      const vt = video.currentTime;
-      if (Math.abs(vt - lastUploadedVideoTime) > 0.002 || !videoFrameAvailable) {
-        gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, videoTex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
-        lastUploadedVideoTime = vt;
-        videoFrameAvailable = true;
-      }
+    const loadTexImage = (src: string, unit: number, tex: WebGLTexture | null, onDone: () => void) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        if (disposed || !tex) return;
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        onDone();
+      };
+      img.src = src;
     };
 
-    const handleLoadedData = () => {
-      if (disposed) return;
-      if (!prefersReduced) {
-        try {
-          video.currentTime = INTRO_START_TIME;
-        } catch {
-          // Ignore initial seek race
+    loadTexImage(POSTER_SRC, 4, posterTex, () => {
+      // Poster uploaded immediately for crisp zero-delay fallback
+    });
+
+    ATLAS_SRCS.forEach((src, idx) => {
+      loadTexImage(src, idx, atlasTextures[idx], () => {
+        atlasLoaded[idx] = true;
+        if (atlasLoaded.every(Boolean)) {
+          allAtlasesReady = true;
         }
-      }
-      pushVideoFrameIfReady();
-    };
-
-    const handleSeeked = () => {
-      pushVideoFrameIfReady();
-      // If target drifted while previous seek was decoding, chase cleanly right away
-      if (!disposed && video.readyState >= 2 && Math.abs(video.currentTime - desiredVideoTime) > 0.025) {
-        try {
-          video.currentTime = clamp(desiredVideoTime, 0, VIDEO_DURATION - 0.02);
-        } catch {
-          // Ignore
-        }
-      }
-    };
-
-    video.addEventListener('loadeddata', handleLoadedData);
-    video.addEventListener('seeked', handleSeeked);
+      });
+    });
 
     let viewW = window.innerWidth || 1280;
     let viewH = Math.max(1, window.innerHeight || 720);
@@ -422,14 +443,14 @@ export function AscendBookCanvas({
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
 
     let curP = clamp((window.scrollY || window.pageYOffset || 0) / cachedMaxScroll, 0, 1);
-    if (curP > 0.01) {
-      introCompleted = true;
-      introUserCancelled = true;
-    }
+    let introStartedAt: number | null = null;
+    let introCompleted = prefersReduced || curP > 0.01;
+    let introUserCancelled = curP > 0.01;
 
     let curCenterX = 0.5 + sampleStops(STOPS_CENTER_X, curP);
     let curCenterYFromTop = sampleStops(STOPS_CENTER_Y, curP);
     let curSizeMult = sampleStops(STOPS_SIZE_MULT, curP);
+    let prevSampleExact = 0;
 
     onReady?.();
 
@@ -453,62 +474,65 @@ export function AscendBookCanvas({
       if (prefersReduced) {
         curP = targetP;
       } else {
-        curP += (targetP - curP) * (1 - Math.exp(-9.5 * dt));
+        curP += (targetP - curP) * (1 - Math.exp(-10.5 * dt));
       }
 
-      // Compute desired video timestamp & seamless intro-open-to-scroll settle blend
-      let posterMix = 0.0;
-      let targetTime = sampleStops(STOPS_VIDEO_TIME, curP);
+      let frameA = 0;
+      let frameB = 0;
+      let frameMix = 0;
 
-      if (!introCompleted && !introUserCancelled && startOpenRef.current && video.readyState >= 2) {
+      if (!introCompleted && !introUserCancelled && elapsed > 1.8 && introStartedAt === null) {
+        introCompleted = true;
+      }
+
+      if (!introCompleted && !introUserCancelled && allAtlasesReady && startOpenRef.current) {
         if (introStartedAt === null) {
           introStartedAt = now;
         }
         const introElapsed = (now - introStartedAt) / 1000;
         const introProgress = clamp(introElapsed / INTRO_DURATION_SEC, 0, 1);
-        const eased = 1 - Math.pow(1 - introProgress, 2.6);
-        targetTime = lerp(INTRO_START_TIME, INTRO_END_TIME, eased);
+        const eased = 1 - Math.pow(1 - introProgress, 2.5);
+        const exactIntro = lerp(INTRO_START_FRAME, INTRO_END_FRAME, eased);
+        frameA = clamp(Math.floor(exactIntro), INTRO_START_FRAME, INTRO_END_FRAME);
+        frameB = clamp(frameA + 1, INTRO_START_FRAME, INTRO_END_FRAME);
+        frameMix = clamp(exactIntro - frameA, 0, 1);
 
-        // Gently blend into clean open frame 0 during final 22% of opening so scroll start has zero jump
-        if (introProgress > 0.78 && posterReady) {
-          posterMix = clamp((introProgress - 0.78) / 0.22, 0, 1);
+        // Smooth final micro-settle from 143 -> 0 (tile 0) cleanly with zero flash
+        if (introProgress > 0.82) {
+          frameA = INTRO_END_FRAME;
+          frameB = 0;
+          frameMix = clamp((introProgress - 0.82) / 0.18, 0, 1);
         }
         if (introProgress >= 1) {
           introCompleted = true;
-          targetTime = 0.0;
-          if (posterReady) posterMix = 1.0;
+          frameA = 0;
+          frameB = 0;
+          frameMix = 0;
         }
-      } else if (!introCompleted && !startOpenRef.current) {
-        // Hold crisp closed-to-opening start behind splash screen until splash lifts
-        targetTime = INTRO_START_TIME;
-      }
+      } else if (!introCompleted && !startOpenRef.current && allAtlasesReady) {
+        // Hold first opening cover frame behind splash screen until splash curtain clears
+        frameA = INTRO_START_FRAME;
+        frameB = INTRO_START_FRAME;
+        frameMix = 0;
+      } else {
+        const pair = sampleFramePair(curP);
+        frameA = pair.fA;
+        frameB = pair.fB;
 
-      // While seeking back from 9.96s -> 0.0s right after intro ends, hold poster frame 0 cleanly
-      if (introCompleted && !introUserCancelled && curP < 0.03 && video.currentTime > 5.0 && posterReady) {
-        posterMix = 1.0;
-      }
-
-      desiredVideoTime = clamp(targetTime, 0, VIDEO_DURATION - 0.02);
-
-      // Smooth guarded seek: never stack seeks while browser is actively decoding
-      if (video.readyState >= 2) {
-        const diff = Math.abs(video.currentTime - desiredVideoTime);
-        const minDelta = !introCompleted ? 0.016 : 0.018;
-        if (!video.seeking && diff > minDelta) {
-          try {
-            video.currentTime = desiredVideoTime;
-          } catch {
-            // Ignore transient decode seek error
-          }
+        // Sharp crisp resting frame when paused; silky interpolated frame blend while actively scrolling
+        const frameRateSpeed = Math.abs(pair.exact - prevSampleExact) / dt;
+        prevSampleExact = pair.exact;
+        const isCrossfadeSeam = pair.fA === 60 && pair.fB === 121;
+        if (isCrossfadeSeam) {
+          frameMix = pair.mix;
+        } else {
+          const blendStrength = clamp(frameRateSpeed / 5.0, 0, 1);
+          frameMix = pair.mix * blendStrength;
         }
-        pushVideoFrameIfReady();
-      } else if (posterReady) {
-        posterMix = 1.0;
       }
 
-      // Compute responsive Book Size & Placement
       const isMobile = viewW < 768;
-      const damp = prefersReduced ? 1 : 1 - Math.exp(-8.0 * dt);
+      const damp = prefersReduced ? 1 : 1 - Math.exp(-8.5 * dt);
       const pDamp = 1 - Math.exp(-9.0 * dt);
       smoothPX += (pointerX - smoothPX) * pDamp;
       smoothPY += (pointerY - smoothPY) * pDamp;
@@ -523,21 +547,21 @@ export function AscendBookCanvas({
       curCenterYFromTop = lerp(curCenterYFromTop, targetCenterYFromTop, damp);
       curSizeMult = lerp(curSizeMult, targetMult, damp);
 
-      // Size quad so the book itself appears bold & generous without clipping its leather corners:
-      // Inside 16:9 frame, open book spans ~62.8% of quadW, upright closed book spans ~79.2% of quadH.
       const desiredOpenBookPx = isMobile
         ? Math.min(viewW * 0.94, viewH * 0.44)
-        : Math.min(viewW * 0.62, viewH * 0.88);
-      const quadW_px = (desiredOpenBookPx / 0.628) * curSizeMult;
-      const quadH_px = quadW_px / VIDEO_ASPECT;
+        : Math.min(viewW * 0.62, viewH * 0.84);
+      const quadW_px = (desiredOpenBookPx / OPEN_BOOK_WIDTH_RATIO) * curSizeMult;
+      const quadH_px = quadW_px / BOOK_TILE_ASPECT;
 
       const bobY = prefersReduced ? 0 : Math.sin(elapsed * 1.35) * 4.5;
       const centerX_norm = curCenterX + (smoothPX * 14) / Math.max(viewW, 1);
       const centerY_fromBottom_norm =
         1.0 - curCenterYFromTop - (smoothPY * 10 + bobY) / Math.max(viewH, 1);
 
-      gl.uniform1f(uPosterMixLoc, posterMix);
-      gl.uniform1f(uUseVideoLoc, videoFrameAvailable ? 1.0 : 0.0);
+      gl.uniform1f(uAtlasesReadyLoc, allAtlasesReady ? 1.0 : 0.0);
+      gl.uniform1f(uFrameALoc, frameA);
+      gl.uniform1f(uFrameBLoc, frameB);
+      gl.uniform1f(uFrameMixLoc, frameMix);
       gl.uniform2f(uViewSizeLoc, viewW, viewH);
       gl.uniform4f(
         uBookRectLoc,
@@ -561,13 +585,8 @@ export function AscendBookCanvas({
       ro.disconnect();
       window.removeEventListener('resize', updateCanvasSize);
       window.removeEventListener('pointermove', handlePointerMove);
-      video.removeEventListener('loadeddata', handleLoadedData);
-      video.removeEventListener('seeked', handleSeeked);
-      video.pause();
-      video.removeAttribute('src');
-      video.load();
+      atlasTextures.forEach((tex) => gl.deleteTexture(tex));
       gl.deleteTexture(posterTex);
-      gl.deleteTexture(videoTex);
       gl.deleteBuffer(quadBuf);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
