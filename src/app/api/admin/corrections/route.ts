@@ -24,6 +24,7 @@ const AdminCorrectionActionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('approve'),
     requestId: z.string().uuid(),
+    mode: z.enum(['unlock', 'apply_now']).optional().default('unlock'),
     adminNote: z.string().trim().max(400).optional().default(''),
     overridePayload: z.record(z.string(), z.unknown()).optional(),
   }),
@@ -393,9 +394,16 @@ export async function POST(req: NextRequest) {
   const body = parsed.data;
 
   if (!isSupabaseConfigured()) {
+    const targetStatus =
+      body.action === 'reject'
+        ? 'rejected'
+        : body.mode === 'apply_now'
+          ? 'consumed'
+          : 'approved';
+
     const updated = await updateLocalCorrectionStatus({
       requestId: body.requestId,
-      status: body.action === 'approve' ? 'approved' : 'rejected',
+      status: targetStatus,
       reviewedBy: auth.adminId,
       adminNote: body.adminNote || null,
     });
@@ -403,14 +411,24 @@ export async function POST(req: NextRequest) {
     await recordSecurityAuditLog(
       {
         eventType:
-          body.action === 'approve' ? 'admin_correction_applied' : 'admin_correction_rejected',
+          body.action === 'reject'
+            ? 'admin_correction_rejected'
+            : body.mode === 'apply_now'
+              ? 'admin_correction_applied'
+              : 'admin_unlock_granted',
         severity: 'warning',
         actorRole: 'super_admin',
         actorId: auth.adminId,
         actorIdentifier: auth.adminEmail,
         tuitionId: updated?.tuition_id ?? null,
         portal: 'admin',
-        details: `${body.action === 'approve' ? 'Approved' : 'Rejected'} request ${body.requestId}${body.adminNote ? ` (${body.adminNote})` : ''}`,
+        details: `${
+          body.action === 'reject'
+            ? 'Rejected'
+            : body.mode === 'apply_now'
+              ? 'Applied directly'
+              : 'Granted 1-time edit permission for'
+        } request ${body.requestId}${body.adminNote ? ` (${body.adminNote})` : ''}`,
       },
       req
     );
@@ -451,25 +469,35 @@ export async function POST(req: NextRequest) {
   }
 
   let appliedSummary = body.action === 'reject' ? 'Rejected by Admin' : '';
+  let nextStatus: 'approved' | 'consumed' | 'rejected' =
+    body.action === 'reject' ? 'rejected' : 'approved';
+
   if (body.action === 'approve') {
-    const applied = await applySupabaseCorrection(existing, body.overridePayload);
-    if (!applied.ok) {
-      return attachRateLimitHeaders(
-        NextResponse.json({ ok: false, error: applied.error || 'Could not apply correction.' }, { status: 400 }),
-        rl
-      );
+    if (existing.record_type === 'homework_reopen' || body.mode === 'apply_now') {
+      const applied = await applySupabaseCorrection(existing, body.overridePayload);
+      if (!applied.ok) {
+        return attachRateLimitHeaders(
+          NextResponse.json({ ok: false, error: applied.error || 'Could not apply correction.' }, { status: 400 }),
+          rl
+        );
+      }
+      appliedSummary = applied.appliedSummary;
+      nextStatus = body.mode === 'apply_now' ? 'consumed' : 'approved';
+    } else {
+      appliedSummary = 'Granted 1-time edit permission to Tutor (specific record card unlocked)';
+      nextStatus = 'approved';
     }
-    appliedSummary = applied.appliedSummary;
   }
 
-  const nextStatus = body.action === 'approve' ? 'approved' : 'rejected';
+  const nowIso = new Date().toISOString();
   const { data: updatedRow, error: updErr } = await admin
     .from('correction_requests')
     .update({
       status: nextStatus,
       reviewed_by: auth.adminId,
       admin_note: body.adminNote || null,
-      reviewed_at: new Date().toISOString(),
+      reviewed_at: nowIso,
+      ...(nextStatus === 'consumed' ? { consumed_at: nowIso } : {}),
     })
     .eq('id', existing.id)
     .select('*')
@@ -485,7 +513,11 @@ export async function POST(req: NextRequest) {
   await recordSecurityAuditLog(
     {
       eventType:
-        body.action === 'approve' ? 'admin_correction_applied' : 'admin_correction_rejected',
+        body.action === 'reject'
+          ? 'admin_correction_rejected'
+          : nextStatus === 'consumed'
+            ? 'admin_correction_applied'
+            : 'admin_unlock_granted',
       severity: 'warning',
       actorRole: 'super_admin',
       actorId: auth.adminId,

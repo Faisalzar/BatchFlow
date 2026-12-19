@@ -336,7 +336,8 @@ export default function SuperAdminPage() {
   const handleAdminCorrectionAction = async (
     reqRow: CorrectionRequest,
     action: 'approve' | 'reject',
-    adminNote?: string
+    adminNote?: string,
+    modeOverride: 'unlock' | 'apply_now' = 'unlock'
   ) => {
     setBusyCorrectionId(reqRow.id);
     try {
@@ -346,6 +347,7 @@ export default function SuperAdminPage() {
         body: JSON.stringify({
           action,
           requestId: reqRow.id,
+          ...(action === 'approve' ? { mode: modeOverride } : {}),
           ...(adminNote ? { adminNote } : {}),
         }),
       });
@@ -364,16 +366,19 @@ export default function SuperAdminPage() {
         applyAdminCorrectionLocal({
           request: reqRow,
           action,
+          mode: modeOverride,
           adminNote,
         });
       }
 
+      const nextStatus: CorrectionRequest['status'] =
+        action === 'reject' ? 'rejected' : modeOverride === 'apply_now' ? 'consumed' : 'approved';
       setCorrectionQueue((prev) =>
         prev.map((r) =>
           r.id === reqRow.id
             ? {
                 ...r,
-                status: action === 'approve' ? 'approved' : 'rejected',
+                status: nextStatus,
                 admin_note: adminNote || null,
                 reviewed_at: new Date().toISOString(),
               }
@@ -381,9 +386,13 @@ export default function SuperAdminPage() {
         )
       );
       toast.success(
-        action === 'approve'
-          ? `Approved & applied correction for ${reqRow.summary_title}!`
-          : `Rejected request for ${reqRow.summary_title}.`
+        action === 'reject'
+          ? `Rejected request for ${reqRow.summary_title}.`
+          : modeOverride === 'apply_now'
+            ? `Applied & relocked ${reqRow.summary_title}!`
+            : reqRow.record_type === 'homework_reopen'
+              ? `Reopened homework for ${reqRow.student_name} (1 resubmission allowed)!`
+              : `Granted 1-time edit permission for ${reqRow.summary_title} — only that card is now unlocked!`
       );
       void loadAuditLogs();
     } finally {
@@ -1304,12 +1313,18 @@ export default function SuperAdminPage() {
                           className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
                             reqRow.status === 'approved'
                               ? 'bg-[#ECFDF5] text-[#059669]'
-                              : reqRow.status === 'rejected'
-                                ? 'bg-[#FFF1F2] text-[#BE123C]'
-                                : 'bg-sky-100 text-[#0369A1]'
+                              : reqRow.status === 'consumed'
+                                ? 'bg-zinc-200 text-zinc-700'
+                                : reqRow.status === 'rejected'
+                                  ? 'bg-[#FFF1F2] text-[#BE123C]'
+                                  : 'bg-sky-100 text-[#0369A1]'
                           }`}
                         >
-                          {reqRow.status}
+                          {reqRow.status === 'approved'
+                            ? 'unlocked (1 edit)'
+                            : reqRow.status === 'consumed'
+                              ? 'edited & relocked'
+                              : reqRow.status}
                         </span>
                       </div>
                       <p className="text-[#52525B] dark:text-zinc-300">
@@ -1336,11 +1351,25 @@ export default function SuperAdminPage() {
                         <button
                           type="button"
                           disabled={busyCorrectionId === reqRow.id}
-                          onClick={() => void handleAdminCorrectionAction(reqRow, 'approve')}
+                          onClick={() => void handleAdminCorrectionAction(reqRow, 'approve', undefined, 'unlock')}
                           className="rounded-xl bg-[#059669] hover:bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
                         >
-                          {busyCorrectionId === reqRow.id ? 'Applying...' : 'Approve & Apply'}
+                          {busyCorrectionId === reqRow.id
+                            ? 'Saving...'
+                            : reqRow.record_type === 'homework_reopen'
+                              ? 'Allow 1 Resubmit'
+                              : 'Allow 1-Time Edit'}
                         </button>
+                        {reqRow.record_type !== 'homework_reopen' && (
+                          <button
+                            type="button"
+                            disabled={busyCorrectionId === reqRow.id}
+                            onClick={() => void handleAdminCorrectionAction(reqRow, 'approve', undefined, 'apply_now')}
+                            className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] hover:bg-emerald-100 px-3 py-1.5 text-xs font-semibold text-[#059669] disabled:opacity-50 cursor-pointer"
+                          >
+                            Apply Now
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={busyCorrectionId === reqRow.id}

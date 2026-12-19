@@ -516,7 +516,7 @@ export type CorrectionRequestRecordType =
   | 'test_score'
   | 'certificate';
 
-export type CorrectionRequestStatus = 'pending' | 'approved' | 'rejected';
+export type CorrectionRequestStatus = 'pending' | 'approved' | 'consumed' | 'rejected';
 
 export interface CorrectionRequest {
   id: string;
@@ -536,6 +536,7 @@ export interface CorrectionRequest {
   reviewed_by: string | null;
   admin_note: string | null;
   reviewed_at: string | null;
+  consumed_at?: string | null;
   created_at: string;
 }
 

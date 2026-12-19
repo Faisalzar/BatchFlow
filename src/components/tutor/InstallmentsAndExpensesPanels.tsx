@@ -48,10 +48,12 @@ export function InstallmentsPanel() {
     students,
     feePlans,
     feeInstallments,
+    correctionRequests,
     createFeePlanWithInstallments,
     deleteFeePlan,
     recordInstallmentPayment,
     submitCorrectionRequest,
+    consumeUnlockedEdit,
   } = useClassora();
 
   const [instCorrectionTarget, setInstCorrectionTarget] = useState<{
@@ -292,24 +294,52 @@ export function InstallmentsPanel() {
                       fi.status === 'paid' ||
                       fi.status === 'partial' ||
                       fi.status === 'verification_pending'
-                  ) ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setInstCorrectionTarget({
-                          recordId: plan.id,
-                          studentId: plan.student_id,
-                          studentName: stu?.full_name ?? 'Student',
-                          summaryTitle: `Remove Paid Fee Package: ${plan.plan_name} — ${stu?.full_name ?? 'Student'}`,
-                          currentValue: { paidAmount: paidPkg, planName: plan.plan_name },
-                          requestedValue: { operation: 'delete_plan', planId: plan.id },
-                        })
-                      }
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1.5 text-xs font-semibold text-[#B45309] cursor-pointer"
-                    >
-                      <Lock className="h-3.5 w-3.5" /> Locked · Request Edit
-                    </button>
-                  ) : (
+                  ) ? (() => {
+                    const planUnlock = correctionRequests.find(
+                      (r) =>
+                        r.record_type === 'fee_installment' &&
+                        r.record_id === plan.id &&
+                        r.status === 'approved'
+                    );
+                    if (planUnlock) {
+                      return (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await consumeUnlockedEdit({
+                              requestId: planUnlock.id,
+                              recordType: 'fee_installment',
+                              recordId: plan.id,
+                              editPayload: { operation: 'delete_plan', planId: plan.id },
+                            });
+                            if (!res.ok) toast.error(res.error || 'Could not remove unlocked plan.');
+                            else toast.success('Removed unlocked fee package!');
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#BE123C] px-2.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Admin Unlocked · Delete Plan
+                        </button>
+                      );
+                    }
+                    return (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInstCorrectionTarget({
+                            recordId: plan.id,
+                            studentId: plan.student_id,
+                            studentName: stu?.full_name ?? 'Student',
+                            summaryTitle: `Remove Paid Fee Package: ${plan.plan_name} — ${stu?.full_name ?? 'Student'}`,
+                            currentValue: { paidAmount: paidPkg, planName: plan.plan_name },
+                            requestedValue: { operation: 'delete_plan', planId: plan.id },
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1.5 text-xs font-semibold text-[#B45309] cursor-pointer"
+                      >
+                        <Lock className="h-3.5 w-3.5" /> Locked · Request Edit
+                      </button>
+                    );
+                  })() : (
                     <button
                       type="button"
                       onClick={async () => {
@@ -355,31 +385,63 @@ export function InstallmentsPanel() {
                             {inst.status === 'verification_pending' ? 'Verify & Mark Paid' : 'Record Payment'}
                           </button>
                         )}
-                        {(inst.status === 'paid' || inst.status === 'partial') && inst.payment_mode && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setInstCorrectionTarget({
-                                recordId: inst.id,
-                                studentId: inst.student_id,
-                                studentName: stu?.full_name ?? 'Student',
-                                summaryTitle: `Adjust Installment #${inst.installment_no} (${inst.title}) — ${stu?.full_name ?? 'Student'}`,
-                                currentValue: {
-                                  amountPaid: inst.amount_paid,
-                                  paymentMode: inst.payment_mode,
-                                  status: inst.status,
-                                },
-                                requestedValue: {
-                                  operation: 'adjust_installment',
-                                  paymentMode: inst.payment_mode === 'upi' ? 'cash' : 'upi',
-                                },
-                              })
-                            }
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1.5 text-[11px] font-semibold text-[#B45309] cursor-pointer"
-                          >
-                            <Lock className="h-3 w-3" /> Locked · Request Edit
-                          </button>
-                        )}
+                        {(inst.status === 'paid' || inst.status === 'partial') && inst.payment_mode && (() => {
+                          const instUnlock = correctionRequests.find(
+                            (r) =>
+                              r.record_type === 'fee_installment' &&
+                              r.record_id === inst.id &&
+                              r.status === 'approved'
+                          );
+                          if (instUnlock) {
+                            const nextMode: PaymentMode = inst.payment_mode === 'upi' ? 'cash' : 'upi';
+                            return (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await consumeUnlockedEdit({
+                                    requestId: instUnlock.id,
+                                    recordType: 'fee_installment',
+                                    recordId: inst.id,
+                                    editPayload: {
+                                      operation: 'adjust_installment',
+                                      paymentMode: nextMode,
+                                    },
+                                  });
+                                  if (!res.ok) toast.error(res.error || 'Could not update installment.');
+                                  else toast.success(`Switched mode to ${nextMode.toUpperCase()} & relocked!`);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#059669] px-2.5 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
+                              >
+                                Admin Unlocked · Switch to {nextMode.toUpperCase()}
+                              </button>
+                            );
+                          }
+                          return (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setInstCorrectionTarget({
+                                  recordId: inst.id,
+                                  studentId: inst.student_id,
+                                  studentName: stu?.full_name ?? 'Student',
+                                  summaryTitle: `Adjust Installment #${inst.installment_no} (${inst.title}) — ${stu?.full_name ?? 'Student'}`,
+                                  currentValue: {
+                                    amountPaid: inst.amount_paid,
+                                    paymentMode: inst.payment_mode,
+                                    status: inst.status,
+                                  },
+                                  requestedValue: {
+                                    operation: 'adjust_installment',
+                                    paymentMode: inst.payment_mode === 'upi' ? 'cash' : 'upi',
+                                  },
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1.5 text-[11px] font-semibold text-[#B45309] cursor-pointer"
+                            >
+                              <Lock className="h-3 w-3" /> Locked · Request Edit
+                            </button>
+                          );
+                        })()}
                         {activeTuition && stu && inst.amount_paid > 0 && (
                           <button
                             type="button"

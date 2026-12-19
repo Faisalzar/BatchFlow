@@ -143,20 +143,39 @@ export async function listCorrectionRequestsForScope(params: {
 
 export async function updateLocalCorrectionStatus(params: {
   requestId: string;
-  status: 'approved' | 'rejected';
-  reviewedBy: string | null;
-  adminNote: string | null;
+  status: 'approved' | 'consumed' | 'rejected';
+  reviewedBy?: string | null;
+  adminNote?: string | null;
 }): Promise<CorrectionRequest | null> {
   const store = getLocalCorrectionStore();
   const idx = store.findIndex((r) => r.id === params.requestId);
   if (idx === -1) return null;
+  const nowIso = new Date().toISOString();
+  const existing = store[idx];
   const updated: CorrectionRequest = {
-    ...store[idx],
+    ...existing,
     status: params.status,
-    reviewed_by: params.reviewedBy,
-    admin_note: params.adminNote,
-    reviewed_at: new Date().toISOString(),
+    reviewed_by: params.reviewedBy !== undefined ? params.reviewedBy : existing.reviewed_by,
+    admin_note: params.adminNote !== undefined ? params.adminNote : existing.admin_note,
+    reviewed_at: params.status === 'consumed' ? existing.reviewed_at : nowIso,
+    consumed_at: params.status === 'consumed' ? nowIso : existing.consumed_at ?? null,
   };
   store[idx] = updated;
   return updated;
+}
+
+export function findLocalApprovedUnlock(params: {
+  tuitionId: string;
+  recordType: CorrectionRequestRecordType;
+  recordId: string;
+}): CorrectionRequest | null {
+  return (
+    getLocalCorrectionStore().find(
+      (r) =>
+        r.tuition_id === params.tuitionId &&
+        r.record_type === params.recordType &&
+        r.record_id === params.recordId &&
+        r.status === 'approved'
+    ) ?? null
+  );
 }

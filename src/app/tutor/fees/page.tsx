@@ -55,13 +55,33 @@ function TutorFeesContent() {
     students,
     fees,
     remindedFeeIdsToday,
+    correctionRequests,
     canAccess,
     markFeeReminded,
     getStudentArrearsBreakdown,
     generateMonthlyFees,
     recordFeePayment,
     submitCorrectionRequest,
+    consumeUnlockedEdit,
+    refreshCorrectionRequests,
   } = useClassora();
+
+  useEffect(() => {
+    void refreshCorrectionRequests();
+    const onFocus = () => void refreshCorrectionRequests();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [refreshCorrectionRequests]);
+
+  const [unlockedFeeEditTarget, setUnlockedFeeEditTarget] = useState<{
+    requestId: string;
+    fee: Fee;
+    studentName: string;
+  } | null>(null);
+  const [editFeePaid, setEditFeePaid] = useState('');
+  const [editFeeDue, setEditFeeDue] = useState('');
+  const [editFeeMode, setEditFeeMode] = useState<PaymentMode>('upi');
+  const [savingUnlockedFee, setSavingUnlockedFee] = useState(false);
 
   const [feeCorrectionTarget, setFeeCorrectionTarget] = useState<{
     fee: Fee;
@@ -741,22 +761,58 @@ function TutorFeesContent() {
                       </motion.button>
                     )}
 
-                    {(fee.status === 'paid' || fee.status === 'partial') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFeeCorrectionTarget({ fee, studentName: stu.full_name });
-                          setReqFeePaid(String(fee.amount_paid));
-                          setReqFeeDue(String(fee.amount_due));
-                          setReqFeeMode(fee.payment_mode === 'cash' ? 'upi' : 'cash');
-                        }}
-                        title="Paid receipts are locked — request Super Admin correction"
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 px-2.5 py-2 text-xs font-semibold text-[#B45309] dark:text-amber-300 hover:bg-amber-100 cursor-pointer"
-                      >
-                        <Lock className="h-3.5 w-3.5" />
-                        Locked · Request Edit
-                      </button>
-                    )}
+                    {(fee.status === 'paid' || fee.status === 'partial') && (() => {
+                      const feeUnlock = correctionRequests.find(
+                        (r) => r.record_type === 'fee' && r.record_id === fee.id && r.status === 'approved'
+                      );
+                      const feePending = correctionRequests.find(
+                        (r) => r.record_type === 'fee' && r.record_id === fee.id && r.status === 'pending'
+                      );
+                      if (feeUnlock) {
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUnlockedFeeEditTarget({
+                                requestId: feeUnlock.id,
+                                fee,
+                                studentName: stu.full_name,
+                              });
+                              setEditFeePaid(String(fee.amount_paid));
+                              setEditFeeDue(String(fee.amount_due));
+                              setEditFeeMode(fee.payment_mode === 'cash' ? 'cash' : 'upi');
+                            }}
+                            className="inline-flex items-center gap-1 rounded-xl bg-[#059669] hover:bg-emerald-700 px-3 py-2 text-xs font-semibold text-white cursor-pointer"
+                          >
+                            <Lock className="h-3.5 w-3.5" />
+                            Admin Unlocked · Edit Fee
+                          </button>
+                        );
+                      }
+                      if (feePending) {
+                        return (
+                          <span className="inline-flex items-center gap-1 rounded-xl border border-[#BAE6FD] bg-[#F0F9FF] px-2.5 py-2 text-xs font-semibold text-[#0369A1]">
+                            Pending Admin Approval
+                          </span>
+                        );
+                      }
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFeeCorrectionTarget({ fee, studentName: stu.full_name });
+                            setReqFeePaid(String(fee.amount_paid));
+                            setReqFeeDue(String(fee.amount_due));
+                            setReqFeeMode(fee.payment_mode === 'cash' ? 'upi' : 'cash');
+                          }}
+                          title="Paid receipts are locked — request Super Admin correction"
+                          className="inline-flex items-center gap-1 rounded-xl border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 px-2.5 py-2 text-xs font-semibold text-[#B45309] dark:text-amber-300 hover:bg-amber-100 cursor-pointer"
+                        >
+                          <Lock className="h-3.5 w-3.5" />
+                          Locked · Request Edit
+                        </button>
+                      );
+                    })()}
 
                     {fee.amount_paid > 0 && (
                       <button
@@ -1172,6 +1228,97 @@ function TutorFeesContent() {
           </div>
         </div>
       </CorrectionRequestModal>
+
+      <Modal
+        open={Boolean(unlockedFeeEditTarget)}
+        onClose={() => {
+          if (!savingUnlockedFee) setUnlockedFeeEditTarget(null);
+        }}
+        title={`Edit Unlocked Fee — ${unlockedFeeEditTarget?.studentName ?? ''}`}
+        subtitle="Admin granted 1-time edit permission. Saving will immediately relock this fee record."
+        maxWidthClass="max-w-md"
+      >
+        {unlockedFeeEditTarget && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setSavingUnlockedFee(true);
+              const nextPaid = Math.max(0, Number(editFeePaid) || 0);
+              const nextDue = Math.max(0, Number(editFeeDue) || 0);
+              const res = await consumeUnlockedEdit({
+                requestId: unlockedFeeEditTarget.requestId,
+                recordType: 'fee',
+                recordId: unlockedFeeEditTarget.fee.id,
+                editPayload: {
+                  amountPaid: nextPaid,
+                  amountDue: nextDue,
+                  paymentMode: nextPaid === 0 ? null : editFeeMode,
+                  status: nextPaid === 0 ? 'unpaid' : nextPaid >= nextDue ? 'paid' : 'partial',
+                },
+              });
+              setSavingUnlockedFee(false);
+              if (!res.ok) {
+                toast.error(res.error || 'Could not update fee.');
+                return;
+              }
+              toast.success('Fee updated & relocked!');
+              setUnlockedFeeEditTarget(null);
+            }}
+            className="space-y-4"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">Amount Paid (₹)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={editFeePaid}
+                  onChange={(e) => setEditFeePaid(e.target.value)}
+                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-2 text-xs font-mono-num font-bold outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">Amount Due (₹)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={editFeeDue}
+                  onChange={(e) => setEditFeeDue(e.target.value)}
+                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-2 text-xs font-mono-num font-bold outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">Payment Mode</label>
+                <select
+                  value={editFeeMode}
+                  onChange={(e) => setEditFeeMode(e.target.value as PaymentMode)}
+                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-2 text-xs font-semibold outline-none"
+                >
+                  <option value="upi">UPI</option>
+                  <option value="cash">Cash</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={savingUnlockedFee}
+                onClick={() => setUnlockedFeeEditTarget(null)}
+                className="rounded-xl border border-[#E4E4E7] px-4 py-2 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingUnlockedFee}
+                className="rounded-xl bg-[#059669] hover:bg-emerald-700 px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
+              >
+                {savingUnlockedFee ? 'Saving...' : 'Save Fee Edit & Relock'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </DashboardShell>
   );
 }

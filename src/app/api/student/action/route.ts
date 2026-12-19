@@ -236,6 +236,21 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      // Consume any active Admin homework_reopen unlock for this student + assignment
+      const adminConsume = getSupabaseAdminClient();
+      if (adminConsume) {
+        await adminConsume
+          .from('correction_requests')
+          .update({
+            status: 'consumed',
+            consumed_at: new Date().toISOString(),
+          })
+          .eq('tuition_id', session.tuitionId)
+          .eq('record_type', 'homework_reopen')
+          .eq('record_id', `${body.homeworkId}|${session.studentId}`)
+          .eq('status', 'approved');
+      }
+
       return attachRateLimitHeaders(
         NextResponse.json({ ok: true, data, noteSaved, needsMigration }),
         rl

@@ -54,14 +54,24 @@ export default function TutorTestsPage() {
     testScores,
     quizzes,
     quizAttempts,
+    correctionRequests,
     createTest,
     updateTest,
     upsertTestScore,
     submitCorrectionRequest,
+    consumeUnlockedEdit,
+    refreshCorrectionRequests,
     createQuiz,
     updateQuiz,
     toggleQuizActive,
   } = useClassora();
+
+  React.useEffect(() => {
+    void refreshCorrectionRequests();
+    const onFocus = () => void refreshCorrectionRequests();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [refreshCorrectionRequests]);
 
   const [scoreCorrectionTarget, setScoreCorrectionTarget] = useState<{
     testId: string;
@@ -623,62 +633,125 @@ export default function TutorTestsPage() {
                                 </div>
                               </div>
 
-                              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                                <input
-                                  type="number"
-                                  min={0}
-                                  max={activeTest.max_marks}
-                                  disabled={Boolean(existing)}
-                                  value={marksVal}
-                                  onChange={(e) =>
-                                    setDraftMarks((prev) => ({ ...prev, [stu.id]: e.target.value }))
-                                  }
-                                  placeholder={`/${activeTest.max_marks}`}
-                                  className="w-24 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-sm font-mono-num font-bold outline-none disabled:opacity-70"
-                                />
-                                <input
-                                  type="text"
-                                  disabled={Boolean(existing)}
-                                  value={remarksVal}
-                                  onChange={(e) =>
-                                    setDraftRemarks((prev) => ({
-                                      ...prev,
-                                      [stu.id]: e.target.value,
-                                    }))
-                                  }
-                                  placeholder="Tutor remarks..."
-                                  className="flex-1 min-w-[140px] rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs outline-none disabled:opacity-70"
-                                />
-                                {existing ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setScoreCorrectionTarget({
-                                        testId: activeTest.id,
-                                        testTitle: activeTest.title,
-                                        maxMarks: activeTest.max_marks,
-                                        studentId: stu.id,
-                                        studentName: stu.full_name,
-                                        currentMarks: Number(existing.marks_obtained),
-                                        currentRemarks: existing.remarks ?? '',
-                                      });
-                                      setReqMarksInput(String(existing.marks_obtained));
-                                      setReqRemarksInput(existing.remarks ?? '');
-                                    }}
-                                    className="inline-flex items-center gap-1 rounded-xl border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 px-3 py-1.5 text-xs font-semibold text-[#B45309] dark:text-amber-300 hover:bg-amber-100 cursor-pointer shrink-0"
-                                  >
-                                    <Lock className="h-3 w-3" /> Locked · Request Edit
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleSaveMark(stu.id)}
-                                    className="rounded-xl bg-[#059669] hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
-                                  >
-                                    Save
-                                  </button>
-                                )}
-                              </div>
+                              {(() => {
+                                const scoreRecordId = `${activeTest.id}|${stu.id}`;
+                                const scoreUnlock = correctionRequests.find(
+                                  (r) =>
+                                    r.record_type === 'test_score' &&
+                                    r.record_id === scoreRecordId &&
+                                    r.status === 'approved'
+                                );
+                                const pendingScoreReq = correctionRequests.find(
+                                  (r) =>
+                                    r.record_type === 'test_score' &&
+                                    r.record_id === scoreRecordId &&
+                                    r.status === 'pending'
+                                );
+                                const isLocked = Boolean(existing) && !scoreUnlock;
+
+                                return (
+                                  <div className="space-y-1.5">
+                                    {scoreUnlock && (
+                                      <p className="text-[11px] font-bold text-[#059669] dark:text-emerald-300 flex items-center gap-1">
+                                        <Lock className="h-3 w-3" />
+                                        Admin Unlocked Marks (1 Edit Allowed)
+                                      </p>
+                                    )}
+                                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        max={activeTest.max_marks}
+                                        disabled={isLocked}
+                                        value={marksVal}
+                                        onChange={(e) =>
+                                          setDraftMarks((prev) => ({ ...prev, [stu.id]: e.target.value }))
+                                        }
+                                        placeholder={`/${activeTest.max_marks}`}
+                                        className="w-24 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-sm font-mono-num font-bold outline-none disabled:opacity-70"
+                                      />
+                                      <input
+                                        type="text"
+                                        disabled={isLocked}
+                                        value={remarksVal}
+                                        onChange={(e) =>
+                                          setDraftRemarks((prev) => ({
+                                            ...prev,
+                                            [stu.id]: e.target.value,
+                                          }))
+                                        }
+                                        placeholder="Tutor remarks..."
+                                        className="flex-1 min-w-[140px] rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs outline-none disabled:opacity-70"
+                                      />
+                                      {scoreUnlock ? (
+                                        <button
+                                          type="button"
+                                          onClick={async () => {
+                                            const parsed = Number(marksVal);
+                                            if (Number.isNaN(parsed) || parsed < 0 || parsed > activeTest.max_marks) {
+                                              toast.error(`Enter marks between 0 and ${activeTest.max_marks}.`);
+                                              return;
+                                            }
+                                            const res = await consumeUnlockedEdit({
+                                              requestId: scoreUnlock.id,
+                                              recordType: 'test_score',
+                                              recordId: scoreRecordId,
+                                              editPayload: {
+                                                testId: activeTest.id,
+                                                studentId: stu.id,
+                                                marksObtained: parsed,
+                                                remarks: remarksVal.trim(),
+                                              },
+                                            });
+                                            if (!res.ok) {
+                                              toast.error(res.error || 'Could not update marks.');
+                                              return;
+                                            }
+                                            toast.success(`Updated marks for ${stu.full_name} & relocked!`);
+                                          }}
+                                          className="rounded-xl bg-[#059669] hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer shrink-0"
+                                        >
+                                          Save Edit &amp; Lock
+                                        </button>
+                                      ) : existing ? (
+                                        pendingScoreReq ? (
+                                          <span className="inline-flex items-center gap-1 rounded-xl border border-[#BAE6FD] bg-[#F0F9FF] px-3 py-1.5 text-xs font-semibold text-[#0369A1] shrink-0">
+                                            Pending Admin Approval
+                                          </span>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setScoreCorrectionTarget({
+                                                testId: activeTest.id,
+                                                testTitle: activeTest.title,
+                                                maxMarks: activeTest.max_marks,
+                                                studentId: stu.id,
+                                                studentName: stu.full_name,
+                                                currentMarks: Number(existing.marks_obtained),
+                                                currentRemarks: existing.remarks ?? '',
+                                              });
+                                              setReqMarksInput(String(existing.marks_obtained));
+                                              setReqRemarksInput(existing.remarks ?? '');
+                                            }}
+                                            className="inline-flex items-center gap-1 rounded-xl border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 px-3 py-1.5 text-xs font-semibold text-[#B45309] dark:text-amber-300 hover:bg-amber-100 cursor-pointer shrink-0"
+                                          >
+                                            <Lock className="h-3 w-3" /> Locked · Request Edit
+                                          </button>
+                                        )
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleSaveMark(stu.id)}
+                                          className="rounded-xl bg-[#059669] hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                                        >
+                                          Save
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })()}
                             </div>
                           );
                         })}

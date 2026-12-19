@@ -71,12 +71,22 @@ export default function TutorAttendancePage() {
     students,
     attendance,
     holidays,
+    correctionRequests,
     canAccess,
     markAttendance,
     markAllRegularsPresent,
     checkInStudentByQr,
     submitCorrectionRequest,
+    consumeUnlockedEdit,
+    refreshCorrectionRequests,
   } = useClassora();
+
+  React.useEffect(() => {
+    void refreshCorrectionRequests();
+    const onFocus = () => void refreshCorrectionRequests();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [refreshCorrectionRequests]);
 
   const canManageAttendance = canAccess('attendance');
   const sessions = activeTuition?.sessions_offered ?? ['Morning', 'Evening'];
@@ -531,6 +541,77 @@ export default function TutorAttendancePage() {
 
                   <div className="flex flex-wrap items-center gap-2">
                     {(() => {
+                      const attRecordId = `${stu.id}|${selectedDate}|${effectiveSession}`;
+                      const activeUnlock = correctionRequests.find(
+                        (r) =>
+                          r.record_type === 'attendance' &&
+                          r.record_id === attRecordId &&
+                          r.status === 'approved'
+                      );
+                      const pendingReq = correctionRequests.find(
+                        (r) =>
+                          r.record_type === 'attendance' &&
+                          r.record_id === attRecordId &&
+                          r.status === 'pending'
+                      );
+
+                      if (activeUnlock) {
+                        const handleUnlockedAtt = async (
+                          nextStatus: AttendanceStatus | 'clear'
+                        ) => {
+                          const res = await consumeUnlockedEdit({
+                            requestId: activeUnlock.id,
+                            recordType: 'attendance',
+                            recordId: attRecordId,
+                            editPayload: {
+                              studentId: stu.id,
+                              date: selectedDate,
+                              session: effectiveSession,
+                              status: nextStatus,
+                            },
+                          });
+                          if (!res.ok) {
+                            toast.error(res.error || 'Could not apply unlocked edit.');
+                            return;
+                          }
+                          toast.success(
+                            `Updated ${stu.full_name} (${effectiveSession}) -> ${nextStatus.toUpperCase()} & relocked!`
+                          );
+                        };
+
+                        return (
+                          <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#A7F3D0] dark:border-emerald-700/70 bg-[#ECFDF5]/80 dark:bg-emerald-950/30 p-1.5">
+                            <span className="inline-flex items-center gap-1 px-2 text-[11px] font-bold text-[#059669] dark:text-emerald-300">
+                              <Lock className="h-3 w-3" />
+                              Admin Unlocked (1 Edit):
+                            </span>
+                            {(['present', 'late', 'absent'] as AttendanceStatus[]).map((stOpt) => (
+                              <button
+                                key={stOpt}
+                                type="button"
+                                onClick={() => void handleUnlockedAtt(stOpt)}
+                                className={`rounded-lg px-2.5 py-1 text-xs font-semibold capitalize cursor-pointer ${
+                                  currentStatus === stOpt
+                                    ? 'bg-[#059669] text-white'
+                                    : 'bg-white dark:bg-zinc-900 border border-[#E4E4E7] dark:border-white/10 hover:border-[#059669]'
+                                }`}
+                              >
+                                {stOpt}
+                              </button>
+                            ))}
+                            {currentStatus !== null && (
+                              <button
+                                type="button"
+                                onClick={() => void handleUnlockedAtt('clear')}
+                                className="rounded-lg bg-white dark:bg-zinc-900 border border-[#FECDD3] px-2.5 py-1 text-xs font-semibold text-[#BE123C] cursor-pointer"
+                              >
+                                Clear
+                              </button>
+                            )}
+                          </div>
+                        );
+                      }
+
                       const isRowLocked = currentStatus !== null || !isTodaySelected;
                       if (isRowLocked) {
                         return (
@@ -551,21 +632,27 @@ export default function TutorAttendancePage() {
                                 ? `${currentStatus.toUpperCase()} · Locked`
                                 : 'Past Date · Locked'}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setAttCorrectionTarget({
-                                  studentId: stu.id,
-                                  studentName: stu.full_name,
-                                  currentStatus,
-                                  isAutoEod: isAutoEodAbsent,
-                                });
-                                setReqAttStatus(currentStatus === 'absent' || !currentStatus ? 'present' : 'absent');
-                              }}
-                              className="inline-flex items-center gap-1 rounded-xl border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 px-3 py-2 text-xs font-semibold text-[#B45309] dark:text-amber-300 hover:bg-amber-100 cursor-pointer"
-                            >
-                              Request Admin Edit
-                            </button>
+                            {pendingReq ? (
+                              <span className="inline-flex items-center gap-1 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/30 px-3 py-2 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
+                                Pending Admin Approval
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAttCorrectionTarget({
+                                    studentId: stu.id,
+                                    studentName: stu.full_name,
+                                    currentStatus,
+                                    isAutoEod: isAutoEodAbsent,
+                                  });
+                                  setReqAttStatus(currentStatus === 'absent' || !currentStatus ? 'present' : 'absent');
+                                }}
+                                className="inline-flex items-center gap-1 rounded-xl border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 px-3 py-2 text-xs font-semibold text-[#B45309] dark:text-amber-300 hover:bg-amber-100 cursor-pointer"
+                              >
+                                Request Admin Edit
+                              </button>
+                            )}
                           </>
                         );
                       }

@@ -734,9 +734,17 @@ interface DataContextValue {
   applyAdminCorrectionLocal: (input: {
     request: CorrectionRequest;
     action: 'approve' | 'reject';
+    mode?: 'unlock' | 'apply_now';
     adminNote?: string;
     overridePayload?: Record<string, unknown>;
   }) => void;
+  consumeUnlockedEdit: (input: {
+    requestId?: string;
+    recordType: CorrectionRequestRecordType;
+    recordId: string;
+    editPayload: Record<string, unknown>;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  refreshCorrectionRequests: () => Promise<void>;
   // Parent multi-child & Tutor-registered parent roster
   tuitionParents: Profile[];
   parentChildren: Student[];
@@ -5800,8 +5808,20 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           stars_awarded: grantStarOpt ? optStarsAmount : existing?.stars_awarded ?? 0,
           updated_at: nowIso,
         };
+        const consumedReopenRequests =
+          params.status === 'submitted'
+            ? (prev.correction_requests ?? []).map((cr) =>
+                cr.tuition_id === targetTuitionId &&
+                cr.record_type === 'homework_reopen' &&
+                cr.record_id === `${params.homeworkId}|${params.studentId}` &&
+                cr.status === 'approved'
+                  ? { ...cr, status: 'consumed' as const, consumed_at: nowIso }
+                  : cr
+              )
+            : prev.correction_requests;
         return {
           ...prev,
+          correction_requests: consumedReopenRequests,
           homework_status: [
             optRow,
             ...prev.homework_status.filter(
@@ -7984,303 +8004,446 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
+  const refreshCorrectionRequests = useCallback(async () => {
+    if (!activeTuition?.id) return;
+    const res = await fetch(`/api/correction-requests?tuitionId=${encodeURIComponent(activeTuition.id)}`, {
+      cache: 'no-store',
+    }).catch(() => null);
+    const json = (await res?.json().catch(() => null)) as {
+      ok?: boolean;
+      requests?: CorrectionRequest[];
+    } | null;
+    if (res?.ok && json?.ok && Array.isArray(json.requests)) {
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        setSupabaseDb((prev) => ({ ...prev, correction_requests: json.requests }));
+      } else {
+        persistLocalDb((prev) => ({ ...prev, correction_requests: json.requests }));
+      }
+    }
+  }, [activeTuition?.id, persistLocalDb, session.mode, supabaseEnabled]);
+
+  const applyRecordMutationToDataset = useCallback(
+    (
+      prev: ClassoraDataset,
+      params: {
+        tuitionId: string;
+        recordType: CorrectionRequestRecordType;
+        recordId: string;
+        studentId?: string | null;
+        reason?: string;
+        payload: Record<string, unknown>;
+        nowIso: string;
+      }
+    ): ClassoraDataset => {
+      const { tuitionId, recordType, recordId, studentId: hintedStu, reason, payload: target, nowIso } = params;
+      if (recordType === 'attendance') {
+        const [parsedStu, parsedDate, parsedSess] = recordId.split('|');
+        const studentId = (target.studentId as string) || hintedStu || parsedStu;
+        const date = (target.date as string) || parsedDate;
+        const sess = (target.session as string) || parsedSess || 'Morning';
+        const status = String(target.status || 'present').toLowerCase();
+
+        const filtered = prev.attendance.filter(
+          (a) =>
+            !(
+              a.tuition_id === tuitionId &&
+              a.student_id === studentId &&
+              a.attendance_date === date &&
+              a.session === sess
+            )
+        );
+
+        const hadPresentBefore = prev.attendance.some(
+          (a) =>
+            a.tuition_id === tuitionId &&
+            a.student_id === studentId &&
+            a.attendance_date === date &&
+            a.status === 'present'
+        );
+
+        const nextAttendance =
+          status === 'clear'
+            ? filtered
+            : [
+                {
+                  id: createUuid(),
+                  tuition_id: tuitionId,
+                  student_id: studentId,
+                  attendance_date: date,
+                  session: sess,
+                  status: status as AttendanceStatus,
+                  marked_at: nowIso,
+                  notes: reason ? `Edited with Admin unlock (${reason.slice(0, 90)})` : 'Edited with Admin unlock',
+                  is_auto_eod: false,
+                },
+                ...filtered,
+              ];
+
+        const hasPresentAfter = nextAttendance.some(
+          (a) =>
+            a.tuition_id === tuitionId &&
+            a.student_id === studentId &&
+            a.attendance_date === date &&
+            a.status === 'present'
+        );
+        const starDelta = (hasPresentAfter ? 1 : 0) - (hadPresentBefore ? 1 : 0);
+
+        return {
+          ...prev,
+          attendance: nextAttendance,
+          eod_exclusions:
+            status === 'clear'
+              ? Array.from(new Set([...(prev.eod_exclusions ?? []), `${tuitionId}|${studentId}|${date}`]))
+              : prev.eod_exclusions,
+          students:
+            starDelta !== 0
+              ? prev.students.map((s) =>
+                  s.id === studentId ? { ...s, stars_count: Math.max(0, s.stars_count + starDelta) } : s
+                )
+              : prev.students,
+        };
+      }
+
+      if (recordType === 'homework_reopen') {
+        const [parsedHwId, parsedStuId] = recordId.split('|');
+        const homeworkId = (target.homeworkId as string) || parsedHwId;
+        const studentId = (target.studentId as string) || hintedStu || parsedStuId;
+        return {
+          ...prev,
+          homework_status: prev.homework_status.map((hs) =>
+            hs.tuition_id === tuitionId &&
+            hs.homework_id === homeworkId &&
+            hs.student_id === studentId
+              ? {
+                  ...hs,
+                  status: 'pending' as HomeworkStatusType,
+                  tutor_feedback: reason
+                    ? `Reopened by Super Admin (${reason.slice(0, 100)})`
+                    : 'Reopened by Super Admin',
+                  updated_at: nowIso,
+                }
+              : hs
+          ),
+        };
+      }
+
+      if (recordType === 'homework_review') {
+        const [parsedHwId, parsedStuId] = recordId.split('|');
+        const homeworkId = (target.homeworkId as string) || parsedHwId;
+        const studentId = (target.studentId as string) || hintedStu || parsedStuId;
+        const nextStatus = String(target.status || 'needs_revision') as HomeworkStatusType;
+        const nextFeedback = String(target.tutorFeedback ?? '').trim() || reason || 'Updated review';
+        const hwObj = prev.homework.find((h) => h.id === homeworkId);
+        const existingHs = prev.homework_status.find(
+          (hs) => hs.tuition_id === tuitionId && hs.homework_id === homeworkId && hs.student_id === studentId
+        );
+        const shouldAward = nextStatus === 'checked' && !(existingHs?.star_awarded ?? false);
+        const awardAmount = shouldAward ? computeHomeworkApprovalStars(hwObj?.due_date, getTodayISO()) : 0;
+
+        return {
+          ...prev,
+          homework_status: prev.homework_status.map((hs) =>
+            hs.tuition_id === tuitionId &&
+            hs.homework_id === homeworkId &&
+            hs.student_id === studentId
+              ? {
+                  ...hs,
+                  status: nextStatus,
+                  tutor_feedback: nextFeedback,
+                  star_awarded: nextStatus === 'checked' ? true : hs.star_awarded,
+                  stars_awarded: shouldAward ? awardAmount : hs.stars_awarded,
+                  updated_at: nowIso,
+                }
+              : hs
+          ),
+          students:
+            shouldAward && awardAmount > 0
+              ? prev.students.map((s) =>
+                  s.id === studentId ? { ...s, stars_count: s.stars_count + awardAmount } : s
+                )
+              : prev.students,
+        };
+      }
+
+      if (recordType === 'test_score') {
+        const [parsedTestId, parsedStuId] = recordId.split('|');
+        const testId = (target.testId as string) || parsedTestId;
+        const studentId = (target.studentId as string) || hintedStu || parsedStuId;
+        const marksObtained = Number(target.marksObtained) || 0;
+        const remarks = String(target.remarks ?? '').trim();
+        const tObj = prev.tests.find((t) => t.id === testId);
+        const existingTs = prev.test_scores.find(
+          (ts) => ts.test_id === testId && ts.student_id === studentId
+        );
+        const nextStars = computeTestScoreStars(marksObtained, tObj?.max_marks ?? 100);
+        const delta = nextStars - (existingTs?.stars_awarded ?? 0);
+
+        return {
+          ...prev,
+          test_scores: existingTs
+            ? prev.test_scores.map((ts) =>
+                ts.id === existingTs.id
+                  ? { ...ts, marks_obtained: marksObtained, remarks, stars_awarded: nextStars }
+                  : ts
+              )
+            : [
+                {
+                  id: createUuid(),
+                  tuition_id: tuitionId,
+                  test_id: testId,
+                  student_id: studentId,
+                  marks_obtained: marksObtained,
+                  remarks,
+                  stars_awarded: nextStars,
+                  created_at: nowIso,
+                },
+                ...prev.test_scores,
+              ],
+          students:
+            delta !== 0
+              ? prev.students.map((s) =>
+                  s.id === studentId ? { ...s, stars_count: Math.max(0, s.stars_count + delta) } : s
+                )
+              : prev.students,
+        };
+      }
+
+      if (recordType === 'fee') {
+        return {
+          ...prev,
+          fees: prev.fees.map((f) => {
+            if (f.id !== recordId) return f;
+            const nextPaid =
+              target.amountPaid !== undefined ? Math.max(0, Number(target.amountPaid)) : f.amount_paid;
+            const nextDue =
+              target.amountDue !== undefined ? Math.max(0, Number(target.amountDue)) : f.amount_due;
+            const nextMode =
+              target.paymentMode === 'upi' || target.paymentMode === 'cash'
+                ? (target.paymentMode as PaymentMode)
+                : target.paymentMode === null
+                  ? null
+                  : f.payment_mode;
+            const nextStatus =
+              nextPaid === 0
+                ? ('unpaid' as FeeStatus)
+                : typeof target.status === 'string'
+                  ? (target.status as FeeStatus)
+                  : nextPaid >= nextDue
+                    ? ('paid' as FeeStatus)
+                    : ('partial' as FeeStatus);
+            return {
+              ...f,
+              amount_paid: nextPaid,
+              amount_due: nextDue,
+              payment_mode: nextPaid === 0 ? null : nextMode,
+              status: nextStatus,
+              paid_at: nextPaid === 0 ? null : f.paid_at,
+              receipt_number: nextPaid === 0 ? null : f.receipt_number,
+            };
+          }),
+        };
+      }
+
+      if (recordType === 'fee_installment') {
+        if (target.operation === 'delete_plan') {
+          const planId = String(target.planId || recordId);
+          return {
+            ...prev,
+            fee_plans: (prev.fee_plans ?? []).filter((p) => p.id !== planId),
+            fee_installments: (prev.fee_installments ?? []).filter((fi) => fi.plan_id !== planId),
+          };
+        }
+        return {
+          ...prev,
+          fee_installments: (prev.fee_installments ?? []).map((fi) => {
+            if (fi.id !== recordId) return fi;
+            const nextPaid =
+              target.amountPaid !== undefined ? Math.max(0, Number(target.amountPaid)) : fi.amount_paid;
+            return {
+              ...fi,
+              amount_paid: nextPaid,
+              payment_mode:
+                target.paymentMode === 'upi' || target.paymentMode === 'cash'
+                  ? (target.paymentMode as PaymentMode)
+                  : fi.payment_mode,
+              status:
+                nextPaid === 0
+                  ? 'unpaid'
+                  : typeof target.status === 'string'
+                    ? (target.status as FeeStatus)
+                    : fi.status,
+            };
+          }),
+        };
+      }
+
+      if (recordType === 'certificate') {
+        if (target.operation === 'delete') {
+          return {
+            ...prev,
+            certificates: (prev.certificates ?? []).filter((c) => c.id !== recordId),
+          };
+        }
+        return {
+          ...prev,
+          certificates: (prev.certificates ?? []).map((c) =>
+            c.id === recordId
+              ? {
+                  ...c,
+                  title:
+                    typeof target.title === 'string' && target.title.trim() ? target.title.trim() : c.title,
+                  category:
+                    typeof target.category === 'string' && target.category.trim()
+                      ? target.category.trim()
+                      : c.category,
+                  description:
+                    typeof target.description === 'string' ? target.description.trim() : c.description,
+                  issued_date:
+                    typeof target.issuedDate === 'string' && target.issuedDate.trim()
+                      ? target.issuedDate.trim()
+                      : c.issued_date,
+                }
+              : c
+          ),
+        };
+      }
+
+      return prev;
+    },
+    []
+  );
+
   const applyAdminCorrectionLocal = useCallback(
     (input: {
       request: CorrectionRequest;
       action: 'approve' | 'reject';
+      mode?: 'unlock' | 'apply_now';
       adminNote?: string;
       overridePayload?: Record<string, unknown>;
     }) => {
-      const { request: reqRow, action, adminNote, overridePayload } = input;
+      const { request: reqRow, action, mode = 'unlock', adminNote, overridePayload } = input;
       const nowIso = new Date().toISOString();
       const target = { ...reqRow.requested_value, ...(overridePayload ?? {}) };
 
       persistLocalDb((prev) => {
+        const nextStatus =
+          action === 'reject' ? 'rejected' : mode === 'apply_now' ? 'consumed' : 'approved';
         const nextCorrections = (prev.correction_requests ?? []).map((r) =>
           r.id === reqRow.id
             ? {
                 ...r,
-                status: (action === 'approve' ? 'approved' : 'rejected') as 'approved' | 'rejected',
+                status: nextStatus as CorrectionRequest['status'],
                 reviewed_by: currentUser?.id ?? 'local-super-admin',
                 admin_note: adminNote || null,
                 reviewed_at: nowIso,
+                ...(nextStatus === 'consumed' ? { consumed_at: nowIso } : {}),
               }
             : r
         );
 
-        if (action === 'reject') {
-          return { ...prev, correction_requests: nextCorrections };
+        const baseNext: ClassoraDataset = { ...prev, correction_requests: nextCorrections };
+        if (action === 'reject') return baseNext;
+        if (mode === 'unlock' && reqRow.record_type !== 'homework_reopen') {
+          // Leave record intact until tutor performs their 1-time edit on the unlocked card!
+          return baseNext;
         }
 
-        if (reqRow.record_type === 'attendance') {
-          const [parsedStu, parsedDate, parsedSess] = reqRow.record_id.split('|');
-          const studentId = (target.studentId as string) || reqRow.student_id || parsedStu;
-          const date = (target.date as string) || parsedDate;
-          const sess = (target.session as string) || parsedSess || 'Morning';
-          const status = String(target.status || 'present').toLowerCase();
-
-          const filtered = prev.attendance.filter(
-            (a) =>
-              !(
-                a.tuition_id === reqRow.tuition_id &&
-                a.student_id === studentId &&
-                a.attendance_date === date &&
-                a.session === sess
-              )
-          );
-
-          const hadPresentBefore = prev.attendance.some(
-            (a) =>
-              a.tuition_id === reqRow.tuition_id &&
-              a.student_id === studentId &&
-              a.attendance_date === date &&
-              a.status === 'present'
-          );
-
-          const nextAttendance =
-            status === 'clear'
-              ? filtered
-              : [
-                  {
-                    id: createUuid(),
-                    tuition_id: reqRow.tuition_id,
-                    student_id: studentId,
-                    attendance_date: date,
-                    session: sess,
-                    status: status as AttendanceStatus,
-                    marked_at: nowIso,
-                    notes: `Admin override: ${reqRow.reason.slice(0, 120)}`,
-                    is_auto_eod: false,
-                  },
-                  ...filtered,
-                ];
-
-          const hasPresentAfter = nextAttendance.some(
-            (a) =>
-              a.tuition_id === reqRow.tuition_id &&
-              a.student_id === studentId &&
-              a.attendance_date === date &&
-              a.status === 'present'
-          );
-          const starDelta = (hasPresentAfter ? 1 : 0) - (hadPresentBefore ? 1 : 0);
-
-          return {
-            ...prev,
-            correction_requests: nextCorrections,
-            attendance: nextAttendance,
-            eod_exclusions:
-              status === 'clear'
-                ? Array.from(
-                    new Set([...(prev.eod_exclusions ?? []), `${reqRow.tuition_id}|${studentId}|${date}`])
-                  )
-                : prev.eod_exclusions,
-            students:
-              starDelta !== 0
-                ? prev.students.map((s) =>
-                    s.id === studentId
-                      ? { ...s, stars_count: Math.max(0, s.stars_count + starDelta) }
-                      : s
-                  )
-                : prev.students,
-          };
-        }
-
-        if (reqRow.record_type === 'homework_reopen') {
-          const [parsedHwId, parsedStuId] = reqRow.record_id.split('|');
-          const homeworkId = (target.homeworkId as string) || parsedHwId;
-          const studentId = (target.studentId as string) || reqRow.student_id || parsedStuId;
-          return {
-            ...prev,
-            correction_requests: nextCorrections,
-            homework_status: prev.homework_status.map((hs) =>
-              hs.tuition_id === reqRow.tuition_id &&
-              hs.homework_id === homeworkId &&
-              hs.student_id === studentId
-                ? {
-                    ...hs,
-                    status: 'pending' as HomeworkStatusType,
-                    tutor_feedback: `Reopened by Super Admin (${reqRow.reason.slice(0, 100)})`,
-                    updated_at: nowIso,
-                  }
-                : hs
-            ),
-          };
-        }
-
-        if (reqRow.record_type === 'homework_review') {
-          const [parsedHwId, parsedStuId] = reqRow.record_id.split('|');
-          const homeworkId = (target.homeworkId as string) || parsedHwId;
-          const studentId = (target.studentId as string) || reqRow.student_id || parsedStuId;
-          const nextStatus = (String(target.status || 'needs_revision') as HomeworkStatusType);
-          const nextFeedback = String(target.tutorFeedback ?? '').trim() || reqRow.reason;
-          return {
-            ...prev,
-            correction_requests: nextCorrections,
-            homework_status: prev.homework_status.map((hs) =>
-              hs.tuition_id === reqRow.tuition_id &&
-              hs.homework_id === homeworkId &&
-              hs.student_id === studentId
-                ? {
-                    ...hs,
-                    status: nextStatus,
-                    tutor_feedback: nextFeedback,
-                    updated_at: nowIso,
-                  }
-                : hs
-            ),
-          };
-        }
-
-        if (reqRow.record_type === 'test_score') {
-          const [parsedTestId, parsedStuId] = reqRow.record_id.split('|');
-          const testId = (target.testId as string) || parsedTestId;
-          const studentId = (target.studentId as string) || reqRow.student_id || parsedStuId;
-          const marksObtained = Number(target.marksObtained) || 0;
-          const remarks = String(target.remarks ?? '').trim();
-          const tObj = prev.tests.find((t) => t.id === testId);
-          const existingTs = prev.test_scores.find(
-            (ts) => ts.test_id === testId && ts.student_id === studentId
-          );
-          const nextStars = computeTestScoreStars(marksObtained, tObj?.max_marks ?? 100);
-          const delta = nextStars - (existingTs?.stars_awarded ?? 0);
-
-          return {
-            ...prev,
-            correction_requests: nextCorrections,
-            test_scores: existingTs
-              ? prev.test_scores.map((ts) =>
-                  ts.id === existingTs.id
-                    ? { ...ts, marks_obtained: marksObtained, remarks, stars_awarded: nextStars }
-                    : ts
-                )
-              : [
-                  {
-                    id: createUuid(),
-                    tuition_id: reqRow.tuition_id,
-                    test_id: testId,
-                    student_id: studentId,
-                    marks_obtained: marksObtained,
-                    remarks,
-                    stars_awarded: nextStars,
-                    created_at: nowIso,
-                  },
-                  ...prev.test_scores,
-                ],
-            students:
-              delta !== 0
-                ? prev.students.map((s) =>
-                    s.id === studentId
-                      ? { ...s, stars_count: Math.max(0, s.stars_count + delta) }
-                      : s
-                  )
-                : prev.students,
-          };
-        }
-
-        if (reqRow.record_type === 'fee') {
-          return {
-            ...prev,
-            correction_requests: nextCorrections,
-            fees: prev.fees.map((f) => {
-              if (f.id !== reqRow.record_id) return f;
-              const nextPaid =
-                target.amountPaid !== undefined ? Math.max(0, Number(target.amountPaid)) : f.amount_paid;
-              const nextDue =
-                target.amountDue !== undefined ? Math.max(0, Number(target.amountDue)) : f.amount_due;
-              const nextMode =
-                target.paymentMode === 'upi' || target.paymentMode === 'cash'
-                  ? (target.paymentMode as PaymentMode)
-                  : target.paymentMode === null
-                    ? null
-                    : f.payment_mode;
-              const nextStatus =
-                nextPaid === 0
-                  ? ('unpaid' as FeeStatus)
-                  : typeof target.status === 'string'
-                    ? (target.status as FeeStatus)
-                    : nextPaid >= nextDue
-                      ? ('paid' as FeeStatus)
-                      : ('partial' as FeeStatus);
-              return {
-                ...f,
-                amount_paid: nextPaid,
-                amount_due: nextDue,
-                payment_mode: nextMode,
-                status: nextStatus,
-                paid_at: nextPaid === 0 ? null : f.paid_at,
-                receipt_number: nextPaid === 0 ? null : f.receipt_number,
-              };
-            }),
-          };
-        }
-
-        if (reqRow.record_type === 'fee_installment') {
-          if (target.operation === 'delete_plan') {
-            const planId = String(target.planId || reqRow.record_id);
-            return {
-              ...prev,
-              correction_requests: nextCorrections,
-              fee_plans: (prev.fee_plans ?? []).filter((p) => p.id !== planId),
-              fee_installments: (prev.fee_installments ?? []).filter((fi) => fi.plan_id !== planId),
-            };
-          }
-          return {
-            ...prev,
-            correction_requests: nextCorrections,
-            fee_installments: (prev.fee_installments ?? []).map((fi) => {
-              if (fi.id !== reqRow.record_id) return fi;
-              const nextPaid =
-                target.amountPaid !== undefined ? Math.max(0, Number(target.amountPaid)) : fi.amount_paid;
-              return {
-                ...fi,
-                amount_paid: nextPaid,
-                payment_mode:
-                  target.paymentMode === 'upi' || target.paymentMode === 'cash'
-                    ? (target.paymentMode as PaymentMode)
-                    : fi.payment_mode,
-                status:
-                  nextPaid === 0
-                    ? 'unpaid'
-                    : typeof target.status === 'string'
-                      ? (target.status as FeeStatus)
-                      : fi.status,
-              };
-            }),
-          };
-        }
-
-        if (reqRow.record_type === 'certificate') {
-          if (target.operation === 'delete') {
-            return {
-              ...prev,
-              correction_requests: nextCorrections,
-              certificates: (prev.certificates ?? []).filter((c) => c.id !== reqRow.record_id),
-            };
-          }
-          return {
-            ...prev,
-            correction_requests: nextCorrections,
-            certificates: (prev.certificates ?? []).map((c) =>
-              c.id === reqRow.record_id
-                ? {
-                    ...c,
-                    title: typeof target.title === 'string' && target.title.trim() ? target.title.trim() : c.title,
-                    category:
-                      typeof target.category === 'string' && target.category.trim()
-                        ? target.category.trim()
-                        : c.category,
-                    description:
-                      typeof target.description === 'string' ? target.description.trim() : c.description,
-                  }
-                : c
-            ),
-          };
-        }
-
-        return { ...prev, correction_requests: nextCorrections };
+        return applyRecordMutationToDataset(baseNext, {
+          tuitionId: reqRow.tuition_id,
+          recordType: reqRow.record_type,
+          recordId: reqRow.record_id,
+          studentId: reqRow.student_id,
+          reason: reqRow.reason,
+          payload: target,
+          nowIso,
+        });
       });
     },
-    [currentUser?.id, persistLocalDb]
+    [applyRecordMutationToDataset, currentUser?.id, persistLocalDb]
+  );
+
+  const consumeUnlockedEdit = useCallback(
+    async (input: {
+      requestId?: string;
+      recordType: CorrectionRequestRecordType;
+      recordId: string;
+      editPayload: Record<string, unknown>;
+    }): Promise<{ ok: boolean; error?: string }> => {
+      if (!activeTuition) return { ok: false, error: 'No active workspace.' };
+      const res = await fetch('/api/corrections/consume', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requestId: input.requestId,
+          tuitionId: activeTuition.id,
+          recordType: input.recordType,
+          recordId: input.recordId,
+          editPayload: input.editPayload,
+        }),
+      }).catch(() => null);
+
+      const json = (await res?.json().catch(() => null)) as {
+        ok?: boolean;
+        consumedRequestId?: string | null;
+        request?: CorrectionRequest | null;
+        error?: string;
+      } | null;
+
+      if (!res?.ok || !json?.ok) {
+        return { ok: false, error: json?.error || 'Could not apply unlocked edit.' };
+      }
+
+      const nowIso = new Date().toISOString();
+      const applyToDataset = (prev: ClassoraDataset): ClassoraDataset => {
+        const consumedId = json.request?.id || json.consumedRequestId || input.requestId;
+        const matchedReq = (prev.correction_requests ?? []).find(
+          (r) =>
+            r.id === consumedId ||
+            (r.tuition_id === activeTuition.id &&
+              r.record_type === input.recordType &&
+              r.record_id === input.recordId &&
+              r.status === 'approved')
+        );
+        const nextReqs = (prev.correction_requests ?? []).map((r) =>
+          (matchedReq && r.id === matchedReq.id) || (consumedId && r.id === consumedId)
+            ? {
+                ...r,
+                ...(json.request ?? {}),
+                status: 'consumed' as const,
+                consumed_at: json.request?.consumed_at ?? nowIso,
+              }
+            : r
+        );
+        const mutated = applyRecordMutationToDataset(
+          { ...prev, correction_requests: nextReqs },
+          {
+            tuitionId: activeTuition.id,
+            recordType: input.recordType,
+            recordId: input.recordId,
+            studentId: matchedReq?.student_id ?? null,
+            reason: matchedReq?.reason,
+            payload: input.editPayload,
+            nowIso,
+          }
+        );
+        return mutated;
+      };
+
+      if (session.mode === 'supabase' && supabaseEnabled) {
+        setSupabaseDb(applyToDataset);
+      } else {
+        persistLocalDb(applyToDataset);
+      }
+
+      return { ok: true };
+    },
+    [
+      activeTuition,
+      applyRecordMutationToDataset,
+      persistLocalDb,
+      session.mode,
+      supabaseEnabled,
+    ]
   );
 
   const createFeePlanWithInstallments = useCallback(
@@ -9174,6 +9337,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     canAccess,
     submitCorrectionRequest,
     applyAdminCorrectionLocal,
+    consumeUnlockedEdit,
+    refreshCorrectionRequests,
     tuitionParents,
     parentChildren,
     activeChild,

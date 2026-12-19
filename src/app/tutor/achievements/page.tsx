@@ -53,10 +53,22 @@ export default function TutorAchievementsPage() {
     activeTuition,
     students,
     certificates,
+    correctionRequests,
     createCertificate,
     submitCorrectionRequest,
+    consumeUnlockedEdit,
+    refreshCorrectionRequests,
     uploadMediaFile,
   } = useClassora();
+
+  useEffect(() => {
+    void refreshCorrectionRequests();
+    const onFocus = () => void refreshCorrectionRequests();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [refreshCorrectionRequests]);
+
+  const [unlockedCertReqId, setUnlockedCertReqId] = useState<string | null>(null);
 
   const [certCorrectionTarget, setCertCorrectionTarget] = useState<StudentCertificate | null>(null);
   const [certCorrectionOp, setCertCorrectionOp] = useState<'delete' | 'update'>('delete');
@@ -192,20 +204,41 @@ export default function TutorAchievementsPage() {
     }
     setSaving(true);
     try {
-      const res = await createCertificate({
-        studentId: formStudentId,
-        title: formTitle,
-        category: formCategory,
-        description: formDescription,
-        issuedDate: formDate,
-        photoUrl: formPhotos[0] ?? null,
-        photoUrls: formPhotos,
-      });
-      if (!res.ok) {
-        toast.error(res.error || 'Could not record certificate.');
-        return;
+      if (editingCert && unlockedCertReqId) {
+        const res = await consumeUnlockedEdit({
+          requestId: unlockedCertReqId,
+          recordType: 'certificate',
+          recordId: editingCert.id,
+          editPayload: {
+            operation: 'update',
+            title: formTitle.trim(),
+            category: formCategory.trim(),
+            description: formDescription.trim(),
+            issuedDate: formDate,
+          },
+        });
+        if (!res.ok) {
+          toast.error(res.error || 'Could not update unlocked certificate.');
+          return;
+        }
+        setUnlockedCertReqId(null);
+        toast.success('Certificate updated & relocked!');
+      } else {
+        const res = await createCertificate({
+          studentId: formStudentId,
+          title: formTitle,
+          category: formCategory,
+          description: formDescription,
+          issuedDate: formDate,
+          photoUrl: formPhotos[0] ?? null,
+          photoUrls: formPhotos,
+        });
+        if (!res.ok) {
+          toast.error(res.error || 'Could not record certificate.');
+          return;
+        }
+        toast.success('Certificate & memory published to Parent & Student portals!');
       }
-      toast.success('Certificate & memory published to Parent & Student portals!');
       setModalOpen(false);
     } finally {
       setSaving(false);
@@ -513,17 +546,72 @@ export default function TutorAchievementsPage() {
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCertCorrectionTarget(cert);
-                          setCertCorrectionOp('delete');
-                          setCertNewTitle(cert.title);
-                        }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 px-2.5 py-1 text-[11px] font-semibold text-[#B45309] dark:text-amber-300 hover:bg-amber-100 cursor-pointer"
-                      >
-                        Request Admin Edit
-                      </button>
+                      {(() => {
+                        const certUnlock = correctionRequests.find(
+                          (r) =>
+                            r.record_type === 'certificate' &&
+                            r.record_id === cert.id &&
+                            r.status === 'approved'
+                        );
+                        const certPending = correctionRequests.find(
+                          (r) =>
+                            r.record_type === 'certificate' &&
+                            r.record_id === cert.id &&
+                            r.status === 'pending'
+                        );
+                        if (certUnlock) {
+                          return (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setUnlockedCertReqId(certUnlock.id);
+                                  openEditModal(cert);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#059669] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                              >
+                                <Edit2 className="h-3 w-3" /> Admin Unlocked · Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await consumeUnlockedEdit({
+                                    requestId: certUnlock.id,
+                                    recordType: 'certificate',
+                                    recordId: cert.id,
+                                    editPayload: { operation: 'delete' },
+                                  });
+                                  if (!res.ok) toast.error(res.error || 'Could not delete certificate.');
+                                  else toast.success('Unlocked certificate removed!');
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#BE123C] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                              >
+                                <Trash2 className="h-3 w-3" /> Delete
+                              </button>
+                            </>
+                          );
+                        }
+                        if (certPending) {
+                          return (
+                            <span className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-2.5 py-1 text-[11px] font-semibold text-[#0369A1]">
+                              Pending Admin Approval
+                            </span>
+                          );
+                        }
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCertCorrectionTarget(cert);
+                              setCertCorrectionOp('update');
+                              setCertNewTitle(cert.title);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/30 px-2.5 py-1 text-[11px] font-semibold text-[#B45309] dark:text-amber-300 hover:bg-amber-100 cursor-pointer"
+                          >
+                            Request Admin Edit
+                          </button>
+                        );
+                      })()}
                     </div>
                   </div>
                 </div>
