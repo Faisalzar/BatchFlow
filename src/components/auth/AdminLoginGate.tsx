@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -69,13 +69,18 @@ export function AdminLoginGate({
 
   // TOTP Authenticator MFA State
   const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const mfaFactorIdRef = useRef<string | null>(null);
   const [otpOpen, setOtpOpen] = useState(false);
   const [enrollOpen, setEnrollOpen] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
   const [enrollUri, setEnrollUri] = useState('');
   const [enrollSecret, setEnrollSecret] = useState('');
   const [secretCopied, setSecretCopied] = useState(false);
-  const [isLocalMfa, setIsLocalMfa] = useState(false);
+
+  const setActiveFactorId = (id: string | null) => {
+    mfaFactorIdRef.current = id;
+    setMfaFactorId(id);
+  };
 
   const wrongPortalRole = currentUser && currentUser.role !== 'super_admin';
   const pendingAdminMfa = currentUser?.role === 'super_admin';
@@ -91,9 +96,9 @@ export function AdminLoginGate({
       if (!active) return;
       const verifiedTotp = data?.totp?.find((f) => f.status === 'verified');
       if (verifiedTotp?.id) {
-        setMfaFactorId(verifiedTotp.id);
+        setActiveFactorId(verifiedTotp.id);
       } else {
-        setMfaFactorId(null);
+        setActiveFactorId(null);
       }
     };
     void checkFactors();
@@ -103,6 +108,13 @@ export function AdminLoginGate({
   }, [pendingAdminMfa, supabaseEnabled, otpOpen, enrollOpen]);
 
   const beginTotpEnrollment = async () => {
+    if (!supabaseEnabled) {
+      setActiveFactorId('local-totp');
+      setEnrollOpen(false);
+      setOtpOpen(true);
+      return;
+    }
+
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
       toast.error('Supabase client unavailable.');
@@ -115,8 +127,17 @@ export function AdminLoginGate({
     setEnrollSecret('');
 
     try {
-      // Remove any leftover unverified TOTP factors so retries never collide on friendlyName
       const { data: existing } = await supabase.auth.mfa.listFactors();
+      const verifiedExisting = (existing?.totp ?? []).find((f) => f.status === 'verified');
+      if (verifiedExisting?.id) {
+        setActiveFactorId(verifiedExisting.id);
+        setEnrollOpen(false);
+        setEnrolling(false);
+        setOtpOpen(true);
+        return;
+      }
+
+      // Remove any leftover unverified TOTP factors so retries never collide on friendlyName
       const staleFactors = (existing?.all ?? []).filter(
         (f) => f.factor_type === 'totp' && f.status === 'unverified'
       );
@@ -127,6 +148,7 @@ export function AdminLoginGate({
       const { data, error } = await supabase.auth.mfa.enroll({
         factorType: 'totp',
         friendlyName: 'BatchFlow Admin Authenticator',
+        issuer: 'BatchFlow',
       });
 
       if (error || !data || data.type !== 'totp') {
@@ -136,7 +158,7 @@ export function AdminLoginGate({
         return;
       }
 
-      setMfaFactorId(data.id);
+      setActiveFactorId(data.id);
       setEnrollUri(data.totp.uri);
       setEnrollSecret(data.totp.secret);
     } catch {
@@ -167,28 +189,26 @@ export function AdminLoginGate({
     }
 
     if (!supabaseEnabled) {
-      setIsLocalMfa(true);
-      setMfaFactorId('local-totp');
+      setActiveFactorId('local-totp');
       setOtpOpen(true);
       toast.info('Local mode: Enter test Authenticator code 482910.');
       return;
     }
 
-    setIsLocalMfa(false);
     if (res.mfaStatus === 'challenge_required' && res.factorId) {
-      setMfaFactorId(res.factorId);
+      setActiveFactorId(res.factorId);
       setOtpOpen(true);
       return;
     }
 
-    // First-time Admin Authenticator setup: open QR code enrollment modal
+    // First-time Admin Authenticator setup: open QR code enrollment modal directly
     await beginTotpEnrollment();
   };
 
   const handleVerifyAuthenticatorCode = async (
     code: string
   ): Promise<{ ok: boolean; error?: string }> => {
-    if (isLocalMfa || !supabaseEnabled) {
+    if (!supabaseEnabled) {
       if (code !== '482910') {
         return { ok: false, error: 'Incorrect 6-digit code. In local mode, enter 482910.' };
       }
@@ -196,19 +216,45 @@ export function AdminLoginGate({
     }
 
     const supabase = getSupabaseBrowserClient();
-    if (!supabase || !mfaFactorId) {
-      return { ok: false, error: 'Authenticator session expired. Please sign in again.' };
+    if (!supabase) {
+      return { ok: false, error: 'Authenticator session unavailable. Please reload and try again.' };
+    }
+
+    let activeFactorId = mfaFactorIdRef.current || mfaFactorId;
+    if (!activeFactorId) {
+      const { data: factorsData } = await supabase.auth.mfa.listFactors();
+      const candidate =
+        factorsData?.totp?.find((f) => f.status === 'verified') ||
+        factorsData?.totp?.[0];
+      if (candidate?.id) {
+        activeFactorId = candidate.id;
+        setActiveFactorId(candidate.id);
+      }
+    }
+
+    if (!activeFactorId) {
+      return {
+        ok: false,
+        error: 'Authenticator setup expired. Click "Back to sign in" and scan the QR code again.',
+      };
     }
 
     const { error } = await supabase.auth.mfa.challengeAndVerify({
-      factorId: mfaFactorId,
+      factorId: activeFactorId,
       code,
     });
 
     if (error) {
+      const lower = error.message?.toLowerCase() ?? '';
+      if (lower.includes('not found') || lower.includes('expired')) {
+        return {
+          ok: false,
+          error: 'Authenticator setup expired. Click "Back to sign in" and scan the fresh QR code.',
+        };
+      }
       return {
         ok: false,
-        error: 'Incorrect authenticator code. Wait for the next 6-digit code and try again.',
+        error: 'Incorrect authenticator code. Enter the current 6-digit code from Google Authenticator.',
       };
     }
 
@@ -237,7 +283,7 @@ export function AdminLoginGate({
   const handleSwitchSession = async () => {
     setOtpOpen(false);
     setEnrollOpen(false);
-    setMfaFactorId(null);
+    setActiveFactorId(null);
     await onLogout();
     setErrorMsg(null);
     toast.info('Signed out of active portal.');
@@ -354,7 +400,7 @@ export function AdminLoginGate({
                 type="button"
                 onClick={() => {
                   if (!supabaseEnabled) {
-                    setIsLocalMfa(true);
+                    setActiveFactorId('local-totp');
                     setOtpOpen(true);
                   } else if (mfaFactorId) {
                     setOtpOpen(true);
@@ -554,6 +600,10 @@ export function AdminLoginGate({
                     </button>
                   </div>
 
+                  <p className="text-[11px] text-center text-[#5C3A45] dark:text-rose-200/65 leading-relaxed">
+                    If an older BatchFlow entry was saved earlier without completing verification, remove it from Google Authenticator first and scan this QR code.
+                  </p>
+
                   <button
                     type="button"
                     onClick={() => {
@@ -583,7 +633,7 @@ export function AdminLoginGate({
         titleAccent="code"
         subtitle="Open Google Authenticator and enter the 6-digit code for"
         maskedTarget={email.trim() || currentUser?.email || 'BatchFlow Admin'}
-        localHintOtp={isLocalMfa ? '482910' : null}
+        localHintOtp={!supabaseEnabled ? '482910' : null}
         submitLabel="Verify & Unlock Console"
         verifiedLabel="Console Unlocked!"
         cancelLabel="Back to sign in"

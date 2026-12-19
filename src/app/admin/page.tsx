@@ -79,6 +79,7 @@ export default function SuperAdminPage() {
   const {
     ready,
     mode,
+    supabaseEnabled,
     currentUser,
     adminMfaVerified,
     completeAdminMfa,
@@ -607,7 +608,7 @@ export default function SuperAdminPage() {
     return (
       <AdminLoginGate
         currentUser={currentUser}
-        supabaseEnabled={mode === 'supabase'}
+        supabaseEnabled={supabaseEnabled}
         onLogout={logout}
         onCompleteAdminMfa={completeAdminMfa}
         onLoginAdmin={loginAccount}
