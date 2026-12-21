@@ -277,7 +277,7 @@ export function OtpVerificationModal({
               }}
             />
 
-            {!verified && !lockDismiss && (
+            {!verified && (
               <button
                 type="button"
                 onClick={onClose}

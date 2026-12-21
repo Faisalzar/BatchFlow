@@ -1652,7 +1652,7 @@ export default function RegisterPage() {
         <OtpVerificationModal
           open={emailOtpOpen}
           lockDismiss
-          onClose={handleChangeEmailFromOtp}
+          onClose={() => setEmailOtpOpen(false)}
           onCancelAction={handleChangeEmailFromOtp}
           titlePrefix="Verify your"
           titleAccent="email"
