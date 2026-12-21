@@ -91,6 +91,12 @@
   background: #ffffff;
 }
 
+.reg-input:disabled {
+  cursor: not-allowed;
+  opacity: 0.78;
+  background: rgba(242, 236, 236, 0.88);
+}
+
 .dark .reg-input {
   border-color: rgba(253, 164, 175, 0.16);
   background: rgba(14, 3, 7, 0.82);
@@ -101,6 +107,12 @@
   border-color: #fb7185;
   box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.16);
   background: #12040a;
+}
+
+.dark .reg-input:disabled {
+  cursor: not-allowed;
+  opacity: 0.78;
+  background: rgba(26, 8, 15, 0.78);
 }
 
 .reg-pill-cta {

@@ -92,7 +92,7 @@ export function signTutorEmailVerificationProof(email: string): string {
   return signHmacToken<VerifiedEmailProof>({
     email: email.trim().toLowerCase(),
     purpose: 'tutor_email_verify',
-    exp: Date.now() + 30 * 60 * 1000, // 30 minutes to complete registration form
+    exp: Date.now() + 60 * 60 * 1000, // 1 hour to match the 1h verified email lock on /register
   });
 }
 

@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   ExternalLink,
   Loader2,
+  Lock,
   Plus,
   ShieldCheck,
   Smartphone,
@@ -107,6 +108,55 @@ const STEP_META = [
   { num: 3, title: 'Sessions & ₹0 UPI', short: 'Fees & Launch' },
 ] as const;
 
+const REG_PENDING_OTP_KEY = 'bf_reg_pending_otp_v1';
+const REG_VERIFIED_EMAIL_KEY = 'bf_reg_verified_email_v1';
+const OTP_PENDING_TTL_MS = 10 * 60 * 1000;
+const VERIFIED_EMAIL_LOCK_MS = 60 * 60 * 1000;
+
+interface StoredPendingOtpState {
+  email: string;
+  maskedTarget: string;
+  challengeToken: string;
+  localHintOtp: string | null;
+  expiresAt: number;
+}
+
+interface StoredVerifiedEmailState {
+  email: string;
+  emailVerificationToken: string;
+  verifiedAt: number;
+  expiresAt: number;
+}
+
+function removeRegStorageKey(key: string) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore storage quota / private mode failures
+  }
+}
+
+function writeRegStorageJson(key: string, value: unknown) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage failures
+  }
+}
+
+function readRegStorageJson<T>(key: string): T | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
 export default function RegisterPage() {
   const router = useRouter();
   const { theme } = useTheme();
@@ -137,12 +187,22 @@ export default function RegisterPage() {
   const [emailLocalHint, setEmailLocalHint] = useState<string | null>(null);
   const [verifiedEmail, setVerifiedEmail] = useState('');
   const [emailVerificationToken, setEmailVerificationToken] = useState('');
+  const [verifiedExpiresAt, setVerifiedExpiresAt] = useState<number | null>(null);
+  const [lockClockMs, setLockClockMs] = useState<number>(() => Date.now());
   const pendingVerificationTokenRef = useRef('');
+  const otpRequestSeqRef = useRef(0);
 
   const emailIsVerified =
     Boolean(emailVerificationToken) &&
     verifiedEmail === email.trim().toLowerCase() &&
-    email.trim().length > 0;
+    email.trim().length > 0 &&
+    (!verifiedExpiresAt || lockClockMs < verifiedExpiresAt);
+
+  const emailOtpPending = !emailIsVerified && (emailOtpOpen || Boolean(emailChallengeToken));
+  const verifiedMinutesLeft =
+    emailIsVerified && verifiedExpiresAt
+      ? Math.max(1, Math.ceil((verifiedExpiresAt - lockClockMs) / 60_000))
+      : 60;
   const [className, setClassName] = useState('');
   const [slug, setSlug] = useState('');
   const [slugEdited, setSlugEdited] = useState(false);
@@ -200,6 +260,85 @@ export default function RegisterPage() {
     };
   }, [slug, checkSlugAvailable]);
 
+  // Restore active OTP challenge OR active 1-hour verified email lock across page reloads
+  useEffect(() => {
+    const now = Date.now();
+    const storedVerified = readRegStorageJson<StoredVerifiedEmailState>(REG_VERIFIED_EMAIL_KEY);
+    if (
+      storedVerified &&
+      typeof storedVerified.email === 'string' &&
+      typeof storedVerified.emailVerificationToken === 'string' &&
+      typeof storedVerified.expiresAt === 'number' &&
+      storedVerified.email &&
+      storedVerified.emailVerificationToken &&
+      storedVerified.expiresAt > now
+    ) {
+      setEmail(storedVerified.email);
+      setVerifiedEmail(storedVerified.email.trim().toLowerCase());
+      setEmailVerificationToken(storedVerified.emailVerificationToken);
+      setVerifiedExpiresAt(storedVerified.expiresAt);
+      setLockClockMs(now);
+      removeRegStorageKey(REG_PENDING_OTP_KEY);
+      return;
+    }
+    if (storedVerified) {
+      removeRegStorageKey(REG_VERIFIED_EMAIL_KEY);
+    }
+
+    const storedPending = readRegStorageJson<StoredPendingOtpState>(REG_PENDING_OTP_KEY);
+    if (
+      storedPending &&
+      typeof storedPending.email === 'string' &&
+      typeof storedPending.challengeToken === 'string' &&
+      typeof storedPending.expiresAt === 'number' &&
+      storedPending.email &&
+      storedPending.challengeToken &&
+      storedPending.expiresAt > now
+    ) {
+      setEmail(storedPending.email);
+      setEmailMaskedTarget(storedPending.maskedTarget || storedPending.email);
+      setEmailChallengeToken(storedPending.challengeToken);
+      setEmailLocalHint(storedPending.localHintOtp ?? null);
+      setEmailOtpOpen(true);
+    } else if (storedPending) {
+      removeRegStorageKey(REG_PENDING_OTP_KEY);
+    }
+  }, []);
+
+  // Automatically release the email input disable after 1 hour
+  useEffect(() => {
+    if (!verifiedExpiresAt) return;
+    const now = Date.now();
+    const remainingMs = verifiedExpiresAt - now;
+    if (remainingMs <= 0) {
+      removeRegStorageKey(REG_VERIFIED_EMAIL_KEY);
+      setVerifiedEmail('');
+      setEmailVerificationToken('');
+      setVerifiedExpiresAt(null);
+      pendingVerificationTokenRef.current = '';
+      toast.info('Your 1-hour email verification lock has ended. You can now edit or re-verify your email.');
+      return;
+    }
+
+    const unlockTimer = setTimeout(() => {
+      removeRegStorageKey(REG_VERIFIED_EMAIL_KEY);
+      setVerifiedEmail('');
+      setEmailVerificationToken('');
+      setVerifiedExpiresAt(null);
+      pendingVerificationTokenRef.current = '';
+      toast.info('Your 1-hour email verification lock has ended. You can now edit or re-verify your email.');
+    }, Math.min(remainingMs, 2_147_483_647));
+
+    const minuteTicker = setInterval(() => {
+      setLockClockMs(Date.now());
+    }, 30_000);
+
+    return () => {
+      clearTimeout(unlockTimer);
+      clearInterval(minuteTicker);
+    };
+  }, [verifiedExpiresAt]);
+
   const applyPreset = (presetId: string) => {
     const found = LEVEL_PRESETS.find((p) => p.id === presetId);
     if (!found) return;
@@ -249,8 +388,9 @@ export default function RegisterPage() {
 
   const sendEmailVerificationOtp = async (
     targetEmail: string
-  ): Promise<{ ok: boolean; error?: string; localHintOtp?: string | null }> => {
+  ): Promise<{ ok: boolean; error?: string; localHintOtp?: string | null; cancelled?: boolean }> => {
     const clean = targetEmail.trim().toLowerCase();
+    const requestSeq = ++otpRequestSeqRef.current;
     try {
       const res = await fetch('/api/auth/verify-email', {
         method: 'POST',
@@ -271,16 +411,30 @@ export default function RegisterPage() {
         mode?: string;
       } | null;
 
+      if (otpRequestSeqRef.current !== requestSeq) {
+        return { ok: false, cancelled: true };
+      }
+
       if (!res.ok || !data?.ok) {
         return { ok: false, error: data?.error || 'Could not send verification code.' };
       }
 
-      setEmailMaskedTarget(data.maskedEmail || clean);
-      setEmailChallengeToken(data.challengeToken || '');
-      setEmailLocalHint(data.mode === 'local' ? data.localHintOtp || '482910' : null);
+      const masked = data.maskedEmail || clean;
+      const challenge = data.challengeToken || '';
+      const hintOtp = data.mode === 'local' ? data.localHintOtp || '482910' : null;
+      setEmailMaskedTarget(masked);
+      setEmailChallengeToken(challenge);
+      setEmailLocalHint(hintOtp);
+      writeRegStorageJson(REG_PENDING_OTP_KEY, {
+        email: clean,
+        maskedTarget: masked,
+        challengeToken: challenge,
+        localHintOtp: hintOtp,
+        expiresAt: Date.now() + OTP_PENDING_TTL_MS,
+      } satisfies StoredPendingOtpState);
       return {
         ok: true,
-        localHintOtp: data.mode === 'local' ? data.localHintOtp || '482910' : null,
+        localHintOtp: hintOtp,
       };
     } catch {
       return { ok: false, error: 'Network error while sending verification code.' };
@@ -313,8 +467,13 @@ export default function RegisterPage() {
     const res = await sendEmailVerificationOtp(clean);
     setEmailSendingOtp(false);
 
+    if (res.cancelled) return;
     if (!res.ok) {
       const msg = res.error || 'Could not send verification code.';
+      removeRegStorageKey(REG_PENDING_OTP_KEY);
+      setEmailChallengeToken('');
+      setEmailMaskedTarget('');
+      setEmailLocalHint(null);
       setEmailOtpOpen(false);
       setEmailInlineErr(msg);
       toast.error(msg);
@@ -355,13 +514,42 @@ export default function RegisterPage() {
     return { ok: true };
   };
 
+  const handleChangeEmailFromOtp = () => {
+    otpRequestSeqRef.current += 1;
+    removeRegStorageKey(REG_PENDING_OTP_KEY);
+    setEmailOtpOpen(false);
+    setEmailSendingOtp(false);
+    setEmailChallengeToken('');
+    setEmailMaskedTarget('');
+    setEmailLocalHint(null);
+    setEmailInlineErr(null);
+    setTimeout(() => {
+      emailInputRef.current?.focus();
+      emailInputRef.current?.select();
+    }, 60);
+  };
+
   const handleEmailVerifiedComplete = () => {
     const clean = email.trim().toLowerCase();
+    const token = pendingVerificationTokenRef.current;
+    const verifiedAt = Date.now();
+    const expiresAt = verifiedAt + VERIFIED_EMAIL_LOCK_MS;
+    removeRegStorageKey(REG_PENDING_OTP_KEY);
+    writeRegStorageJson(REG_VERIFIED_EMAIL_KEY, {
+      email: clean,
+      emailVerificationToken: token,
+      verifiedAt,
+      expiresAt,
+    } satisfies StoredVerifiedEmailState);
     setVerifiedEmail(clean);
-    setEmailVerificationToken(pendingVerificationTokenRef.current);
+    setEmailVerificationToken(token);
+    setVerifiedExpiresAt(expiresAt);
+    setLockClockMs(verifiedAt);
+    setEmailChallengeToken('');
+    setEmailLocalHint(null);
     setEmailInlineErr(null);
     setEmailOtpOpen(false);
-    toast.success('Email verified! You can continue setting up your coaching workspace.');
+    toast.success('Email verified and locked for 1 hour! Continue setting up your workspace.');
   };
 
   const getStep1Error = (): string | null => {
@@ -505,6 +693,8 @@ export default function RegisterPage() {
         toast.error(res.error || 'Registration failed.');
         return;
       }
+      removeRegStorageKey(REG_PENDING_OTP_KEY);
+      removeRegStorageKey(REG_VERIFIED_EMAIL_KEY);
       if (res.needsEmailConfirm) {
         toast.success(res.error || 'Check your email to confirm and sign in!');
         router.replace('/login');
@@ -725,15 +915,21 @@ export default function RegisterPage() {
 
                       <div className="grid gap-4 sm:grid-cols-2">
                         <div>
-                          <div className="flex items-center justify-between mb-1.5">
+                          <div className="flex items-center justify-between gap-2 mb-1.5">
                             <label htmlFor="reg-email" className="block text-xs font-semibold text-[#3A1B24] dark:text-rose-100/90">
                               Email Address *
                             </label>
-                            {emailIsVerified && (
-                              <span className="text-[10px] font-semibold text-[#059669] dark:text-emerald-400">
-                                OTP Confirmed
+                            {emailIsVerified ? (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#059669] dark:text-emerald-400">
+                                <Lock className="h-3 w-3" />
+                                Locked for {verifiedMinutesLeft}m
                               </span>
-                            )}
+                            ) : emailOtpPending ? (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#BE123C] dark:text-rose-300">
+                                <Lock className="h-3 w-3" />
+                                Use Change email in OTP popup
+                              </span>
+                            ) : null}
                           </div>
                           <div className="flex items-center gap-2">
                             <input
@@ -741,16 +937,13 @@ export default function RegisterPage() {
                               id="reg-email"
                               type="email"
                               required
+                              disabled={emailIsVerified || emailOtpPending}
                               value={email}
                               onChange={(e) => {
+                                if (emailIsVerified || emailOtpPending) return;
                                 const next = e.target.value;
                                 setEmail(next);
                                 if (emailInlineErr) setEmailInlineErr(null);
-                                if (verifiedEmail && next.trim().toLowerCase() !== verifiedEmail) {
-                                  setVerifiedEmail('');
-                                  setEmailVerificationToken('');
-                                  pendingVerificationTokenRef.current = '';
-                                }
                               }}
                               placeholder="tutor@example.com"
                               className={`reg-input flex-1 min-w-0 ${
@@ -775,6 +968,20 @@ export default function RegisterPage() {
                                   <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                                   <span>Verified</span>
                                 </motion.span>
+                              ) : emailOtpPending ? (
+                                <motion.button
+                                  key="btn-email-resume-otp"
+                                  type="button"
+                                  initial={{ scale: 0.92, opacity: 0 }}
+                                  animate={{ scale: 1, opacity: 1 }}
+                                  exit={{ scale: 0.85, opacity: 0 }}
+                                  whileTap={{ scale: 0.95 }}
+                                  onClick={() => setEmailOtpOpen(true)}
+                                  data-cursor="cta"
+                                  className="inline-flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-[13px] bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:brightness-105 px-4 text-xs font-semibold text-white shadow-[0_8px_20px_-6px_rgba(190,18,60,0.45)] transition-all cursor-pointer"
+                                >
+                                  <span>Enter OTP</span>
+                                </motion.button>
                               ) : (
                                 <motion.button
                                   key="btn-email-verify"
@@ -1444,7 +1651,9 @@ export default function RegisterPage() {
 
         <OtpVerificationModal
           open={emailOtpOpen}
-          onClose={() => setEmailOtpOpen(false)}
+          lockDismiss
+          onClose={handleChangeEmailFromOtp}
+          onCancelAction={handleChangeEmailFromOtp}
           titlePrefix="Verify your"
           titleAccent="email"
           subtitle="Enter the 6-digit verification code we sent to"
@@ -1453,6 +1662,7 @@ export default function RegisterPage() {
           localHintOtp={emailLocalHint}
           submitLabel="Verify & Continue"
           verifiedLabel="Email Verified!"
+          cancelLabel="Change email"
           onVerify={handleCheckEmailOtp}
           onVerifiedComplete={handleEmailVerifiedComplete}
           onResend={() => sendEmailVerificationOtp(email)}

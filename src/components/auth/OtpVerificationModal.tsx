@@ -16,6 +16,8 @@ import {
 export interface OtpVerificationModalProps {
   open: boolean;
   onClose: () => void;
+  onCancelAction?: () => void;
+  lockDismiss?: boolean;
   titlePrefix?: string;
   titleAccent?: string;
   subtitle?: string;
@@ -36,6 +38,8 @@ const CODE_LENGTH = 6;
 export function OtpVerificationModal({
   open,
   onClose,
+  onCancelAction,
+  lockDismiss = false,
   titlePrefix = 'Verify your',
   titleAccent = 'email',
   subtitle = 'Enter the 6-digit code we sent to',
@@ -92,7 +96,7 @@ export function OtpVerificationModal({
   }, [open, cooldown, verified, sending]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || lockDismiss) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !verifying && !verified) {
         onClose();
@@ -100,7 +104,7 @@ export function OtpVerificationModal({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, verifying, verified, onClose]);
+  }, [open, lockDismiss, verifying, verified, onClose]);
 
   const code = digits.join('');
 
@@ -245,7 +249,7 @@ export function OtpVerificationModal({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.22 }}
             onClick={() => {
-              if (!verifying && !verified) onClose();
+              if (!lockDismiss && !verifying && !verified) onClose();
             }}
             className="fixed inset-0 bg-[#0E0307]/60 backdrop-blur-md"
           />
@@ -273,7 +277,7 @@ export function OtpVerificationModal({
               }}
             />
 
-            {!verified && (
+            {!verified && !lockDismiss && (
               <button
                 type="button"
                 onClick={onClose}
@@ -479,8 +483,14 @@ export function OtpVerificationModal({
                     <button
                       type="button"
                       disabled={verifying}
-                      onClick={onClose}
-                      className="font-semibold hover:text-[#1D0B12] dark:hover:text-white transition-colors cursor-pointer"
+                      onClick={() => {
+                        if (onCancelAction) {
+                          onCancelAction();
+                        } else {
+                          onClose();
+                        }
+                      }}
+                      className="font-semibold hover:text-[#1D0B12] dark:hover:text-white transition-colors disabled:opacity-40 cursor-pointer"
                     >
                       {cancelLabel}
                     </button>
