@@ -11,7 +11,6 @@ import {
   Info,
   Loader2,
   Plus,
-  Sparkles,
   Star,
   Trophy,
   X,
@@ -286,10 +285,10 @@ export default function TutorAchievementsPage() {
           <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF]/80 dark:bg-sky-950/30 p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-[#09090B] dark:text-white flex items-center gap-1.5">
-                <Sparkles className="h-4 w-4 text-[#1D4ED8]" />
-                Game-Style Star &amp; Progressive Level System (1 Star = 10 XP)
+                <Trophy className="h-4 w-4 text-[#1D4ED8]" />
+                Star &amp; Progressive Level System (1 Star = 10 XP)
               </h2>
-              <span className="rounded-full bg-white dark:bg-zinc-900 border border-[#BAE6FD] dark:border-sky-800 px-3 py-0.5 text-[11px] font-semibold text-[#0369A1] dark:text-sky-300 font-mono-num">
+              <span className="text-[11px] font-semibold text-[#0369A1] dark:text-sky-300 font-mono-num">
                 Lv 1→2: 10 ⭐ · Lv 2→3: 20 ⭐ · Lv 3→4: 30 ⭐ · Lv L→L+1: 10×L ⭐
               </span>
             </div>
@@ -338,7 +337,7 @@ export default function TutorAchievementsPage() {
                     className="!p-3.5 !rounded-xl border border-[#E4E4E7] dark:border-white/[0.08] space-y-2"
                   >
                     <div className="flex items-center justify-between text-[11px] font-mono-num">
-                      <span className="rounded-full bg-[#FFFBEB] dark:bg-amber-950/60 border border-[#FDE68A] dark:border-amber-800 px-2 py-0.5 font-bold text-[#B45309] dark:text-amber-300">
+                      <span className="font-bold text-[#B45309] dark:text-amber-300">
                         #{idx + 1} · Lv {xp.level} {xp.rankTitle}
                       </span>
                       <span className="font-bold text-[#09090B] dark:text-white">
@@ -464,11 +463,11 @@ export default function TutorAchievementsPage() {
                           decoding="async"
                           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                         />
-                        <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white">
+                        <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-lg bg-black/75 px-2.5 py-1 text-[11px] font-semibold text-white">
                           <ZoomIn className="h-3 w-3" />
                           {photos.length > 1 ? `${photos.length} Photos` : 'View Memory'}
                         </span>
-                        <span className="absolute top-2.5 left-2.5 rounded-full bg-[#FFFBEB]/95 border border-[#FDE68A] px-2.5 py-0.5 text-[10px] font-bold text-[#B45309]">
+                        <span className="absolute top-2.5 left-2.5 rounded-md bg-white/95 dark:bg-zinc-900/95 border border-[#E4E4E7] dark:border-white/15 px-2 py-0.5 text-[10px] font-bold text-[#B45309] dark:text-amber-300">
                           {cert.category}
                         </span>
                       </button>
@@ -477,7 +476,7 @@ export default function TutorAchievementsPage() {
                         <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#1D4ED8] text-white shadow-sm">
                           <Award className="h-6 w-6" />
                         </div>
-                        <span className="rounded-full bg-[#FFFBEB] dark:bg-amber-950/70 border border-[#FDE68A] dark:border-amber-800 px-2.5 py-1 text-[10px] font-bold text-[#B45309] dark:text-amber-300">
+                        <span className="text-[11px] font-bold text-[#B45309] dark:text-amber-300">
                           {cert.category}
                         </span>
                       </div>

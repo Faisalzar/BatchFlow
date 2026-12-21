@@ -475,22 +475,22 @@ NOTIFY pgrst, 'reload schema';`;
                           Due: {hw.due_date}
                         </span>
                         {isAllDone && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#D1FAE5] dark:bg-emerald-900/60 px-2.5 py-0.5 text-[11px] font-bold text-[#047857] dark:text-emerald-300">
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[#D1FAE5]/70 dark:bg-emerald-900/40 px-2 py-0.5 text-[11px] font-semibold text-[#047857] dark:text-emerald-300">
                             <CheckCircle2 className="h-3 w-3" /> All Done
                           </span>
                         )}
                         {isOverdueCard && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#FFE4E6] dark:bg-rose-900/60 px-2.5 py-0.5 text-[11px] font-bold text-[#BE123C] dark:text-rose-300">
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[#FFE4E6]/80 dark:bg-rose-900/40 px-2 py-0.5 text-[11px] font-semibold text-[#BE123C] dark:text-rose-300">
                             <AlertTriangle className="h-3 w-3" /> {overduePendingCount} Overdue
                           </span>
                         )}
                         {submittedPendingReview > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#E0F2FE] dark:bg-sky-900/60 px-2.5 py-0.5 text-[11px] font-semibold text-[#0369A1] dark:text-sky-300">
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[#E0F2FE]/80 dark:bg-sky-900/40 px-2 py-0.5 text-[11px] font-semibold text-[#0369A1] dark:text-sky-300">
                             {submittedPendingReview} For Review
                           </span>
                         )}
                         {revisionNeededCount > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#FFFBEB] dark:bg-amber-900/50 border border-[#FDE68A] px-2.5 py-0.5 text-[11px] font-semibold text-[#B45309] dark:text-amber-300">
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[#FFFBEB] dark:bg-amber-900/40 border border-[#FDE68A]/70 px-2 py-0.5 text-[11px] font-semibold text-[#B45309] dark:text-amber-300">
                             <RotateCcw className="h-3 w-3" /> {revisionNeededCount} Needs Revision
                           </span>
                         )}
@@ -825,15 +825,15 @@ NOTIFY pgrst, 'reload schema';`;
                       <p className="text-xs text-[#52525B] dark:text-zinc-400">{stu.level}</p>
                     </div>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-semibold ${
                         statusVal === 'checked'
-                          ? 'bg-[#D1FAE5] text-[#047857]'
+                          ? 'bg-[#D1FAE5]/70 text-[#047857] dark:bg-emerald-900/40 dark:text-emerald-300'
                           : statusVal === 'needs_revision'
-                            ? 'bg-[#FEF3C7] text-[#B45309]'
+                            ? 'bg-[#FEF3C7]/80 text-[#B45309] dark:bg-amber-900/40 dark:text-amber-300'
                             : isOverdue
-                              ? 'bg-[#FFE4E6] text-[#BE123C]'
+                              ? 'bg-[#FFE4E6]/80 text-[#BE123C] dark:bg-rose-900/40 dark:text-rose-300'
                               : statusVal === 'submitted'
-                                ? 'bg-[#E0F2FE] text-[#0369A1]'
+                                ? 'bg-[#E0F2FE]/80 text-[#0369A1] dark:bg-sky-900/40 dark:text-sky-300'
                                 : 'bg-zinc-100 text-[#52525B] dark:bg-zinc-800 dark:text-zinc-300'
                       }`}
                     >

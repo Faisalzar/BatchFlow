@@ -19,7 +19,6 @@ import {
   LogOut,
   Menu,
   MessageSquare,
-  Search,
   Settings,
   Shield,
   TrendingUp,
@@ -31,7 +30,8 @@ import {
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { Dock, type DockItemData } from '@/components/reactbits';
-import { BatchFlowLoader } from '@/components/ui/BatchFlowLoader';
+import { ExpandableSearch } from '@/components/ui/ExpandableSearch';
+import { PortalWorkspaceSkeleton, SkeletonHandoff } from '@/components/ui/SkeletonHandoff';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { getDashboardPathForRole } from '@/lib/auth-routes';
 import { useClassora } from '@/lib/data-provider';
@@ -288,15 +288,8 @@ export function DashboardShell({
       onClick: () => router.push(item.href),
     }));
 
-  if (!ready || wrongRoleRedirect) {
-    return (
-      <BatchFlowLoader
-        label={wrongRoleRedirect ? 'Redirecting to your portal...' : 'Loading BatchFlow workspace...'}
-      />
-    );
-  }
-
-  if (!currentUser) {
+  const renderResolvedShell = () => {
+    if (!currentUser) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#F9F9FB] dark:bg-[#09090B] p-6 text-center space-y-5">
         <ClassoraLogo size="lg" />
@@ -447,7 +440,8 @@ export function DashboardShell({
           <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF1F2] dark:bg-rose-950/60 border border-[#FECDD3] dark:border-rose-800 text-[#BE123C] dark:text-rose-300">
             <Lock className="h-6 w-6" />
           </div>
-          <span className="inline-flex rounded-full bg-[#FFF1F2] dark:bg-rose-950/50 border border-[#FECDD3] dark:border-rose-800 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#BE123C] dark:text-rose-300">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#BE123C] dark:text-rose-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#BE123C]" />
             Workspace Suspended
           </span>
           <h1 className="text-xl font-bold text-[#09090B] dark:text-white">
@@ -599,10 +593,10 @@ export function DashboardShell({
                   {!collapsed && item.badge !== undefined && item.badge > 0 && (
                     <span
                       className={cn(
-                        'relative z-10 rounded-full px-2 py-0.5 text-[11px] font-semibold font-mono-num',
+                        'relative z-10 rounded-md px-1.5 py-0.5 text-[11px] font-semibold font-mono-num',
                         isActive
-                          ? 'bg-white text-[#1D4ED8]'
-                          : 'bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] dark:bg-amber-950/60 dark:border-amber-800 dark:text-amber-300'
+                          ? 'bg-white/20 text-white'
+                          : 'text-[#B45309] dark:text-amber-300'
                       )}
                     >
                       {item.badge}
@@ -688,16 +682,13 @@ export function DashboardShell({
 
               <div className="flex items-center gap-2 sm:gap-3">
                 {onSearchChange !== undefined && (
-                  <div className="hidden md:flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-[#121215] px-3 py-1.5 w-56">
-                    <Search className="h-3.5 w-3.5 text-zinc-400" />
-                    <input
-                      type="text"
-                      value={searchQuery ?? ''}
-                      onChange={(e) => onSearchChange(e.target.value)}
-                      placeholder="Quick search..."
-                      className="w-full bg-transparent text-xs outline-none"
-                    />
-                  </div>
+                  <ExpandableSearch
+                    value={searchQuery ?? ''}
+                    onChange={onSearchChange}
+                    placeholder="Quick search"
+                    expandedWidthClass="w-36 sm:w-56"
+                    className="hidden sm:flex"
+                  />
                 )}
 
                 <ThemeToggle />
@@ -775,10 +766,10 @@ export function DashboardShell({
                       {item.badge !== undefined && item.badge > 0 && (
                         <span
                           className={cn(
-                            'rounded-full px-2 py-0.5 text-[11px] font-semibold font-mono-num',
+                            'rounded-md px-1.5 py-0.5 text-[11px] font-semibold font-mono-num',
                             isActive
-                              ? 'bg-white text-[#1D4ED8]'
-                              : 'bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300'
+                              ? 'bg-white/20 text-white'
+                              : 'text-[#B45309] dark:text-amber-300'
                           )}
                         >
                           {item.badge}
@@ -834,5 +825,16 @@ export function DashboardShell({
         />
       </div>
     </div>
+    );
+  };
+
+  return (
+    <SkeletonHandoff
+      loading={!ready || wrongRoleRedirect}
+      skeleton={<PortalWorkspaceSkeleton />}
+      contentKey={!ready || wrongRoleRedirect ? 'loading' : `shell-${currentUser?.id || 'guest'}`}
+    >
+      {!ready || wrongRoleRedirect ? null : renderResolvedShell()}
+    </SkeletonHandoff>
   );
 }

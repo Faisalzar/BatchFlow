@@ -281,7 +281,7 @@ export function ParentPasscodeSecurityCard() {
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
                 mustChange
                   ? 'bg-[#B45309] text-white'
                   : 'bg-[#ECFDF5] text-[#059669] dark:bg-emerald-950/60 dark:text-emerald-300'
@@ -298,8 +298,8 @@ export function ParentPasscodeSecurityCard() {
               )}
             </span>
             {passkeys.length > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-2.5 py-0.5 text-[11px] font-semibold text-[#0369A1] dark:text-sky-300">
-                <Fingerprint className="h-3 w-3" /> Biometric Active ({passkeys.length})
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0369A1] dark:text-sky-300">
+                <Fingerprint className="h-3.5 w-3.5" /> Biometric Active ({passkeys.length})
               </span>
             )}
           </div>

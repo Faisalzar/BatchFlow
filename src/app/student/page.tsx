@@ -28,7 +28,6 @@ import {
   Repeat,
   RotateCcw,
   ShieldCheck,
-  Sparkles,
   Star,
   Trophy,
   Upload,
@@ -43,6 +42,8 @@ import { BlurText, GlareHover, SpotlightCard, TiltedCard } from '@/components/re
 import { CorrectionRequestModal } from '@/components/ui/CorrectionRequestModal';
 import { ImageLightboxModal } from '@/components/ui/ImageLightboxModal';
 import { Modal } from '@/components/ui/Modal';
+import { OdometerNumber } from '@/components/ui/OdometerNumber';
+import { PortalWorkspaceSkeleton, SkeletonHandoff } from '@/components/ui/SkeletonHandoff';
 import { useClassora } from '@/lib/data-provider';
 import { computeStudentAttendanceStats } from '@/lib/alphabet';
 import { AUTO_ABSENT_NOTE, isHolidayOrWeeklyOffDate } from '@/lib/attendance-eod';
@@ -903,9 +904,9 @@ export default function StudentPortalPage() {
 
   if (authChecking) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F9F9FB] dark:bg-[#09090B] text-sm text-[#52525B]">
-        Verifying student session...
-      </div>
+      <SkeletonHandoff loading={true} skeleton={<PortalWorkspaceSkeleton />} contentKey="student-loading">
+        {null}
+      </SkeletonHandoff>
     );
   }
 
@@ -996,6 +997,7 @@ export default function StudentPortalPage() {
   const attPct = attStats.percent;
 
   return (
+    <SkeletonHandoff loading={false} contentKey={`student-${student.id}`}>
     <div className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] text-[#09090B] dark:text-zinc-50">
       <header className="sticky top-0 z-30 border-b border-[#E4E4E7] dark:border-white/[0.08] bg-white/85 dark:bg-[#09090B]/85 backdrop-blur-xl px-4 sm:px-6 py-3">
         <div className="mx-auto max-w-5xl flex items-center justify-between">
@@ -1048,7 +1050,7 @@ export default function StudentPortalPage() {
                 <span className="text-[11px] font-semibold uppercase tracking-widest text-sky-300">
                   Attendance &amp; Academic Summary
                 </span>
-                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px]">
+                <span className="text-[10px] text-sky-200/80">
                   Tap card to flip ↻
                 </span>
               </div>
@@ -1056,18 +1058,22 @@ export default function StudentPortalPage() {
               <div className="grid grid-cols-3 gap-3 text-center">
                 <div className="rounded-2xl bg-white/10 p-3">
                   <p className="text-[10px] uppercase text-sky-200">Attendance</p>
-                  <p className="font-mono-num text-xl font-bold mt-1">{attPct}%</p>
+                  <p className="font-mono-num text-xl font-bold mt-1">
+                    <OdometerNumber value={attPct} suffix="%" startOnView={false} />
+                  </p>
                   <p className="text-[10px] text-sky-200">{attPresentCount}/{attStats.totalCount} sessions</p>
                 </div>
                 <div className="rounded-2xl bg-white/10 p-3">
                   <p className="text-[10px] uppercase text-sky-200">Tests</p>
-                  <p className="font-mono-num text-xl font-bold mt-1">{test_scores.length}</p>
+                  <p className="font-mono-num text-xl font-bold mt-1">
+                    <OdometerNumber value={test_scores.length} startOnView={false} />
+                  </p>
                   <p className="text-[10px] text-sky-200">Graded reports</p>
                 </div>
                 <div className="rounded-2xl bg-white/10 p-3">
                   <p className="text-[10px] uppercase text-sky-200">Quizzes</p>
                   <p className="font-mono-num text-xl font-bold mt-1">
-                    {quiz_attempts.filter((a) => a.status !== 'in_progress').length}
+                    <OdometerNumber value={quiz_attempts.filter((a) => a.status !== 'in_progress').length} startOnView={false} />
                   </p>
                   <p className="text-[10px] text-sky-200">Completed</p>
                 </div>
@@ -1082,12 +1088,12 @@ export default function StudentPortalPage() {
           <div className="h-full w-full bg-[#09090B] border border-zinc-800 text-white p-5 sm:p-6 flex flex-col justify-between shadow-editorial">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] dark:bg-[#3B82F6] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider">
+                <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-sky-300">
                     <GraduationCap className="h-3.5 w-3.5" /> Scholar Level {scholarLevel}
                   </span>
-                  <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] text-sky-100">
-                    Tap card to flip ↻
+                  <span className="text-sky-200/70">
+                    · Tap card to flip ↻
                   </span>
                 </div>
                 <div className="mt-2">
@@ -1321,22 +1327,23 @@ export default function StudentPortalPage() {
                             Due: {hw.due_date}
                           </span>
                           {isChecked && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#D1FAE5] text-[#047857] px-2.5 py-0.5 text-[11px] font-bold">
-                              <CheckCircle2 className="h-3 w-3" /> Done ✓ (+1 ⭐)
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#047857] dark:text-emerald-300">
+                              <CheckCircle2 className="h-3.5 w-3.5" /> Done (+1 ⭐)
                             </span>
                           )}
                           {needsRevision && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] text-[#B45309] px-2.5 py-0.5 text-[11px] font-bold">
-                              <RotateCcw className="h-3 w-3" /> Wrong · Resubmit ❌
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#B45309] dark:text-amber-300">
+                              <RotateCcw className="h-3.5 w-3.5" /> Resubmit
                             </span>
                           )}
                           {!needsRevision && isOverdue && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#FFE4E6] text-[#BE123C] px-2.5 py-0.5 text-[11px] font-bold">
-                              <AlertTriangle className="h-3 w-3" /> Overdue ❌
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#BE123C] dark:text-rose-300">
+                              <AlertTriangle className="h-3.5 w-3.5" /> Overdue
                             </span>
                           )}
                           {statusVal === 'submitted' && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#E0F2FE] text-[#0369A1] px-2.5 py-0.5 text-[11px] font-semibold">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
+                              <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
                               Submitted · Awaiting Tutor Approval
                             </span>
                           )}
@@ -1922,14 +1929,19 @@ export default function StudentPortalPage() {
                     )}
                   </span>
                   <span
-                    className={`rounded-full px-3 py-0.5 text-xs font-semibold capitalize ${
+                    className={`inline-flex items-center gap-1.5 text-xs font-semibold capitalize ${
                       a.status === 'present'
-                        ? 'bg-[#ECFDF5] text-[#059669]'
+                        ? 'text-[#059669] dark:text-emerald-300'
                         : a.status === 'late'
-                          ? 'bg-[#FFFBEB] text-[#B45309]'
-                          : 'bg-[#FFF1F2] text-[#BE123C]'
+                          ? 'text-[#B45309] dark:text-amber-300'
+                          : 'text-[#BE123C] dark:text-rose-300'
                     }`}
                   >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        a.status === 'present' ? 'bg-emerald-500' : a.status === 'late' ? 'bg-amber-500' : 'bg-[#E11D48]'
+                      }`}
+                    />
                     {a.status}
                   </span>
                 </div>
@@ -2023,8 +2035,8 @@ export default function StudentPortalPage() {
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-0.5 text-[11px] font-semibold text-[#0369A1] dark:text-sky-300">
-                    <Sparkles className="h-3.5 w-3.5" /> Level {scholarLevel} · {xpSummary.rankTitle}
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
+                    <Trophy className="h-3.5 w-3.5" /> Level {scholarLevel} · {xpSummary.rankTitle}
                   </span>
                   <h2 className="text-lg font-bold mt-2 font-mono-num">
                     {xpSummary.stars} Total Stars · {xpSummary.totalXp} XP
@@ -2112,10 +2124,10 @@ export default function StudentPortalPage() {
                               <Lock className="h-4 w-4 text-zinc-400" />
                             )}
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              className={`text-[11px] font-semibold ${
                                 b.unlocked
-                                  ? 'bg-[#ECFDF5] text-[#059669]'
-                                  : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-500'
+                                  ? 'text-[#059669] dark:text-emerald-300'
+                                  : 'text-zinc-500'
                               }`}
                             >
                               {b.unlocked ? 'Earned' : 'Locked'}
@@ -2176,11 +2188,11 @@ export default function StudentPortalPage() {
                                 decoding="async"
                                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                               />
-                              <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white">
+                              <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-lg bg-black/75 px-2.5 py-1 text-[11px] font-semibold text-white">
                                 <ZoomIn className="h-3 w-3" />
                                 {photos.length > 1 ? `${photos.length} Photos` : 'View Full Photo'}
                               </span>
-                              <span className="absolute top-2.5 left-2.5 rounded-full bg-[#FFFBEB]/95 border border-[#FDE68A] px-2.5 py-0.5 text-[10px] font-bold text-[#B45309]">
+                              <span className="absolute top-2.5 left-2.5 rounded-md bg-white/95 border border-[#E4E4E7] px-2 py-0.5 text-[10px] font-bold text-[#B45309]">
                                 {cert.category}
                               </span>
                             </button>
@@ -2189,7 +2201,7 @@ export default function StudentPortalPage() {
                               <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1D4ED8] text-white">
                                 <Award className="h-5 w-5" />
                               </span>
-                              <span className="rounded-full bg-[#FFFBEB] dark:bg-amber-950/70 border border-[#FDE68A] dark:border-amber-800 px-2.5 py-0.5 text-[10px] font-bold text-[#B45309] dark:text-amber-300">
+                              <span className="text-[11px] font-bold text-[#B45309] dark:text-amber-300">
                                 {cert.category}
                               </span>
                             </div>
@@ -2292,15 +2304,16 @@ export default function StudentPortalPage() {
                         key={mat.id}
                         className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-2.5 shadow-editorial"
                       >
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded-full bg-[#F0F9FF] border border-[#BAE6FD] px-2.5 py-0.5 text-[10px] font-semibold text-[#0369A1] uppercase">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="rounded-md bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-2 py-0.5 text-[11px] font-semibold text-[#0369A1] dark:text-sky-300">
                             {mat.category.replace('_', ' ')}
                           </span>
-                          <span className="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2.5 py-0.5 text-[10px] font-semibold">
+                          <span className="text-[11px] font-semibold text-[#52525B] dark:text-zinc-300">
                             {mat.subject}
                           </span>
                           {mat.is_pinned && (
-                            <span className="rounded-full bg-[#FFFBEB] border border-[#FDE68A] px-2 py-0.5 text-[10px] font-semibold text-[#B45309]">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#B45309] dark:text-amber-300">
+                              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                               Pinned
                             </span>
                           )}
@@ -2424,7 +2437,7 @@ export default function StudentPortalPage() {
                     <div className="flex items-center justify-between border-b border-zinc-100 dark:border-white/[0.06] pb-2">
                       <h3 className="font-bold text-sm">{day.label}</h3>
                       {isOff && (
-                        <span className="rounded-full bg-[#F0F9FF] px-2 py-0.5 text-[10px] font-semibold text-[#0369A1]">
+                        <span className="text-[11px] font-semibold text-[#0369A1] dark:text-sky-300">
                           Weekly Off
                         </span>
                       )}
@@ -2576,5 +2589,6 @@ export default function StudentPortalPage() {
         }}
       />
     </div>
+    </SkeletonHandoff>
   );
 }

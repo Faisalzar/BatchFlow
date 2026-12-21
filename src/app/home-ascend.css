@@ -179,7 +179,7 @@
   );
 }
 
-/* Smooth Capsule Primary CTA Pill */
+/* Architectural Primary CTA */
 .ruby-pill-cta {
   position: relative;
   isolation: isolate;
@@ -187,14 +187,14 @@
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  padding: 6px 7px 6px 22px;
-  border-radius: 9999px;
+  padding: 7px 8px 7px 20px;
+  border-radius: 12px;
   background: linear-gradient(96deg, #be123c 0%, #e11d48 100%);
   color: #ffffff;
   font-weight: 600;
   letter-spacing: -0.015em;
-  box-shadow: 0 14px 34px rgba(190, 18, 60, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  transition: transform 260ms var(--ease-asc), box-shadow 260ms var(--ease-asc);
+  box-shadow: 0 10px 26px rgba(190, 18, 60, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: transform 240ms var(--ease-asc), box-shadow 240ms var(--ease-asc);
 }
 
 .ruby-pill-cta::after {
@@ -203,14 +203,14 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.3) 50%, transparent 80%);
+  background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.28) 50%, transparent 80%);
   transform: translateX(-130%);
-  transition: transform 620ms var(--ease-asc);
+  transition: transform 580ms var(--ease-asc);
 }
 
 .ruby-pill-cta:hover {
   transform: translateY(-2px);
-  box-shadow: 0 20px 44px rgba(225, 29, 72, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  box-shadow: 0 16px 34px rgba(225, 29, 72, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .ruby-pill-cta:hover::after {
@@ -222,19 +222,19 @@
 }
 
 .ruby-pill-cta__dot {
-  width: 34px;
-  height: 34px;
-  border-radius: 9999px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
   background: #ffffff;
   color: #1b0d11;
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  transition: transform 340ms var(--ease-asc);
+  transition: transform 320ms var(--ease-asc);
 }
 
 .ruby-pill-cta:hover .ruby-pill-cta__dot {
-  transform: scale(1.06) rotate(-45deg);
+  transform: translateX(2px);
 }
 
 /* Staggered Ascend Scroll Reveal */

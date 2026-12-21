@@ -352,7 +352,7 @@ export function OtpVerificationModal({
                     {sending && (
                       <div
                         aria-live="polite"
-                        className="inline-flex items-center gap-2 rounded-full border border-[#BE123C]/25 dark:border-rose-300/25 bg-[#FFF1F2] dark:bg-[#BE123C]/20 px-3 py-1 text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]"
+                        className="inline-flex items-center gap-2 rounded-lg border border-[#BE123C]/25 dark:border-rose-300/25 bg-[#FFF1F2] dark:bg-[#BE123C]/20 px-3 py-1 text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]"
                       >
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         <span>Sending 6-digit code to your inbox...</span>
@@ -360,7 +360,7 @@ export function OtpVerificationModal({
                     )}
 
                     {!sending && hintCode && (
-                      <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/10 px-3 py-1 text-[11px] font-medium text-amber-800 dark:text-amber-200">
+                      <div className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-1 text-[11px] font-medium text-amber-800 dark:text-amber-200">
                         <ShieldCheck className="h-3.5 w-3.5" />
                         <span>
                           Local mode test code:{' '}
@@ -437,7 +437,7 @@ export function OtpVerificationModal({
                     <button
                       type="submit"
                       disabled={verifying || sending || code.length !== CODE_LENGTH}
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:brightness-105 py-3 text-sm font-semibold text-white shadow-[0_14px_32px_rgba(190,18,60,0.34)] transition-all disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer"
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:brightness-105 py-3 text-sm font-semibold text-white shadow-[0_14px_32px_rgba(190,18,60,0.34)] transition-all disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer"
                     >
                       {sending ? (
                         <>

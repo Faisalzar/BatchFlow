@@ -13,7 +13,6 @@ import {
   MessageSquare,
   Phone,
   RefreshCw,
-  Search,
   Send,
   Trash2,
   UserCheck,
@@ -23,6 +22,7 @@ import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { PeopleSubNav } from '@/components/tutor/PeopleSubNav';
 import { DeleteHoldButton } from '@/components/ui/DeleteHoldButton';
+import { ExpandableSearch } from '@/components/ui/ExpandableSearch';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
@@ -410,19 +410,15 @@ export default function TutorParentsDirectoryPage() {
         )}
 
         {/* Filters */}
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 space-y-3 shadow-editorial">
-          <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2">
-            <Search className="h-4 w-4 text-zinc-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search parent name, child name, student ID, phone or email..."
-              className="w-full bg-transparent text-sm outline-none"
-            />
-          </div>
+        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 flex flex-wrap items-center gap-3 shadow-editorial">
+          <ExpandableSearch
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search parent, child, ID or mobile"
+            expandedWidthClass="w-full sm:w-72"
+          />
 
-          <div className="flex flex-wrap gap-2 text-xs">
+          <div className="flex flex-wrap gap-2 text-xs flex-1 min-w-0">
             {[
               { key: 'all' as const, label: `All Families (${families.length})` },
               { key: 'joined' as const, label: 'Parent Login Active ✓' },
@@ -477,20 +473,25 @@ export default function TutorParentsDirectoryPage() {
                         {fam.parentName}
                       </h3>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                        className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${
                           fam.parentProfile
-                            ? 'bg-[#ECFDF5] text-[#059669] dark:bg-emerald-950/60 dark:text-emerald-300'
-                            : 'bg-[#FFFBEB] text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300'
+                            ? 'text-[#059669] dark:text-emerald-300'
+                            : 'text-[#B45309] dark:text-amber-300'
                         }`}
                       >
-                        {fam.parentProfile ? 'Parent Login Ready ✓' : 'No Login Yet'}
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            fam.parentProfile ? 'bg-emerald-500' : 'bg-amber-500'
+                          }`}
+                        />
+                        {fam.parentProfile ? 'Parent Login Ready' : 'No Login Yet'}
                       </span>
                       {fam.parentProfile?.must_change_passcode && (
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold border ${
                             isTempPasscodeExpired(fam.parentProfile)
-                              ? 'bg-[#FFF1F2] text-[#BE123C] border border-[#FECDD3] dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/70'
-                              : 'bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A] dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70'
+                              ? 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3] dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/70'
+                              : 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A] dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70'
                           }`}
                         >
                           <Clock className="h-2.5 w-2.5" />
@@ -500,8 +501,8 @@ export default function TutorParentsDirectoryPage() {
                         </span>
                       )}
                       {fam.children.length > 1 && (
-                        <span className="rounded-full bg-[#F0F9FF] text-[#0369A1] border border-[#BAE6FD] px-2.5 py-0.5 text-[10px] font-semibold">
-                          {fam.children.length} Siblings
+                        <span className="text-[11px] font-semibold font-mono-num text-[#0369A1] dark:text-sky-300">
+                          · {fam.children.length} Siblings
                         </span>
                       )}
                     </div>
@@ -681,12 +682,17 @@ export default function TutorParentsDirectoryPage() {
                             {child.student_code}
                           </span>
                           <span
-                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-mono-num font-semibold ${
+                            className={`inline-flex items-center gap-1 text-[10px] font-mono-num font-semibold ${
                               childPending > 0
-                                ? 'bg-[#FFF1F2] text-[#BE123C]'
-                                : 'bg-[#ECFDF5] text-[#059669]'
+                                ? 'text-[#BE123C] dark:text-rose-400'
+                                : 'text-[#059669] dark:text-emerald-300'
                             }`}
                           >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                childPending > 0 ? 'bg-[#BE123C]' : 'bg-[#059669]'
+                              }`}
+                            />
                             {childPending > 0 ? `${formatINR(childPending)} due` : 'Paid ✓'}
                           </span>
                         </Link>

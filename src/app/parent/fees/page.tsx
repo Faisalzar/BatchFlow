@@ -474,7 +474,7 @@ export default function ParentFeesPage() {
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-sky-300">
                           UPI &amp; Cash Instructions
                         </span>
-                        <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-medium">
+                        <span className="text-[10px] text-sky-200/80 font-medium">
                           Tap card to flip back ↻
                         </span>
                       </div>
@@ -515,7 +515,7 @@ export default function ParentFeesPage() {
                       <span className="font-semibold uppercase tracking-wider text-sky-300">
                         Scan &amp; Pay Directly (0% Fee)
                       </span>
-                      <span className="rounded-full bg-white/10 px-2 py-0.5">
+                      <span className="text-[10px] text-sky-200/80 font-medium">
                         Tap card to flip ↻
                       </span>
                     </div>

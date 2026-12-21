@@ -17,7 +17,6 @@ import {
   Lock,
   Mail,
   Phone,
-  Sparkles,
   Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -756,10 +755,10 @@ function LoginHubContent() {
                   >
                     {(
                       [
-                        { id: 'tutor', label: 'Tutor Workspace', icon: LayoutDashboard, badge: 'Faculty' },
-                        { id: 'parent', label: 'Parent Portal', icon: Users, badge: 'Family' },
+                        { id: 'tutor', label: 'Tutor Workspace', icon: LayoutDashboard },
+                        { id: 'parent', label: 'Parent Portal', icon: Users },
                       ] as const
-                    ).map(({ id, label, icon: Icon, badge }) => {
+                    ).map(({ id, label, icon: Icon }) => {
                       const active = portal === id;
                       return (
                         <button
@@ -769,7 +768,7 @@ function LoginHubContent() {
                           aria-selected={active}
                           onClick={() => handleSwitchPortal(id)}
                           data-cursor="cta"
-                          className={`flex-1 inline-flex items-center justify-center gap-2 rounded-[10px] py-2 px-2.5 text-xs font-semibold transition-all cursor-pointer ${
+                          className={`flex-1 inline-flex items-center justify-center gap-2 rounded-[10px] py-2 px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
                             active
                               ? 'bg-gradient-to-r from-[#BE123C] to-[#E11D48] text-white shadow-sm'
                               : 'text-rose-100/70 hover:text-white'
@@ -777,11 +776,6 @@ function LoginHubContent() {
                         >
                           <Icon className="h-3.5 w-3.5 shrink-0" />
                           <span className="truncate">{label}</span>
-                          {active && (
-                            <span className="hidden sm:inline-flex rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-medium">
-                              {badge}
-                            </span>
-                          )}
                         </button>
                       );
                     })}
@@ -923,7 +917,7 @@ function LoginHubContent() {
                       disabled={passkeyLoading || loading}
                       onClick={handlePasskeySignIn}
                       data-cursor="cta"
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--paper-card)] px-4 py-2.5 text-xs font-semibold text-[var(--ink)] hover:border-[#BE123C]/60 transition-colors cursor-pointer disabled:opacity-60"
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--line-strong)] bg-[var(--paper-card)] px-4 py-2.5 text-xs font-semibold text-[var(--ink)] hover:border-[#BE123C]/60 transition-colors cursor-pointer disabled:opacity-60"
                     >
                       <Fingerprint className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
                       <span>
@@ -1044,7 +1038,7 @@ function LoginHubContent() {
                       data-cursor="cta"
                       className="inline-flex items-center gap-1 font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:underline"
                     >
-                      <Sparkles className="h-3 w-3" /> Open a free space
+                      Open a free space
                     </Link>
                   </div>
                 </>
@@ -1137,7 +1131,7 @@ function LoginHubContent() {
                   setForgotOpen(false);
                   setForgotStep('request');
                 }}
-                className="w-full rounded-full bg-gradient-to-r from-[#BE123C] to-[#E11D48] py-2.5 text-sm font-semibold text-white cursor-pointer"
+                className="w-full rounded-xl bg-gradient-to-r from-[#BE123C] to-[#E11D48] py-2.5 text-sm font-semibold text-white cursor-pointer"
               >
                 Back to Parent Sign In
               </button>
@@ -1250,7 +1244,7 @@ function LoginHubContent() {
               <button
                 type="submit"
                 disabled={forgotBusy}
-                className="w-full rounded-full bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:brightness-110 py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
+                className="w-full rounded-xl bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:brightness-110 py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
               >
                 {forgotBusy
                   ? portal === 'parent' && forgotChannel === 'phone'
@@ -1294,14 +1288,14 @@ function LoginHubContent() {
                 <button
                   type="button"
                   onClick={() => setForgotStep('request')}
-                  className="rounded-full border border-rose-950/15 dark:border-rose-200/15 px-4 py-2 text-xs font-semibold cursor-pointer"
+                  className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-4 py-2 text-xs font-semibold cursor-pointer"
                 >
                   Restart
                 </button>
                 <button
                   type="submit"
                   disabled={forgotBusy}
-                  className="flex-1 rounded-full bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:brightness-105 py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
+                  className="flex-1 rounded-xl bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:brightness-105 py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
                 >
                   {forgotBusy ? 'Updating Password...' : 'Save New Password'}
                 </button>

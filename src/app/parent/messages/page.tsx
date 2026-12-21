@@ -91,7 +91,7 @@ export default function ParentMessagesPage() {
             <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
               Messages from {activeTuition?.name ?? 'Your Tutor'}
             </h1>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-semibold text-[#059669] dark:text-emerald-300">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#059669] dark:text-emerald-300">
               <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
               Live Sync
             </span>
@@ -141,8 +141,9 @@ export default function ParentMessagesPage() {
                           {isParentSender ? 'You' : `${msg.sender_name || activeTuition?.name || 'Tutor'}`}
                         </span>
                         {msg.is_important && (
-                          <span className="rounded-full bg-[#BE123C] px-2 py-0.5 text-[10px] font-bold text-white">
-                            ! IMPORTANT
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#BE123C] dark:text-rose-400">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#BE123C]" />
+                            IMPORTANT
                           </span>
                         )}
                       </div>

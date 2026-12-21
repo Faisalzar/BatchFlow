@@ -295,7 +295,7 @@ export default function TutorOverviewPage() {
                 href="/tutor/students"
                 className="flex items-start gap-3 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-4 hover:border-[#1D4ED8] transition-colors"
               >
-                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1D4ED8] text-xs font-bold text-white font-mono-num">
+                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#1D4ED8] text-xs font-bold text-white font-mono-num">
                   1
                 </span>
                 <div>
@@ -312,7 +312,7 @@ export default function TutorOverviewPage() {
                 href="/tutor/parents"
                 className="flex items-start gap-3 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-4 text-left hover:border-[#1D4ED8] transition-colors"
               >
-                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1D4ED8] text-xs font-bold text-white font-mono-num">
+                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#1D4ED8] text-xs font-bold text-white font-mono-num">
                   2
                 </span>
                 <div>
@@ -329,7 +329,7 @@ export default function TutorOverviewPage() {
                 href="/tutor/attendance"
                 className="flex items-start gap-3 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-4 hover:border-[#059669] transition-colors"
               >
-                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#059669] text-xs font-bold text-white font-mono-num">
+                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#059669] text-xs font-bold text-white font-mono-num">
                   3
                 </span>
                 <div>
@@ -546,11 +546,10 @@ export default function TutorOverviewPage() {
               className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-4 py-2.5 text-xs sm:text-sm font-semibold hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800"
             >
               <IndianRupee className="h-4 w-4 text-[#059669]" /> Record Fee
-              {monthFeeStats.verPendingCount > 0 && (
-                <span className="rounded-full bg-[#FFFBEB] border border-[#FDE68A] px-2 py-0.5 text-[10px] font-bold text-[#B45309] font-mono-num">
-                  {monthFeeStats.verPendingCount} to verify
-                </span>
-              )}
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B45309] dark:text-amber-300 font-mono-num ml-1">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                {monthFeeStats.verPendingCount} to verify
+              </span>
             </Link>
           )}
           {canAccess('achievements') && (
@@ -842,12 +841,17 @@ export default function TutorOverviewPage() {
                         </p>
                       </div>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
+                        className={`inline-flex items-center gap-1.5 text-xs font-semibold capitalize ${
                           inq.status === 'new'
-                            ? 'bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669] dark:bg-emerald-950/50 dark:text-emerald-300'
-                            : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                            ? 'text-[#059669] dark:text-emerald-300'
+                            : 'text-zinc-500 dark:text-zinc-400'
                         }`}
                       >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            inq.status === 'new' ? 'bg-emerald-500' : 'bg-zinc-400'
+                          }`}
+                        />
                         {inq.status}
                       </span>
                     </Link>

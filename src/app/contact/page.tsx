@@ -29,6 +29,7 @@ import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { ClickSpark, GooeyNav, Magnet } from '@/components/reactbits';
 import { BatchFlowBootSplash } from '@/components/ui/BatchFlowLoader';
 import { BotProtectionFields } from '@/components/ui/BotProtectionFields';
+import { OdometerNumber } from '@/components/ui/OdometerNumber';
 import { getLocalTimeHHMM, WORKSPACE_TIMEZONE } from '@/lib/attendance-eod';
 import { getDashboardPathForRole } from '@/lib/auth-routes';
 import { useClassora } from '@/lib/data-provider';
@@ -404,7 +405,7 @@ export default function ContactPage() {
               />
             </Link>
 
-            <div className="hidden lg:flex items-center justify-center rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/85 dark:bg-[#260912]/85 px-1.5 py-0.5 shadow-xs backdrop-blur-md">
+            <div className="hidden lg:flex items-center justify-center rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white/85 dark:bg-[#260912]/85 px-1.5 py-0.5 shadow-xs backdrop-blur-md">
               <GooeyNav
                 items={navItems}
                 activeIndex={3}
@@ -432,13 +433,13 @@ export default function ContactPage() {
 
               {isAuthenticatedUser ? (
                 <>
-                  <span className="hidden md:inline-flex items-center rounded-full border border-[#FBCFE8] dark:border-rose-800 bg-white/80 dark:bg-rose-950/60 px-3 py-1 text-[11px] font-semibold text-[#BE123C] dark:text-rose-300 capitalize">
+                  <span className="hidden md:inline-flex items-center text-[11px] font-medium text-[#BE123C] dark:text-rose-300 capitalize px-1.5">
                     {currentUser?.role?.replace('_', ' ')}
                   </span>
                   <Link
                     href={dashboardHref}
                     data-cursor="flame"
-                    className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all whitespace-nowrap"
+                    className="hidden sm:inline-flex items-center gap-1.5 rounded-[10px] bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all whitespace-nowrap"
                   >
                     <span>My Dashboard</span>
                     <ArrowRight size={14} weight="bold" />
@@ -450,7 +451,7 @@ export default function ContactPage() {
                       await logout();
                     }}
                     title="Sign Out"
-                    className="hidden sm:inline-flex items-center gap-1 rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/90 dark:bg-[#260912] px-3.5 py-2 text-xs font-semibold text-[#BE123C] dark:text-rose-300 hover:bg-white dark:hover:bg-rose-950/80 transition-colors cursor-pointer"
+                    className="hidden sm:inline-flex items-center gap-1 rounded-[10px] border border-rose-950/15 dark:border-rose-200/15 bg-white/90 dark:bg-[#260912] px-3.5 py-2 text-xs font-semibold text-[#BE123C] dark:text-rose-300 hover:bg-white dark:hover:bg-rose-950/80 transition-colors cursor-pointer"
                   >
                     <SignOut size={14} weight="bold" />
                     <span>Sign Out</span>
@@ -461,14 +462,14 @@ export default function ContactPage() {
                   <Link
                     href="/login"
                     data-cursor="cta"
-                    className="hidden sm:inline-flex items-center rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/90 dark:bg-[#260912] px-4 py-2 text-xs sm:text-sm font-medium text-[#1B0D11] dark:text-rose-50 hover:bg-white dark:hover:bg-[#350D1A] transition-colors whitespace-nowrap"
+                    className="hidden sm:inline-flex items-center rounded-[10px] border border-rose-950/15 dark:border-rose-200/15 bg-white/90 dark:bg-[#260912] px-4 py-2 text-xs sm:text-sm font-medium text-[#1B0D11] dark:text-rose-50 hover:bg-white dark:hover:bg-[#350D1A] transition-colors whitespace-nowrap"
                   >
                     Log in
                   </Link>
                   <Link
                     href="/register"
                     data-cursor="flame"
-                    className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all whitespace-nowrap"
+                    className="hidden sm:inline-flex items-center gap-1.5 rounded-[10px] bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all whitespace-nowrap"
                   >
                     <span>Start Free</span>
                     <ArrowRight size={14} weight="bold" />
@@ -481,7 +482,7 @@ export default function ContactPage() {
                 onClick={() => setMobileMenuOpen((v) => !v)}
                 aria-expanded={mobileMenuOpen}
                 aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-                className="lg:hidden inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/90 dark:bg-[#260912] text-[#1B0D11] dark:text-rose-50 cursor-pointer"
+                className="lg:hidden inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white/90 dark:bg-[#260912] text-[#1B0D11] dark:text-rose-50 cursor-pointer"
               >
                 {mobileMenuOpen ? <X size={18} weight="bold" /> : <List size={18} weight="bold" />}
               </button>
@@ -509,10 +510,10 @@ export default function ContactPage() {
             {/* LEFT 5 COLS: Direct Headline, Contact Pass & Portal Shortcuts */}
             <div className="lg:col-span-5 min-w-0 space-y-6">
               <div className="space-y-3.5">
-                <div
+                <p
                   data-reveal=""
                   style={{ '--rd': '40ms' } as CSSProperties}
-                  className="inline-flex items-center gap-2 rounded-full border border-rose-950/15 dark:border-rose-200/20 bg-white/85 dark:bg-[#260912]/85 px-3.5 py-1 text-xs font-semibold tabular-nums text-[#5E454C] dark:text-rose-200/90 backdrop-blur-md shadow-xs"
+                  className="inline-flex items-center gap-2 text-xs font-medium tabular-nums text-[#5E454C] dark:text-rose-200/85"
                 >
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${
@@ -521,7 +522,7 @@ export default function ContactPage() {
                   />
                   <Globe size={14} weight="duotone" className="text-[#BE123C] dark:text-[#FDA4AF]" />
                   <span>{deskState.statusText}</span>
-                </div>
+                </p>
 
                 <h1
                   data-reveal=""
@@ -529,7 +530,7 @@ export default function ContactPage() {
                   className="text-4xl sm:text-5xl font-bold tracking-[-0.035em] leading-[1.01] text-[#1B0D11] dark:text-white"
                 >
                   Talk directly to our{' '}
-                  <em className="font-ruby-italic font-normal bg-gradient-to-b from-[#BE123C] to-[#FB7185] dark:from-[#FDA4AF] dark:to-[#E11D48] bg-clip-text text-transparent">
+                  <em className="font-ruby-italic font-normal text-[#BE123C] dark:text-[#FDA4AF]">
                     team.
                   </em>
                 </h1>
@@ -592,7 +593,9 @@ export default function ContactPage() {
                           <span className="block text-[10px] font-medium text-rose-200/65 uppercase">
                             UPI Cut
                           </span>
-                          <span className="block text-sm font-semibold text-white mt-0.5">₹0</span>
+                          <span className="block text-sm font-semibold text-white mt-0.5">
+                            <OdometerNumber value={0} prefix="₹" startOnView={false} />
+                          </span>
                           <span className="block text-[10px] font-medium text-[#34D399]">
                             0% Fee
                           </span>
@@ -652,7 +655,7 @@ export default function ContactPage() {
                           e.stopPropagation();
                           copyValue(SUPPORT_EMAIL, 'email', 'Email address');
                         }}
-                        className="rounded-full border border-rose-200/20 bg-white/10 hover:bg-white/20 px-3 py-1 text-[11px] font-semibold text-white shrink-0 cursor-pointer transition-colors"
+                        className="rounded-lg border border-rose-200/20 bg-white/10 hover:bg-white/20 px-3 py-1 text-[11px] font-semibold text-white shrink-0 cursor-pointer transition-colors"
                       >
                         {copiedKey === 'email' ? 'Copied ✓' : 'Copy'}
                       </button>
@@ -665,7 +668,7 @@ export default function ContactPage() {
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
                         data-cursor="wa"
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#16A34A] hover:bg-[#15803D] px-3.5 py-1.5 text-[11px] font-semibold text-white transition-colors"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] px-3.5 py-1.5 text-[11px] font-semibold text-white transition-colors"
                       >
                         <WhatsappLogo size={14} weight="fill" />
                         <span>WhatsApp Chat</span>
@@ -678,7 +681,7 @@ export default function ContactPage() {
                 </TiltedCard>
               </div>
 
-              {/* Minimal Direct Portal Pills Matching Homepage */}
+              {/* Minimal Direct Portal Links */}
               <div
                 data-reveal=""
                 style={{ '--rd': '280ms' } as CSSProperties}
@@ -687,28 +690,28 @@ export default function ContactPage() {
                 <Link
                   href="/register"
                   data-cursor="cta"
-                  className="rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/80 dark:bg-[#260912]/80 px-3.5 py-1.5 text-xs font-medium text-[#1B0D11] dark:text-rose-100 hover:border-[#BE123C] transition-colors backdrop-blur-sm"
+                  className="rounded-[10px] border border-rose-950/15 dark:border-rose-200/15 bg-white/80 dark:bg-[#260912]/80 px-3.5 py-1.5 text-xs font-medium text-[#1B0D11] dark:text-rose-100 hover:border-[#BE123C] transition-colors backdrop-blur-sm"
                 >
                   Tutor Sign Up →
                 </Link>
                 <Link
                   href="/login?portal=parent"
                   data-cursor="cta"
-                  className="rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/80 dark:bg-[#260912]/80 px-3.5 py-1.5 text-xs font-medium text-[#1B0D11] dark:text-rose-100 hover:border-[#BE123C] transition-colors backdrop-blur-sm"
+                  className="rounded-[10px] border border-rose-950/15 dark:border-rose-200/15 bg-white/80 dark:bg-[#260912]/80 px-3.5 py-1.5 text-xs font-medium text-[#1B0D11] dark:text-rose-100 hover:border-[#BE123C] transition-colors backdrop-blur-sm"
                 >
                   Parent Login →
                 </Link>
                 <Link
                   href="/student-login"
                   data-cursor="cta"
-                  className="rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/80 dark:bg-[#260912]/80 px-3.5 py-1.5 text-xs font-medium text-[#1B0D11] dark:text-rose-100 hover:border-[#BE123C] transition-colors backdrop-blur-sm"
+                  className="rounded-[10px] border border-rose-950/15 dark:border-rose-200/15 bg-white/80 dark:bg-[#260912]/80 px-3.5 py-1.5 text-xs font-medium text-[#1B0D11] dark:text-rose-100 hover:border-[#BE123C] transition-colors backdrop-blur-sm"
                 >
                   Student PIN →
                 </Link>
                 <Link
                   href="/login"
                   data-cursor="cta"
-                  className="rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/80 dark:bg-[#260912]/80 px-3.5 py-1.5 text-xs font-medium text-[#1B0D11] dark:text-rose-100 hover:border-[#BE123C] transition-colors backdrop-blur-sm"
+                  className="rounded-[10px] border border-rose-950/15 dark:border-rose-200/15 bg-white/80 dark:bg-[#260912]/80 px-3.5 py-1.5 text-xs font-medium text-[#1B0D11] dark:text-rose-100 hover:border-[#BE123C] transition-colors backdrop-blur-sm"
                 >
                   Portal Login →
                 </Link>
@@ -735,13 +738,14 @@ export default function ContactPage() {
                       <div className="flex items-start justify-between gap-4 border-b border-rose-950/10 dark:border-rose-200/10 pb-5">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs font-semibold tabular-nums text-[#059669] dark:text-[#34D399]">
+                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold tabular-nums text-[#059669] dark:text-[#34D399]">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                               Ticket Confirmed · {submittedResult.ticketId}
                             </span>
                             <button
                               type="button"
                               onClick={() => copyValue(submittedResult.ticketId, 'ticket', 'Ticket ID')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-rose-950/15 dark:border-rose-200/15 text-xs font-medium text-[#5E454C] dark:text-rose-200/80 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-950/15 dark:border-rose-200/15 text-xs font-medium text-[#5E454C] dark:text-rose-200/80 cursor-pointer"
                             >
                               {copiedKey === 'ticket' ? <Check size={11} /> : <Copy size={11} />}
                               <span>{copiedKey === 'ticket' ? 'Copied' : 'Copy'}</span>
@@ -772,7 +776,7 @@ export default function ContactPage() {
                           target="_blank"
                           rel="noopener noreferrer"
                           data-cursor="wa"
-                          className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full bg-[#16A34A] hover:bg-[#15803D] px-4 py-2.5 text-sm font-semibold text-white transition-colors"
+                          className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#16A34A] hover:bg-[#15803D] px-4 py-2.5 text-sm font-semibold text-white transition-colors"
                         >
                           <WhatsappLogo size={17} weight="fill" />
                           <span>WhatsApp</span>
@@ -781,14 +785,14 @@ export default function ContactPage() {
                           href={buildGmailComposeLink(submittedResult)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/80 dark:bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-[#1B0D11] dark:text-white hover:bg-white transition-colors"
+                          className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white/80 dark:bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-[#1B0D11] dark:text-white hover:bg-white transition-colors"
                         >
                           <EnvelopeSimple size={17} />
                           <span>Gmail Web</span>
                         </a>
                         <a
                           href={buildMailtoLink(submittedResult)}
-                          className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/80 dark:bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-[#1B0D11] dark:text-white hover:bg-white transition-colors"
+                          className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white/80 dark:bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-[#1B0D11] dark:text-white hover:bg-white transition-colors"
                         >
                           <PaperPlaneTilt size={17} />
                           <span>Mail app</span>
@@ -802,7 +806,7 @@ export default function ContactPage() {
                             setSubmittedResult(null);
                             setMessage('');
                           }}
-                          className="min-h-[42px] inline-flex items-center gap-2 rounded-full border border-rose-950/15 dark:border-rose-200/15 px-5 py-2 text-xs font-semibold text-[#1B0D11] dark:text-white cursor-pointer"
+                          className="min-h-[42px] inline-flex items-center gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-5 py-2 text-xs font-semibold text-[#1B0D11] dark:text-white cursor-pointer"
                         >
                           Send another message
                         </button>
@@ -830,12 +834,13 @@ export default function ContactPage() {
                         <h2 className="text-xl sm:text-2xl font-bold tracking-[-0.025em] text-[#1B0D11] dark:text-white">
                           Send a <em className="font-ruby-italic font-normal text-[#BE123C] dark:text-[#FDA4AF]">message</em>
                         </h2>
-                        <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-[#059669] dark:text-[#34D399]">
-                          {emailConfigured === false ? 'Admin inbox ready' : 'Email + WhatsApp verified'}
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#059669] dark:text-[#34D399]">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          {emailConfigured === false ? 'Admin inbox ready' : 'Email & WhatsApp ready'}
                         </span>
                       </div>
 
-                      {/* Compact Single-Row Topic Pills */}
+                      {/* Topic Selector Controls */}
                       <div className="flex flex-wrap gap-1.5">
                         {TOPIC_OPTIONS.map((topic) => {
                           const active = topic.id === selectedTopicId;
@@ -844,7 +849,7 @@ export default function ContactPage() {
                               key={topic.id}
                               type="button"
                               onClick={() => setSelectedTopicId(topic.id)}
-                              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                              className={`rounded-[10px] px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                                 active
                                   ? 'bg-[#BE123C] text-white shadow-xs'
                                   : 'border border-rose-950/12 dark:border-rose-200/15 bg-white/75 dark:bg-white/[0.04] text-[#5E454C] dark:text-rose-200/75 hover:border-[#BE123C]/50 hover:text-[#1B0D11] dark:hover:text-white'

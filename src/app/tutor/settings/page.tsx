@@ -307,7 +307,7 @@ export default function TutorSettingsPage() {
                 {levelsOffered.map((lvl) => (
                   <span
                     key={lvl}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-3 py-1 text-xs font-semibold text-[#0369A1] dark:text-sky-300"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-2.5 py-1 text-xs font-semibold text-[#0369A1] dark:text-sky-300"
                   >
                     {lvl}
                     <button

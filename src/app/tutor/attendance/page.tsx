@@ -10,7 +10,6 @@ import {
   Clock,
   Lock,
   QrCode,
-  Search,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -23,6 +22,7 @@ import {
 import { QrCheckInModal } from '@/components/tutor/QrCheckInModal';
 import { ClickSpark } from '@/components/reactbits';
 import { CorrectionRequestModal } from '@/components/ui/CorrectionRequestModal';
+import { ExpandableSearch } from '@/components/ui/ExpandableSearch';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import {
   formatJoinDateShort,
@@ -391,26 +391,22 @@ export default function TutorAttendancePage() {
           </div>
         </div>
 
-        {/* Search & Dynamic Level Filter Pills */}
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3.5 py-2.5 md:max-w-sm">
-            <Search className="h-4 w-4 text-zinc-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search any student or drop-in by name / ID..."
-              className="w-full bg-transparent text-sm outline-none"
-            />
-          </div>
+        {/* Expandable Search & Level Filter Tabs */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ExpandableSearch
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search student or ID"
+            expandedWidthClass="w-full sm:w-72"
+          />
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 flex-1 min-w-0">
             {['All', ...levels].map((lvl) => (
               <button
                 key={lvl}
                 type="button"
                 onClick={() => setLevelFilter(lvl)}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors cursor-pointer ${
+                className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold border transition-colors cursor-pointer ${
                   levelFilter === lvl
                     ? 'border-[#1D4ED8] bg-[#1D4ED8] dark:bg-[#3B82F6] text-white'
                     : 'border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] text-[#52525B] dark:text-zinc-300 hover:bg-[#F0F9FF]/60'

@@ -19,7 +19,7 @@ export default function NotFound() {
         </Link>
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/85 dark:bg-[#260912] px-4 py-2 min-h-[44px] text-xs font-semibold hover:border-[#BE123C] transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-[10px] border border-rose-950/15 dark:border-rose-200/15 bg-white/85 dark:bg-[#260912] px-4 py-2 min-h-[44px] text-xs font-semibold hover:border-[#BE123C] transition-colors"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>Back Home</span>
@@ -46,21 +46,21 @@ export default function NotFound() {
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
           <Link
             href="/"
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#BE123C] hover:bg-[#9F1239] px-5 py-3 min-h-[44px] text-sm font-semibold text-white shadow-sm transition-colors"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] px-5 py-3 min-h-[44px] text-sm font-semibold text-white shadow-sm transition-colors"
           >
             <Home className="h-4 w-4" />
             <span>Homepage</span>
           </Link>
           <Link
             href="/login"
-            className="inline-flex items-center justify-center gap-2 rounded-full border border-rose-950/15 dark:border-rose-200/20 bg-white dark:bg-[#260912] px-5 py-3 min-h-[44px] text-sm font-semibold hover:border-[#BE123C] transition-colors"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/20 bg-white dark:bg-[#260912] px-5 py-3 min-h-[44px] text-sm font-semibold hover:border-[#BE123C] transition-colors"
           >
             <LogIn className="h-4 w-4" />
             <span>Portal Sign In</span>
           </Link>
           <Link
             href="/contact"
-            className="inline-flex items-center justify-center gap-2 rounded-full border border-rose-950/15 dark:border-rose-200/20 bg-white dark:bg-[#260912] px-5 py-3 min-h-[44px] text-sm font-semibold hover:border-[#BE123C] transition-colors"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/20 bg-white dark:bg-[#260912] px-5 py-3 min-h-[44px] text-sm font-semibold hover:border-[#BE123C] transition-colors"
           >
             <LifeBuoy className="h-4 w-4" />
             <span>Contact Support</span>

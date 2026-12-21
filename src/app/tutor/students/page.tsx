@@ -20,7 +20,6 @@ import {
   Phone,
   Plus,
   RefreshCw,
-  Search,
   Share2,
   Star,
   Trash2,
@@ -40,6 +39,8 @@ import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { PeopleSubNav } from '@/components/tutor/PeopleSubNav';
 import { DeleteHoldButton } from '@/components/ui/DeleteHoldButton';
+import { ExpandableSearch } from '@/components/ui/ExpandableSearch';
+import { SquashToggle } from '@/components/ui/SquashToggle';
 import {
   AlphabetJumpBar,
   AlphabetSectionHeader,
@@ -812,22 +813,18 @@ export default function TutorStudentsPage() {
 
         {/* Filters */}
         <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 space-y-3 shadow-editorial">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 lg:col-span-2">
-              <Search className="h-4 w-4 text-zinc-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search name, student ID, parent or phone..."
-                className="w-full bg-transparent text-sm outline-none"
-              />
-            </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <ExpandableSearch
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search name, ID, parent or phone"
+              expandedWidthClass="w-full sm:w-72"
+            />
 
             <select
               value={levelFilter}
               onChange={(e) => setLevelFilter(e.target.value)}
-              className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs sm:text-sm outline-none"
+              className="flex-1 min-w-[130px] rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs sm:text-sm outline-none"
             >
               <option value="All">All Levels ({levels.length})</option>
               {levels.map((lvl) => (
@@ -1053,14 +1050,23 @@ export default function TutorStudentsPage() {
                           <div className="font-medium text-[#09090B] dark:text-zinc-200 flex flex-wrap items-center gap-1.5">
                             <span>{stu.parent_name || 'Self-Managed'}</span>
                             <span
-                              className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                              className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
                                 stu.unlinked_by_parent_at
-                                  ? 'bg-[#FFF1F2] text-[#BE123C] dark:bg-rose-950/60 dark:text-rose-300'
+                                  ? 'text-[#BE123C] dark:text-rose-300'
                                   : stu.parent_id
-                                    ? 'bg-[#ECFDF5] text-[#059669] dark:bg-emerald-950/60 dark:text-emerald-300'
-                                    : 'bg-[#FFFBEB] text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300'
+                                    ? 'text-[#059669] dark:text-emerald-300'
+                                    : 'text-[#B45309] dark:text-amber-300'
                               }`}
                             >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  stu.unlinked_by_parent_at
+                                    ? 'bg-[#E11D48]'
+                                    : stu.parent_id
+                                      ? 'bg-emerald-500'
+                                      : 'bg-amber-500'
+                                }`}
+                              />
                               {stu.unlinked_by_parent_at
                                 ? `Unlinked by ${stu.unlinked_by_parent_name || 'Parent'}`
                                 : stu.parent_id
@@ -1170,19 +1176,28 @@ export default function TutorStudentsPage() {
                         {stu.level}
                       </span>
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
-                      <span className="rounded-full bg-[#FFFBEB] dark:bg-amber-950/60 border border-[#FDE68A] dark:border-amber-800 px-2 py-0.5 font-mono-num text-[#B45309] dark:text-amber-300">
-                        ⭐ {xp.stars} · Lv {xp.level} ({xp.totalXp} XP)
+                    <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-semibold">
+                      <span className="inline-flex items-center gap-1 font-mono-num text-[#B45309] dark:text-amber-300">
+                        <Star className="h-3 w-3 fill-current" /> {xp.stars} · Lv {xp.level} ({xp.totalXp} XP)
                       </span>
                       <span
-                        className={`rounded-full px-2 py-0.5 ${
+                        className={`inline-flex items-center gap-1 ${
                           stu.unlinked_by_parent_at
-                            ? 'bg-[#FFF1F2] text-[#BE123C]'
+                            ? 'text-[#BE123C] dark:text-rose-300'
                             : stu.parent_id
-                              ? 'bg-[#ECFDF5] text-[#059669]'
-                              : 'bg-[#FFFBEB] text-[#B45309]'
+                              ? 'text-[#059669] dark:text-emerald-300'
+                              : 'text-[#B45309] dark:text-amber-300'
                         }`}
                       >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            stu.unlinked_by_parent_at
+                              ? 'bg-[#E11D48]'
+                              : stu.parent_id
+                                ? 'bg-emerald-500'
+                                : 'bg-amber-500'
+                          }`}
+                        />
                         {stu.unlinked_by_parent_at
                           ? `Unlinked by ${stu.unlinked_by_parent_name || 'Parent'}`
                           : stu.parent_id
@@ -1190,7 +1205,7 @@ export default function TutorStudentsPage() {
                             : 'Parent Not Linked'}
                       </span>
                       {stu.student_portal_enabled && (
-                        <span className="rounded-full bg-[#F0F9FF] text-[#0369A1] px-2 py-0.5">
+                        <span className="text-[#0369A1] dark:text-sky-300">
                           Portal ON {stu.portal_shared_with_parent ? '· Shared to Parent' : ''}
                         </span>
                       )}
@@ -1524,22 +1539,13 @@ export default function TutorStudentsPage() {
             !livePhoneMatch?.matchedParent &&
             (!editingStudent || !editingStudent.parent_id) && (
               <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800/70 bg-[#F0F9FF]/70 dark:bg-sky-950/30 p-3.5 space-y-3">
-                <label className="flex items-center justify-between gap-3 cursor-pointer">
-                  <div>
-                    <p className="text-sm font-semibold text-[#09090B] dark:text-white">
-                      Create Parent Portal Login (24h Temporary Passcode)
-                    </p>
-                    <p className="text-xs text-[#52525B] dark:text-zinc-400">
-                      Issue a tutor-verified 24-hour temporary passcode — parent sets their own private 6-digit PIN within 24h (auto-logout if unchanged).
-                    </p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={createParentLogin}
-                    onChange={(e) => setCreateParentLogin(e.target.checked)}
-                    className="h-4 w-4 accent-[#1D4ED8]"
-                  />
-                </label>
+                <SquashToggle
+                  checked={createParentLogin}
+                  onCheckedChange={setCreateParentLogin}
+                  label="Create Parent Portal Login (24h Temporary Passcode)"
+                  description="Issue a tutor-verified 24-hour temporary passcode — parent sets their own private 6-digit PIN within 24h (auto-logout if unchanged)."
+                  size="sm"
+                />
 
                 {createParentLogin && (
                   <div className="grid gap-3 sm:grid-cols-2 pt-1">
@@ -1587,22 +1593,13 @@ export default function TutorStudentsPage() {
             )}
 
           <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3.5 space-y-3">
-            <label className="flex items-center justify-between cursor-pointer">
-              <div>
-                <p className="text-sm font-semibold text-[#09090B] dark:text-white">
-                  Enable Student Portal Login
-                </p>
-                <p className="text-xs text-[#52525B] dark:text-zinc-400">
-                  Ideal for 6th–12th, College &amp; Competitive learners (homework, streaks &amp; quizzes only)
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={portalEnabled}
-                onChange={(e) => setPortalEnabled(e.target.checked)}
-                className="h-4 w-4 accent-[#1D4ED8]"
-              />
-            </label>
+            <SquashToggle
+              checked={portalEnabled}
+              onCheckedChange={setPortalEnabled}
+              label="Enable Student Portal Login"
+              description="Ideal for 6th–12th, College & Competitive learners (homework, streaks & quizzes only)"
+              size="sm"
+            />
 
             {portalEnabled && (
               <div className="space-y-3 pt-1">
@@ -1630,15 +1627,12 @@ export default function TutorStudentsPage() {
                   </button>
                 </div>
 
-                <label className="flex items-center gap-2 text-xs font-semibold text-[#09090B] dark:text-zinc-200 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={shareWithParent}
-                    onChange={(e) => setShareWithParent(e.target.checked)}
-                    className="h-4 w-4 accent-[#1D4ED8]"
-                  />
-                  <span>Share Student ID &amp; 4-digit PIN inside Parent Portal</span>
-                </label>
+                <SquashToggle
+                  checked={shareWithParent}
+                  onCheckedChange={setShareWithParent}
+                  label="Share Student ID & 4-digit PIN inside Parent Portal"
+                  size="sm"
+                />
               </div>
             )}
           </div>
@@ -1690,7 +1684,8 @@ export default function TutorStudentsPage() {
                   <span className="text-xs font-bold uppercase tracking-wider text-[#059669] dark:text-emerald-300">
                     Parent Portal Login
                   </span>
-                  <span className="rounded-full bg-[#059669]/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#059669] dark:text-emerald-300">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#059669] dark:text-emerald-300">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
                     {credentialsSummary.parentCreatedNew
                       ? 'New Account Created ✓'
                       : 'Linked to Existing Parent ✓'}
@@ -1796,7 +1791,8 @@ export default function TutorStudentsPage() {
                   <span className="text-xs font-bold uppercase tracking-wider text-[#1D4ED8] dark:text-sky-300">
                     Student Portal (No Fees Shown)
                   </span>
-                  <span className="rounded-full bg-[#1D4ED8]/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#1D4ED8] dark:text-sky-300">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#1D4ED8] dark:text-sky-300">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
                     Separate PIN
                   </span>
                 </div>
@@ -1898,31 +1894,31 @@ export default function TutorStudentsPage() {
               <div className="flex items-center justify-between">
                 <span className="text-[#52525B] dark:text-zinc-400">Parent Portal Status</span>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                  className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${
                     shareStudent.parent_id
-                      ? 'bg-[#ECFDF5] text-[#059669]'
-                      : 'bg-[#FFFBEB] text-[#B45309]'
+                      ? 'text-[#059669] dark:text-emerald-300'
+                      : 'text-[#B45309] dark:text-amber-300'
                   }`}
                 >
-                  {shareStudent.parent_id ? 'Parent Linked ✓' : 'Parent Not Joined / Linked Yet'}
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      shareStudent.parent_id ? 'bg-emerald-500' : 'bg-amber-500'
+                    }`}
+                  />
+                  {shareStudent.parent_id ? 'Parent Linked' : 'Parent Not Linked'}
                 </span>
               </div>
             </div>
 
-            <label className="flex items-center justify-between rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3 cursor-pointer">
-              <div>
-                <p className="text-sm font-semibold">Student Portal Login Enabled</p>
-                <p className="text-xs text-[#52525B] dark:text-zinc-400">
-                  Allows logging in at /student-login (no fee info visible)
-                </p>
-              </div>
-              <input
-                type="checkbox"
+            <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3">
+              <SquashToggle
                 checked={shareModalEnablePortal}
-                onChange={(e) => setShareModalEnablePortal(e.target.checked)}
-                className="h-4 w-4 accent-[#1D4ED8]"
+                onCheckedChange={setShareModalEnablePortal}
+                label="Student Portal Login Enabled"
+                description="Allows logging in at /student-login (no fee info visible)"
+                size="sm"
               />
-            </label>
+            </div>
 
             {shareModalEnablePortal && (
               <>
@@ -1968,22 +1964,15 @@ export default function TutorStudentsPage() {
                   )}
                 </div>
 
-                <label className="flex items-center justify-between rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF]/60 dark:bg-sky-950/30 p-3 cursor-pointer">
-                  <div>
-                    <p className="text-sm font-semibold text-[#09090B] dark:text-white">
-                      Show inside Parent Portal
-                    </p>
-                    <p className="text-xs text-[#52525B] dark:text-zinc-400">
-                      Parent sees Student ID &amp; PIN card inside /parent
-                    </p>
-                  </div>
-                  <input
-                    type="checkbox"
+                <div className="rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF]/60 dark:bg-sky-950/30 p-3">
+                  <SquashToggle
                     checked={shareModalVisibleToParent}
-                    onChange={(e) => setShareModalVisibleToParent(e.target.checked)}
-                    className="h-4 w-4 accent-[#1D4ED8]"
+                    onCheckedChange={setShareModalVisibleToParent}
+                    label="Show inside Parent Portal"
+                    description="Parent sees Student ID & PIN card inside /parent"
+                    size="sm"
                   />
-                </label>
+                </div>
               </>
             )}
 
@@ -2053,7 +2042,7 @@ export default function TutorStudentsPage() {
                     <span className="text-[11px] font-semibold uppercase tracking-widest text-sky-300">
                       Parent Contact &amp; Attendance Summary
                     </span>
-                    <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px]">
+                    <span className="text-[10px] text-sky-200/80">
                       Tap card to flip ↻
                     </span>
                   </div>
@@ -2116,7 +2105,7 @@ export default function TutorStudentsPage() {
                       </div>
                     );
                   })()}
-                  <span className="text-[10px] text-sky-200 bg-white/10 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] text-sky-200/80">
                     Tap card to flip ↻
                   </span>
                 </div>
@@ -2194,18 +2183,18 @@ export default function TutorStudentsPage() {
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-[#52525B] dark:text-zinc-400">Parent Account Link</p>
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
                           drawerStudent.unlinked_by_parent_at
-                            ? 'bg-[#FFF1F2] text-[#BE123C]'
+                            ? 'text-[#BE123C]'
                             : drawerStudent.parent_id
-                              ? 'bg-[#ECFDF5] text-[#059669]'
-                              : 'bg-[#FFFBEB] text-[#B45309]'
+                              ? 'text-[#059669]'
+                              : 'text-[#B45309]'
                         }`}
                       >
                         {drawerStudent.unlinked_by_parent_at
                           ? `Unlinked by ${drawerStudent.unlinked_by_parent_name || 'Parent'}`
                           : drawerStudent.parent_id
-                            ? 'Linked ✓'
+                            ? 'Linked'
                             : 'Not Linked'}
                       </span>
                     </div>
@@ -2271,10 +2260,10 @@ export default function TutorStudentsPage() {
                         <KeyRound className="h-4 w-4 text-[#1D4ED8]" /> Student Portal &amp; Parent Link
                       </span>
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
                           drawerStudent.portal_shared_with_parent && drawerStudent.student_portal_enabled
-                            ? 'bg-[#ECFDF5] text-[#059669]'
-                            : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                            ? 'text-[#059669] dark:text-emerald-300'
+                            : 'text-zinc-500 dark:text-zinc-400'
                         }`}
                       >
                         {drawerStudent.student_portal_enabled
@@ -2389,14 +2378,23 @@ export default function TutorStudentsPage() {
                         )}
                       </span>
                       <span
-                        className={`rounded-full px-2 py-0.5 font-semibold capitalize ${
+                        className={`inline-flex items-center gap-1.5 text-xs font-semibold capitalize ${
                           a.status === 'present'
-                            ? 'bg-[#ECFDF5] text-[#059669]'
+                            ? 'text-[#059669] dark:text-emerald-300'
                             : a.status === 'late'
-                              ? 'bg-[#FFFBEB] text-[#B45309]'
-                              : 'bg-[#FFF1F2] text-[#BE123C]'
+                              ? 'text-[#B45309] dark:text-amber-300'
+                              : 'text-[#BE123C] dark:text-rose-300'
                         }`}
                       >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            a.status === 'present'
+                              ? 'bg-emerald-500'
+                              : a.status === 'late'
+                                ? 'bg-amber-500'
+                                : 'bg-[#E11D48]'
+                          }`}
+                        />
                         {a.status}
                       </span>
                     </div>
@@ -2434,16 +2432,16 @@ export default function TutorStudentsPage() {
                             <BookOpen className="h-3.5 w-3.5 text-[#1D4ED8]" /> {hw.title}
                           </span>
                           <span
-                            className={`rounded-full px-2 py-0.5 font-semibold ${
+                            className={`text-[11px] font-semibold ${
                               statusVal === 'checked'
-                                ? 'bg-[#D1FAE5] text-[#047857]'
+                                ? 'text-[#047857] dark:text-emerald-300'
                                 : statusVal === 'needs_revision'
-                                  ? 'bg-[#FEF3C7] text-[#B45309]'
+                                  ? 'text-[#B45309] dark:text-amber-300'
                                   : isOverdue
-                                    ? 'bg-[#FFE4E6] text-[#BE123C]'
+                                    ? 'text-[#BE123C] dark:text-rose-300'
                                     : statusVal === 'submitted'
-                                      ? 'bg-[#E0F2FE] text-[#0369A1]'
-                                      : 'bg-zinc-100 dark:bg-zinc-800 text-[#52525B] dark:text-zinc-300'
+                                      ? 'text-[#0369A1] dark:text-sky-300'
+                                      : 'text-[#52525B] dark:text-zinc-400'
                             }`}
                           >
                             {statusVal === 'checked'

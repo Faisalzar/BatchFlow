@@ -433,7 +433,7 @@ function TutorFeesContent() {
                 <WhatsAppIcon className="h-4 w-4" />
                 Send Reminders
                 {reminderQueueItems.length > 0 && (
-                  <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold font-mono-num">
+                  <span className="rounded-md bg-white/20 px-1.5 py-0.5 text-[10px] font-bold font-mono-num">
                     {reminderQueueItems.length}
                   </span>
                 )}
@@ -604,7 +604,7 @@ function TutorFeesContent() {
                   )}
                   <span className="relative z-10">{tab.label}</span>
                   {'count' in tab && tab.count > 0 && (
-                    <span className="relative z-10 rounded-full bg-[#FFFBEB] text-[#B45309] px-1.5 py-0.5 text-[10px] font-bold font-mono-num">
+                    <span className="relative z-10 rounded-md bg-[#FFFBEB] dark:bg-amber-950/60 text-[#B45309] dark:text-amber-300 px-1.5 py-0.5 text-[10px] font-bold font-mono-num">
                       {tab.count}
                     </span>
                   )}
@@ -714,7 +714,8 @@ function TutorFeesContent() {
                         <PaymentModeBadge mode={fee.payment_mode} utrLast4={fee.utr_last4} />
                       )}
                       {remindedToday && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-2 py-0.5 text-[10px] font-semibold text-[#059669] dark:text-emerald-300">
+                        <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#059669] dark:text-emerald-300">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
                           Reminded Today ✓
                         </span>
                       )}
@@ -1103,7 +1104,8 @@ function TutorFeesContent() {
                         {stu.level}
                       </span>
                       {reminded && (
-                        <span className="rounded-full bg-[#ECFDF5] border border-[#A7F3D0] px-2 py-0.5 text-[10px] font-semibold text-[#059669]">
+                        <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#059669] dark:text-emerald-300">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
                           Reminded Today ✓
                         </span>
                       )}

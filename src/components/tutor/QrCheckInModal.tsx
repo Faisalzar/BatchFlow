@@ -374,7 +374,8 @@ export function QrCheckInModal({
               <p className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
                 Live Door Log
               </p>
-              <span className="rounded-full bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-0.5 text-[11px] font-bold font-mono-num text-[#059669]">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold font-mono-num text-[#059669]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
                 {scanLogs.filter((l) => !l.alreadyPresent).length} scanned now
               </span>
             </div>
@@ -402,12 +403,17 @@ export function QrCheckInModal({
                       </p>
                     </div>
                     <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      className={`shrink-0 inline-flex items-center gap-1 text-[10px] font-semibold ${
                         log.alreadyPresent
-                          ? 'bg-[#F0F9FF] text-[#0369A1]'
-                          : 'bg-[#ECFDF5] text-[#059669]'
+                          ? 'text-[#0369A1]'
+                          : 'text-[#059669]'
                       }`}
                     >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          log.alreadyPresent ? 'bg-[#0369A1]' : 'bg-[#059669]'
+                        }`}
+                      />
                       {log.alreadyPresent ? 'Already In' : 'Present'}
                     </span>
                   </div>

@@ -61,7 +61,7 @@ export function PeopleSubNav({ active }: { active: 'students' | 'parents' }) {
         <span>Parents &amp; Families ({familyCount})</span>
         {attentionCount > 0 && (
           <span
-            className={`rounded-full px-1.5 py-0.5 text-[10px] font-mono-num font-bold ${
+            className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono-num font-bold ${
               active === 'parents'
                 ? 'bg-white/25 text-white'
                 : 'bg-[#FFF1F2] text-[#BE123C] dark:bg-rose-950/70 dark:text-rose-300'

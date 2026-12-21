@@ -85,7 +85,7 @@ export function StrongPasswordField({
           onClick={handleGenerate}
           className={
             isRuby
-              ? 'inline-flex items-center gap-1.5 rounded-full border border-[#BE123C]/25 dark:border-rose-300/25 bg-[#FFF1F2] dark:bg-[#BE123C]/25 px-3 py-1 text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:bg-[#FFE4E6] dark:hover:bg-[#BE123C]/40 transition-colors disabled:opacity-50 cursor-pointer'
+              ? 'inline-flex items-center gap-1.5 rounded-lg border border-[#BE123C]/25 dark:border-rose-300/25 bg-[#FFF1F2] dark:bg-[#BE123C]/25 px-2.5 py-1 text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:bg-[#FFE4E6] dark:hover:bg-[#BE123C]/40 transition-colors disabled:opacity-50 cursor-pointer'
               : 'inline-flex items-center gap-1.5 rounded-lg border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-2.5 py-1 text-[11px] font-semibold text-[#1D4ED8] dark:text-sky-300 hover:bg-[#E0F2FE] dark:hover:bg-sky-900/60 transition-colors disabled:opacity-50 cursor-pointer'
           }
         >

@@ -127,13 +127,13 @@ textarea {
   z-index: 9999;
 }
 
-@keyframes theme-prism-ring {
+@keyframes theme-ink-wipe {
   0% {
     transform: translate(-50%, -50%) scale(0);
-    opacity: 0.92;
+    opacity: 0.96;
   }
-  70% {
-    opacity: 0.45;
+  75% {
+    opacity: 0.55;
   }
   100% {
     transform: translate(-50%, -50%) scale(1);
@@ -141,8 +141,8 @@ textarea {
   }
 }
 
-.animate-theme-prism-ring {
-  animation: theme-prism-ring 660ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.animate-theme-ink-wipe {
+  animation: theme-ink-wipe 700ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes bf-logo-zoom-in {

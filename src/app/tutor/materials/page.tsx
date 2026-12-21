@@ -11,7 +11,6 @@ import {
   Pin,
   PinOff,
   Plus,
-  Search,
   Edit2,
   Upload,
   X,
@@ -20,8 +19,10 @@ import {
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { DeleteHoldButton } from '@/components/ui/DeleteHoldButton';
+import { ExpandableSearch } from '@/components/ui/ExpandableSearch';
 import { ImageLightboxModal } from '@/components/ui/ImageLightboxModal';
 import { Modal } from '@/components/ui/Modal';
+import { SquashToggle } from '@/components/ui/SquashToggle';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
 import { sendWhatsAppNotification } from '@/lib/whatsapp';
@@ -298,21 +299,18 @@ export default function TutorMaterialsVaultPage() {
             ))}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2">
-              <Search className="h-4 w-4 text-zinc-400" />
-              <input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search notes, formulas, PYQs..."
-                className="w-full bg-transparent text-xs outline-none"
-              />
-            </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <ExpandableSearch
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search notes, formulas, PYQs"
+              expandedWidthClass="w-full sm:w-72"
+            />
 
             <select
               value={levelFilter}
               onChange={(e) => setLevelFilter(e.target.value)}
-              className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none"
+              className="flex-1 min-w-[140px] rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none"
             >
               <option value="All">All Batches &amp; Levels</option>
               {levelsList.map((lvl) => (
@@ -325,7 +323,7 @@ export default function TutorMaterialsVaultPage() {
             <select
               value={subjectFilter}
               onChange={(e) => setSubjectFilter(e.target.value)}
-              className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none"
+              className="flex-1 min-w-[130px] rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none"
             >
               {subjectsList.map((sub) => (
                 <option key={sub} value={sub}>
@@ -369,16 +367,17 @@ export default function TutorMaterialsVaultPage() {
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
                         <span
-                          className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${catMeta.badgeClass}`}
+                          className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${catMeta.badgeClass}`}
                         >
                           {catMeta.label}
                         </span>
-                        <span className="rounded-full bg-[#F9F9FB] dark:bg-zinc-800 border border-[#E4E4E7] dark:border-white/10 px-2.5 py-0.5 text-[10px] font-semibold">
+                        <span className="text-[11px] font-medium text-[#52525B] dark:text-zinc-400">
                           {mat.level}
                         </span>
-                        <span className="rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-2.5 py-0.5 text-[10px] font-semibold text-[#0369A1] dark:text-sky-300">
+                        <span className="text-zinc-300 dark:text-zinc-700">·</span>
+                        <span className="text-[11px] font-semibold text-[#0369A1] dark:text-sky-300">
                           {mat.subject}
                         </span>
                       </div>
@@ -642,15 +641,12 @@ export default function TutorMaterialsVaultPage() {
             )}
           </div>
 
-          <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
-            <input
-              type="checkbox"
-              checked={isPinned}
-              onChange={(e) => setIsPinned(e.target.checked)}
-              className="rounded accent-[#1D4ED8]"
-            />
-            Pin this material to the top of students&apos; Notes Vault
-          </label>
+          <SquashToggle
+            checked={isPinned}
+            onCheckedChange={setIsPinned}
+            label="Pin this material to the top of students' Notes Vault"
+            size="sm"
+          />
 
           <button
             type="submit"

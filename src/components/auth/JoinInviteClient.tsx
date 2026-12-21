@@ -10,7 +10,6 @@ import {
   KeyRound,
   Phone,
   ShieldCheck,
-  Sparkles,
   UserCheck,
 } from 'lucide-react';
 import { AuthRedirectGuard } from '@/components/auth/AuthRedirectGuard';
@@ -65,7 +64,7 @@ export function JoinInviteClient({
             <Link
               href="/login?portal=parent"
               data-cursor="cta"
-              className="inline-flex items-center gap-1.5 rounded-full border border-rose-200/25 bg-black/45 backdrop-blur-md px-3.5 py-2 text-xs font-semibold text-white hover:border-rose-300/60 hover:bg-black/65 transition-all"
+              className="inline-flex items-center gap-1.5 rounded-[10px] border border-rose-200/25 bg-black/45 backdrop-blur-md px-3.5 py-2 text-xs font-semibold text-white hover:border-rose-300/60 hover:bg-black/65 transition-colors"
             >
               <ArrowLeft className="h-3.5 w-3.5 hidden sm:inline" />
               <span>Parent Sign In</span>
@@ -82,10 +81,7 @@ export function JoinInviteClient({
             className="cinema-glass-card p-6 sm:p-8 space-y-5"
           >
             <div className="space-y-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#BE123C]/25 dark:border-rose-300/25 bg-[#FFF1F2] dark:bg-[#BE123C]/25 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#BE123C] dark:text-[#FDA4AF]">
-                <Sparkles className="h-3.5 w-3.5" /> Direct Tutor Onboarding
-              </span>
-              <h1 className="cin-display text-2xl sm:text-[30px] font-bold tracking-tight leading-[1.08] pt-1">
+              <h1 className="cin-display text-2xl sm:text-[30px] font-bold tracking-tight leading-[1.08]">
                 Parent logins are{' '}
                 <span className="cin-italic font-normal text-[#BE123C] dark:text-[#FB7185]">
                   tutor-issued
@@ -138,7 +134,7 @@ export function JoinInviteClient({
               <Link
                 href="/login?portal=parent"
                 data-cursor="cta"
-                className="cinema-pill-cta"
+                className="cinema-pill-cta !rounded-xl"
               >
                 <KeyRound className="h-4 w-4" />
                 <span>Sign In to Parent Portal</span>
@@ -147,7 +143,7 @@ export function JoinInviteClient({
               <Link
                 href="/student-login"
                 data-cursor="cta"
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-full border border-rose-950/15 dark:border-rose-200/18 bg-white/75 dark:bg-black/30 px-4 py-2.5 text-xs font-semibold text-[#1D0B12] dark:text-rose-100 hover:border-[#BE123C]/50 transition-colors"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/18 bg-white/75 dark:bg-black/30 px-4 py-2.5 text-xs font-semibold text-[#1D0B12] dark:text-rose-100 hover:border-[#BE123C]/50 transition-colors"
               >
                 <GraduationCap className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" />
                 <span>Student? Open Student PIN Login</span>

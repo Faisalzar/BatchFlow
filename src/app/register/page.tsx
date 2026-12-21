@@ -736,10 +736,10 @@ export default function RegisterPage() {
               <ClassoraLogo variant="ruby" subtitle="Class Launchpad" hideSubtitleOnMobile />
             </Link>
 
-            {/* Center Horizontal Step Progress Pills */}
+            {/* Center Horizontal Step Switcher */}
             <nav
               aria-label="Registration steps"
-              className="hidden md:flex items-center gap-1.5 rounded-full border border-rose-950/12 dark:border-rose-200/14 bg-white/75 dark:bg-[#19060D]/80 p-1"
+              className="hidden md:flex items-center gap-1 rounded-xl border border-rose-950/12 dark:border-rose-200/14 bg-white/75 dark:bg-[#19060D]/80 p-1"
             >
               {STEP_META.map((item) => {
                 const isActive = step === item.num;
@@ -750,7 +750,7 @@ export default function RegisterPage() {
                     type="button"
                     onClick={() => goToStep(item.num)}
                     data-cursor="cta"
-                    className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                    className={`inline-flex items-center gap-2 rounded-[9px] px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                       isActive
                         ? 'bg-gradient-to-r from-[#BE123C] to-[#E11D48] text-white shadow-sm'
                         : isDone
@@ -770,7 +770,7 @@ export default function RegisterPage() {
               <Link
                 href="/login"
                 data-cursor="cta"
-                className="inline-flex items-center rounded-full border border-rose-950/15 dark:border-rose-200/20 bg-white/85 dark:bg-[#19060D]/85 px-3 sm:px-3.5 py-2 min-h-[40px] text-xs font-semibold text-[#1D0B12] dark:text-rose-100 hover:border-[#BE123C]/50 transition-colors whitespace-nowrap"
+                className="inline-flex items-center rounded-[10px] border border-rose-950/15 dark:border-rose-200/20 bg-white/85 dark:bg-[#19060D]/85 px-3 sm:px-3.5 py-2 min-h-[40px] text-xs font-semibold text-[#1D0B12] dark:text-rose-100 hover:border-[#BE123C]/50 transition-colors whitespace-nowrap"
               >
                 <span className="sm:hidden">Sign in</span>
                 <span className="hidden sm:inline">Sign in instead</span>
@@ -790,7 +790,7 @@ export default function RegisterPage() {
             </div>
           )}
 
-          {/* Compact Mobile Stepper Pills (< md) */}
+          {/* Compact Mobile Stepper (< md) */}
           <div className="flex md:hidden items-center justify-between gap-2 mb-5">
             {STEP_META.map((item) => {
               const active = step === item.num;
@@ -800,7 +800,7 @@ export default function RegisterPage() {
                   key={item.num}
                   type="button"
                   onClick={() => goToStep(item.num)}
-                  className={`flex-1 rounded-full py-2 px-2.5 text-[11px] font-semibold border transition-all cursor-pointer ${
+                  className={`flex-1 rounded-[10px] py-2 px-2.5 text-[11px] font-semibold border transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#BE123C] border-[#BE123C] text-white shadow-sm'
                       : done
@@ -1114,7 +1114,7 @@ export default function RegisterPage() {
                           type="button"
                           onClick={() => goToStep(2)}
                           data-cursor="cta"
-                          className="reg-pill-cta px-6 py-3 cursor-pointer"
+                          className="reg-pill-cta !rounded-xl px-6 py-3 cursor-pointer"
                         >
                           <span>Next: Curriculum &amp; Batches</span>
                           <ArrowRight className="h-4 w-4" />
@@ -1165,7 +1165,7 @@ export default function RegisterPage() {
                           {LEVEL_PRESETS.map((preset) => (
                             <div
                               key={preset.id}
-                              className="inline-flex rounded-full border border-rose-950/15 dark:border-rose-200/18 overflow-hidden"
+                              className="inline-flex rounded-[10px] border border-rose-950/15 dark:border-rose-200/18 overflow-hidden"
                             >
                               <button
                                 type="button"
@@ -1200,7 +1200,7 @@ export default function RegisterPage() {
                           {levelsOffered.map((lvl) => (
                             <span
                               key={lvl}
-                              className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF1F2] dark:bg-[#BE123C]/22 border border-[#BE123C]/20 dark:border-rose-300/25 px-3 py-1 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF]"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#FFF1F2] dark:bg-[#BE123C]/22 border border-[#BE123C]/20 dark:border-rose-300/25 px-3 py-1 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF]"
                             >
                               {lvl}
                               <button
@@ -1248,7 +1248,7 @@ export default function RegisterPage() {
                           {subjects.map((sub) => (
                             <span
                               key={sub}
-                              className="inline-flex items-center gap-1.5 rounded-full bg-rose-950/5 dark:bg-white/10 px-3 py-1 text-xs font-medium text-[#1D0B12] dark:text-rose-100"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-950/5 dark:bg-white/10 px-3 py-1 text-xs font-medium text-[#1D0B12] dark:text-rose-100"
                             >
                               {sub}
                               <button
@@ -1290,7 +1290,7 @@ export default function RegisterPage() {
                         <button
                           type="button"
                           onClick={() => setStep(1)}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-rose-950/15 dark:border-rose-200/18 px-4 py-2.5 text-sm font-semibold hover:bg-white/70 dark:hover:bg-white/5 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/18 px-4 py-2.5 text-sm font-semibold hover:bg-white/70 dark:hover:bg-white/5 cursor-pointer"
                         >
                           <ArrowLeft className="h-4 w-4" /> Back
                         </button>
@@ -1298,7 +1298,7 @@ export default function RegisterPage() {
                           type="button"
                           onClick={() => goToStep(3)}
                           data-cursor="cta"
-                          className="reg-pill-cta px-6 py-3 cursor-pointer"
+                          className="reg-pill-cta !rounded-xl px-6 py-3 cursor-pointer"
                         >
                           <span>Next: Sessions &amp; Payments</span>
                           <ArrowRight className="h-4 w-4" />
@@ -1347,7 +1347,7 @@ export default function RegisterPage() {
                                     active ? prev.filter((s) => s !== slot) : [...prev, slot]
                                   )
                                 }
-                                className={`rounded-full px-4 py-2 text-xs font-semibold border transition-all cursor-pointer ${
+                                className={`rounded-[10px] px-4 py-2 text-xs font-semibold border transition-colors cursor-pointer ${
                                   active
                                     ? 'border-[#BE123C] bg-[#BE123C] text-white'
                                     : 'border-rose-950/15 dark:border-rose-200/16 bg-white/80 dark:bg-[#14050B] text-[#1D0B12] dark:text-rose-100'
@@ -1362,7 +1362,7 @@ export default function RegisterPage() {
                             .map((custom) => (
                               <span
                                 key={custom}
-                                className="inline-flex items-center gap-1 rounded-full bg-[#BE123C] px-3.5 py-2 text-xs font-semibold text-white"
+                                className="inline-flex items-center gap-1 rounded-[10px] bg-[#BE123C] px-3.5 py-2 text-xs font-semibold text-white"
                               >
                                 {custom}
                                 <button
@@ -1468,7 +1468,7 @@ export default function RegisterPage() {
 
                           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                             <div>
-                              <label className="inline-flex items-center gap-2 rounded-full border border-rose-950/15 dark:border-rose-200/18 bg-white dark:bg-[#1B070E] px-4 py-2 text-xs font-semibold cursor-pointer hover:border-[#BE123C]/50">
+                              <label className="inline-flex items-center gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/18 bg-white dark:bg-[#1B070E] px-4 py-2 text-xs font-semibold cursor-pointer hover:border-[#BE123C]/50">
                                 <Upload className="h-4 w-4 text-[#BE123C] dark:text-[#FB7185]" />
                                 <span>
                                   {upiQrUrl
@@ -1499,7 +1499,7 @@ export default function RegisterPage() {
                         <button
                           type="button"
                           onClick={() => setStep(2)}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-rose-950/15 dark:border-rose-200/18 px-4 py-2.5 text-sm font-semibold hover:bg-white/70 dark:hover:bg-white/5 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/18 px-4 py-2.5 text-sm font-semibold hover:bg-white/70 dark:hover:bg-white/5 cursor-pointer"
                         >
                           <ArrowLeft className="h-4 w-4" /> Back
                         </button>
@@ -1507,7 +1507,7 @@ export default function RegisterPage() {
                           type="submit"
                           disabled={submitting}
                           data-cursor="cta"
-                          className="reg-pill-cta px-6 py-3 disabled:opacity-60 cursor-pointer"
+                          className="reg-pill-cta !rounded-xl px-6 py-3 disabled:opacity-60 cursor-pointer"
                         >
                           <CheckCircle2 className="h-4 w-4" />
                           <span>

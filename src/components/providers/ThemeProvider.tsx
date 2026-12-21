@@ -37,7 +37,7 @@ const ThemeContext = createContext<ThemeContextValue>({
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>('light');
-  const [ripple, setRipple] = useState<ThemeRipple | null>(null);
+  const [inkWash, setInkWash] = useState<ThemeRipple | null>(null);
   const rippleTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -74,7 +74,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const h = typeof window !== 'undefined' ? window.innerHeight : 720;
     const cx = origin?.x ?? w / 2;
     const cy = origin?.y ?? h / 2;
-    const maxRadius = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy));
+    const maxRadius = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy)) * 1.06;
 
     const reducedMotion =
       typeof window !== 'undefined' &&
@@ -85,16 +85,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    // Visual expanding prism shockwave halo radiating from toggle switch
-    setRipple({
+    // Ink bleed meniscus advancing along the View Transition wipe from toggle origin
+    setInkWash({
       id: Date.now(),
       x: cx,
       y: cy,
-      size: maxRadius * 2.2,
+      size: maxRadius * 2,
       toDark: next === 'dark',
     });
     if (rippleTimerRef.current) window.clearTimeout(rippleTimerRef.current);
-    rippleTimerRef.current = window.setTimeout(() => setRipple(null), 700);
+    rippleTimerRef.current = window.setTimeout(() => setInkWash(null), 740);
 
     const doc = document as ViewTransitionDoc;
     if (typeof doc.startViewTransition === 'function') {
@@ -114,7 +114,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
               ],
             },
             {
-              duration: 620,
+              duration: 680,
               easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
               pseudoElement: '::view-transition-new(root)',
             }
@@ -132,25 +132,19 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
       {children}
-      {ripple && (
+      {inkWash && (
         <div
-          key={ripple.id}
+          key={inkWash.id}
           aria-hidden="true"
-          className="pointer-events-none fixed z-[99999] rounded-full animate-theme-prism-ring"
+          className="pointer-events-none fixed z-[99999] rounded-full animate-theme-ink-wipe"
           style={{
-            left: `${ripple.x}px`,
-            top: `${ripple.y}px`,
-            width: `${ripple.size}px`,
-            height: `${ripple.size}px`,
-            border: ripple.toDark
-              ? '2px solid rgba(253, 164, 175, 0.65)'
-              : '2px solid rgba(190, 18, 60, 0.55)',
-            boxShadow: ripple.toDark
-              ? '0 0 60px 14px rgba(225, 29, 72, 0.42), inset 0 0 40px rgba(253, 164, 175, 0.16)'
-              : '0 0 60px 14px rgba(251, 113, 133, 0.38), inset 0 0 40px rgba(255, 255, 255, 0.25)',
-            background: ripple.toDark
-              ? 'radial-gradient(circle, transparent 62%, rgba(225, 29, 72, 0.14) 94%, transparent 100%)'
-              : 'radial-gradient(circle, transparent 62%, rgba(253, 164, 175, 0.18) 94%, transparent 100%)',
+            left: `${inkWash.x}px`,
+            top: `${inkWash.y}px`,
+            width: `${inkWash.size}px`,
+            height: `${inkWash.size}px`,
+            background: inkWash.toDark
+              ? 'radial-gradient(circle, transparent 84%, rgba(14, 3, 7, 0.36) 94%, rgba(136, 19, 55, 0.14) 98%, transparent 100%)'
+              : 'radial-gradient(circle, transparent 84%, rgba(235, 227, 226, 0.42) 94%, rgba(190, 18, 60, 0.08) 98%, transparent 100%)',
           }}
         />
       )}
@@ -163,7 +157,7 @@ export function useTheme() {
 }
 
 /**
- * Tactile spring-animated segmented Sun/Moon theme switch triggering an epic circular iris wipe.
+ * Tactile Sun/Moon switch with squash-and-stretch knob physics triggering an ink wipe from click origin.
  */
 export function ThemeToggle({
   className,
@@ -176,6 +170,15 @@ export function ThemeToggle({
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const isDark = theme === 'dark';
   const isRuby = variant === 'ruby';
+  const [squashKey, setSquashKey] = useState(0);
+  const prevDarkRef = useRef(isDark);
+
+  useEffect(() => {
+    if (prevDarkRef.current !== isDark) {
+      prevDarkRef.current = isDark;
+      setSquashKey((n) => n + 1);
+    }
+  }, [isDark]);
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     const rect = btnRef.current?.getBoundingClientRect();
@@ -191,7 +194,7 @@ export function ThemeToggle({
       role="switch"
       aria-checked={isDark}
       onClick={handleClick}
-      whileTap={{ scale: 0.93 }}
+      whileTap={{ scale: 0.94 }}
       aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       className={cn(
@@ -206,13 +209,23 @@ export function ThemeToggle({
         className
       )}
     >
-      {/* Active Pill Knob */}
+      {/* Squash & Stretch Sliding Circular Knob */}
       <motion.span
+        key={squashKey}
         initial={false}
-        animate={{ x: isDark ? 30 : 0 }}
-        transition={{ type: 'spring', stiffness: 460, damping: 30 }}
+        animate={{
+          x: isDark ? 32 : 0,
+          scaleX: squashKey > 0 ? [1, 1.48, 0.9, 1] : 1,
+          scaleY: squashKey > 0 ? [1, 0.8, 1.06, 1] : 1,
+        }}
+        transition={{
+          x: { type: 'spring', stiffness: 490, damping: 32 },
+          scaleX: { duration: 0.4, times: [0, 0.34, 0.72, 1], ease: [0.22, 1, 0.36, 1] },
+          scaleY: { duration: 0.4, times: [0, 0.34, 0.72, 1], ease: [0.22, 1, 0.36, 1] },
+        }}
+        style={{ transformOrigin: isDark ? 'right center' : 'left center' }}
         className={cn(
-          'absolute top-1 left-1 h-[26px] w-[28px] rounded-full shadow-sm transition-colors duration-200',
+          'absolute top-1 left-1 h-[26px] w-[26px] rounded-full shadow-sm transition-colors duration-200',
           isDark
             ? isRuby
               ? 'bg-[#E11D48] ring-1 ring-[#FDA4AF]/60'
@@ -224,8 +237,8 @@ export function ThemeToggle({
       {/* Sun Side */}
       <span
         className={cn(
-          'relative z-10 flex h-[26px] w-[28px] items-center justify-center transition-colors duration-200',
-          !isDark ? 'text-amber-500' : 'text-zinc-400 hover:text-white'
+          'relative z-10 flex h-[26px] w-[26px] items-center justify-center transition-colors duration-200',
+          !isDark ? 'text-amber-600' : 'text-zinc-400 hover:text-white'
         )}
       >
         <motion.span
@@ -240,7 +253,7 @@ export function ThemeToggle({
       {/* Moon Side */}
       <span
         className={cn(
-          'relative z-10 flex h-[26px] w-[28px] items-center justify-center transition-colors duration-200',
+          'relative z-10 flex h-[26px] w-[26px] items-center justify-center transition-colors duration-200',
           isDark ? 'text-white' : 'text-zinc-400 hover:text-[#BE123C]'
         )}
       >

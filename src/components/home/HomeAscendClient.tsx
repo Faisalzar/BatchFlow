@@ -17,7 +17,6 @@ import {
   Lock,
   LogOut,
   Menu,
-  Sparkles,
   Star,
   UserCheck,
   UserPlus,
@@ -32,6 +31,7 @@ import { AscendBookCanvas } from '@/components/home/AscendBookCanvas';
 import { HandwritingHeroTitle } from '@/components/home/HandwritingHeroTitle';
 import { RubyMobileDrawer, type MobileNavEntry } from '@/components/home/RubyMobileDrawer';
 import { BatchFlowBootSplash } from '@/components/ui/BatchFlowLoader';
+import { OdometerNumber } from '@/components/ui/OdometerNumber';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { getDashboardPathForRole } from '@/lib/auth-routes';
 import { useClassora } from '@/lib/data-provider';
@@ -170,7 +170,7 @@ const SHOWCASE_CONFIG: Record<
 const PRICING_PLANS = [
   {
     name: 'Free',
-    price: '₹0',
+    priceValue: 0,
     period: '/ month',
     desc: 'For solo tutors & home classes moving off paper registers.',
     cta: 'Start Free',
@@ -185,7 +185,7 @@ const PRICING_PLANS = [
   },
   {
     name: 'Pro',
-    price: '₹399',
+    priceValue: 399,
     period: '/ month',
     desc: 'Built for growing coaching classes & multi-batch academies.',
     cta: 'Start Pro',
@@ -200,7 +200,7 @@ const PRICING_PLANS = [
   },
   {
     name: 'Institute',
-    price: '₹999',
+    priceValue: 999,
     period: '/ month',
     desc: 'For larger institutes, Jr. Colleges & JEE / NEET test centers.',
     cta: 'Start Institute',
@@ -481,7 +481,7 @@ export function HomeAscendClient() {
               />
             </Link>
 
-            <div className="hidden lg:flex items-center justify-center rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/85 dark:bg-[#260912]/85 px-1.5 py-0.5 shadow-xs backdrop-blur-md">
+            <div className="hidden lg:flex items-center justify-center rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white/85 dark:bg-[#260912]/85 px-1.5 py-0.5 shadow-xs backdrop-blur-md">
               <GooeyNav
                 items={navItems}
                 activeIndex={activeNavIndex}
@@ -507,7 +507,7 @@ export function HomeAscendClient() {
               <Link
                 href="/contact"
                 data-cursor="cta"
-                className="hidden lg:inline-flex items-center rounded-full px-3.5 py-2 text-xs font-semibold text-[#52343D] dark:text-rose-200/85 hover:text-[#BE123C] dark:hover:text-white hover:bg-white/70 dark:hover:bg-white/10 transition-colors whitespace-nowrap"
+                className="hidden lg:inline-flex items-center rounded-[10px] px-3.5 py-2 text-xs font-semibold text-[#52343D] dark:text-rose-200/85 hover:text-[#BE123C] dark:hover:text-white hover:bg-white/70 dark:hover:bg-white/10 transition-colors whitespace-nowrap"
               >
                 Contact
               </Link>
@@ -516,13 +516,13 @@ export function HomeAscendClient() {
 
               {isAuthenticatedUser ? (
                 <>
-                  <span className="hidden md:inline-flex items-center rounded-full border border-[#FBCFE8] dark:border-rose-800 bg-white/80 dark:bg-rose-950/60 px-3 py-1 text-[11px] font-semibold text-[#BE123C] dark:text-rose-300 capitalize">
+                  <span className="hidden md:inline-flex items-center text-[11px] font-medium text-[#BE123C] dark:text-rose-300 capitalize px-1.5">
                     {currentUser?.role?.replace('_', ' ')}
                   </span>
                   <Link
                     href={dashboardHref}
                     data-cursor="flame"
-                    className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all whitespace-nowrap"
+                    className="hidden sm:inline-flex items-center gap-1.5 rounded-[10px] bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all whitespace-nowrap"
                   >
                     <span>My Dashboard</span>
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -534,7 +534,7 @@ export function HomeAscendClient() {
                       await logout();
                     }}
                     title="Sign Out"
-                    className="hidden sm:inline-flex items-center gap-1 rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/90 dark:bg-[#260912] px-3.5 py-2 text-xs font-semibold text-[#BE123C] dark:text-rose-300 hover:bg-white dark:hover:bg-rose-950/80 transition-colors cursor-pointer"
+                    className="hidden sm:inline-flex items-center gap-1 rounded-[10px] border border-rose-950/15 dark:border-rose-200/15 bg-white/90 dark:bg-[#260912] px-3.5 py-2 text-xs font-semibold text-[#BE123C] dark:text-rose-300 hover:bg-white dark:hover:bg-rose-950/80 transition-colors cursor-pointer"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                     <span>Sign Out</span>
@@ -545,14 +545,14 @@ export function HomeAscendClient() {
                   <Link
                     href="/login"
                     data-cursor="cta"
-                    className="hidden sm:inline-flex items-center rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/90 dark:bg-[#260912] px-4 py-2 text-xs sm:text-sm font-medium text-[#1B0D11] dark:text-rose-50 hover:bg-white dark:hover:bg-[#350D1A] transition-colors whitespace-nowrap"
+                    className="hidden sm:inline-flex items-center rounded-[10px] border border-rose-950/15 dark:border-rose-200/15 bg-white/90 dark:bg-[#260912] px-4 py-2 text-xs sm:text-sm font-medium text-[#1B0D11] dark:text-rose-50 hover:bg-white dark:hover:bg-[#350D1A] transition-colors whitespace-nowrap"
                   >
                     Log in
                   </Link>
                   <Link
                     href="/register"
                     data-cursor="flame"
-                    className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all whitespace-nowrap"
+                    className="hidden sm:inline-flex items-center gap-1.5 rounded-[10px] bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all whitespace-nowrap"
                   >
                     <span>Start Free</span>
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -565,7 +565,7 @@ export function HomeAscendClient() {
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
                 aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
                 aria-expanded={mobileMenuOpen}
-                className="lg:hidden inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/90 dark:bg-[#260912] text-[#1B0D11] dark:text-rose-50 transition-colors cursor-pointer"
+                className="lg:hidden inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white/90 dark:bg-[#260912] text-[#1B0D11] dark:text-rose-50 transition-colors cursor-pointer"
               >
                 {mobileMenuOpen ? <X className="h-4.5 w-4.5" /> : <Menu className="h-4.5 w-4.5" />}
               </button>
@@ -591,16 +591,14 @@ export function HomeAscendClient() {
         <main id="main-content">
         <section className="ascend-hero px-4 sm:px-6 pt-8 sm:pt-12 pb-8">
           <div className="mx-auto max-w-4xl text-center flex flex-col items-center">
-            <div
+            <p
               data-reveal=""
               style={{ '--rd': '40ms' } as CSSProperties}
-              className="inline-flex items-center gap-2 rounded-full border border-rose-950/15 dark:border-rose-200/20 bg-white/80 dark:bg-[#260912]/80 px-3.5 py-1 text-xs font-semibold text-[#1B0D11] dark:text-rose-100 shadow-xs backdrop-blur-md"
+              className="inline-flex items-center gap-2 text-xs font-medium text-[#5E454C] dark:text-rose-200/80 mb-2"
             >
-              <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#BE123C] text-[10px] font-bold text-white">
-                B
-              </span>
-              <span>Operating System for Indian Tuition &amp; Coaching Classes</span>
-            </div>
+              <span className="h-1.5 w-1.5 rounded-full bg-[#BE123C] dark:bg-[#FDA4AF]" />
+              <span>For Indian tuition &amp; coaching classes</span>
+            </p>
 
             <HandwritingHeroTitle startNow={bootReady} />
 
@@ -641,25 +639,28 @@ export function HomeAscendClient() {
                 type="button"
                 data-cursor="cta"
                 onClick={() => scrollToSection('showcase')}
-                className="inline-flex items-center gap-2 rounded-full border border-rose-950/15 dark:border-rose-200/20 bg-white/90 dark:bg-[#260912]/85 px-5 py-3 text-xs sm:text-sm font-semibold text-[#1B0D11] dark:text-rose-50 hover:bg-[#1B0D11] hover:text-white dark:hover:bg-[#E11D48] shadow-xs backdrop-blur-md transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/20 bg-white/90 dark:bg-[#260912]/85 px-5 py-3 text-xs sm:text-sm font-semibold text-[#1B0D11] dark:text-rose-50 hover:bg-[#1B0D11] hover:text-white dark:hover:bg-[#E11D48] shadow-xs backdrop-blur-md transition-colors cursor-pointer"
               >
                 <LayoutDashboard className="h-4 w-4 text-[#BE123C] dark:text-rose-300" />
                 <span>Explore Live Portals</span>
               </button>
             </div>
 
-            {/* Subtle stream labels preserving generous lower half for open 3D book */}
             <div
               data-reveal=""
               style={{ '--rd': '340ms' } as CSSProperties}
-              className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-[#5E454C] dark:text-rose-200/70"
+              className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium text-[#5E454C] dark:text-rose-200/70"
             >
-              <span className="uppercase tracking-[0.16em] text-[10px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
-                Built for Every Stream
+              <span className="text-[#BE123C] dark:text-[#FDA4AF] font-semibold">
+                Every stream supported
               </span>
+              <span aria-hidden="true" className="text-rose-950/25 dark:text-rose-200/25">·</span>
               <span>KG – 10th Std</span>
+              <span aria-hidden="true" className="text-rose-950/25 dark:text-rose-200/25">·</span>
               <span>11th – 12th Jr. College</span>
+              <span aria-hidden="true" className="text-rose-950/25 dark:text-rose-200/25">·</span>
               <span>JEE / NEET / CET</span>
+              <span aria-hidden="true" className="text-rose-950/25 dark:text-rose-200/25">·</span>
               <span>Degree &amp; Skill Batches</span>
             </div>
           </div>
@@ -676,12 +677,6 @@ export function HomeAscendClient() {
           className="relative mx-auto max-w-6xl px-4 sm:px-6 py-20 sm:py-28 scroll-mt-16"
         >
           <div className="asc-copy-halo mx-auto max-w-2xl text-center">
-            <span
-              data-reveal=""
-              className="inline-block text-[11px] font-semibold uppercase tracking-[0.18em] text-[#BE123C] dark:text-[#FDA4AF] mb-3"
-            >
-              Three Dedicated Portals in Sync
-            </span>
             <h2
               data-reveal=""
               style={{ '--rd': '80ms' } as CSSProperties}
@@ -718,25 +713,30 @@ export function HomeAscendClient() {
                   <div>
                     <div className="flex items-center justify-between gap-3 mb-5">
                       <span
-                        className={`inline-flex h-11 w-11 items-center justify-center rounded-xl border ${
+                        className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border ${
                           isEmerald
-                            ? 'bg-emerald-500/12 border-emerald-500/25 text-[#059669] dark:text-emerald-300'
+                            ? 'bg-emerald-500/10 border-emerald-500/20 text-[#059669] dark:text-emerald-300'
                             : isAmber
-                              ? 'bg-amber-500/12 border-amber-500/25 text-amber-700 dark:text-amber-300'
+                              ? 'bg-amber-500/10 border-amber-500/20 text-amber-700 dark:text-amber-300'
                               : 'bg-[#BE123C]/10 border-[#BE123C]/20 text-[#BE123C] dark:text-[#FDA4AF]'
                         }`}
                       >
                         <Icon className="h-5 w-5" />
                       </span>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider border ${
+                        className={`inline-flex items-center gap-1.5 text-xs font-medium ${
                           isEmerald
-                            ? 'border-emerald-500/25 bg-emerald-500/10 text-[#059669] dark:text-emerald-300'
+                            ? 'text-[#059669] dark:text-emerald-300'
                             : isAmber
-                              ? 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                              : 'border-[#BE123C]/20 bg-[#BE123C]/10 text-[#BE123C] dark:text-rose-200'
+                              ? 'text-amber-800 dark:text-amber-300'
+                              : 'text-[#5E454C] dark:text-rose-200/80'
                         }`}
                       >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            isEmerald ? 'bg-emerald-500' : isAmber ? 'bg-amber-500' : 'bg-[#BE123C] dark:bg-[#FDA4AF]'
+                          }`}
+                        />
                         {card.role}
                       </span>
                     </div>
@@ -766,7 +766,7 @@ export function HomeAscendClient() {
             <div className="asc-copy-halo lg:col-span-5 lg:order-2 space-y-5">
               <div
                 data-reveal=""
-                className="inline-flex flex-wrap gap-1.5 rounded-full border border-rose-950/15 dark:border-rose-200/20 bg-white/80 dark:bg-[#260912]/80 p-1 backdrop-blur-md"
+                className="inline-flex flex-wrap gap-1 rounded-xl border border-rose-950/15 dark:border-rose-200/20 bg-white/80 dark:bg-[#260912]/80 p-1 backdrop-blur-md"
               >
                 {(
                   [
@@ -780,7 +780,7 @@ export function HomeAscendClient() {
                     type="button"
                     data-cursor="detent"
                     onClick={() => setActivePortalTab(tab.key)}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                    className={`rounded-[9px] px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                       activePortalTab === tab.key
                         ? 'bg-[#BE123C] text-white shadow-xs'
                         : 'text-[#5E454C] dark:text-rose-200/75 hover:text-[#1B0D11] dark:hover:text-white'
@@ -792,9 +792,6 @@ export function HomeAscendClient() {
               </div>
 
               <div data-reveal="" style={{ '--rd': '80ms' } as CSSProperties}>
-                <span className="block text-[11px] font-semibold uppercase tracking-[0.18em] text-[#BE123C] dark:text-[#FDA4AF] mb-2">
-                  {activeShowcase.eyebrow}
-                </span>
                 <h2 className="text-3xl sm:text-4xl font-bold tracking-[-0.025em] leading-[1.08]">
                   {activeShowcase.heading}
                 </h2>
@@ -815,7 +812,7 @@ export function HomeAscendClient() {
               >
                 {activeShowcase.points.map((pt) => (
                   <li key={pt} className="flex items-start gap-2.5 text-[#3F101E] dark:text-rose-100/90">
-                    <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#059669]/15 text-[#059669] dark:text-emerald-300">
+                    <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#059669]/12 text-[#059669] dark:text-emerald-300">
                       <Check className="h-3.5 w-3.5" />
                     </span>
                     <span>{pt}</span>
@@ -843,7 +840,7 @@ export function HomeAscendClient() {
               style={{ '--rd': '140ms' } as CSSProperties}
               className="lg:col-span-7 lg:order-1"
             >
-              <div className="ruby-liquid-glass rounded-3xl p-5 sm:p-7 space-y-5">
+              <div className="ruby-liquid-glass rounded-2xl p-5 sm:p-7 space-y-5">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <p className="text-sm sm:text-base font-bold text-[#1B0D11] dark:text-white">
@@ -857,7 +854,7 @@ export function HomeAscendClient() {
                           : 'Secured by Student ID & 4-Digit PIN (fees masked)'}
                     </p>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-3 py-1 text-[11px] font-semibold text-[#059669] dark:text-emerald-300 shrink-0">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#059669] dark:text-emerald-300 shrink-0">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#10B981] animate-pulse" />
                     {activeShowcase.chartBadge}
                   </span>
@@ -866,12 +863,12 @@ export function HomeAscendClient() {
                 {/* Ascend 7-Bar Equalizer Visualization */}
                 <div
                   key={`bars-${activePortalTab}`}
-                  className="h-36 sm:h-40 rounded-2xl border border-rose-950/10 dark:border-rose-200/10 bg-[#FAF5F5]/85 dark:bg-[#19050B]/85 px-4 pt-4 pb-3 flex items-end gap-2.5 sm:gap-3"
+                  className="h-36 sm:h-40 rounded-xl border border-rose-950/10 dark:border-rose-200/10 bg-[#FAF5F5]/85 dark:bg-[#19050B]/85 px-4 pt-4 pb-3 flex items-end gap-2.5 sm:gap-3"
                 >
                   {activeShowcase.bars.map((pct, i) => (
                     <div key={i} className="flex-1 h-full flex flex-col justify-end items-center gap-1.5">
                       <div
-                        className="asc-dash-bar w-full rounded-t-lg rounded-b-sm bg-gradient-to-t from-[#BE123C]/35 via-[#E11D48] to-[#FDA4AF]"
+                        className="asc-dash-bar w-full rounded-t-md rounded-b-xs bg-gradient-to-t from-[#BE123C]/40 via-[#E11D48] to-[#FB7185]"
                         style={
                           {
                             height: `${pct}%`,
@@ -891,7 +888,7 @@ export function HomeAscendClient() {
                         Live Session Roll Call (Interactive)
                       </span>
                       <span className="tabular-nums font-bold text-[#BE123C] dark:text-[#FDA4AF]">
-                        {presentCount}/{attendanceRows.length} Present ({presentPercent}%)
+                        <OdometerNumber value={presentCount} startOnView={false} />/{attendanceRows.length} Present (<OdometerNumber value={presentPercent} suffix="%" startOnView={false} />)
                       </span>
                     </div>
                     <div className="grid sm:grid-cols-2 gap-2">
@@ -906,10 +903,10 @@ export function HomeAscendClient() {
                               )
                             )
                           }
-                          className="flex items-center justify-between rounded-xl border border-rose-950/10 dark:border-rose-200/10 bg-white/80 dark:bg-[#260912]/80 px-3 py-2 text-left text-xs hover:border-[#BE123C] transition cursor-pointer"
+                          className="flex items-center justify-between rounded-xl border border-rose-950/10 dark:border-rose-200/10 bg-white/80 dark:bg-[#260912]/80 px-3 py-2 text-left text-xs hover:border-[#BE123C] transition-colors cursor-pointer"
                         >
                           <span className="flex items-center gap-2 min-w-0">
-                            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-950 text-[10px] font-bold text-[#BE123C] dark:text-rose-300">
+                            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-rose-100 dark:bg-rose-950 text-[10px] font-bold text-[#BE123C] dark:text-rose-300">
                               {row.initials}
                             </span>
                             <span className="truncate font-semibold text-[#1B0D11] dark:text-white">
@@ -917,12 +914,17 @@ export function HomeAscendClient() {
                             </span>
                           </span>
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold shrink-0 ${
+                            className={`inline-flex items-center gap-1.5 text-[11px] font-semibold shrink-0 ${
                               row.present
-                                ? 'bg-emerald-500/15 text-[#059669] dark:text-emerald-300'
-                                : 'bg-rose-500/15 text-[#BE123C] dark:text-rose-300'
+                                ? 'text-[#059669] dark:text-emerald-300'
+                                : 'text-[#BE123C] dark:text-rose-300'
                             }`}
                           >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                row.present ? 'bg-emerald-500' : 'bg-[#BE123C]'
+                              }`}
+                            />
                             {row.present ? 'Present' : 'Absent'}
                           </span>
                         </button>
@@ -934,8 +936,8 @@ export function HomeAscendClient() {
                     <div className="rounded-xl border border-rose-950/10 dark:border-rose-200/10 bg-white/80 dark:bg-[#260912]/80 p-3 space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-[#1B0D11] dark:text-white">Sibling Switcher</span>
-                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-[#059669] dark:text-emerald-300">
-                          2 Linked
+                        <span className="text-[11px] font-semibold font-mono-num text-[#059669] dark:text-emerald-300">
+                          2 linked
                         </span>
                       </div>
                       <p className="text-[11px] text-[#5E454C] dark:text-rose-200/75">
@@ -945,7 +947,7 @@ export function HomeAscendClient() {
                     <div className="rounded-xl border border-rose-950/10 dark:border-rose-200/10 bg-white/80 dark:bg-[#260912]/80 p-3 space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-[#1B0D11] dark:text-white">Report &amp; UPI PDF</span>
-                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                           <WhatsAppIcon className="h-3 w-3" /> Ready
                         </span>
                       </div>
@@ -961,8 +963,8 @@ export function HomeAscendClient() {
                         <span className="inline-flex items-center gap-1 font-semibold text-[#1B0D11] dark:text-white">
                           <Lock className="h-3.5 w-3.5 text-[#059669]" /> Fees Privacy Lock
                         </span>
-                        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-                          14 ★ Streak
+                        <span className="text-[11px] font-semibold font-mono-num text-amber-700 dark:text-amber-300">
+                          14d streak
                         </span>
                       </div>
                       <p className="text-[11px] text-[#5E454C] dark:text-rose-200/75">
@@ -972,8 +974,8 @@ export function HomeAscendClient() {
                     <div className="rounded-xl border border-rose-950/10 dark:border-rose-200/10 bg-white/80 dark:bg-[#260912]/80 p-3 space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-[#1B0D11] dark:text-white">Reload-Safe Quiz</span>
-                        <span className="rounded-full bg-[#BE123C]/15 px-2 py-0.5 text-[10px] font-semibold text-[#BE123C] dark:text-rose-200">
-                          18:20 Left
+                        <span className="text-[11px] font-semibold font-mono-num text-[#BE123C] dark:text-rose-200">
+                          18:20 left
                         </span>
                       </div>
                       <p className="text-[11px] text-[#5E454C] dark:text-rose-200/75">
@@ -1011,22 +1013,27 @@ export function HomeAscendClient() {
             </div>
           </div>
 
-          {/* 4-Column Ascend Stats Grid */}
+          {/* 4-Column Ascend Stats Grid with Rolling Odometer */}
           <div className="mt-14 sm:mt-20 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
             {[
-              { value: '₹0', label: 'Commission cut on UPI fees' },
-              { value: '3 Portals', label: 'Tutor, Parent & Student PIN views' },
-              { value: '94.8%', label: 'Average class visibility rate' },
-              { value: '100%', label: 'Tenant RLS data isolation' },
+              { value: 0, prefix: '₹', suffix: '', decimals: 0, label: 'Commission cut on UPI fees' },
+              { value: 3, prefix: '', suffix: ' Portals', decimals: 0, label: 'Tutor, Parent & Student PIN views' },
+              { value: 94.8, prefix: '', suffix: '%', decimals: 1, label: 'Average class visibility rate' },
+              { value: 100, prefix: '', suffix: '%', decimals: 0, label: 'Tenant RLS data isolation' },
             ].map((stat, idx) => (
               <div
-                key={stat.value}
+                key={stat.label}
                 data-reveal=""
                 style={{ '--rd': `${idx * 80}ms` } as CSSProperties}
                 className="ruby-liquid-glass rounded-2xl p-6 text-center"
               >
-                <p className="text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight bg-gradient-to-b from-[#1B0D11] to-[#BE123C] dark:from-white dark:to-[#FDA4AF] bg-clip-text text-transparent">
-                  {stat.value}
+                <p className="text-3xl sm:text-4xl font-bold tabular-nums tracking-tight text-[#1B0D11] dark:text-white">
+                  <OdometerNumber
+                    value={stat.value}
+                    decimals={stat.decimals}
+                    prefix={stat.prefix}
+                    suffix={stat.suffix}
+                  />
                 </p>
                 <p className="mt-2 text-xs sm:text-sm text-[#5E454C] dark:text-rose-200/75">
                   {stat.label}
@@ -1040,7 +1047,7 @@ export function HomeAscendClient() {
             {[
               {
                 role: 'Tutor / Coaching Owner',
-                tag: 'Full Admin',
+                tag: 'Full workspace control',
                 hrefSign: '/register',
                 labelSign: 'Tutor Sign Up',
                 hrefLog: '/login?portal=tutor',
@@ -1050,7 +1057,7 @@ export function HomeAscendClient() {
               },
               {
                 role: 'Parent / Guardian',
-                tag: 'Mobile + Passcode',
+                tag: 'Mobile + 6-digit PIN',
                 hrefSign: '/login?portal=parent',
                 labelSign: 'Parent Login',
                 hrefLog: '/contact',
@@ -1060,7 +1067,7 @@ export function HomeAscendClient() {
               },
               {
                 role: 'Student Workspace',
-                tag: 'ID + 4-Digit PIN',
+                tag: 'Student ID + 4-digit PIN',
                 hrefSign: '/student-login',
                 labelSign: 'Student Login',
                 hrefLog: '/student-login?tab=access',
@@ -1075,14 +1082,14 @@ export function HomeAscendClient() {
                   key={portal.role}
                   data-reveal=""
                   style={{ '--rd': `${idx * 90}ms` } as CSSProperties}
-                  className="ruby-liquid-glass rounded-3xl p-6 flex flex-col justify-between gap-5"
+                  className="ruby-liquid-glass rounded-2xl p-6 flex flex-col justify-between gap-5"
                 >
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#BE123C]/10 dark:bg-rose-950 text-[#BE123C] dark:text-[#FDA4AF]">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#BE123C]/10 dark:bg-rose-950 text-[#BE123C] dark:text-[#FDA4AF]">
                         <Icon className="h-5 w-5" />
                       </span>
-                      <span className="rounded-full border border-rose-950/15 dark:border-rose-200/20 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#BE123C] dark:text-rose-200">
+                      <span className="text-xs font-medium text-[#765F66] dark:text-rose-200/75">
                         {portal.tag}
                       </span>
                     </div>
@@ -1098,14 +1105,14 @@ export function HomeAscendClient() {
                     <Link
                       href={portal.hrefSign}
                       data-cursor="flame"
-                      className="inline-flex items-center justify-center gap-1 rounded-full bg-[#BE123C] hover:bg-[#9F1239] px-3 py-2.5 text-xs font-semibold text-white transition-colors"
+                      className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] px-3 py-2.5 text-xs font-semibold text-white transition-colors"
                     >
                       <UserPlus className="h-3.5 w-3.5" /> {portal.labelSign}
                     </Link>
                     <Link
                       href={portal.hrefLog}
                       data-cursor="cta"
-                      className="inline-flex items-center justify-center gap-1 rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/85 dark:bg-[#19050B] px-3 py-2.5 text-xs font-semibold text-[#1B0D11] dark:text-rose-100 hover:bg-rose-50 dark:hover:bg-[#350D1A] transition-colors"
+                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white/85 dark:bg-[#19050B] px-3 py-2.5 text-xs font-semibold text-[#1B0D11] dark:text-rose-100 hover:bg-rose-50 dark:hover:bg-[#350D1A] transition-colors"
                     >
                       <KeyRound className="h-3.5 w-3.5" /> {portal.labelLog}
                     </Link>
@@ -1124,12 +1131,6 @@ export function HomeAscendClient() {
           className="relative mx-auto max-w-6xl px-4 sm:px-6 py-16 sm:py-24 scroll-mt-16"
         >
           <div className="asc-copy-halo mx-auto max-w-xl text-center space-y-2.5 mb-10">
-            <span
-              data-reveal=""
-              className="inline-block text-[11px] font-semibold uppercase tracking-[0.18em] text-[#BE123C] dark:text-[#FDA4AF]"
-            >
-              Transparent Pricing
-            </span>
             <h2
               data-reveal=""
               style={{ '--rd': '80ms' } as CSSProperties}
@@ -1166,7 +1167,7 @@ export function HomeAscendClient() {
                   intro
                   introDelay={idx * 120}
                   noFocus
-                  radius={24}
+                  radius={20}
                   className={`w-full h-full transition-transform duration-300 hover:-translate-y-1 ${
                     plan.highlight
                       ? '!bg-[linear-gradient(165deg,#300715_0%,#19040B_58%,#0E0206_100%)] text-[#FDF2F4] ring-1 ring-[#FB7185]/45'
@@ -1180,8 +1181,8 @@ export function HomeAscendClient() {
                       <div className="flex items-center justify-between gap-2">
                         <h3 className="text-lg font-bold">{plan.name}</h3>
                         {plan.highlight && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#E11D48] px-3 py-1 text-[11px] font-semibold text-white">
-                            <Sparkles className="h-3 w-3" /> Popular
+                          <span className="text-xs font-semibold text-[#FDA4AF]">
+                            Recommended
                           </span>
                         )}
                       </div>
@@ -1193,7 +1194,9 @@ export function HomeAscendClient() {
                         {plan.desc}
                       </p>
                       <div className="mt-5 flex items-baseline gap-1">
-                        <span className="text-4xl font-extrabold tabular-nums">{plan.price}</span>
+                        <span className="text-4xl font-bold tabular-nums">
+                          <OdometerNumber value={plan.priceValue} prefix="₹" />
+                        </span>
                         <span
                           className={`text-sm ${
                             plan.highlight ? 'text-rose-200/75' : 'text-[#765F66] dark:text-rose-200/65'
@@ -1223,7 +1226,7 @@ export function HomeAscendClient() {
                     <Link
                       href="/register"
                       data-cursor={plan.highlight ? 'flame' : 'cta'}
-                      className={`mt-8 inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-3 text-sm font-semibold transition-all ${
+                      className={`mt-8 inline-flex items-center justify-center gap-1.5 rounded-xl px-5 py-3 text-sm font-semibold transition-colors ${
                         plan.highlight
                           ? 'bg-[#E11D48] hover:bg-[#BE123C] text-white shadow-sm'
                           : 'border border-rose-950/15 dark:border-rose-200/20 bg-white/90 dark:bg-[#19050B] text-[#1B0D11] dark:text-white hover:bg-rose-50 dark:hover:bg-[#350D1A]'
@@ -1248,9 +1251,6 @@ export function HomeAscendClient() {
           className="relative mx-auto max-w-4xl px-4 sm:px-6 pb-8"
         >
           <div className="asc-copy-halo mx-auto max-w-xl text-center space-y-2 mb-8">
-            <span className="inline-block text-[11px] font-semibold uppercase tracking-[0.18em] text-[#BE123C] dark:text-[#FDA4AF]">
-              Key Answers
-            </span>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
               Common questions from coaching institutes
             </h2>
@@ -1277,14 +1277,7 @@ export function HomeAscendClient() {
             SECTION 4 · FINAL RE-OPENED 3D BOOK CTA & ARCHITECTURAL FOOTER
            ================================================================ */}
         <section id="cta" className="relative mx-auto max-w-6xl px-4 sm:px-6 pt-16 pb-10">
-          <div className="ruby-liquid-glass ruby-liquid-glass--dark mx-auto max-w-3xl rounded-[28px] px-6 py-10 sm:px-14 sm:py-14 text-center text-[#FDF2F4]">
-            <span
-              data-reveal=""
-              style={{ '--rd': '50ms' } as CSSProperties}
-              className="inline-block text-[11px] font-semibold uppercase tracking-[0.18em] text-[#FDA4AF] mb-3"
-            >
-              Open Your Digital Register
-            </span>
+          <div className="ruby-liquid-glass ruby-liquid-glass--dark mx-auto max-w-3xl rounded-2xl px-6 py-10 sm:px-14 sm:py-14 text-center text-[#FDF2F4]">
             <h2
               data-reveal=""
               style={{ '--rd': '120ms' } as CSSProperties}
@@ -1311,7 +1304,7 @@ export function HomeAscendClient() {
                   <Link
                     href={isAuthenticatedUser ? dashboardHref : '/register'}
                     data-cursor="flame"
-                    className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-[#260912] shadow-md hover:bg-rose-50 transition-colors"
+                    className="inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-semibold text-[#260912] shadow-md hover:bg-rose-50 transition-colors"
                   >
                     <span>
                       {isAuthenticatedUser ? 'Open My Dashboard' : 'Start Free Right Now'}
@@ -1323,7 +1316,7 @@ export function HomeAscendClient() {
               <Link
                 href="/contact"
                 data-cursor="cta"
-                className="inline-flex items-center gap-2 rounded-full border border-rose-200/25 bg-white/[0.08] px-6 py-3 text-sm font-semibold text-white hover:bg-white/[0.16] transition-colors"
+                className="inline-flex items-center gap-2 rounded-xl border border-rose-200/25 bg-white/[0.08] px-6 py-3 text-sm font-semibold text-white hover:bg-white/[0.16] transition-colors"
               >
                 <span>Talk to Support</span>
               </Link>

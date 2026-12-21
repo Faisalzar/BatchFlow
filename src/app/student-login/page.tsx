@@ -148,10 +148,7 @@ function StudentLoginContent() {
             {tab === 'login' ? (
               <>
                 <div className="space-y-1.5">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#BE123C]/25 dark:border-rose-300/25 bg-[#FFF1F2] dark:bg-[#BE123C]/25 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#BE123C] dark:text-[#FDA4AF]">
-                    <GraduationCap className="h-3.5 w-3.5" /> Student Study Space
-                  </span>
-                  <h1 className="cin-display text-2xl sm:text-[30px] font-bold tracking-tight leading-[1.08] pt-1">
+                  <h1 className="cin-display text-2xl sm:text-[30px] font-bold tracking-tight leading-[1.08]">
                     Open your study{' '}
                     <span className="cin-italic font-normal text-[#BE123C] dark:text-[#FB7185]">
                       shelf
@@ -212,7 +209,7 @@ function StudentLoginContent() {
                     type="submit"
                     disabled={loading}
                     data-cursor="cta"
-                    className="cinema-pill-cta disabled:opacity-60 cursor-pointer"
+                    className="cinema-pill-cta !rounded-xl disabled:opacity-60 cursor-pointer"
                   >
                     <Flame className="h-4 w-4" />
                     <span>{loading ? 'Unlocking Portal...' : 'Enter Student Portal'}</span>
@@ -223,10 +220,7 @@ function StudentLoginContent() {
             ) : (
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#BE123C]/25 dark:border-rose-300/25 bg-[#FFF1F2] dark:bg-[#BE123C]/25 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#BE123C] dark:text-[#FDA4AF]">
-                    Privacy First Access
-                  </span>
-                  <h1 className="cin-display text-2xl font-bold tracking-tight pt-1">
+                  <h1 className="cin-display text-2xl font-bold tracking-tight">
                     How Students Get{' '}
                     <span className="cin-italic font-normal text-[#BE123C] dark:text-[#FB7185]">
                       Access
@@ -263,7 +257,7 @@ function StudentLoginContent() {
                   type="button"
                   onClick={() => setTab('login')}
                   data-cursor="cta"
-                  className="cinema-pill-cta cursor-pointer"
+                  className="cinema-pill-cta !rounded-xl cursor-pointer"
                 >
                   <span>I have my ID &amp; PIN — Go to Sign In</span>
                   <ArrowRight className="h-4 w-4" />

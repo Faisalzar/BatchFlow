@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { PushNotificationBanner } from '@/components/pwa/PushNotificationBanner';
 import { Modal } from '@/components/ui/Modal';
+import { SquashToggle } from '@/components/ui/SquashToggle';
 import { useClassora } from '@/lib/data-provider';
 
 export default function TutorMessagesPage() {
@@ -191,7 +192,7 @@ export default function TutorMessagesPage() {
               <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
                 Parent Messages &amp; Alerts
               </h1>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-semibold text-[#059669] dark:text-emerald-300">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#059669] dark:text-emerald-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
                 Live Sync
               </span>
@@ -244,7 +245,7 @@ export default function TutorMessagesPage() {
                   </div>
                 </div>
                 {unreadSystemCount > 0 && (
-                  <span className="rounded-full bg-[#BE123C] px-2 py-0.5 text-[10px] font-mono-num font-bold text-white">
+                  <span className="rounded-md bg-[#BE123C] px-1.5 py-0.5 text-[10px] font-mono-num font-bold text-white">
                     {unreadSystemCount}
                   </span>
                 )}
@@ -287,7 +288,7 @@ export default function TutorMessagesPage() {
                     )}
                   </div>
                   {unread > 0 && (
-                    <span className="rounded-full bg-[#1D4ED8] px-2 py-0.5 text-[10px] font-mono-num font-bold text-white shrink-0">
+                    <span className="rounded-md bg-[#1D4ED8] px-1.5 py-0.5 text-[10px] font-mono-num font-bold text-white shrink-0">
                       {unread}
                     </span>
                   )}
@@ -320,8 +321,9 @@ export default function TutorMessagesPage() {
                         className="rounded-2xl border border-[#FECDD3] dark:border-rose-900 bg-[#FFF1F2]/70 dark:bg-rose-950/30 p-4 space-y-2"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#BE123C] px-2.5 py-0.5 text-[10px] font-bold text-white">
-                            ! IMPORTANT
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#BE123C] dark:text-rose-400">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#BE123C]" />
+                            IMPORTANT
                           </span>
                           <span className="text-[11px] font-mono-num text-[#52525B]">
                             {new Date(m.created_at).toLocaleString()}
@@ -399,8 +401,9 @@ export default function TutorMessagesPage() {
                                 {isTutorSender ? 'You (Tutor)' : msg.sender_name}
                               </span>
                               {msg.is_important && (
-                                <span className="rounded-full bg-[#BE123C] px-2 py-0.5 text-[10px] font-bold text-white">
-                                  ! IMPORTANT
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#BE123C] dark:text-rose-400">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-[#BE123C]" />
+                                  IMPORTANT
                                 </span>
                               )}
                             </div>
@@ -432,21 +435,22 @@ export default function TutorMessagesPage() {
                       placeholder="Optional subject (e.g., Fee Reminder)"
                       className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs outline-none focus:border-[#1D4ED8]"
                     />
-                    <label
-                      className={`inline-flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer ${
+                    <div
+                      className={`inline-flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold ${
                         replyImportant
-                          ? 'border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]'
+                          ? 'border-[#FECDD3] bg-[#FFF1F2] dark:border-rose-800 dark:bg-rose-950/40 text-[#BE123C] dark:text-rose-300'
                           : 'border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 text-[#52525B] dark:text-zinc-300'
                       }`}
                     >
-                      <span>Mark as ! Important</span>
-                      <input
-                        type="checkbox"
+                      <SquashToggle
                         checked={replyImportant}
-                        onChange={(e) => setReplyImportant(e.target.checked)}
-                        className="h-4 w-4 accent-[#BE123C]"
+                        onCheckedChange={setReplyImportant}
+                        label="Mark as ! Important"
+                        size="sm"
+                        tone="ruby"
+                        className="w-full justify-between"
                       />
-                    </label>
+                    </div>
                   </div>
 
                   <div className="flex gap-2 min-w-0">
@@ -567,14 +571,15 @@ export default function TutorMessagesPage() {
                 Mark as ! Important
               </p>
               <p className="text-[11px] text-[#52525B] dark:text-zinc-400">
-                Adds <strong>! IMPORTANT</strong> tag to the phone alert &amp; message card (omit for regular notices)
+                Flags the phone alert &amp; message card as priority (leave off for regular notices)
               </p>
             </div>
-            <input
-              type="checkbox"
+            <SquashToggle
               checked={broadcastImportant}
-              onChange={(e) => setBroadcastImportant(e.target.checked)}
-              className="h-4 w-4 accent-[#BE123C]"
+              onCheckedChange={setBroadcastImportant}
+              label="Mark broadcast as important"
+              size="sm"
+              tone="ruby"
             />
           </label>
 

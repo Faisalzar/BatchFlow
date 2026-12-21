@@ -189,7 +189,7 @@ export function VoiceActionFab() {
           type="button"
           onClick={() => setManualOpen((v) => !v)}
           title="Type quick voice command"
-          className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold shadow-editorial hover:bg-[#F0F9FF]/60 cursor-pointer"
+          className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold shadow-editorial hover:bg-[#F0F9FF]/60 cursor-pointer"
         >
           <Sparkles className="h-3.5 w-3.5 text-[#1D4ED8] dark:text-[#3B82F6]" />
           Voice Command

@@ -18,10 +18,11 @@ export function PaymentModeBadge({
     return (
       <span
         className={cn(
-          'inline-flex items-center gap-1 rounded-full border border-[#E4E4E7] dark:border-white/10 bg-zinc-100 dark:bg-zinc-800/80 px-2.5 py-0.5 text-[11px] font-medium text-[#52525B] dark:text-zinc-300',
+          'inline-flex items-center gap-1.5 text-[11px] font-medium text-[#52525B] dark:text-zinc-300',
           className
         )}
       >
+        <span className="h-1.5 w-1.5 rounded-full bg-zinc-400 shrink-0" />
         UPI / Cash
       </span>
     );
@@ -31,11 +32,11 @@ export function PaymentModeBadge({
     return (
       <span
         className={cn(
-          'inline-flex items-center gap-1 rounded-full border border-[#BAE6FD] dark:border-sky-800/70 bg-[#F0F9FF] dark:bg-sky-950/60 px-2.5 py-0.5 text-[11px] font-semibold text-[#0369A1] dark:text-sky-300',
+          'inline-flex items-center gap-1.5 text-[11px] font-semibold font-mono-num text-[#0369A1] dark:text-sky-300',
           className
         )}
       >
-        <Smartphone className="h-3 w-3" />
+        <Smartphone className="h-3 w-3 shrink-0" />
         UPI{utrLast4 ? ` · ${utrLast4}` : ''}
       </span>
     );
@@ -44,11 +45,11 @@ export function PaymentModeBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border border-[#FDE68A] dark:border-amber-800/70 bg-[#FFFBEB] dark:bg-amber-950/60 px-2.5 py-0.5 text-[11px] font-semibold text-[#B45309] dark:text-amber-300',
+        'inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#B45309] dark:text-amber-300',
         className
       )}
     >
-      <Banknote className="h-3 w-3" />
+      <Banknote className="h-3 w-3 shrink-0" />
       Cash
     </span>
   );
@@ -64,26 +65,30 @@ export function FeeStatusBadge({
   switch (status) {
     case 'paid':
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800/70 px-2.5 py-0.5 text-xs font-semibold text-[#059669] dark:text-emerald-300">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#059669] dark:text-emerald-400">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#10B981] shrink-0" />
           Paid
         </span>
       );
     case 'verification_pending':
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-[#FFFBEB] dark:bg-amber-950/60 border border-[#FDE68A] dark:border-amber-700 px-2.5 py-0.5 text-xs font-semibold text-[#B45309] dark:text-amber-300">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B45309] dark:text-amber-300">
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" />
           Verification Pending{paymentMode ? ` (${paymentMode.toUpperCase()})` : ''}
         </span>
       );
     case 'partial':
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800/70 px-2.5 py-0.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
+          <span className="h-1.5 w-1.5 rounded-full bg-sky-500 shrink-0" />
           Partial
         </span>
       );
     case 'unpaid':
     default:
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF1F2] dark:bg-rose-950/60 border border-[#FECDD3] dark:border-rose-800/70 px-2.5 py-0.5 text-xs font-semibold text-[#BE123C] dark:text-rose-300">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#BE123C] dark:text-rose-400">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#E11D48] shrink-0" />
           Unpaid
         </span>
       );

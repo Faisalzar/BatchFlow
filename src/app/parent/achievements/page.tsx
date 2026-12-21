@@ -166,7 +166,7 @@ export default function ParentAchievementsPage() {
             >
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-0.5 text-[11px] font-semibold text-[#0369A1] dark:text-sky-300">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
                     <Star className="h-3.5 w-3.5" /> Level {summary.xp.level} ·{' '}
                     {summary.xp.rankTitle}
                   </span>
@@ -236,12 +236,17 @@ export default function ParentAchievementsPage() {
                           <Lock className="h-4 w-4 text-zinc-400" />
                         )}
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          className={`inline-flex items-center gap-1 text-[10px] font-semibold ${
                             badge.unlocked
-                              ? 'bg-[#ECFDF5] text-[#059669]'
-                              : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-500'
+                              ? 'text-[#059669] dark:text-emerald-400'
+                              : 'text-zinc-500'
                           }`}
                         >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              badge.unlocked ? 'bg-[#059669]' : 'bg-zinc-400'
+                            }`}
+                          />
                           {badge.unlocked ? 'Unlocked' : 'Locked'}
                         </span>
                       </div>
@@ -303,11 +308,11 @@ export default function ParentAchievementsPage() {
                                 decoding="async"
                                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                               />
-                              <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white">
+                              <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-lg bg-black/75 px-2.5 py-1 text-[11px] font-semibold text-white">
                                 <ZoomIn className="h-3 w-3" />
                                 {photos.length > 1 ? `${photos.length} Photos` : 'View Full Photo'}
                               </span>
-                              <span className="absolute top-2.5 left-2.5 rounded-full bg-[#FFFBEB]/95 border border-[#FDE68A] px-2.5 py-0.5 text-[10px] font-bold text-[#B45309]">
+                              <span className="absolute top-2.5 left-2.5 rounded-md bg-[#FFFBEB]/95 border border-[#FDE68A] px-2 py-0.5 text-[10px] font-bold text-[#B45309]">
                                 {cert.category}
                               </span>
                             </button>
@@ -316,7 +321,7 @@ export default function ParentAchievementsPage() {
                               <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1D4ED8] text-white">
                                 <Award className="h-5 w-5" />
                               </span>
-                              <span className="rounded-full bg-[#FFFBEB] dark:bg-amber-950/70 border border-[#FDE68A] dark:border-amber-800 px-2.5 py-0.5 text-[10px] font-bold text-[#B45309] dark:text-amber-300">
+                              <span className="rounded-md bg-[#FFFBEB] dark:bg-amber-950/70 border border-[#FDE68A] dark:border-amber-800 px-2 py-0.5 text-[10px] font-bold text-[#B45309] dark:text-amber-300">
                                 {cert.category}
                               </span>
                             </div>

@@ -223,7 +223,7 @@ export default function JoinStaffInvitePage({
           ) : (
             <>
               <div className="space-y-1.5">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8] dark:text-sky-300">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300">
                   <Users className="h-3.5 w-3.5" /> Co-Teacher / Assistant Invite
                 </span>
                 <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
@@ -245,7 +245,7 @@ export default function JoinStaffInvitePage({
                     grantedList.map((perm) => (
                       <span
                         key={perm.key}
-                        className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-[#121215] border border-[#E4E4E7] dark:border-white/10 px-2.5 py-0.5 text-[11px] font-medium"
+                        className="inline-flex items-center gap-1 rounded-md bg-white dark:bg-[#121215] border border-[#E4E4E7] dark:border-white/10 px-2.5 py-0.5 text-[11px] font-medium"
                       >
                         <CheckCircle2 className="h-3 w-3 text-[#059669]" />
                         {perm.label}

@@ -9,12 +9,12 @@ import {
   ExternalLink,
   FileText,
   FolderOpen,
-  Search,
   ZoomIn,
 } from 'lucide-react';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { SiblingSwitcher } from '@/components/parent/SiblingSwitcher';
 import { UnlinkedParentConnectCard } from '@/components/parent/UnlinkedParentConnectCard';
+import { ExpandableSearch } from '@/components/ui/ExpandableSearch';
 import { ImageLightboxModal } from '@/components/ui/ImageLightboxModal';
 import { useClassora } from '@/lib/data-provider';
 import { getTodayISO } from '@/lib/upi';
@@ -162,8 +162,14 @@ export default function ParentResourcesPage() {
 
             {tab === 'materials' ? (
               <div className="space-y-4">
-                <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 space-y-3">
-                  <div className="flex flex-wrap gap-1.5">
+                <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 flex flex-wrap items-center gap-3">
+                  <ExpandableSearch
+                    value={searchQuery}
+                    onChange={setSearchQuery}
+                    placeholder="Search notes, subjects, PYQs"
+                    expandedWidthClass="w-full sm:w-64"
+                  />
+                  <div className="flex flex-wrap gap-1.5 flex-1 min-w-0">
                     <button
                       type="button"
                       onClick={() => setCatFilter('all')}
@@ -186,15 +192,6 @@ export default function ParentResourcesPage() {
                       </button>
                     ))}
                   </div>
-                  <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 max-w-sm">
-                    <Search className="h-4 w-4 text-zinc-400" />
-                    <input
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search notes, subjects, PYQs..."
-                      className="w-full bg-transparent text-xs outline-none"
-                    />
-                  </div>
                 </div>
 
                 {childMaterials.length === 0 ? (
@@ -211,15 +208,16 @@ export default function ParentResourcesPage() {
                           key={mat.id}
                           className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-2.5 shadow-editorial"
                         >
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="rounded-full bg-[#F0F9FF] border border-[#BAE6FD] px-2.5 py-0.5 text-[10px] font-semibold text-[#0369A1]">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="rounded-md bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-2 py-0.5 text-[11px] font-semibold text-[#0369A1] dark:text-sky-300">
                               {CAT_LABELS[mat.category] ?? mat.category}
                             </span>
-                            <span className="rounded-full bg-[#F9F9FB] dark:bg-zinc-800 px-2.5 py-0.5 text-[10px] font-semibold">
+                            <span className="text-[11px] font-semibold text-[#52525B] dark:text-zinc-300">
                               {mat.subject}
                             </span>
                             {mat.is_pinned && (
-                              <span className="rounded-full bg-[#FFFBEB] border border-[#FDE68A] px-2 py-0.5 text-[10px] font-semibold text-[#B45309]">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#B45309] dark:text-amber-300">
+                                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                                 Pinned
                               </span>
                             )}
@@ -340,7 +338,8 @@ export default function ParentResourcesPage() {
                         <div className="flex items-center justify-between border-b border-zinc-100 dark:border-white/[0.06] pb-2">
                           <h3 className="font-bold text-sm">{day.label}</h3>
                           {isOff && (
-                            <span className="rounded-full bg-[#F0F9FF] px-2 py-0.5 text-[10px] font-semibold text-[#0369A1]">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#0369A1] dark:text-sky-300">
+                              <span className="h-1.5 w-1.5 rounded-full bg-[#0369A1]" />
                               Weekly Off
                             </span>
                           )}

@@ -317,7 +317,7 @@ export function AdminLoginGate({
           <ThemeToggle variant="ruby" />
           <Link
             href="/login"
-            className="rounded-full border border-rose-950/15 dark:border-rose-200/20 bg-white/80 dark:bg-[#19070D]/80 backdrop-blur-md px-4 py-2 text-xs font-semibold text-[#1D0B12] dark:text-rose-100 hover:border-[#BE123C]/50 transition-colors"
+            className="rounded-[10px] border border-rose-950/15 dark:border-rose-200/20 bg-white/80 dark:bg-[#19070D]/80 backdrop-blur-md px-4 py-2 text-xs font-semibold text-[#1D0B12] dark:text-rose-100 hover:border-[#BE123C]/50 transition-colors"
           >
             Tutor / Parent Login
           </Link>
@@ -328,9 +328,9 @@ export function AdminLoginGate({
       <main className="relative z-10 mx-auto w-full max-w-md my-10">
         <div className="rounded-[24px] border border-rose-950/12 dark:border-rose-200/18 bg-white/92 dark:bg-[#17060C]/90 backdrop-blur-2xl p-6 sm:p-8 shadow-[0_28px_70px_-24px_rgba(38,8,19,0.28)] dark:shadow-[0_32px_80px_-20px_rgba(0,0,0,0.85)] space-y-6">
           <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#BE123C]/25 dark:border-[#FDA4AF]/25 bg-[#FFF1F2] dark:bg-[#BE123C]/20 px-3 py-1 text-[11px] font-semibold tracking-wider uppercase text-[#BE123C] dark:text-[#FDA4AF]">
-              <Shield className="h-3.5 w-3.5" /> Restricted Endpoint · MFA Protected
-            </span>
+            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[#BE123C] dark:text-[#FDA4AF]">
+              <Shield className="h-3.5 w-3.5" /> Restricted endpoint · MFA protected
+            </p>
             <h1
               style={{ fontFamily: 'var(--font-display), var(--font-body), sans-serif' }}
               className="text-2xl sm:text-[28px] font-bold tracking-tight text-[#1D0B12] dark:text-white leading-tight"
@@ -370,13 +370,13 @@ export function AdminLoginGate({
                 <button
                   type="button"
                   onClick={handleSwitchSession}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#BE123C] hover:bg-[#E11D48] px-4 py-2 text-xs font-semibold text-white cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-[#E11D48] px-4 py-2 text-xs font-semibold text-white cursor-pointer transition-colors"
                 >
                   <LogOut className="h-3.5 w-3.5" /> Sign Out &amp; Unlock Admin
                 </button>
                 <Link
                   href={getDashboardPathForRole(currentUser.role)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-rose-950/15 dark:border-rose-200/20 px-4 py-2 text-xs font-semibold hover:bg-rose-950/5 dark:hover:bg-white/5 transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/20 px-4 py-2 text-xs font-semibold hover:bg-rose-950/5 dark:hover:bg-white/5 transition-colors"
                 >
                   Return to My Portal
                 </Link>
@@ -408,7 +408,7 @@ export function AdminLoginGate({
                     void beginTotpEnrollment();
                   }
                 }}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:brightness-105 py-3 text-sm font-semibold text-white shadow-[0_14px_34px_rgba(190,18,60,0.34)] transition-all cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:brightness-105 py-3 text-sm font-semibold text-white shadow-[0_14px_34px_rgba(190,18,60,0.34)] transition-all cursor-pointer"
               >
                 <ShieldCheck className="h-4 w-4" />
                 <span>
@@ -422,7 +422,7 @@ export function AdminLoginGate({
               <button
                 type="button"
                 onClick={handleSwitchSession}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-full border border-rose-950/15 dark:border-rose-200/18 py-2.5 text-xs font-semibold text-[#5C3A45] dark:text-rose-200/75 hover:text-[#BE123C] dark:hover:text-white cursor-pointer transition-colors"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/18 py-2.5 text-xs font-semibold text-[#5C3A45] dark:text-rose-200/75 hover:text-[#BE123C] dark:hover:text-white cursor-pointer transition-colors"
               >
                 <LogOut className="h-3.5 w-3.5" /> Sign Out &amp; Switch Account
               </button>
@@ -499,7 +499,7 @@ export function AdminLoginGate({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:brightness-105 py-3 text-sm font-semibold text-white shadow-[0_14px_34px_rgba(190,18,60,0.34)] transition-all disabled:opacity-60 cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:brightness-105 py-3 text-sm font-semibold text-white shadow-[0_14px_34px_rgba(190,18,60,0.34)] transition-all disabled:opacity-60 cursor-pointer"
               >
                 {loading ? 'Verifying Password...' : 'Unlock Platform Console'}
                 <ArrowRight className="h-4 w-4" />
@@ -610,7 +610,7 @@ export function AdminLoginGate({
                       setEnrollOpen(false);
                       setOtpOpen(true);
                     }}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:brightness-105 py-3 text-sm font-semibold text-white shadow-[0_14px_32px_rgba(190,18,60,0.34)] cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:brightness-105 py-3 text-sm font-semibold text-white shadow-[0_14px_32px_rgba(190,18,60,0.34)] cursor-pointer"
                   >
                     <span>I Scanned It — Enter 6-Digit Code</span>
                     <ArrowRight className="h-4 w-4" />

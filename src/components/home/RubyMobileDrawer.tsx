@@ -209,7 +209,7 @@ export function RubyMobileDrawer({
                   <Link
                     href={dashboardHref}
                     onClick={onClose}
-                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#BE123C] to-[#E11D48] px-4 py-3 text-sm font-semibold text-white shadow-md"
+                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#BE123C] to-[#E11D48] px-4 py-3 text-sm font-semibold text-white shadow-md"
                   >
                     <LayoutDashboard className="h-4 w-4" />
                     <span className="capitalize">
@@ -222,7 +222,7 @@ export function RubyMobileDrawer({
                       onClose();
                       await onLogout();
                     }}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-full border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 px-4 py-3 text-xs font-semibold text-[#BE123C] dark:text-rose-200 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 px-4 py-3 text-xs font-semibold text-[#BE123C] dark:text-rose-200 cursor-pointer"
                   >
                     <LogOut className="h-4 w-4" />
                     <span>Sign Out</span>
@@ -233,17 +233,17 @@ export function RubyMobileDrawer({
                   <Link
                     href="/register"
                     onClick={onClose}
-                    className="w-full inline-flex items-center justify-between rounded-full bg-gradient-to-r from-[#BE123C] to-[#E11D48] pl-5 pr-2 py-2 text-sm font-semibold text-white shadow-md"
+                    className="w-full inline-flex items-center justify-between rounded-xl bg-gradient-to-r from-[#BE123C] to-[#E11D48] pl-5 pr-2 py-2 text-sm font-semibold text-white shadow-md"
                   >
                     <span>Start Free Right Now</span>
-                    <span className="grid h-8 w-8 place-items-center rounded-full bg-white text-[#1B0D11]">
+                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-white text-[#1B0D11]">
                       <ArrowRight className="h-4 w-4" />
                     </span>
                   </Link>
                   <Link
                     href="/login"
                     onClick={onClose}
-                    className="w-full min-h-[44px] inline-flex items-center justify-center rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#220710] px-4 py-3 text-xs font-semibold text-[#1B0D11] dark:text-rose-100"
+                    className="w-full min-h-[44px] inline-flex items-center justify-center rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#220710] px-4 py-3 text-xs font-semibold text-[#1B0D11] dark:text-rose-100"
                   >
                     Log in to Existing Account
                   </Link>

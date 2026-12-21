@@ -13,7 +13,6 @@ import {
   Send,
   ShieldCheck,
   Smartphone,
-  Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ClassoraLogo } from '@/components/brand/Logo';
@@ -186,8 +185,8 @@ export function MiniSiteClient({
       <DotGrid className="px-4 sm:px-6 py-10 sm:py-16">
         <div className="mx-auto max-w-6xl grid gap-8 lg:grid-cols-12 items-start">
           <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300">
-              <Sparkles className="h-3.5 w-3.5" />
+            <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300">
+              <span className="h-2 w-2 rounded-full bg-[#1D4ED8] dark:bg-sky-400" />
               Admissions Open · {tuition.levels_offered.length} Standards / Batches
             </div>
 

@@ -103,7 +103,7 @@ export function UnlinkedParentConnectCard() {
       <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800/70 bg-white dark:bg-[#121215] p-5 sm:p-6 shadow-editorial">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFFBEB] dark:bg-amber-950/60 border border-[#FDE68A] dark:border-amber-800 px-3 py-1 text-xs font-semibold text-[#B45309] dark:text-amber-300">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B45309] dark:text-amber-300">
               <UserCheck className="h-3.5 w-3.5" /> Waiting for Child Profile Link
             </span>
             <h1 className="text-xl sm:text-2xl font-bold text-[#09090B] dark:text-white pt-1">

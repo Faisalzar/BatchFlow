@@ -372,7 +372,8 @@ export default function TutorScheduleAndHolidaysPage() {
                         {day.label}
                       </h2>
                       {isWeeklyOff && (
-                        <span className="rounded-full bg-[#F0F9FF] border border-[#BAE6FD] px-2 py-0.5 text-[10px] font-semibold text-[#0369A1]">
+                        <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#0369A1] dark:text-sky-300">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#0369A1]" />
                           Weekly Off
                         </span>
                       )}
@@ -463,11 +464,11 @@ export default function TutorScheduleAndHolidaysPage() {
                   >
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${badgeCls}`}>
+                        <span className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${badgeCls}`}>
                           {typeLabel}
                         </span>
-                        <span className="rounded-full bg-[#F0F9FF] px-2.5 py-0.5 text-[10px] font-semibold text-[#0369A1]">
-                          {upd.level}
+                        <span className="text-[11px] font-semibold text-[#0369A1] dark:text-sky-300">
+                          · {upd.level}
                         </span>
                         <span className="font-mono-num text-xs font-semibold text-[#09090B] dark:text-white">
                           {upd.event_date}

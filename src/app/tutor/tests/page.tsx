@@ -817,12 +817,15 @@ export default function TutorTestsPage() {
                       <button
                         type="button"
                         onClick={() => toggleQuizActive(qz.id)}
-                        className={`rounded-full px-3 py-1 text-xs font-semibold shrink-0 cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold shrink-0 cursor-pointer ${
                           qz.is_active
-                            ? 'bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669]'
-                            : 'bg-zinc-100 text-zinc-600'
+                            ? 'bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 text-[#059669] dark:text-emerald-300'
+                            : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
                         }`}
                       >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${qz.is_active ? 'bg-[#059669]' : 'bg-zinc-400'}`}
+                        />
                         {qz.is_active ? 'Active' : 'Paused'}
                       </button>
                     </div>
@@ -1297,7 +1300,7 @@ export default function TutorTestsPage() {
                               Attempt #{att.attempt_number ?? 1}
                             </span>
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusClass}`}
+                              className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${statusClass}`}
                             >
                               {statusLabel}
                             </span>
@@ -1358,17 +1361,17 @@ export default function TutorTestsPage() {
                                     </p>
                                     {picked ? (
                                       picked.isCorrect ? (
-                                        <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] text-[#059669] px-2 py-0.5 text-[10px] font-semibold shrink-0">
-                                          <CheckCircle2 className="h-3 w-3" /> Correct
+                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#059669] shrink-0">
+                                          <CheckCircle2 className="h-3.5 w-3.5" /> Correct
                                         </span>
                                       ) : (
-                                        <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF1F2] text-[#BE123C] px-2 py-0.5 text-[10px] font-semibold shrink-0">
-                                          <XCircle className="h-3 w-3" /> Wrong
+                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#BE123C] shrink-0">
+                                          <XCircle className="h-3.5 w-3.5" /> Wrong
                                         </span>
                                       )
                                     ) : (
-                                      <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 text-zinc-600 px-2 py-0.5 text-[10px] font-semibold shrink-0">
-                                        <HelpCircle className="h-3 w-3" /> Unattempted
+                                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-500 shrink-0">
+                                        <HelpCircle className="h-3.5 w-3.5" /> Unattempted
                                       </span>
                                     )}
                                   </div>

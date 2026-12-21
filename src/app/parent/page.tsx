@@ -500,8 +500,9 @@ export default function ParentDailyFeedPage() {
                   <div>
                     <div className="flex items-center gap-2">
                       {unreadTutorMessages.some((m) => m.is_important) && (
-                        <span className="rounded-full bg-[#BE123C] px-2 py-0.5 text-[10px] font-bold text-white">
-                          ! IMPORTANT
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-[#BE123C] dark:text-rose-400">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#E11D48]" />
+                          Important:
                         </span>
                       )}
                       <span className="font-bold text-[#09090B] dark:text-white">
@@ -552,16 +553,21 @@ export default function ParentDailyFeedPage() {
                     </div>
 
                     <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold w-fit ${
+                      className={`inline-flex items-center gap-1.5 text-xs font-semibold w-fit ${
                         isShared
-                          ? 'bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669]'
+                          ? 'text-[#059669] dark:text-emerald-300'
                           : activeChild.student_portal_enabled
-                            ? 'bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309]'
-                            : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                            ? 'text-[#B45309] dark:text-amber-300'
+                            : 'text-zinc-500 dark:text-zinc-400'
                       }`}
                     >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          isShared ? 'bg-emerald-500' : activeChild.student_portal_enabled ? 'bg-amber-500' : 'bg-zinc-400'
+                        }`}
+                      />
                       {isShared
-                        ? 'Shared by Tutor ✓'
+                        ? 'Shared by Tutor'
                         : activeChild.student_portal_enabled
                           ? 'Active · PIN Not Shared Yet'
                           : 'Portal Disabled'}
@@ -773,22 +779,23 @@ export default function ParentDailyFeedPage() {
                                 Due: {hw.due_date}
                               </span>
                               {isChecked && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-[#D1FAE5] text-[#047857] px-2.5 py-0.5 text-xs font-bold">
-                                  <CheckCircle2 className="h-3 w-3" /> Done ✓ (+1 ⭐)
+                                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#047857] dark:text-emerald-300">
+                                  <CheckCircle2 className="h-3.5 w-3.5" /> Done (+1 ⭐)
                                 </span>
                               )}
                               {needsRevision && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] text-[#B45309] px-2.5 py-0.5 text-xs font-bold">
-                                  <RotateCcw className="h-3 w-3" /> Wrong · Resubmit ❌
+                                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#B45309] dark:text-amber-300">
+                                  <RotateCcw className="h-3.5 w-3.5" /> Resubmit
                                 </span>
                               )}
                               {!needsRevision && isOverdue && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-[#FFE4E6] text-[#BE123C] px-2.5 py-0.5 text-xs font-bold">
-                                  <AlertTriangle className="h-3 w-3" /> Overdue ❌
+                                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#BE123C] dark:text-rose-300">
+                                  <AlertTriangle className="h-3.5 w-3.5" /> Overdue
                                 </span>
                               )}
                               {statusVal === 'submitted' && (
-                                <span className="rounded-full bg-[#E0F2FE] text-[#0369A1] px-2.5 py-0.5 text-xs font-semibold">
+                                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
                                   Submitted · Awaiting Tutor Review
                                 </span>
                               )}

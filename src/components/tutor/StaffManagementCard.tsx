@@ -199,20 +199,25 @@ export function StaffManagementCard() {
                     <span className="font-bold text-sm text-[#09090B] dark:text-white">
                       {staff.full_name}
                     </span>
-                    <span className="rounded-full bg-[#F0F9FF] border border-[#BAE6FD] px-2.5 py-0.5 text-[10px] font-semibold text-[#0369A1]">
+                    <span className="rounded-md bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-2 py-0.5 text-[10px] font-semibold text-[#0369A1] dark:text-sky-300">
                       {staff.staff_title || 'Co-Teacher'}
                     </span>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                      className={`inline-flex items-center gap-1 text-[10px] font-semibold ${
                         active
-                          ? 'bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]'
-                          : 'bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]'
+                          ? 'text-[#059669] dark:text-emerald-300'
+                          : 'text-[#B45309] dark:text-amber-300'
                       }`}
                     >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          active ? 'bg-[#059669]' : 'bg-[#B45309]'
+                        }`}
+                      />
                       {active ? 'Active' : 'Paused'}
                     </span>
                     {!staff.staff_permissions?.fees && !staff.staff_permissions?.expenses && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-zinc-800 border border-[#E4E4E7] dark:border-white/10 px-2 py-0.5 text-[10px] font-semibold text-[#52525B]">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-white dark:bg-zinc-800 border border-[#E4E4E7] dark:border-white/10 px-2 py-0.5 text-[10px] font-semibold text-[#52525B] dark:text-zinc-300">
                         <Lock className="h-2.5 w-2.5 text-[#059669]" /> Fees Hidden
                       </span>
                     )}
