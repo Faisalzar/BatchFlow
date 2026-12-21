@@ -494,7 +494,7 @@ export function HandwritingHeroTitle({ startNow = true }: { startNow?: boolean }
           className={`block px-2 text-[#1B0D11] dark:text-[#FDF2F4] ${isPending ? 'hw-ink-pending' : ''}`}
         >
           <span ref={line1Ref} className="inline-block whitespace-nowrap">
-            {LINE_1}
+            {LINE_1}{' '}
           </span>
         </span>
 

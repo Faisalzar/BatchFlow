@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
+import { buildContactJsonLd, SITE_URL } from '@/lib/seo';
 import './contact-studio.css';
 
 const bricolageDisplay = localFont({
@@ -36,13 +37,19 @@ export const metadata: Metadata = {
   title: 'Contact Us — BatchFlow | Direct Support & Onboarding',
   description:
     'Reach the BatchFlow team directly on email or WhatsApp for tuition workspace setup, Pro/Institute plans, or parent & student portal support.',
+  alternates: { canonical: `${SITE_URL}/contact` },
 };
 
 export default function ContactLayout({ children }: { children: React.ReactNode }) {
+  const jsonLd = buildContactJsonLd();
   return (
     <div
       className={`${bricolageDisplay.variable} ${plusJakartaBody.variable} ${instrumentSerif.variable} contact-ruby`}
     >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       {children}
     </div>
   );

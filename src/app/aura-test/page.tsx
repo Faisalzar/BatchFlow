@@ -20,6 +20,7 @@ export const metadata: Metadata = {
   title: 'Aura — Your email. Revitalized',
   description:
     'Aura is the premier inbox platform for the current era. It leverages powerful AI to organize, prioritize, and refine your messages into total clarity.',
+  robots: { index: false, follow: false },
 };
 
 export default function AuraTestPage() {

@@ -765,14 +765,15 @@ export default function RegisterPage() {
               })}
             </nav>
 
-            <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-              <ThemeToggle variant="ruby" />
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+              <ThemeToggle variant="ruby" className="origin-right scale-[0.9] sm:scale-100" />
               <Link
                 href="/login"
                 data-cursor="cta"
-                className="rounded-full border border-rose-950/15 dark:border-rose-200/20 bg-white/85 dark:bg-[#19060D]/85 px-3.5 py-2 text-xs font-semibold text-[#1D0B12] dark:text-rose-100 hover:border-[#BE123C]/50 transition-colors"
+                className="inline-flex items-center rounded-full border border-rose-950/15 dark:border-rose-200/20 bg-white/85 dark:bg-[#19060D]/85 px-3 sm:px-3.5 py-2 min-h-[40px] text-xs font-semibold text-[#1D0B12] dark:text-rose-100 hover:border-[#BE123C]/50 transition-colors whitespace-nowrap"
               >
-                Sign in instead
+                <span className="sm:hidden">Sign in</span>
+                <span className="hidden sm:inline">Sign in instead</span>
               </Link>
             </div>
           </div>
@@ -1651,14 +1652,20 @@ export default function RegisterPage() {
         <footer className="border-t border-rose-950/10 dark:border-rose-200/10 py-5 px-4 sm:px-6">
           <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#6B4753] dark:text-rose-200/55">
             <span>&copy; 2026 BatchFlow &middot; Zero-Commission Coaching OS</span>
-            <div className="flex items-center gap-4">
-              <Link href="/login" className="hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
+            <div className="flex flex-wrap items-center justify-center gap-4">
+              <Link href="/login" className="py-1 hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
                 Tutor &amp; Parent Login
               </Link>
-              <Link href="/login?portal=parent" className="hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
-                Parent Portal Login
+              <Link href="/privacy" className="py-1 hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
+                Privacy
               </Link>
-              <Link href="/contact" className="hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
+              <Link href="/terms" className="py-1 hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
+                Terms
+              </Link>
+              <Link href="/refund-policy" className="py-1 hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
+                Refund Policy
+              </Link>
+              <Link href="/contact" className="py-1 hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
                 Need Migration Help?
               </Link>
             </div>

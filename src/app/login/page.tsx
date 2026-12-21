@@ -273,7 +273,6 @@ function LoginHubContent() {
   const [webAuthnReady, setWebAuthnReady] = useState(false);
   const [honeypot, setHoneypot] = useState('');
   const [botToken, setBotToken] = useState('');
-  const [legalTab, setLegalTab] = useState<'privacy' | 'terms' | null>(null);
 
   useEffect(() => {
     setWebAuthnReady(isWebAuthnSupported());
@@ -1063,24 +1062,20 @@ function LoginHubContent() {
             </div>
 
             {/* Bottom Legal Links */}
-            <footer className="text-center text-xs text-[var(--muted-soft)] flex items-center justify-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setLegalTab('terms')}
-                className="hover:text-[#BE123C] dark:hover:text-[#FDA4AF] cursor-pointer"
-              >
+            <footer className="text-center text-xs text-[var(--muted-soft)] flex flex-wrap items-center justify-center gap-3 pt-2">
+              <Link href="/terms" className="py-1 hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
                 Terms
-              </button>
+              </Link>
               <span>&middot;</span>
-              <button
-                type="button"
-                onClick={() => setLegalTab('privacy')}
-                className="hover:text-[#BE123C] dark:hover:text-[#FDA4AF] cursor-pointer"
-              >
+              <Link href="/privacy" className="py-1 hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
                 Privacy
-              </button>
+              </Link>
               <span>&middot;</span>
-              <Link href="/contact" className="hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
+              <Link href="/refund-policy" className="py-1 hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
+                Refund Policy
+              </Link>
+              <span>&middot;</span>
+              <Link href="/contact" className="py-1 hover:text-[#BE123C] dark:hover:text-[#FDA4AF]">
                 Support
               </Link>
             </footer>
@@ -1331,21 +1326,6 @@ function LoginHubContent() {
           onVerifiedComplete={handleForgotOtpVerifiedComplete}
           onResend={dispatchForgotOtp}
         />
-
-        {/* Privacy / Terms Info Modal */}
-        <Modal
-          open={Boolean(legalTab)}
-          onClose={() => setLegalTab(null)}
-          title={legalTab === 'privacy' ? 'Privacy & Data Isolation' : 'Terms of Workspace Use'}
-          subtitle="BatchFlow Coaching Management OS"
-          maxWidthClass="max-w-md"
-        >
-          <p className="text-sm leading-relaxed text-[#5C3A45] dark:text-rose-100/80">
-            {legalTab === 'privacy'
-              ? 'Each tuition workspace isolates student rosters, attendance logs, parent chat history, and fee ledgers using PostgreSQL Row Level Security. Platform administrator sign-in is disabled on public Tutor & Parent login endpoints.'
-              : 'Coaching centers retain ownership of all student records, direct UPI QR endpoints, and study vaults. Free workspaces include up to 20 active student slots with instant upgrades available.'}
-          </p>
-        </Modal>
       </div>
     </AuthRedirectGuard>
   );

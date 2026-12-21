@@ -17,7 +17,6 @@ import {
   Lock,
   LogOut,
   Menu,
-  ShieldCheck,
   Sparkles,
   Star,
   UserCheck,
@@ -36,6 +35,7 @@ import { BatchFlowBootSplash } from '@/components/ui/BatchFlowLoader';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { getDashboardPathForRole } from '@/lib/auth-routes';
 import { useClassora } from '@/lib/data-provider';
+import { HOME_FAQS } from '@/lib/seo';
 
 type PortalTab = 'tutor' | 'parent' | 'student';
 
@@ -522,11 +522,10 @@ export function HomeAscendClient() {
                   <Link
                     href={dashboardHref}
                     data-cursor="flame"
-                    className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-2.5 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-sm font-semibold text-white shadow-sm transition-all whitespace-nowrap"
+                    className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all whitespace-nowrap"
                   >
-                    <span className="hidden sm:inline">My Dashboard</span>
-                    <span className="sm:hidden">Portal</span>
-                    <ArrowRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                    <span>My Dashboard</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                   <button
                     type="button"
@@ -553,10 +552,10 @@ export function HomeAscendClient() {
                   <Link
                     href="/register"
                     data-cursor="flame"
-                    className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-2.5 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-sm font-semibold text-white shadow-sm transition-all whitespace-nowrap"
+                    className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all whitespace-nowrap"
                   >
                     <span>Start Free</span>
-                    <ArrowRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </>
               )}
@@ -566,9 +565,9 @@ export function HomeAscendClient() {
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
                 aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
                 aria-expanded={mobileMenuOpen}
-                className="lg:hidden inline-flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/90 dark:bg-[#260912] text-[#1B0D11] dark:text-rose-50 transition-colors cursor-pointer"
+                className="lg:hidden inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/90 dark:bg-[#260912] text-[#1B0D11] dark:text-rose-50 transition-colors cursor-pointer"
               >
-                {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+                {mobileMenuOpen ? <X className="h-4.5 w-4.5" /> : <Menu className="h-4.5 w-4.5" />}
               </button>
             </div>
           </div>
@@ -589,6 +588,7 @@ export function HomeAscendClient() {
         {/* ================================================================
             SECTION 1 · HERO (FLOATS OVER TOP HALF OF OPEN 3D BOOK)
            ================================================================ */}
+        <main id="main-content">
         <section className="ascend-hero px-4 sm:px-6 pt-8 sm:pt-12 pb-8">
           <div className="mx-auto max-w-4xl text-center flex flex-col items-center">
             <div
@@ -1240,6 +1240,40 @@ export function HomeAscendClient() {
         </section>
 
         {/* ================================================================
+            AEO ANSWERS · FREQUENT COACHING QUESTIONS
+           ================================================================ */}
+        <section
+          id="faq"
+          aria-label="Frequently asked coaching workflow questions"
+          className="relative mx-auto max-w-4xl px-4 sm:px-6 pb-8"
+        >
+          <div className="asc-copy-halo mx-auto max-w-xl text-center space-y-2 mb-8">
+            <span className="inline-block text-[11px] font-semibold uppercase tracking-[0.18em] text-[#BE123C] dark:text-[#FDA4AF]">
+              Key Answers
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+              Common questions from coaching institutes
+            </h2>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            {HOME_FAQS.map((item) => (
+              <div
+                key={item.question}
+                className="rounded-2xl border border-rose-950/12 dark:border-rose-200/14 bg-white/85 dark:bg-[#19050B]/88 p-5 space-y-2"
+              >
+                <h3 className="text-sm sm:text-base font-bold leading-snug text-[#1B0D11] dark:text-white">
+                  {item.question}
+                </h3>
+                <p className="text-xs sm:text-sm text-[#4B3239] dark:text-rose-100/80 leading-relaxed">
+                  {item.answer}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ================================================================
             SECTION 4 · FINAL RE-OPENED 3D BOOK CTA & ARCHITECTURAL FOOTER
            ================================================================ */}
         <section id="cta" className="relative mx-auto max-w-6xl px-4 sm:px-6 pt-16 pb-10">
@@ -1314,13 +1348,13 @@ export function HomeAscendClient() {
                     Portals
                   </p>
                   <div className="flex flex-col gap-1.5 text-[#3F101E] dark:text-rose-100/85">
-                    <Link href="/register" className="hover:text-[#BE123C] dark:hover:text-white transition-colors">
+                    <Link href="/register" className="py-1.5 hover:text-[#BE123C] dark:hover:text-white transition-colors">
                       Tutor Sign Up
                     </Link>
-                    <Link href="/login?portal=parent" className="hover:text-[#BE123C] dark:hover:text-white transition-colors">
+                    <Link href="/login?portal=parent" className="py-1.5 hover:text-[#BE123C] dark:hover:text-white transition-colors">
                       Parent Portal Login
                     </Link>
-                    <Link href="/student-login" className="hover:text-[#BE123C] dark:hover:text-white transition-colors">
+                    <Link href="/student-login" className="py-1.5 hover:text-[#BE123C] dark:hover:text-white transition-colors">
                       Student PIN Login
                     </Link>
                   </div>
@@ -1334,21 +1368,21 @@ export function HomeAscendClient() {
                     <button
                       type="button"
                       onClick={() => scrollToSection('features')}
-                      className="text-left hover:text-[#BE123C] dark:hover:text-white transition-colors cursor-pointer"
+                      className="py-1.5 text-left hover:text-[#BE123C] dark:hover:text-white transition-colors cursor-pointer"
                     >
                       Capabilities
                     </button>
                     <button
                       type="button"
                       onClick={() => scrollToSection('showcase')}
-                      className="text-left hover:text-[#BE123C] dark:hover:text-white transition-colors cursor-pointer"
+                      className="py-1.5 text-left hover:text-[#BE123C] dark:hover:text-white transition-colors cursor-pointer"
                     >
                       Live Portals
                     </button>
                     <button
                       type="button"
                       onClick={() => scrollToSection('pricing')}
-                      className="text-left hover:text-[#BE123C] dark:hover:text-white transition-colors cursor-pointer"
+                      className="py-1.5 text-left hover:text-[#BE123C] dark:hover:text-white transition-colors cursor-pointer"
                     >
                       Plans &amp; Fees
                     </button>
@@ -1357,31 +1391,38 @@ export function HomeAscendClient() {
 
                 <div className="space-y-2">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-[#765F66] dark:text-rose-200/60">
-                    Support
+                    Support &amp; Legal
                   </p>
                   <div className="flex flex-col gap-1.5 text-[#3F101E] dark:text-rose-100/85">
-                    <Link href="/login" className="hover:text-[#BE123C] dark:hover:text-white transition-colors">
+                    <Link href="/login" className="py-1.5 hover:text-[#BE123C] dark:hover:text-white transition-colors">
                       Account Login
                     </Link>
-                    <Link href="/contact" className="hover:text-[#BE123C] dark:hover:text-white transition-colors">
+                    <Link href="/contact" className="py-1.5 hover:text-[#BE123C] dark:hover:text-white transition-colors">
                       Contact Us
                     </Link>
-                    <span className="inline-flex items-center gap-1 text-[#059669] dark:text-emerald-300 font-medium">
-                      <ShieldCheck className="h-3.5 w-3.5" /> Multi-Tenant RLS
-                    </span>
+                    <Link href="/privacy" className="py-1.5 hover:text-[#BE123C] dark:hover:text-white transition-colors">
+                      Privacy Policy
+                    </Link>
+                    <Link href="/terms" className="py-1.5 hover:text-[#BE123C] dark:hover:text-white transition-colors">
+                      Terms of Use
+                    </Link>
+                    <Link href="/refund-policy" className="py-1.5 hover:text-[#BE123C] dark:hover:text-white transition-colors">
+                      Refund Policy
+                    </Link>
                   </div>
                 </div>
               </div>
             </div>
 
             <div className="mt-10 pt-6 border-t border-rose-950/10 dark:border-rose-200/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#765F66] dark:text-rose-200/60">
-              <span>© {currentYear} BatchFlow · Coaching Management OS.</span>
-              <span className="inline-flex items-center gap-1 text-amber-500">
+              <span>© {currentYear} BatchFlow · Coaching Management OS · Multi-Tenant RLS.</span>
+              <span className="inline-flex items-center gap-1 text-amber-800 dark:text-amber-400 font-medium">
                 <Star className="h-3.5 w-3.5 fill-current" /> Zero Gateway Commission
               </span>
             </div>
           </footer>
         </section>
+        </main>
       </div>
     </div>
   );

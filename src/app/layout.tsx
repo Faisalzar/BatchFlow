@@ -42,7 +42,13 @@ export const metadata: Metadata = {
       'Complete multi-tenant management platform for Indian coaching classes — smart attendance, zero-fee UPI & Cash fees, sibling switcher & 1-tap WhatsApp updates.',
     type: 'website',
     siteName: 'BatchFlow',
-    images: ['/icon.svg'],
+    locale: 'en_IN',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'BatchFlow — Tuition & Coaching Management OS',
+    description:
+      '20s QR attendance, zero-commission UPI & cash fee ledger, and isolated Tutor, Parent & Student portals.',
   },
   appleWebApp: {
     capable: true,
@@ -55,7 +61,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
-  themeColor: '#1D4ED8',
+  themeColor: '#BE123C',
 };
 
 export default function RootLayout({

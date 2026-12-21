@@ -169,7 +169,6 @@ export default function ContactPage() {
   const [submittedResult, setSubmittedResult] = useState<SubmittedContactResult | null>(null);
   const [copiedKey, setCopiedKey] = useState<'email' | 'ticket' | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
   const [istTimeHHMM, setIstTimeHHMM] = useState<string | null>(null);
   const [honeypot, setHoneypot] = useState('');
   const [botToken, setBotToken] = useState('');
@@ -261,15 +260,6 @@ export default function ContactPage() {
     nodes.forEach((n) => obs.observe(n));
     return () => obs.disconnect();
   }, []);
-
-  useEffect(() => {
-    if (!legalModal) return undefined;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLegalModal(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [legalModal]);
 
   const activeTopic = useMemo(
     () => TOPIC_OPTIONS.find((t) => t.id === selectedTopicId) ?? TOPIC_OPTIONS[0],
@@ -448,10 +438,9 @@ export default function ContactPage() {
                   <Link
                     href={dashboardHref}
                     data-cursor="flame"
-                    className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-2.5 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-sm font-semibold text-white shadow-sm transition-all whitespace-nowrap"
+                    className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all whitespace-nowrap"
                   >
-                    <span className="hidden sm:inline">My Dashboard</span>
-                    <span className="sm:hidden">Portal</span>
+                    <span>My Dashboard</span>
                     <ArrowRight size={14} weight="bold" />
                   </Link>
                   <button
@@ -479,7 +468,7 @@ export default function ContactPage() {
                   <Link
                     href="/register"
                     data-cursor="flame"
-                    className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-2.5 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-sm font-semibold text-white shadow-sm transition-all whitespace-nowrap"
+                    className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all whitespace-nowrap"
                   >
                     <span>Start Free</span>
                     <ArrowRight size={14} weight="bold" />
@@ -492,9 +481,9 @@ export default function ContactPage() {
                 onClick={() => setMobileMenuOpen((v) => !v)}
                 aria-expanded={mobileMenuOpen}
                 aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-                className="lg:hidden inline-flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/90 dark:bg-[#260912] text-[#1B0D11] dark:text-rose-50 cursor-pointer"
+                className="lg:hidden inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white/90 dark:bg-[#260912] text-[#1B0D11] dark:text-rose-50 cursor-pointer"
               >
-                {mobileMenuOpen ? <X size={16} weight="bold" /> : <List size={16} weight="bold" />}
+                {mobileMenuOpen ? <X size={18} weight="bold" /> : <List size={18} weight="bold" />}
               </button>
             </div>
           </div>
@@ -638,15 +627,25 @@ export default function ContactPage() {
                           <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
                           <span>Direct Support Line</span>
                         </span>
-                        <p className="mt-1 font-ruby-display text-xl sm:text-2xl font-bold tracking-[-0.02em] tabular-nums">
+                        <a
+                          href={`tel:+${SUPPORT_WHATSAPP_DIGITS}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="mt-1 inline-block font-ruby-display text-xl sm:text-2xl font-bold tracking-[-0.02em] tabular-nums hover:underline"
+                        >
                           {SUPPORT_PHONE_DISPLAY}
-                        </p>
+                        </a>
                       </div>
                       <span className="text-sm text-rose-200/45">*</span>
                     </div>
 
                     <div className="flex items-center justify-between gap-2 text-xs text-rose-100/90">
-                      <span className="truncate font-medium">{SUPPORT_EMAIL}</span>
+                      <a
+                        href={`mailto:${SUPPORT_EMAIL}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="truncate font-medium hover:underline"
+                      >
+                        {SUPPORT_EMAIL}
+                      </a>
                       <button
                         type="button"
                         onClick={(e) => {
@@ -1120,23 +1119,18 @@ export default function ContactPage() {
                     Legal &amp; Access
                   </p>
                   <div className="flex flex-col gap-1.5 text-[#3F101E] dark:text-rose-100/85">
-                    <Link href="/login" className="hover:text-[#BE123C] dark:hover:text-white transition-colors">
+                    <Link href="/login" className="py-1 hover:text-[#BE123C] dark:hover:text-white transition-colors">
                       Account Login
                     </Link>
-                    <button
-                      type="button"
-                      onClick={() => setLegalModal('privacy')}
-                      className="text-left hover:text-[#BE123C] dark:hover:text-white transition-colors cursor-pointer"
-                    >
-                      Privacy policy
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLegalModal('terms')}
-                      className="text-left hover:text-[#BE123C] dark:hover:text-white transition-colors cursor-pointer"
-                    >
-                      Terms of use
-                    </button>
+                    <Link href="/privacy" className="py-1 hover:text-[#BE123C] dark:hover:text-white transition-colors">
+                      Privacy Policy
+                    </Link>
+                    <Link href="/terms" className="py-1 hover:text-[#BE123C] dark:hover:text-white transition-colors">
+                      Terms of Use
+                    </Link>
+                    <Link href="/refund-policy" className="py-1 hover:text-[#BE123C] dark:hover:text-white transition-colors">
+                      Refund Policy
+                    </Link>
                   </div>
                 </div>
               </div>
@@ -1144,57 +1138,13 @@ export default function ContactPage() {
 
             <div className="mt-10 pt-6 border-t border-rose-950/10 dark:border-rose-200/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#765F66] dark:text-rose-200/60">
               <span>© {currentYear} BatchFlow · Coaching Management OS.</span>
-              <span className="inline-flex items-center gap-1 text-amber-500">
+              <span className="inline-flex items-center gap-1 text-amber-800 dark:text-amber-400 font-medium">
                 <Star size={14} weight="fill" /> Zero Gateway Commission
               </span>
             </div>
           </footer>
         </section>
       </div>
-
-      {/* Privacy & Terms Dialog */}
-      <AnimatePresence>
-        {legalModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2, ease: EASE_ASC }}
-            onClick={() => setLegalModal(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md p-4"
-          >
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-label={legalModal === 'privacy' ? 'Privacy policy' : 'Terms of use'}
-              initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
-              transition={{ duration: 0.22, ease: EASE_ASC }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg rounded-3xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912] p-6 sm:p-7 space-y-4 shadow-2xl"
-            >
-              <div className="flex items-center justify-between gap-4 border-b border-rose-950/10 dark:border-rose-200/10 pb-4">
-                <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#1B0D11] dark:text-white">
-                  {legalModal === 'privacy' ? 'Privacy summary' : 'Terms of service summary'}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setLegalModal(null)}
-                  className="min-h-[36px] rounded-full border border-rose-950/15 dark:border-rose-200/15 px-3.5 py-1 text-xs font-medium text-[#5E454C] dark:text-rose-200/80 hover:text-[#1B0D11] dark:hover:text-white cursor-pointer"
-                >
-                  Close
-                </button>
-              </div>
-              <p className="text-sm leading-relaxed text-[#5E454C] dark:text-rose-100/80">
-                {legalModal === 'privacy'
-                  ? 'Inquiries sent on this page are stored solely for responding to your coaching setup request and routing notifications to the BatchFlow founder inbox. Each tuition workspace isolates student, parent, attendance, and fee records with row level security.'
-                  : 'Coaching classes keep ownership of student rosters, direct UPI QR collections, and uploaded materials. Free workspaces support up to 20 active students with optional upgrades to Pro or Institute plans.'}
-              </p>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }

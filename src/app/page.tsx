@@ -1,6 +1,14 @@
+import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import './home-ascend.css';
 import { HomeAscendClient } from '@/components/home/HomeAscendClient';
+import { buildHomeJsonLd, SITE_URL } from '@/lib/seo';
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: `${SITE_URL}/`,
+  },
+};
 
 const bricolageDisplay = localFont({
   src: [
@@ -42,10 +50,15 @@ const caveatHand = localFont({
 });
 
 export default function HomePage() {
+  const jsonLd = buildHomeJsonLd();
   return (
     <div
       className={`${bricolageDisplay.variable} ${plusJakartaBody.variable} ${instrumentSerif.variable} ${caveatHand.variable}`}
     >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <HomeAscendClient />
     </div>
   );

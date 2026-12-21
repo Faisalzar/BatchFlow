@@ -243,7 +243,7 @@ export function RubyMobileDrawer({
                   <Link
                     href="/login"
                     onClick={onClose}
-                    className="w-full inline-flex items-center justify-center rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#220710] px-4 py-2.5 text-xs font-semibold text-[#1B0D11] dark:text-rose-100"
+                    className="w-full min-h-[44px] inline-flex items-center justify-center rounded-full border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#220710] px-4 py-3 text-xs font-semibold text-[#1B0D11] dark:text-rose-100"
                   >
                     Log in to Existing Account
                   </Link>
