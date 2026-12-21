@@ -9,11 +9,11 @@ import {
   PauseCircle,
   PlayCircle,
   ShieldCheck,
-  Trash2,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { DeleteHoldButton } from '@/components/ui/DeleteHoldButton';
 import { Modal } from '@/components/ui/Modal';
 import { StrongPasswordField } from '@/components/ui/StrongPasswordField';
 import { useClassora } from '@/lib/data-provider';
@@ -262,17 +262,16 @@ export function StaffManagementCard() {
                     {active ? <PauseCircle className="h-3.5 w-3.5" /> : <PlayCircle className="h-3.5 w-3.5" />}
                     {active ? 'Pause' : 'Resume'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() =>
+                  <DeleteHoldButton
+                    size="xs"
+                    label="Delete"
+                    doneLabel="Removed"
+                    onConfirmDelete={() =>
                       void removeStaffOrInvite({ staffId: staff.id }).then(
                         (r) => r.ok && toast.info(`Removed ${staff.full_name} from workspace`)
                       )
                     }
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] bg-[#FFF1F2] px-2.5 py-1.5 text-xs font-semibold text-[#BE123C] cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  />
                 </div>
               </div>
             );
@@ -315,13 +314,12 @@ export function StaffManagementCard() {
                     >
                       <Copy className="h-3 w-3" /> Copy Link
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => void removeStaffOrInvite({ inviteId: inv.id })}
-                      className="rounded-lg border border-[#FECDD3] bg-[#FFF1F2] p-1.5 text-[#BE123C] cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <DeleteHoldButton
+                      size="xs"
+                      label="Delete"
+                      doneLabel="Revoked"
+                      onConfirmDelete={() => void removeStaffOrInvite({ inviteId: inv.id })}
+                    />
                   </div>
                 </div>
               );

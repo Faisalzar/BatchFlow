@@ -10,10 +10,10 @@ import {
   Lock,
   Plus,
   ShieldCheck,
-  Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
+import { DeleteHoldButton } from '@/components/ui/DeleteHoldButton';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
@@ -413,14 +413,13 @@ export default function TutorScheduleAndHolidaysPage() {
                               </p>
                             )}
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => void deleteTimetableSlot(slot.id)}
-                            className="text-zinc-400 hover:text-[#BE123C] p-1 cursor-pointer"
-                            title="Delete slot"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          <DeleteHoldButton
+                            size="xs"
+                            label="Delete"
+                            doneLabel="Removed"
+                            title="Hold to delete slot"
+                            onConfirmDelete={() => void deleteTimetableSlot(slot.id)}
+                          />
                         </div>
                       ))}
                     </div>
@@ -511,13 +510,12 @@ export default function TutorScheduleAndHolidaysPage() {
                           <WhatsAppIcon className="h-3.5 w-3.5" /> WhatsApp Alert
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => void deleteScheduleUpdate(upd.id)}
-                        className="rounded-xl border border-[#FECDD3] bg-[#FFF1F2] p-2 text-[#BE123C] cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      <DeleteHoldButton
+                        size="xs"
+                        label="Delete"
+                        doneLabel="Removed"
+                        onConfirmDelete={() => void deleteScheduleUpdate(upd.id)}
+                      />
                     </div>
                   </div>
                 );
@@ -698,13 +696,12 @@ export default function TutorScheduleAndHolidaysPage() {
                             <WhatsAppIcon className="h-3 w-3" /> Share
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => void deleteHoliday(h.id)}
-                          className="rounded-lg border border-[#FECDD3] bg-[#FFF1F2] p-1.5 text-[#BE123C] cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        <DeleteHoldButton
+                          size="xs"
+                          label="Delete"
+                          doneLabel="Removed"
+                          onConfirmDelete={() => void deleteHoliday(h.id)}
+                        />
                       </div>
                     </div>
                   ))}

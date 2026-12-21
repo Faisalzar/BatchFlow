@@ -12,7 +12,6 @@ import {
   PinOff,
   Plus,
   Search,
-  Trash2,
   Edit2,
   Upload,
   X,
@@ -20,6 +19,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
+import { DeleteHoldButton } from '@/components/ui/DeleteHoldButton';
 import { ImageLightboxModal } from '@/components/ui/ImageLightboxModal';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
@@ -498,16 +498,15 @@ export default function TutorMaterialsVaultPage() {
                       >
                         <Edit2 className="h-3 w-3" /> Edit
                       </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
+                      <DeleteHoldButton
+                        size="xs"
+                        label="Delete"
+                        doneLabel="Removed"
+                        onConfirmDelete={async () => {
                           const r = await deleteStudyMaterial(mat.id);
                           if (r.ok) toast.info('Removed from Notes Vault.');
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] bg-[#FFF1F2] px-2.5 py-1.5 text-xs font-semibold text-[#BE123C] cursor-pointer"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
+                      />
                     </div>
                   </div>
                 </div>

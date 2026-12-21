@@ -39,6 +39,7 @@ import {
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { PeopleSubNav } from '@/components/tutor/PeopleSubNav';
+import { DeleteHoldButton } from '@/components/ui/DeleteHoldButton';
 import {
   AlphabetJumpBar,
   AlphabetSectionHeader,
@@ -2497,10 +2498,13 @@ export default function TutorStudentsPage() {
               >
                 Cancel
               </button>
-              <button
-                type="button"
+              <DeleteHoldButton
+                solid
+                size="sm"
+                label={removingStudent ? 'Removing...' : 'Hold to Remove Permanently'}
+                doneLabel="Removed"
                 disabled={removingStudent}
-                onClick={async () => {
+                onConfirmDelete={async () => {
                   setRemovingStudent(true);
                   const res = await removeStudentFromClass(removeTargetStudent.id);
                   setRemovingStudent(false);
@@ -2514,11 +2518,7 @@ export default function TutorStudentsPage() {
                   toast.success(`${removeTargetStudent.full_name} removed from class.`);
                   setRemoveTargetStudent(null);
                 }}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-rose-800 px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                {removingStudent ? 'Removing...' : 'Remove Permanently'}
-              </button>
+              />
             </div>
           </div>
         )}

@@ -17,13 +17,13 @@ import {
   Plus,
   Repeat,
   Sparkles,
-  Trash2,
   Trophy,
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { CorrectionRequestModal } from '@/components/ui/CorrectionRequestModal';
+import { DeleteHoldButton } from '@/components/ui/DeleteHoldButton';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
@@ -1070,13 +1070,12 @@ export default function TutorTestsPage() {
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-[#1D4ED8]">Question {qIdx + 1}</span>
                   {questions.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => setQuestions(questions.filter((_, i) => i !== qIdx))}
-                      className="text-[#BE123C] cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <DeleteHoldButton
+                      size="xs"
+                      label="Delete Q"
+                      doneLabel="Removed"
+                      onConfirmDelete={() => setQuestions(questions.filter((_, i) => i !== qIdx))}
+                    />
                   )}
                 </div>
                 <input

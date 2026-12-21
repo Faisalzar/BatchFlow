@@ -23,3 +23,5 @@ export { default as GlareHover } from '../GlareHover';
 export { default as AnimatedList, type AnimatedListEntry, type AnimatedListItem } from '../AnimatedList';
 export { default as AnimatedContent } from '../AnimatedContent';
 export { default as Dock, type DockItemData } from '../Dock';
+export { default as PixelCard, type PixelCardProps } from '../PixelCard';
+export { default as HoldButton, type HoldButtonProps } from '../HoldButton';

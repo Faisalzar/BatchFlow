@@ -22,6 +22,7 @@ import {
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { PeopleSubNav } from '@/components/tutor/PeopleSubNav';
+import { DeleteHoldButton } from '@/components/ui/DeleteHoldButton';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
@@ -854,10 +855,13 @@ export default function TutorParentsDirectoryPage() {
               >
                 Cancel
               </button>
-              <button
-                type="button"
+              <DeleteHoldButton
+                solid
+                size="sm"
+                label={removingFamily ? 'Removing...' : 'Hold to Confirm Remove'}
+                doneLabel="Removed"
                 disabled={removingFamily}
-                onClick={async () => {
+                onConfirmDelete={async () => {
                   setRemovingFamily(true);
                   if (removeTargetFamily.parentProfile) {
                     const res = await removeParentFromClass(
@@ -887,11 +891,7 @@ export default function TutorParentsDirectoryPage() {
                   }
                   setRemoveTargetFamily(null);
                 }}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-rose-800 px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                {removingFamily ? 'Removing...' : 'Confirm Remove'}
-              </button>
+              />
             </div>
           </div>
         )}

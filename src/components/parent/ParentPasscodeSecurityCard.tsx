@@ -10,9 +10,9 @@ import {
   KeyRound,
   Lock,
   ShieldCheck,
-  Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { DeleteHoldButton } from '@/components/ui/DeleteHoldButton';
 import { useClassora } from '@/lib/data-provider';
 import {
   formatAccountIdentifier,
@@ -430,14 +430,13 @@ export function ParentPasscodeSecurityCard() {
                   >
                     <Fingerprint className="h-3.5 w-3.5 text-[#1D4ED8]" />
                     <span className="font-semibold">{pk.device_label}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleRemovePasskey(pk.id)}
-                      className="text-[#BE123C] hover:opacity-80 cursor-pointer"
-                      title="Remove device fingerprint"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <DeleteHoldButton
+                      size="xs"
+                      label="Remove"
+                      doneLabel="Removed"
+                      title="Hold to remove device fingerprint"
+                      onConfirmDelete={() => handleRemovePasskey(pk.id)}
+                    />
                   </div>
                 ))}
               </div>

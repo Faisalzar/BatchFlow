@@ -13,7 +13,6 @@ import {
   Plus,
   Sparkles,
   Star,
-  Trash2,
   Trophy,
   X,
   ZoomIn,
@@ -21,6 +20,7 @@ import {
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { CorrectionRequestModal } from '@/components/ui/CorrectionRequestModal';
+import { DeleteHoldButton } from '@/components/ui/DeleteHoldButton';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { SpotlightCard } from '@/components/reactbits';
 import { ImageLightboxModal } from '@/components/ui/ImageLightboxModal';
@@ -572,9 +572,12 @@ export default function TutorAchievementsPage() {
                               >
                                 <Edit2 className="h-3 w-3" /> Admin Unlocked · Edit
                               </button>
-                              <button
-                                type="button"
-                                onClick={async () => {
+                              <DeleteHoldButton
+                                solid
+                                size="xs"
+                                label="Hold to Delete"
+                                doneLabel="Deleted"
+                                onConfirmDelete={async () => {
                                   const res = await consumeUnlockedEdit({
                                     requestId: certUnlock.id,
                                     recordType: 'certificate',
@@ -584,10 +587,7 @@ export default function TutorAchievementsPage() {
                                   if (!res.ok) toast.error(res.error || 'Could not delete certificate.');
                                   else toast.success('Unlocked certificate removed!');
                                 }}
-                                className="inline-flex items-center gap-1 rounded-lg bg-[#BE123C] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
-                              >
-                                <Trash2 className="h-3 w-3" /> Delete
-                              </button>
+                              />
                             </>
                           );
                         }

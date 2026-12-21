@@ -28,7 +28,7 @@ import {
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { StudioCursor } from '@/components/contact/StudioCursor';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
-import { ClickSpark, GooeyNav, Magnet } from '@/components/reactbits';
+import { ClickSpark, GooeyNav, Magnet, PixelCard } from '@/components/reactbits';
 import { AscendBookCanvas } from '@/components/home/AscendBookCanvas';
 import { HandwritingHeroTitle } from '@/components/home/HandwritingHeroTitle';
 import { RubyMobileDrawer, type MobileNavEntry } from '@/components/home/RubyMobileDrawer';
@@ -1139,74 +1139,101 @@ export function HomeAscendClient() {
             </h2>
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid gap-6 lg:grid-cols-3 items-stretch">
             {PRICING_PLANS.map((plan, idx) => (
               <div
                 key={plan.name}
                 data-reveal=""
                 style={{ '--rd': `${idx * 90}ms` } as CSSProperties}
-                className={`rounded-3xl p-6 sm:p-7 flex flex-col justify-between transition-transform duration-300 hover:-translate-y-1 ${
-                  plan.highlight
-                    ? 'ruby-liquid-glass ruby-liquid-glass--dark text-[#FDF2F4] ring-1 ring-[#FB7185]/45'
-                    : 'ruby-liquid-glass text-[#1B0D11] dark:text-white'
-                }`}
+                className="flex"
               >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-lg font-bold">{plan.name}</h3>
-                    {plan.highlight && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E11D48] px-3 py-1 text-[11px] font-semibold text-white">
-                        <Sparkles className="h-3 w-3" /> Popular
-                      </span>
-                    )}
-                  </div>
-                  <p
-                    className={`mt-1.5 text-xs ${
-                      plan.highlight ? 'text-rose-200/80' : 'text-[#5E454C] dark:text-rose-200/75'
-                    }`}
-                  >
-                    {plan.desc}
-                  </p>
-                  <div className="mt-5 flex items-baseline gap-1">
-                    <span className="text-4xl font-extrabold tabular-nums">{plan.price}</span>
-                    <span
-                      className={`text-sm ${
-                        plan.highlight ? 'text-rose-200/75' : 'text-[#765F66] dark:text-rose-200/65'
-                      }`}
-                    >
-                      {plan.period}
-                    </span>
-                  </div>
-                  <ul
-                    className={`mt-6 space-y-2.5 text-xs sm:text-sm ${
-                      plan.highlight ? 'text-rose-100' : 'text-[#4B3239] dark:text-rose-100/90'
-                    }`}
-                  >
-                    {plan.features.map((f) => (
-                      <li key={f} className="flex items-start gap-2">
-                        <Check
-                          className={`h-4 w-4 shrink-0 mt-0.5 ${
-                            plan.highlight ? 'text-[#34D399]' : 'text-[#059669]'
-                          }`}
-                        />
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <Link
-                  href="/register"
-                  data-cursor={plan.highlight ? 'flame' : 'cta'}
-                  className={`mt-8 inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-3 text-sm font-semibold transition-all ${
+                <PixelCard
+                  variant={plan.highlight ? 'ruby' : 'pink'}
+                  theme={plan.highlight ? 'dark' : theme === 'dark' ? 'dark' : 'light'}
+                  colors={
                     plan.highlight
-                      ? 'bg-[#E11D48] hover:bg-[#BE123C] text-white shadow-sm'
-                      : 'border border-rose-950/15 dark:border-rose-200/20 bg-white/90 dark:bg-[#19050B] text-[#1B0D11] dark:text-white hover:bg-rose-50 dark:hover:bg-[#350D1A]'
+                      ? ['#FFF1F2', '#FDA4AF', '#FB7185', '#BE123C']
+                      : theme === 'dark'
+                        ? ['#FDA4AF', '#FB7185', '#BE123C']
+                        : ['#BE123C', '#E11D48', '#FDA4AF']
+                  }
+                  glowColor={plan.highlight ? '#E11D48' : theme === 'dark' ? '#FB7185' : '#BE123C'}
+                  gap={plan.highlight ? 5 : 6}
+                  speed={plan.highlight ? 42 : 34}
+                  pixelSize={plan.highlight ? 2.4 : 2.1}
+                  origin="pointer"
+                  trigger="hover"
+                  intro
+                  introDelay={idx * 120}
+                  noFocus
+                  radius={24}
+                  className={`w-full h-full transition-transform duration-300 hover:-translate-y-1 ${
+                    plan.highlight
+                      ? '!bg-[linear-gradient(165deg,#300715_0%,#19040B_58%,#0E0206_100%)] text-[#FDF2F4] ring-1 ring-[#FB7185]/45'
+                      : theme === 'dark'
+                        ? '!bg-[linear-gradient(180deg,rgba(35,8,17,0.92)_0%,rgba(16,4,9,0.96)_100%)] text-white'
+                        : '!bg-[linear-gradient(180deg,rgba(255,255,255,0.95)_0%,rgba(250,242,243,0.92)_100%)] text-[#1B0D11]'
                   }`}
                 >
-                  <span>{plan.cta}</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
+                  <div className="h-full p-6 sm:p-7 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-lg font-bold">{plan.name}</h3>
+                        {plan.highlight && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#E11D48] px-3 py-1 text-[11px] font-semibold text-white">
+                            <Sparkles className="h-3 w-3" /> Popular
+                          </span>
+                        )}
+                      </div>
+                      <p
+                        className={`mt-1.5 text-xs ${
+                          plan.highlight ? 'text-rose-200/80' : 'text-[#5E454C] dark:text-rose-200/75'
+                        }`}
+                      >
+                        {plan.desc}
+                      </p>
+                      <div className="mt-5 flex items-baseline gap-1">
+                        <span className="text-4xl font-extrabold tabular-nums">{plan.price}</span>
+                        <span
+                          className={`text-sm ${
+                            plan.highlight ? 'text-rose-200/75' : 'text-[#765F66] dark:text-rose-200/65'
+                          }`}
+                        >
+                          {plan.period}
+                        </span>
+                      </div>
+                      <ul
+                        className={`mt-6 space-y-2.5 text-xs sm:text-sm ${
+                          plan.highlight ? 'text-rose-100' : 'text-[#4B3239] dark:text-rose-100/90'
+                        }`}
+                      >
+                        {plan.features.map((f) => (
+                          <li key={f} className="flex items-start gap-2">
+                            <Check
+                              className={`h-4 w-4 shrink-0 mt-0.5 ${
+                                plan.highlight ? 'text-[#34D399]' : 'text-[#059669]'
+                              }`}
+                            />
+                            <span>{f}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <Link
+                      href="/register"
+                      data-cursor={plan.highlight ? 'flame' : 'cta'}
+                      className={`mt-8 inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-3 text-sm font-semibold transition-all ${
+                        plan.highlight
+                          ? 'bg-[#E11D48] hover:bg-[#BE123C] text-white shadow-sm'
+                          : 'border border-rose-950/15 dark:border-rose-200/20 bg-white/90 dark:bg-[#19050B] text-[#1B0D11] dark:text-white hover:bg-rose-50 dark:hover:bg-[#350D1A]'
+                      }`}
+                    >
+                      <span>{plan.cta}</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </div>
+                </PixelCard>
               </div>
             ))}
           </div>

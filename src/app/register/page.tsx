@@ -10,13 +10,11 @@ import {
   ArrowLeft,
   ArrowRight,
   Banknote,
-  BookOpenCheck,
   CheckCircle2,
-  ExternalLink,
   Loader2,
   Lock,
+  MapPin,
   Plus,
-  ShieldCheck,
   Smartphone,
   Sparkles,
   Upload,
@@ -1522,108 +1520,126 @@ export default function RegisterPage() {
               </form>
             </div>
 
-            {/* RIGHT COLUMN: 5 cols Live Sticky Coaching Blueprint Preview (Distinct from /login!) */}
-            <aside className="lg:col-span-5 lg:sticky lg:top-24 space-y-5">
-              {/* Live Mini-Website Card */}
-              <div className="reg-stage-preview rounded-[26px] p-5 sm:p-6 space-y-5">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="inline-flex items-center gap-2 rounded-full border border-rose-200/20 bg-white/10 px-3 py-1 text-[11px] font-mono-num text-rose-100">
-                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                    <span>batchflow.in/t/{previewSlug}</span>
+            {/* RIGHT COLUMN: 5 cols Live Sticky Coaching Prospectus Preview */}
+            <aside className="lg:col-span-5 lg:sticky lg:top-24">
+              <div className="rounded-[24px] border border-rose-950/15 dark:border-rose-200/18 bg-[#FFFDFC] dark:bg-[#16050B] shadow-[0_24px_56px_-26px_rgba(38,9,18,0.2)] dark:shadow-[0_28px_64px_-22px_rgba(0,0,0,0.85)] overflow-hidden">
+                {/* Browser / Domain Top Chrome */}
+                <div className="flex items-center justify-between gap-3 border-b border-rose-950/10 dark:border-rose-200/12 bg-[#F8F1F1] dark:bg-[#210912] px-5 py-3">
+                  <div className="flex items-center gap-1.5" aria-hidden="true">
+                    <span className="h-2.5 w-2.5 rounded-full bg-rose-950/20 dark:bg-rose-200/20" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-rose-950/20 dark:bg-rose-200/20" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-rose-950/20 dark:bg-rose-200/20" />
                   </div>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#FDA4AF]">
-                    Live Preview <ExternalLink className="h-3 w-3" />
+                  <div className="min-w-0 truncate rounded-md border border-rose-950/10 dark:border-rose-200/15 bg-white dark:bg-[#110308] px-3 py-1 text-[11px] font-mono-num text-[#5C3A45] dark:text-rose-200/80">
+                    batchflow.in/t/{previewSlug}
+                  </div>
+                  <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#BE123C] dark:text-[#FDA4AF]">
+                    Draft
                   </span>
                 </div>
 
-                <div className="space-y-1.5">
-                  <h2 className="reg-display text-xl sm:text-2xl font-bold text-white leading-snug">
-                    {previewClass}
-                  </h2>
-                  <p className="text-xs sm:text-sm text-rose-100/72 leading-relaxed">
-                    {tagline.trim() ||
-                      'Concept clarity, weekly test analytics, and instant parent fee updates.'}
-                  </p>
-                  {address.trim() && (
-                    <p className="text-[11px] text-rose-200/60">{address.trim()}</p>
-                  )}
-                </div>
+                {/* Prospectus Masthead */}
+                <div className="p-6 sm:p-7 space-y-5">
+                  <div className="space-y-2 border-b border-rose-950/10 dark:border-rose-200/12 pb-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
+                      <span>
+                        {category === 'school_tuition'
+                          ? 'School Coaching'
+                          : category === 'junior_college'
+                            ? 'Junior College'
+                            : category === 'competitive_exams'
+                              ? 'Competitive Prep'
+                              : 'Academy & Skills'}
+                      </span>
+                      <span className="text-[#6B4753] dark:text-rose-200/65 font-medium truncate max-w-[200px]">
+                        Lead Tutor: {ownerName.trim() || 'Your Name'}
+                      </span>
+                    </div>
 
-                <div className="grid grid-cols-3 gap-2.5">
-                  <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
-                    <p className="text-[10px] uppercase tracking-wider text-rose-200/60">Invite Code</p>
-                    <p className="mt-1 font-mono-num text-xs font-bold text-white truncate">
-                      {previewInvite}
-                    </p>
-                  </div>
-                  <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
-                    <p className="text-[10px] uppercase tracking-wider text-rose-200/60">Batches</p>
-                    <p className="mt-1 font-mono-num text-xs font-bold text-white">
-                      {levelsOffered.length} Active
-                    </p>
-                  </div>
-                  <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
-                    <p className="text-[10px] uppercase tracking-wider text-rose-200/60">Subjects</p>
-                    <p className="mt-1 font-mono-num text-xs font-bold text-white">
-                      {subjects.length} Listed
-                    </p>
-                  </div>
-                </div>
+                    <h2
+                      style={{ fontFamily: 'var(--font-display), var(--font-body), sans-serif' }}
+                      className="text-2xl sm:text-[26px] font-bold tracking-tight text-[#1D0B12] dark:text-white leading-snug break-words"
+                    >
+                      {previewClass}
+                    </h2>
 
-                <div className="space-y-2">
-                  <p className="text-[11px] uppercase tracking-wider text-rose-200/60">
-                    Active Sessions &amp; Settlement Mode
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {sessionsOffered.map((slot) => (
-                      <span
-                        key={slot}
-                        className="rounded-full border border-rose-200/20 bg-rose-500/15 px-2.5 py-1 text-[11px] font-medium text-rose-100"
-                      >
-                        {slot}
-                      </span>
-                    ))}
-                    {acceptsUpi && (
-                      <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
-                        Direct UPI (₹0 Cut)
-                      </span>
-                    )}
-                    {acceptsCash && (
-                      <span className="rounded-full border border-amber-400/30 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200">
-                        Cash Register
-                      </span>
+                    <p className="text-xs sm:text-[13px] text-[#5C3A45] dark:text-rose-200/75 leading-relaxed">
+                      {tagline.trim() ||
+                        'Concept clarity, weekly test analytics, and instant parent fee updates.'}
+                    </p>
+
+                    {address.trim() && (
+                      <p className="inline-flex items-center gap-1.5 text-[11px] text-[#6B4753] dark:text-rose-200/65 pt-0.5">
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#BE123C] dark:text-[#FDA4AF]" />
+                        <span>{address.trim()}</span>
+                      </p>
                     )}
                   </div>
-                </div>
-              </div>
 
-              {/* Architecture & Isolation Proof Cards */}
-              <div className="reg-liquid-card rounded-[24px] p-5 space-y-3.5">
-                <div className="flex items-start gap-3">
-                  <div className="h-9 w-9 rounded-xl bg-[#BE123C]/12 dark:bg-[#BE123C]/25 text-[#BE123C] dark:text-[#FDA4AF] flex items-center justify-center shrink-0">
-                    <ShieldCheck className="h-4.5 w-4.5" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-[#1D0B12] dark:text-white">
-                      Private Tenant Isolation (RLS)
-                    </p>
-                    <p className="text-xs text-[#5C3A45] dark:text-rose-200/70 mt-0.5 leading-relaxed">
-                      Every student roster, attendance register, and parent thread stays locked strictly to {previewClass}.
-                    </p>
-                  </div>
-                </div>
+                  {/* Clean Ledger Specification Rows */}
+                  <dl className="divide-y divide-rose-950/10 dark:divide-rose-200/10 text-xs">
+                    <div className="py-2.5 flex items-center justify-between gap-4">
+                      <dt className="text-[#6B4753] dark:text-rose-200/60 shrink-0">Class Code</dt>
+                      <dd className="font-mono-num font-bold text-[#1D0B12] dark:text-white truncate">
+                        {previewInvite}
+                      </dd>
+                    </div>
+                    <div className="py-2.5 flex items-center justify-between gap-4">
+                      <dt className="text-[#6B4753] dark:text-rose-200/60 shrink-0">Batches</dt>
+                      <dd className="font-medium text-[#1D0B12] dark:text-white text-right">
+                        {levelsOffered.length} active
+                        {levelsOffered.length > 0 ? ` (${levelsOffered.slice(0, 2).join(', ')}${levelsOffered.length > 2 ? '…' : ''})` : ''}
+                      </dd>
+                    </div>
+                    <div className="py-2.5 flex items-center justify-between gap-4">
+                      <dt className="text-[#6B4753] dark:text-rose-200/60 shrink-0">Subjects</dt>
+                      <dd className="font-medium text-[#1D0B12] dark:text-white text-right truncate">
+                        {subjects.length > 0
+                          ? `${subjects.slice(0, 3).join(', ')}${subjects.length > 3 ? ` +${subjects.length - 3}` : ''}`
+                          : 'None added'}
+                      </dd>
+                    </div>
+                    <div className="py-2.5 flex items-center justify-between gap-4">
+                      <dt className="text-[#6B4753] dark:text-rose-200/60 shrink-0">Sessions</dt>
+                      <dd className="font-medium text-[#1D0B12] dark:text-white text-right truncate">
+                        {sessionsOffered.length > 0 ? sessionsOffered.join(' · ') : 'Select timings'}
+                      </dd>
+                    </div>
+                    <div className="py-2.5 flex items-center justify-between gap-4">
+                      <dt className="text-[#6B4753] dark:text-rose-200/60 shrink-0">Fee Collection</dt>
+                      <dd className="font-medium text-[#1D0B12] dark:text-white text-right truncate">
+                        {[
+                          acceptsUpi
+                            ? upiId.trim()
+                              ? `Direct UPI (${upiId.trim()})`
+                              : 'Direct UPI (₹0 fee)'
+                            : null,
+                          acceptsCash ? 'Cash Register' : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' + ') || 'Not configured'}
+                      </dd>
+                    </div>
+                  </dl>
 
-                <div className="flex items-start gap-3">
-                  <div className="h-9 w-9 rounded-xl bg-[#BE123C]/12 dark:bg-[#BE123C]/25 text-[#BE123C] dark:text-[#FDA4AF] flex items-center justify-center shrink-0">
-                    <BookOpenCheck className="h-4.5 w-4.5" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-[#1D0B12] dark:text-white">
-                      3 Dedicated Portals Out of the Box
-                    </p>
-                    <p className="text-xs text-[#5C3A45] dark:text-rose-200/70 mt-0.5 leading-relaxed">
-                      Issue 6-digit Parent Mobile Passcodes and separate 4-digit Student PINs directly on enrollment (<span className="font-mono-num font-semibold">{previewInvite}</span>).
-                    </p>
+                  {/* Grounded Portal Readiness Footer Strip */}
+                  <div className="grid grid-cols-2 gap-3 border-t border-rose-950/10 dark:border-rose-200/12 pt-4">
+                    <div>
+                      <p className="text-[11px] font-semibold text-[#1D0B12] dark:text-white">
+                        Parent Portal
+                      </p>
+                      <p className="text-[11px] text-[#6B4753] dark:text-rose-200/65 mt-0.5">
+                        Mobile + 6-digit PIN
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-semibold text-[#1D0B12] dark:text-white">
+                        Student Portal
+                      </p>
+                      <p className="text-[11px] text-[#6B4753] dark:text-rose-200/65 mt-0.5">
+                        4-digit PIN + 20s Door QR
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>

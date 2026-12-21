@@ -43,6 +43,7 @@ import { AdminLoginGate } from '@/components/auth/AdminLoginGate';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { ChangePasswordCard } from '@/components/settings/ChangePasswordCard';
 import { BatchFlowLoader } from '@/components/ui/BatchFlowLoader';
+import { DeleteHoldButton } from '@/components/ui/DeleteHoldButton';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { Counter, SpotlightCard } from '@/components/reactbits';
 import { Modal } from '@/components/ui/Modal';
@@ -711,8 +712,8 @@ export default function SuperAdminPage() {
     );
   };
 
-  const handleConfirmDelete = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleConfirmDelete = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (!deleteTarget) return;
     if (deleteSlugConfirm.trim() !== deleteTarget.slug) {
       toast.error(`Type "${deleteTarget.slug}" to confirm permanent deletion.`);
@@ -2279,14 +2280,14 @@ export default function SuperAdminPage() {
               >
                 Cancel
               </button>
-              <button
-                type="submit"
+              <DeleteHoldButton
+                solid
+                size="sm"
+                label={deleting ? 'Deleting...' : 'Hold to Delete Permanently'}
+                doneLabel="Deleted"
                 disabled={deleting || deleteSlugConfirm.trim() !== deleteTarget.slug}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-rose-800 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                {deleting ? 'Deleting...' : 'Permanently Delete'}
-              </button>
+                onConfirmDelete={() => handleConfirmDelete()}
+              />
             </div>
           </form>
         )}

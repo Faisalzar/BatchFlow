@@ -13,13 +13,13 @@ import {
   Plus,
   Receipt,
   Smartphone,
-  Trash2,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { FeeStatusBadge, PaymentModeBadge } from '@/components/ui/Badge';
 import { CorrectionRequestModal } from '@/components/ui/CorrectionRequestModal';
+import { DeleteHoldButton } from '@/components/ui/DeleteHoldButton';
 import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
@@ -303,9 +303,12 @@ export function InstallmentsPanel() {
                     );
                     if (planUnlock) {
                       return (
-                        <button
-                          type="button"
-                          onClick={async () => {
+                        <DeleteHoldButton
+                          solid
+                          size="xs"
+                          label="Hold · Delete Plan"
+                          doneLabel="Deleted"
+                          onConfirmDelete={async () => {
                             const res = await consumeUnlockedEdit({
                               requestId: planUnlock.id,
                               recordType: 'fee_installment',
@@ -315,10 +318,7 @@ export function InstallmentsPanel() {
                             if (!res.ok) toast.error(res.error || 'Could not remove unlocked plan.');
                             else toast.success('Removed unlocked fee package!');
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#BE123C] px-2.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" /> Admin Unlocked · Delete Plan
-                        </button>
+                        />
                       );
                     }
                     return (
@@ -340,16 +340,15 @@ export function InstallmentsPanel() {
                       </button>
                     );
                   })() : (
-                    <button
-                      type="button"
-                      onClick={async () => {
+                    <DeleteHoldButton
+                      size="xs"
+                      label="Hold · Remove Plan"
+                      doneLabel="Removed"
+                      onConfirmDelete={async () => {
                         const res = await deleteFeePlan(plan.id);
                         if (!res.ok) toast.error(res.error || 'Could not remove plan.');
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] bg-[#FFF1F2] px-2.5 py-1.5 text-xs font-semibold text-[#BE123C] cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" /> Remove Plan
-                    </button>
+                    />
                   )}
                 </div>
 
@@ -621,14 +620,15 @@ export function InstallmentsPanel() {
                   }
                   className="col-span-2 rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2 py-1.5 text-xs font-mono-num outline-none"
                 />
-                <button
-                  type="button"
+                <DeleteHoldButton
+                  size="xs"
+                  label=""
+                  doneLabel=""
                   disabled={rows.length <= 1}
-                  onClick={() => setRows((prev) => prev.filter((_, i) => i !== idx))}
-                  className="col-span-1 text-[#BE123C] disabled:opacity-30 cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                  className="col-span-1 !px-2 justify-self-center"
+                  ariaLabel="Hold to remove installment row"
+                  onConfirmDelete={() => setRows((prev) => prev.filter((_, i) => i !== idx))}
+                />
               </div>
             ))}
           </div>
@@ -1100,13 +1100,12 @@ export function ExpensesProfitPanel({
                     <span className="font-mono-num font-bold text-sm text-[#B45309]">
                       -{formatINR(exp.amount)}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => void deleteExpense(exp.id)}
-                      className="rounded-lg border border-[#FECDD3] bg-[#FFF1F2] p-1.5 text-[#BE123C] cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <DeleteHoldButton
+                      size="xs"
+                      label="Delete"
+                      doneLabel="Deleted"
+                      onConfirmDelete={() => void deleteExpense(exp.id)}
+                    />
                   </div>
                 </div>
               ))}
