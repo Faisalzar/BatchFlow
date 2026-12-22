@@ -29,8 +29,8 @@ import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { ClickSpark, GooeyNav, Magnet, PixelCard } from '@/components/reactbits';
 import { AscendBookCanvas } from '@/components/home/AscendBookCanvas';
 import { HandwritingHeroTitle } from '@/components/home/HandwritingHeroTitle';
+import { HomeFlipbookPreloader } from '@/components/home/HomeFlipbookPreloader';
 import { RubyMobileDrawer, type MobileNavEntry } from '@/components/home/RubyMobileDrawer';
-import { BatchFlowBootSplash } from '@/components/ui/BatchFlowLoader';
 import { OdometerNumber } from '@/components/ui/OdometerNumber';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { getDashboardPathForRole } from '@/lib/auth-routes';
@@ -459,7 +459,7 @@ export function HomeAscendClient() {
       id="top"
       className="home-ascend relative min-h-screen overflow-x-clip bg-[#EBE3E2] dark:bg-[#0E0307] text-[#1B0D11] dark:text-[#FDF2F4]"
     >
-      <BatchFlowBootSplash onComplete={() => setBootReady(true)} />
+      <HomeFlipbookPreloader onComplete={() => setBootReady(true)} />
       <StudioCursor isDark={theme === 'dark'} accent="ruby" />
 
       {/* Fixed Full-Viewport Real 3D Open-to-Closed-to-Open Coaching Register Book */}
