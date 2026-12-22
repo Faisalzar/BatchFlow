@@ -26,6 +26,12 @@ const jetbrainsMono = localFont({
   display: 'swap',
 });
 
+const anton = localFont({
+  src: [{ path: './fonts/anton-latin-400-normal.woff2', weight: '400', style: 'normal' }],
+  variable: '--font-anton',
+  display: 'swap',
+});
+
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://batchflow-app.vercel.app'),
   title: 'BatchFlow — Multi-Tenant Tuition & Coaching Management SaaS',
@@ -73,11 +79,11 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${poppins.variable} ${jetbrainsMono.variable}`}
+      className={`${poppins.variable} ${jetbrainsMono.variable} ${anton.variable}`}
     >
       <body
         suppressHydrationWarning
-        className={`${poppins.variable} ${jetbrainsMono.variable} font-sans antialiased min-h-screen bg-[#F9F9FB] text-[#09090B] dark:bg-[#09090B] dark:text-zinc-50`}
+        className={`${poppins.variable} ${jetbrainsMono.variable} ${anton.variable} font-sans antialiased min-h-screen bg-[#F9F9FB] text-[#09090B] dark:bg-[#09090B] dark:text-zinc-50`}
       >
         <ThemeProvider>
           <DataProvider>
