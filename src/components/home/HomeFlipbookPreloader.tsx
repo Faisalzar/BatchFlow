@@ -1,312 +1,290 @@
 'use client';
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowUpRight, Check, IndianRupee, QrCode, Sparkles, Star, Users } from 'lucide-react';
+import { Check, IndianRupee, QrCode, Sparkles, Star, Users } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 
 let homePreloaderPlayedInSession = false;
 
-type FlipbookPhase = 'flipping' | 'wordmark' | 'settled' | 'exiting' | 'done';
+const WORDMARK = 'BATCHFLOW';
+const LETTER_COUNT = WORDMARK.length;
 
-interface FlipFrameSpec {
+type Phase = 'flips' | 'outlined' | 'masked' | 'settled' | 'exiting' | 'done';
+
+interface CharExtent {
+  x: number;
+  width: number;
+}
+
+const FALLBACK_EXTENTS: CharExtent[] = Array.from({ length: LETTER_COUNT }, (_, idx) => ({
+  x: 65 + idx * 110,
+  width: 112,
+}));
+
+interface FullSceneSpec {
   id: string;
-  pageLabel: string;
-  title: string;
+  kind: 'video-study' | 'attendance-hover' | 'attendance-click' | 'homework-stars' | 'fees-click' | 'video-parent' | 'qr-pass' | 'portal-sync';
   cursorX: number;
   cursorY: number;
   clicking?: boolean;
-  scene: 'hero' | 'att-hover' | 'att-click' | 'att-whatsapp' | 'fees-hover' | 'fees-click' | 'qr-scan' | 'homework-sync';
 }
 
-const FLIPBOOK_FRAMES: FlipFrameSpec[] = [
-  {
-    id: 'hero-cta',
-    pageLabel: '01 · SETUP',
-    title: 'Create Coaching Class',
-    cursorX: 66,
-    cursorY: 64,
-    clicking: false,
-    scene: 'hero',
-  },
-  {
-    id: 'att-hover',
-    pageLabel: '02 · ROLL CALL',
-    title: '10th Morning Attendance',
-    cursorX: 77,
-    cursorY: 68,
-    clicking: false,
-    scene: 'att-hover',
-  },
-  {
-    id: 'att-click',
-    pageLabel: '03 · MARKED',
-    title: 'Present Marked Live',
-    cursorX: 77,
-    cursorY: 68,
-    clicking: true,
-    scene: 'att-click',
-  },
-  {
-    id: 'att-wa',
-    pageLabel: '04 · PARENT SYNC',
-    title: 'Auto WhatsApp Update',
-    cursorX: 74,
-    cursorY: 75,
-    clicking: true,
-    scene: 'att-whatsapp',
-  },
-  {
-    id: 'fees-hover',
-    pageLabel: '05 · UPI LEDGER',
-    title: 'Zero-Cut Fee Collection',
-    cursorX: 73,
-    cursorY: 69,
-    clicking: false,
-    scene: 'fees-hover',
-  },
-  {
-    id: 'fees-click',
-    pageLabel: '06 · ₹0 CUT',
-    title: 'Direct Bank Settlement',
-    cursorX: 73,
-    cursorY: 69,
-    clicking: true,
-    scene: 'fees-click',
-  },
-  {
-    id: 'qr-scan',
-    pageLabel: '07 · DOOR PASS',
-    title: '20s Rotating Student QR',
-    cursorX: 54,
-    cursorY: 54,
-    clicking: true,
-    scene: 'qr-scan',
-  },
-  {
-    id: 'hw-sync',
-    pageLabel: '08 · 3 PORTALS',
-    title: 'Tutor · Parent · Student',
-    cursorX: 64,
-    cursorY: 58,
-    clicking: false,
-    scene: 'homework-sync',
-  },
+const FLIP_SCENES: FullSceneSpec[] = [
+  { id: 's1', kind: 'video-study', cursorX: 52, cursorY: 50 },
+  { id: 's2', kind: 'attendance-hover', cursorX: 68, cursorY: 62 },
+  { id: 's3', kind: 'attendance-click', cursorX: 68, cursorY: 62, clicking: true },
+  { id: 's4', kind: 'homework-stars', cursorX: 61, cursorY: 56, clicking: true },
+  { id: 's5', kind: 'fees-click', cursorX: 64, cursorY: 58, clicking: true },
+  { id: 's6', kind: 'video-parent', cursorX: 48, cursorY: 52 },
+  { id: 's7', kind: 'qr-pass', cursorX: 50, cursorY: 54, clicking: true },
+  { id: 's8', kind: 'portal-sync', cursorX: 62, cursorY: 52 },
 ];
 
-// Accelerating flip durations (ms) so the consecutive pages read like a flipbook film
-const FRAME_INTERVALS_MS = [210, 175, 150, 130, 115, 105, 95, 95];
-
-function DummyPointer({
-  x,
-  y,
-  clicking,
+function FullBleedFlipBackdrop({
+  scene,
+  showCursor,
 }: {
-  x: number;
-  y: number;
-  clicking?: boolean;
+  scene: FullSceneSpec;
+  showCursor: boolean;
 }) {
   return (
-    <div
-      className="pointer-events-none absolute z-30 transition-all duration-150 ease-out"
-      style={{ left: `${x}%`, top: `${y}%`, transform: 'translate(-20%, -15%)' }}
-    >
-      {clicking && (
-        <span className="absolute -left-2 -top-2 h-6 w-6 rounded-full border-2 border-[#BE123C] dark:border-[#FDA4AF] animate-ping" />
-      )}
-      <svg
-        width="18"
-        height="20"
-        viewBox="0 0 18 20"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className={`drop-shadow-md transition-transform duration-100 ${clicking ? 'scale-90' : 'scale-100'}`}
-      >
-        <path
-          d="M2.2 1.8L15.4 10.6L9.1 11.9L12.1 17.8L9.6 19L6.6 13.1L2.2 16.4V1.8Z"
-          fill="#1B0D11"
-          stroke="#FFFFFF"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </div>
-  );
-}
-
-function FlipPageScene({ frame }: { frame: FlipFrameSpec }) {
-  const attendanceRows = [
-    { name: 'Ananya Sharma', slot: '10th', present: true },
-    { name: 'Rohan Kapoor', slot: '10th', present: true },
-    {
-      name: 'Vivaan Deshmukh',
-      slot: '10th',
-      present: frame.scene === 'att-click' || frame.scene === 'att-whatsapp',
-      highlight: frame.scene === 'att-hover' || frame.scene === 'att-click',
-    },
-  ];
-
-  return (
-    <div className="relative flex h-full w-full flex-col justify-between overflow-hidden rounded-r-xl bg-[#FAF7F6] dark:bg-[#19050B] p-3 sm:p-4 text-[#1B0D11] dark:text-[#FDF2F4] select-none">
-      {/* Page Header */}
-      <div className="flex items-center justify-between border-b border-rose-950/10 dark:border-rose-200/10 pb-2">
-        <div>
-          <p className="text-[9px] font-mono uppercase tracking-[0.16em] text-[#BE123C] dark:text-[#FDA4AF] font-bold">
-            {frame.pageLabel}
-          </p>
-          <p className="text-xs sm:text-sm font-bold tracking-tight">{frame.title}</p>
-        </div>
-        <span className="h-2 w-2 rounded-full bg-[#BE123C] dark:bg-[#E11D48]" />
-      </div>
-
-      {/* Scene Body */}
-      <div className="relative my-2 flex-1 flex flex-col justify-center">
-        {frame.scene === 'hero' && (
-          <div className="space-y-2.5">
-            <div className="rounded-lg border border-rose-950/10 dark:border-rose-200/10 bg-white dark:bg-[#260912] p-2.5">
-              <p className="text-[10px] text-[#765F66] dark:text-rose-200/70">Academy Workspace</p>
-              <p className="text-xs font-bold mt-0.5">Sankalp Science Academy · 10th &amp; JEE</p>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <div className="rounded-lg border border-rose-950/10 dark:border-rose-200/10 bg-white/80 dark:bg-[#260912]/70 px-2.5 py-1.5 text-[10px] font-mono">
-                42 Students · 3 Batches
+    <div className="relative h-full w-full overflow-hidden bg-[#1D070F] text-[#FAF7F6] select-none">
+      {/* Underlying live study/parent videos + high-contrast photo */}
+      <video
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="auto"
+        src="/videos/student-books.mp4"
+        className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-75 ${
+          scene.kind === 'video-study' ? 'opacity-100' : 'opacity-25'
+        }`}
+        style={{ filter: 'contrast(1.18) saturate(1.15)' }}
+      />
+      <video
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="auto"
+        src="/videos/parent-study.mp4"
+        className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-75 ${
+          scene.kind === 'video-parent' ? 'opacity-100' : 'opacity-0'
+        }`}
+        style={{ filter: 'contrast(1.18) saturate(1.15)' }}
+      />
+      {scene.kind === 'homework-stars' && (
+        <div className="absolute inset-0 flex items-center justify-center bg-[#14040A]/94 text-[#FAF7F6] p-6 sm:p-12">
+          <div className="w-full max-w-4xl rounded-2xl border border-rose-200/20 bg-[#260912] p-6 sm:p-8 space-y-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-rose-200/15 pb-3">
+              <div>
+                <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#FDA4AF] font-bold">
+                  HOMEWORK CHECK &amp; STAR STREAK
+                </p>
+                <p className="text-xl sm:text-3xl font-black tracking-tight mt-0.5">
+                  Quadratic Equations · Sheet #04
+                </p>
               </div>
-              <div className="inline-flex items-center gap-1 rounded-lg bg-[#BE123C] px-2.5 py-1.5 text-[10px] font-semibold text-white shadow-sm">
-                Launch Free <ArrowUpRight className="h-3 w-3" />
+              <span className="rounded-lg bg-[#059669] px-3.5 py-1.5 text-xs sm:text-sm font-bold text-white">
+                Approved · +2 ★
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="rounded-xl bg-[#19050B] border border-rose-200/10 p-3.5">
+                <p className="text-[11px] font-mono text-rose-200/70">STUDENT</p>
+                <p className="text-sm sm:text-base font-bold mt-1">Ananya Sharma</p>
+              </div>
+              <div className="rounded-xl bg-[#19050B] border border-rose-200/10 p-3.5">
+                <p className="text-[11px] font-mono text-rose-200/70">XP EARNED</p>
+                <p className="text-sm sm:text-base font-bold font-mono text-[#FDA4AF] mt-1">+240 XP</p>
+              </div>
+              <div className="rounded-xl bg-[#19050B] border border-rose-200/10 p-3.5">
+                <p className="text-[11px] font-mono text-rose-200/70">STREAK</p>
+                <p className="text-sm sm:text-base font-bold font-mono text-emerald-400 mt-1">18 Days</p>
               </div>
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {(frame.scene === 'att-hover' || frame.scene === 'att-click' || frame.scene === 'att-whatsapp') && (
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] font-semibold px-0.5">
-              <span className="text-[#765F66] dark:text-rose-200/75">Morning Batch Register</span>
-              <span className="font-mono text-[#BE123C] dark:text-[#FDA4AF]">
-                {frame.scene === 'att-hover' ? '2/3 Present (67%)' : '3/3 Present (100%)'}
+      {/* Full-bleed UI collage frames for app scenes (attendance, fees, QR, portals) */}
+      {(scene.kind === 'attendance-hover' || scene.kind === 'attendance-click') && (
+        <div className="absolute inset-0 flex items-center justify-center bg-[#EBE3E2]/92 dark:bg-[#19050B]/92 text-[#1B0D11] dark:text-[#FDF2F4] p-6 sm:p-12">
+          <div className="w-full max-w-4xl space-y-4">
+            <div className="flex items-center justify-between border-b border-rose-950/15 dark:border-rose-200/15 pb-3">
+              <div>
+                <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#BE123C] dark:text-[#FDA4AF] font-bold">
+                  LIVE ATTENDANCE REGISTER · 10TH MORNING
+                </p>
+                <p className="text-xl sm:text-3xl font-black tracking-tight mt-0.5">
+                  Sankalp Science Academy
+                </p>
+              </div>
+              <span className="text-lg sm:text-2xl font-mono font-black text-[#BE123C] dark:text-[#FDA4AF]">
+                {scene.kind === 'attendance-click' ? '3/3 PRESENT · 100%' : '2/3 PRESENT'}
               </span>
             </div>
-            {attendanceRows.map((row) => (
-              <div
-                key={row.name}
-                className={`flex items-center justify-between rounded-lg border px-2 py-1.5 text-[10px] ${
-                  row.highlight
-                    ? 'border-[#BE123C]/45 bg-[#FFF1F2] dark:border-[#FB7185]/45 dark:bg-[#BE123C]/20'
-                    : 'border-rose-950/10 dark:border-rose-200/10 bg-white dark:bg-[#260912]'
-                }`}
-              >
-                <span className="font-semibold truncate">{row.name}</span>
-                <span
-                  className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-bold ${
-                    row.present
-                      ? 'bg-[#ECFDF5] text-[#059669] dark:bg-emerald-950/60 dark:text-emerald-300'
-                      : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+
+            <div className="grid gap-3">
+              {[
+                { name: 'Ananya Sharma', slot: '10th · Roll 01', present: true },
+                { name: 'Rohan Kapoor', slot: '10th · Roll 02', present: true },
+                {
+                  name: 'Vivaan Deshmukh',
+                  slot: '10th · Roll 03',
+                  present: scene.kind === 'attendance-click',
+                  active: true,
+                },
+              ].map((row) => (
+                <div
+                  key={row.name}
+                  className={`flex items-center justify-between rounded-xl border-2 px-5 py-4 ${
+                    row.active
+                      ? 'border-[#BE123C] bg-[#FFF1F2] dark:bg-[#2E0916]'
+                      : 'border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912]'
                   }`}
                 >
-                  {row.present ? (
-                    <>
-                      <Check className="h-2.5 w-2.5" /> Present
-                    </>
-                  ) : (
-                    'Mark Present'
-                  )}
+                  <div>
+                    <p className="text-base sm:text-xl font-bold">{row.name}</p>
+                    <p className="text-xs font-mono opacity-70">{row.slot}</p>
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs sm:text-sm font-bold ${
+                      row.present
+                        ? 'bg-[#059669] text-white'
+                        : 'bg-[#BE123C] text-white'
+                    }`}
+                  >
+                    <Check className="h-4 w-4" />
+                    {row.present ? 'Present ✓' : 'Mark Present'}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {scene.kind === 'attendance-click' && (
+              <div className="flex items-center justify-between rounded-xl bg-[#059669] px-5 py-3 text-sm font-bold text-white shadow-lg">
+                <span className="inline-flex items-center gap-2">
+                  <WhatsAppIcon className="h-4 w-4" /> Instant WhatsApp Sync Sent to Parents
                 </span>
-              </div>
-            ))}
-            {frame.scene === 'att-whatsapp' && (
-              <div className="flex items-center justify-between rounded-lg bg-[#059669] px-2.5 py-1.5 text-[10px] font-semibold text-white shadow-sm">
-                <span className="inline-flex items-center gap-1">
-                  <WhatsAppIcon className="h-3 w-3" /> Attendance Synced to Parents
-                </span>
-                <span>Sent ✓</span>
+                <span>DELIVERED ✓</span>
               </div>
             )}
           </div>
-        )}
+        </div>
+      )}
 
-        {(frame.scene === 'fees-hover' || frame.scene === 'fees-click') && (
-          <div className="space-y-2">
-            <div className="rounded-lg border border-rose-950/10 dark:border-rose-200/10 bg-white dark:bg-[#260912] p-2.5 flex items-center justify-between">
-              <div>
-                <p className="text-[10px] text-[#765F66] dark:text-rose-200/70">Monthly Tuition Fee</p>
-                <p className="text-sm font-bold font-mono flex items-center">
-                  <IndianRupee className="h-3.5 w-3.5" /> 3,500
-                </p>
+      {scene.kind === 'fees-click' && (
+        <div className="absolute inset-0 flex items-center justify-center bg-[#260912]/94 text-[#FAF7F6] p-6 sm:p-12">
+          <div className="w-full max-w-4xl grid sm:grid-cols-2 gap-6 items-center">
+            <div className="space-y-2">
+              <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#FDA4AF] font-bold">
+                DIRECT UPI COLLECTION
+              </p>
+              <p className="text-4xl sm:text-6xl font-black tracking-tight flex items-center">
+                <IndianRupee className="h-10 w-10 sm:h-12 sm:w-12" /> 3,500
+              </p>
+              <p className="text-sm text-rose-200/80">
+                Direct to Tutor Bank Account · Zero Middleware Cut
+              </p>
+            </div>
+            <div className="rounded-2xl border border-rose-200/20 bg-[#3B0D1C] p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-mono text-rose-200/75">FEE STATUS</span>
+                <span className="rounded-md bg-[#059669] px-3 py-1 text-xs font-bold text-white">
+                  PAID · ₹0 COMMISSION
+                </span>
               </div>
-              <span
-                className={`rounded-md px-2 py-1 text-[10px] font-bold ${
-                  frame.scene === 'fees-click'
-                    ? 'bg-[#ECFDF5] text-[#059669] dark:bg-emerald-950/70 dark:text-emerald-300'
-                    : 'bg-[#FFF1F2] text-[#BE123C] dark:bg-rose-950/70 dark:text-rose-300'
-                }`}
-              >
-                {frame.scene === 'fees-click' ? 'UPI Paid · ₹0 Cut' : 'Pending'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-mono text-[#765F66] dark:text-rose-200/75">
-                Direct Tutor UPI
-              </span>
-              <span
-                className={`rounded-lg px-2.5 py-1 text-[10px] font-semibold text-white ${
-                  frame.scene === 'fees-click' ? 'bg-[#059669]' : 'bg-[#BE123C]'
-                }`}
-              >
-                {frame.scene === 'fees-click' ? 'Receipt Issued ✓' : 'Send UPI Link'}
-              </span>
+              <div className="rounded-xl bg-[#19050B] p-4 flex items-center justify-between">
+                <span className="text-sm font-semibold">Instant PDF Receipt #BF-408</span>
+                <span className="text-emerald-400 font-bold text-sm">Sent ✓</span>
+              </div>
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {frame.scene === 'qr-scan' && (
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912] p-2.5">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-[#260912] dark:bg-[#BE123C] text-white">
-              <QrCode className="h-9 w-9" />
+      {scene.kind === 'qr-pass' && (
+        <div className="absolute inset-0 flex items-center justify-center bg-[#FAF7F6]/94 dark:bg-[#140309]/94 text-[#1B0D11] dark:text-[#FDF2F4] p-6 sm:p-12">
+          <div className="flex flex-col sm:flex-row items-center gap-6 rounded-2xl border-2 border-[#BE123C]/35 bg-white dark:bg-[#260912] p-8 shadow-2xl">
+            <div className="flex h-28 w-28 items-center justify-center rounded-2xl bg-[#9F1239] text-white">
+              <QrCode className="h-16 w-16" />
             </div>
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="text-[10px] font-mono text-[#BE123C] dark:text-[#FDA4AF] font-bold">
-                LIVE DOOR CHECK-IN · 19s
+            <div className="space-y-2 text-center sm:text-left">
+              <p className="text-xs font-mono uppercase tracking-[0.22em] text-[#BE123C] dark:text-[#FDA4AF] font-bold">
+                20-SECOND ANTI-PROXY QR PASS
               </p>
-              <p className="text-xs font-bold truncate">Scan Verified · +1 Star</p>
-              <p className="text-[10px] text-[#765F66] dark:text-rose-200/70">
-                Single-use rotating pass
-              </p>
+              <p className="text-2xl sm:text-4xl font-black tracking-tight">Door Scan Confirmed ✓</p>
+              <p className="text-sm opacity-75">+1 Daily Attendance Star Awarded</p>
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {frame.scene === 'homework-sync' && (
-          <div className="grid grid-cols-3 gap-1.5 text-center">
+      {scene.kind === 'portal-sync' && (
+        <div className="absolute inset-0 flex items-center justify-center bg-[#3B0A18]/94 text-white p-6 sm:p-12">
+          <div className="w-full max-w-4xl grid grid-cols-3 gap-4">
             {[
-              { role: 'Tutor', stat: '94.8%', icon: Users },
-              { role: 'Parent', stat: 'PIN Live', icon: Sparkles },
-              { role: 'Student', stat: '+2 ★', icon: Star },
-            ].map((item) => {
-              const Icon = item.icon;
+              { title: 'Tutor OS', stat: '94.8%', sub: 'Attendance & UPI', icon: Users },
+              { title: 'Parent PIN', stat: 'Live Sync', sub: '6-Digit Protected', icon: Sparkles },
+              { title: 'Student QR', stat: '+18 ★', sub: 'Notes & Streaks', icon: Star },
+            ].map((card) => {
+              const Icon = card.icon;
               return (
                 <div
-                  key={item.role}
-                  className="rounded-lg border border-rose-950/10 dark:border-rose-200/10 bg-white dark:bg-[#260912] p-2"
+                  key={card.title}
+                  className="rounded-2xl border border-white/15 bg-white/10 p-5 text-center space-y-2"
                 >
-                  <Icon className="mx-auto h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" />
-                  <p className="mt-1 text-[10px] font-bold">{item.role}</p>
-                  <p className="text-[9px] font-mono text-[#765F66] dark:text-rose-200/70">
-                    {item.stat}
-                  </p>
+                  <Icon className="mx-auto h-7 w-7 text-[#FDA4AF]" />
+                  <p className="text-sm font-bold">{card.title}</p>
+                  <p className="text-2xl font-black font-mono">{card.stat}</p>
+                  <p className="text-xs text-rose-200/75">{card.sub}</p>
                 </div>
               );
             })}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* Page Footer */}
-      <div className="flex items-center justify-between border-t border-rose-950/10 dark:border-rose-200/10 pt-1.5 text-[9px] font-mono text-[#765F66] dark:text-rose-200/65">
-        <span>BATCHFLOW · EDITORIAL REGISTER</span>
-        <span>0{FLIPBOOK_FRAMES.indexOf(frame) + 1} / 08</span>
-      </div>
+      {/* Ruby Editorial tint grade unifying all full-screen flips */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(circle at 50% 45%, rgba(159, 18, 57, 0.22) 0%, rgba(27, 13, 17, 0.56) 100%)',
+        }}
+      />
 
-      <DummyPointer x={frame.cursorX} y={frame.cursorY} clicking={frame.clicking} />
+      {/* Animated cursor moving & clicking UI buttons during Act 1 */}
+      {showCursor && (
+        <div
+          className="pointer-events-none absolute z-30 transition-all duration-100 ease-out"
+          style={{ left: `${scene.cursorX}%`, top: `${scene.cursorY}%` }}
+        >
+          {scene.clicking && (
+            <span className="absolute -left-3 -top-3 h-8 w-8 rounded-full border-2 border-[#FDA4AF] animate-ping" />
+          )}
+          <svg
+            width="24"
+            height="28"
+            viewBox="0 0 18 20"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className={`drop-shadow-xl transition-transform ${scene.clicking ? 'scale-90' : 'scale-100'}`}
+          >
+            <path
+              d="M2.2 1.8L15.4 10.6L9.1 11.9L12.1 17.8L9.6 19L6.6 13.1L2.2 16.4V1.8Z"
+              fill="#FFFFFF"
+              stroke="#1B0D11"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
+      )}
     </div>
   );
 }
@@ -316,22 +294,28 @@ export interface HomeFlipbookPreloaderProps {
 }
 
 /**
- * Homepage-only Marvel-style Flipbook Preloader:
- * 1) Rapid physical 3D book-page flips showing animated dummy BatchFlow UI interactions
- *    (cursor gliding & clicking attendance, direct UPI fees, Door QR, and 3-portal sync).
- * 2) Collapses into the bold BATCHFLOW wordmark with real coaching video & photo reel playing inside the letters.
- * 3) Settles into solid Ruby Editorial typography and wipes upward into the Hero.
+ * Exact Flipbook Preloader recreation for BatchFlow's homepage (/):
+ * 1) Full-screen rapid flipping BatchFlow scenes & coaching video frames (`LOADING 000 -> 028`).
+ * 2) Huge outlined condensed `BATCHFLOW` fades/scales in over the still-flipping full-screen canvas (`LOADING 028 -> 058`).
+ * 3) Outer background snaps to solid Ruby Editorial (`#9F1239` light / `#260912` dark) while flipping
+ *    video & scenes compress strictly inside the `BATCHFLOW` letter mask (`LOADING 058 -> 070`).
+ * 4) Letters `B-A-T-C-H-F-L-O-W` turn solid cream-white one-by-one in a crisp Marvel stagger (`LOADING 070 -> 092`).
+ * 5) Subtitle appears beneath `BATCHFLOW` and the whole Ruby curtain slides straight upward (`LOADING 100`) into the Hero.
  */
 export function HomeFlipbookPreloader({ onComplete }: HomeFlipbookPreloaderProps) {
-  const maskId = useId().replace(/:/g, '');
-  const [phase, setPhase] = useState<FlipbookPhase>(() =>
-    homePreloaderPlayedInSession ? 'done' : 'flipping'
-  );
-  const [frameIdx, setFrameIdx] = useState(0);
-  const [progress, setProgress] = useState(0);
+  const uid = useId().replace(/:/g, '');
+  const textRef = useRef<SVGTextElement | null>(null);
   const completedRef = useRef(false);
 
-  const finishPreloader = () => {
+  const [phase, setPhase] = useState<Phase>(() =>
+    homePreloaderPlayedInSession ? 'done' : 'flips'
+  );
+  const [sceneIdx, setSceneIdx] = useState(0);
+  const [progress, setProgress] = useState(0);
+  const [solidCount, setSolidCount] = useState(0);
+  const [charExtents, setCharExtents] = useState<CharExtent[]>(FALLBACK_EXTENTS);
+
+  const finish = () => {
     if (completedRef.current) return;
     completedRef.current = true;
     homePreloaderPlayedInSession = true;
@@ -339,9 +323,27 @@ export function HomeFlipbookPreloader({ onComplete }: HomeFlipbookPreloaderProps
     onComplete?.();
   };
 
+  // Measure each exact glyph bounding box so staggered cream-white letter fills match natural kerning
+  useLayoutEffect(() => {
+    const el = textRef.current;
+    if (!el || typeof el.getExtentOfChar !== 'function') return;
+    try {
+      const next: CharExtent[] = [];
+      for (let i = 0; i < LETTER_COUNT; i += 1) {
+        const ext = el.getExtentOfChar(i);
+        next.push({ x: ext.x - 1.5, width: ext.width + 3 });
+      }
+      if (next.length === LETTER_COUNT && next[0].width > 10) {
+        setCharExtents(next);
+      }
+    } catch {
+      // Fallback widths already cover condensed display bounds
+    }
+  }, [phase]);
+
   useEffect(() => {
     if (homePreloaderPlayedInSession) {
-      finishPreloader();
+      finish();
       return undefined;
     }
 
@@ -349,76 +351,78 @@ export function HomeFlipbookPreloader({ onComplete }: HomeFlipbookPreloaderProps
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) {
-      finishPreloader();
+      finish();
       return undefined;
     }
 
     let cancelled = false;
     const timers: number[] = [];
 
-    // Schedule rapid accelerating page flips
-    let elapsed = 0;
-    FLIPBOOK_FRAMES.forEach((_, idx) => {
-      if (idx === 0) {
-        elapsed += FRAME_INTERVALS_MS[0];
-        return;
+    // Smoothly drive LOADING 000 -> 100 counter across ~3.25s total timeline
+    const startMs = performance.now();
+    const totalCountDuration = 3050;
+    let rafId = 0;
+    const tickCounter = () => {
+      if (cancelled) return;
+      const pct = Math.min(100, Math.round(((performance.now() - startMs) / totalCountDuration) * 100));
+      setProgress(pct);
+      if (pct < 100) {
+        rafId = window.requestAnimationFrame(tickCounter);
       }
-      const id = window.setTimeout(() => {
-        if (cancelled) return;
-        setFrameIdx(idx);
-        setProgress(Math.round(((idx + 1) / FLIPBOOK_FRAMES.length) * 58));
-      }, elapsed);
-      timers.push(id);
-      elapsed += FRAME_INTERVALS_MS[idx] ?? 100;
-    });
+    };
+    rafId = window.requestAnimationFrame(tickCounter);
 
-    // Enter Marvel-style BATCHFLOW video-masked wordmark phase
-    const wordmarkAt = elapsed + 80;
+    // Rapid flipping scenes across full screen + inside letter mask (every ~125ms)
+    const flipInterval = window.setInterval(() => {
+      if (cancelled) return;
+      setSceneIdx((prev) => (prev + 1) % FLIP_SCENES.length);
+    }, 125);
+
+    // Phase 2 (~850ms): Outlined BATCHFLOW enters over still-flipping full screen
     timers.push(
       window.setTimeout(() => {
-        if (cancelled) return;
-        setPhase('wordmark');
-        setProgress(78);
-      }, wordmarkAt)
+        if (!cancelled) setPhase('outlined');
+      }, 850)
     );
 
-    // Mid-wordmark progress bump
+    // Phase 3 (~1780ms): Background snaps to solid Ruby Editorial; flipping visuals remain inside BATCHFLOW letters
     timers.push(
       window.setTimeout(() => {
-        if (cancelled) return;
-        setProgress(92);
-      }, wordmarkAt + 420)
+        if (!cancelled) setPhase('masked');
+      }, 1780)
     );
 
-    // Settle into crisp solid Ruby Editorial fill
-    const settleAt = wordmarkAt + 860;
+    // Phase 4 (~2150ms..2800ms): Letters B A T C H F L O W turn solid cream-white one-by-one
+    for (let i = 1; i <= LETTER_COUNT; i += 1) {
+      timers.push(
+        window.setTimeout(() => {
+          if (cancelled) return;
+          setSolidCount(i);
+          if (i === LETTER_COUNT) {
+            setPhase('settled');
+          }
+        }, 2120 + (i - 1) * 75)
+      );
+    }
+
+    // Phase 5 (~3180ms): Slide entire Ruby curtain straight up into Homepage Hero
     timers.push(
       window.setTimeout(() => {
-        if (cancelled) return;
-        setPhase('settled');
-        setProgress(100);
-      }, settleAt)
+        if (!cancelled) setPhase('exiting');
+      }, 3180)
     );
 
-    // Slide curtain upward into Hero + HandwritingHeroTitle
-    const exitAt = settleAt + 340;
+    // Clean unmount after exit transition (~3640ms)
     timers.push(
       window.setTimeout(() => {
-        if (cancelled) return;
-        setPhase('exiting');
-      }, exitAt)
-    );
-
-    const doneAt = exitAt + 430;
-    timers.push(
-      window.setTimeout(() => {
-        if (cancelled) return;
-        finishPreloader();
-      }, doneAt)
+        if (!cancelled) finish();
+      }, 3660)
     );
 
     return () => {
       cancelled = true;
+      window.cancelAnimationFrame(rafId);
+      window.clearInterval(flipInterval);
       timers.forEach((t) => window.clearTimeout(t));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -427,9 +431,7 @@ export function HomeFlipbookPreloader({ onComplete }: HomeFlipbookPreloaderProps
   useEffect(() => {
     if (phase === 'done') return undefined;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        finishPreloader();
-      }
+      if (e.key === 'Escape') finish();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -438,8 +440,10 @@ export function HomeFlipbookPreloader({ onComplete }: HomeFlipbookPreloaderProps
 
   if (phase === 'done') return null;
 
-  const activeFrame = FLIPBOOK_FRAMES[frameIdx] ?? FLIPBOOK_FRAMES[0];
-  const prevFrame = FLIPBOOK_FRAMES[Math.max(0, frameIdx - 1)] ?? activeFrame;
+  const activeScene = FLIP_SCENES[sceneIdx] ?? FLIP_SCENES[0];
+  const showOutlinedWord = phase !== 'flips';
+  const isMaskedOrSettled = phase === 'masked' || phase === 'settled' || phase === 'exiting';
+  const showSubtitle = phase === 'settled' || phase === 'exiting';
 
   return (
     <AnimatePresence>
@@ -449,254 +453,152 @@ export function HomeFlipbookPreloader({ onComplete }: HomeFlipbookPreloaderProps
           role="dialog"
           aria-modal="true"
           aria-label="BatchFlow homepage intro animation"
-          initial={{ y: '0%', opacity: 1 }}
-          animate={{ y: '0%', opacity: 1 }}
-          exit={{ y: '-100%', opacity: 0.96 }}
-          transition={{ duration: 0.44, ease: [0.76, 0, 0.24, 1] }}
-          className="fixed inset-0 z-[100] flex flex-col justify-between overflow-hidden bg-[#EBE3E2] dark:bg-[#0E0307] text-[#1B0D11] dark:text-[#FDF2F4]"
+          initial={{ y: '0%' }}
+          animate={{ y: '0%' }}
+          exit={{ y: '-100%' }}
+          transition={{ duration: 0.46, ease: [0.76, 0, 0.24, 1] }}
+          className="fixed inset-0 z-[100] overflow-hidden bg-[#9F1239] dark:bg-[#19050B] text-[#FAF7F6]"
         >
-          {/* Top hairline progress track */}
-          <div className="relative h-[3px] w-full bg-rose-950/10 dark:bg-white/10">
+          {/* Full-screen flipping visual layer (fills entire screen in Phases 1 & 2, punches into letters in Phases 3 & 4) */}
+          <div className="absolute inset-0">
+            <FullBleedFlipBackdrop scene={activeScene} showCursor={phase === 'flips' || phase === 'outlined'} />
+          </div>
+
+          {/* Center Giant Condensed BATCHFLOW Wordmark Overlay (Outline -> Masked Video Flip -> Staggered White Fill) */}
+          <div className="relative z-10 flex h-full w-full flex-col items-center justify-center px-4 sm:px-8">
             <motion.div
-              className="h-full bg-[#BE123C] dark:bg-[#E11D48]"
-              initial={{ width: '6%' }}
-              animate={{ width: `${Math.max(8, progress)}%` }}
-              transition={{ duration: 0.16, ease: 'easeOut' }}
-            />
-          </div>
+              initial={false}
+              animate={{
+                opacity: showOutlinedWord ? 1 : 0,
+                scale: showOutlinedWord ? 1 : 0.88,
+              }}
+              transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+              className="relative w-full max-w-6xl aspect-[1200/240]"
+            >
+              {/* Surrounding solid Ruby curtain extending 100vmax outside this exact 1200x240 box (zero aspect mismatch!) */}
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-[2px] shadow-[0_0_0_100vmax_currentColor] text-[#9F1239] dark:text-[#19050B] transition-opacity duration-200 ${
+                  isMaskedOrSettled ? 'opacity-100' : 'opacity-0'
+                }`}
+              />
 
-          {/* Subtle corner radial bloom (away from center SVG mask seam) */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-24 -left-24 h-72 w-72 rounded-full blur-3xl opacity-35"
-            style={{ background: 'radial-gradient(circle, rgba(190,18,60,0.22), transparent 70%)' }}
-          />
-
-          {/* Top Bar HUD */}
-          <div className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-4 sm:px-6 pt-3 sm:pt-4 text-[11px] font-mono">
-            <span className="inline-flex items-center gap-2 font-semibold tracking-wider text-[#5E454C] dark:text-rose-200/80">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#BE123C] dark:bg-[#FB7185]" />
-              BATCHFLOW · COACHING OS
-            </span>
-            <span className="tabular-nums font-bold text-[#1B0D11] dark:text-white">
-              {String(progress).padStart(2, '0')}%
-            </span>
-          </div>
-
-          {/* Pre-warm wordmark video & fallback image silently behind Act 1 so Act 2 plays at frame 1 without stutter */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none fixed opacity-0 h-px w-px overflow-hidden"
-          >
-            <video autoPlay loop muted playsInline preload="auto" src="/videos/student-books.mp4" />
-          </div>
-
-          {/* Center Stage */}
-          <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-4 sm:px-6">
-            <AnimatePresence mode="wait">
-              {phase === 'flipping' ? (
-                <motion.div
-                  key="stage-flipbook"
-                  initial={{ opacity: 0, scale: 0.94, y: 12 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.88, y: -12 }}
-                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                  className="w-full max-w-[540px] flex flex-col items-center gap-4"
-                >
-                  {/* Physical 3D Open Book Container */}
-                  <div
-                    className="relative w-full aspect-[16/10] rounded-2xl border-2 border-[#3D101D] dark:border-[#7B1E38] bg-[#260912] p-1.5 sm:p-2 shadow-[0_28px_70px_-20px_rgba(38,9,18,0.55)]"
-                    style={{ perspective: '1400px' }}
-                  >
-                    <div className="relative grid h-full w-full grid-cols-12 overflow-hidden rounded-xl bg-[#EFE6E4] dark:bg-[#130409]">
-                      {/* Left Book Page (Register Spine & Context) */}
-                      <div className="relative col-span-4 hidden sm:flex flex-col justify-between border-r border-rose-950/15 dark:border-rose-200/12 bg-gradient-to-l from-[#E2D6D3] to-[#F6F1F0] dark:from-[#120408] dark:to-[#1C070E] p-3.5 text-left">
-                        <div className="space-y-1">
-                          <p className="text-[9px] font-mono uppercase tracking-[0.18em] text-[#BE123C] dark:text-[#FDA4AF]">
-                            REGISTER
-                          </p>
-                          <p className="text-xs font-bold leading-snug text-[#1B0D11] dark:text-white">
-                            Paperless Class Ledger
-                          </p>
-                        </div>
-
-                        {/* Faint notebook rules */}
-                        <div className="space-y-2 opacity-40" aria-hidden="true">
-                          <div className="h-px w-full bg-rose-950/20 dark:bg-rose-200/20" />
-                          <div className="h-px w-4/5 bg-rose-950/20 dark:bg-rose-200/20" />
-                          <div className="h-px w-full bg-rose-950/20 dark:bg-rose-200/20" />
-                          <div className="h-px w-3/4 bg-rose-950/20 dark:bg-rose-200/20" />
-                        </div>
-
-                        <div className="text-[9px] font-mono text-[#765F66] dark:text-rose-200/65">
-                          <p>₹0 UPI Cut</p>
-                          <p className="mt-0.5">3 Live Portals</p>
-                        </div>
-                      </div>
-
-                      {/* Right Book Page (Current Flipbook Scene + Rapid Turning Leaf) */}
-                      <div className="relative col-span-12 sm:col-span-8 h-full overflow-hidden">
-                        {/* Base active scene underneath */}
-                        <FlipPageScene frame={activeFrame} />
-
-                        {/* Rapid 3D flipping page leaf turning across the spine */}
-                        <motion.div
-                          key={activeFrame.id}
-                          initial={{ rotateY: 0, opacity: 1 }}
-                          animate={{ rotateY: -172, opacity: 0.15 }}
-                          transition={{
-                            duration: Math.max(0.08, (FRAME_INTERVALS_MS[frameIdx] ?? 110) / 1000),
-                            ease: [0.42, 0, 0.58, 1],
-                          }}
-                          style={{
-                            transformOrigin: 'left center',
-                            transformStyle: 'preserve-3d',
-                            backfaceVisibility: 'hidden',
-                          }}
-                          className="pointer-events-none absolute inset-0 z-20 rounded-r-xl border-l border-rose-950/20 shadow-[-12px_0_24px_rgba(27,13,17,0.22)]"
-                        >
-                          <FlipPageScene frame={prevFrame} />
-                        </motion.div>
-                      </div>
-
-                      {/* Center book spine shadow */}
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-y-0 left-1/3 hidden sm:block w-5 -translate-x-1/2 bg-gradient-to-r from-transparent via-black/15 to-transparent z-30"
-                      />
-                    </div>
-                  </div>
-
-                  <p className="text-center text-xs sm:text-sm font-medium text-[#5E454C] dark:text-rose-200/80">
-                    Flipping through attendance, direct UPI fees &amp; live portal checks…
-                  </p>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="stage-wordmark"
-                  initial={{ opacity: 0, scale: 0.92 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-                  className="w-full max-w-5xl flex flex-col items-center gap-4"
-                >
-                  {/* Marvel-style video-filled BATCHFLOW wordmark */}
-                  <div className="relative w-full max-w-5xl aspect-[1120/190] overflow-hidden select-none">
-                    {/* Layer 1: Inset inside the SVG mask margin so zero subpixel edge hairline ever bleeds past the mask */}
-                    <div className="absolute inset-2 sm:inset-3 overflow-hidden bg-[#260912]">
-                      {/* Instant photographic hand-pen fallback underneath so no black flash while buffering */}
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src="/images/ostrel-hand-pen.jpg"
-                        alt=""
-                        aria-hidden="true"
-                        className="absolute inset-0 h-full w-full object-cover opacity-70 scale-110"
-                        style={{ filter: 'contrast(1.2) saturate(1.25)' }}
-                      />
-                      {/* Primary coaching study video */}
-                      <video
-                        autoPlay
-                        loop
-                        muted
-                        playsInline
-                        preload="auto"
-                        className="absolute inset-0 h-full w-full object-cover"
-                        style={{ filter: 'contrast(1.18) saturate(1.3)' }}
-                        src="/videos/student-books.mp4"
-                      />
-                      {/* Ruby Editorial color grade over the masked video */}
-                      <div
-                        aria-hidden="true"
-                        className="absolute inset-0"
-                        style={{
-                          background:
-                            'linear-gradient(115deg, rgba(190,18,60,0.48) 0%, rgba(27,13,17,0.34) 55%, rgba(225,29,72,0.48) 100%)',
-                          mixBlendMode: 'multiply',
-                        }}
-                      />
-                    </div>
-
-                    {/* Layer 2: Inline SVG knockout mask (pixel-locked to page font & theme CSS vars) + outline + ruby settle fill */}
-                    <svg
-                      viewBox="0 0 1120 190"
-                      preserveAspectRatio="xMidYMid meet"
-                      className="relative z-10 h-full w-full block"
-                      aria-hidden="true"
+              <svg
+                viewBox="0 0 1200 240"
+                preserveAspectRatio="xMidYMid meet"
+                className="relative z-10 w-full h-full block overflow-visible"
+                aria-hidden="true"
+              >
+                <defs>
+                  <mask id={`bf-box-knockout-${uid}`}>
+                    <rect x="-4" y="-4" width="1208" height="248" fill="white" />
+                    <text
+                      x="600"
+                      y="165"
+                      textAnchor="middle"
+                      fill="black"
+                      fontSize="148"
+                      fontWeight="900"
+                      letterSpacing="-5"
+                      transform="translate(0, -28) scale(1, 1.2)"
+                      style={{ fontFamily: 'inherit' }}
                     >
-                      <defs>
-                        <mask id={`bf-knockout-${maskId}`}>
-                          <rect width="1120" height="190" fill="white" />
-                          <text
-                            x="560"
-                            y="142"
-                            textAnchor="middle"
-                            fill="black"
-                            fontSize="134"
-                            fontWeight="900"
-                            letterSpacing="-4"
-                            style={{ fontFamily: 'inherit' }}
-                          >
-                            BATCHFLOW
-                          </text>
-                        </mask>
-                      </defs>
+                      {WORDMARK}
+                    </text>
+                  </mask>
+                  <clipPath id={`bf-letters-clip-${uid}`}>
+                    <text
+                      x="600"
+                      y="165"
+                      textAnchor="middle"
+                      fontSize="148"
+                      fontWeight="900"
+                      letterSpacing="-5"
+                      transform="translate(0, -28) scale(1, 1.2)"
+                      style={{ fontFamily: 'inherit' }}
+                    >
+                      {WORDMARK}
+                    </text>
+                  </clipPath>
+                </defs>
 
-                      {/* Matches preloader canvas background outside letters so video shines strictly inside BATCHFLOW */}
-                      <rect
-                        width="1120"
-                        height="190"
-                        fill="currentColor"
-                        mask={`url(#bf-knockout-${maskId})`}
-                        className="text-[#EBE3E2] dark:text-[#0E0307]"
-                      />
+                {/* Solid Ruby fill around the letters inside this 1200x240 frame, punching BATCHFLOW transparent */}
+                <rect
+                  x="-4"
+                  y="-4"
+                  width="1208"
+                  height="248"
+                  fill="currentColor"
+                  mask={`url(#bf-box-knockout-${uid})`}
+                  className={`text-[#9F1239] dark:text-[#19050B] transition-opacity duration-200 ${
+                    isMaskedOrSettled ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
 
-                      {/* Solid Ruby Editorial settle fill + crisp theme-synced letter outline */}
-                      <text
-                        x="560"
-                        y="142"
-                        textAnchor="middle"
-                        fill="currentColor"
-                        fillOpacity={phase === 'settled' ? 1 : 0}
-                        strokeWidth="3"
-                        fontSize="134"
-                        fontWeight="900"
-                        letterSpacing="-4"
-                        className="text-[#BE123C] dark:text-[#E11D48] stroke-[#1B0D11] dark:stroke-[#FDF2F4]"
-                        style={{
-                          fontFamily: 'inherit',
-                          transition: 'fill-opacity 320ms cubic-bezier(0.22, 1, 0.36, 1)',
-                        }}
-                      >
-                        BATCHFLOW
-                      </text>
-                    </svg>
+                {/* Staggered per-letter solid cream-white fill strictly inside letter outlines */}
+                <g clipPath={`url(#bf-letters-clip-${uid})`}>
+                  {charExtents.map((ext, i) => (
+                    <rect
+                      key={i}
+                      x={ext.x}
+                      y={0}
+                      width={ext.width}
+                      height={240}
+                      fill="#FAF7F6"
+                      opacity={i < solidCount ? 1 : 0}
+                      style={{ transition: 'opacity 180ms ease-out' }}
+                    />
+                  ))}
+                </g>
 
-                    <span className="sr-only">BatchFlow</span>
-                  </div>
+                {/* Crisp cream-white hairline outline matching Flipbook reference */}
+                <text
+                  ref={textRef}
+                  x="600"
+                  y="165"
+                  textAnchor="middle"
+                  fill="transparent"
+                  stroke="#FAF7F6"
+                  strokeWidth="2"
+                  fontSize="148"
+                  fontWeight="900"
+                  letterSpacing="-5"
+                  transform="translate(0, -28) scale(1, 1.2)"
+                  style={{ fontFamily: 'inherit' }}
+                >
+                  {WORDMARK}
+                </text>
+              </svg>
 
-                  <motion.p
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.28, delay: 0.12 }}
-                    className="text-center text-[11px] sm:text-xs font-mono tracking-[0.24em] uppercase text-[#5E454C] dark:text-rose-200/80"
-                  >
-                    Tuition &amp; Coaching Management OS · ₹0 Commission
-                  </motion.p>
-                </motion.div>
-              )}
-            </AnimatePresence>
+              <span className="sr-only">BatchFlow</span>
+            </motion.div>
+
+            {/* Editorial Subtitle revealed once BATCHFLOW turns solid cream-white */}
+            <motion.p
+              initial={false}
+              animate={{
+                opacity: showSubtitle ? 1 : 0,
+                y: showSubtitle ? 0 : 8,
+              }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="relative z-10 mt-3 sm:mt-4 text-center text-[10px] sm:text-xs font-mono font-bold tracking-[0.26em] uppercase text-[#FAF7F6]/90"
+            >
+              TUITION &amp; COACHING OS · ₹0 COMMISSION
+            </motion.p>
           </div>
 
-          {/* Bottom Bar with discreet Skip action */}
-          <div className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-4 sm:px-6 pb-4 sm:pb-5">
-            <span className="text-[11px] text-[#765F66] dark:text-rose-200/65">
-              3D Register &amp; Handwritten Workspace
+          {/* Bottom-Left Monospace Counter (`LOADING 000` -> `LOADING 100`) & Bottom-Right Skip */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-center justify-between px-5 sm:px-8 pb-5 sm:pb-7">
+            <span className="font-mono text-[10px] sm:text-[11px] font-bold tracking-[0.18em] uppercase text-[#FAF7F6] tabular-nums drop-shadow-xs">
+              LOADING {String(progress).padStart(3, '0')}
             </span>
+
             <button
               type="button"
-              onClick={finishPreloader}
-              className="rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-white/80 dark:bg-[#260912]/80 px-3 py-1.5 text-[11px] font-semibold text-[#1B0D11] dark:text-rose-100 hover:bg-white dark:hover:bg-[#350D1A] transition-colors cursor-pointer"
+              onClick={finish}
+              className="pointer-events-auto rounded-md border border-white/25 bg-black/25 backdrop-blur-xs px-2.5 py-1 text-[10px] sm:text-[11px] font-mono font-semibold text-white/90 hover:bg-black/45 transition-colors cursor-pointer"
             >
-              Skip intro →
+              Skip →
             </button>
           </div>
         </motion.div>
