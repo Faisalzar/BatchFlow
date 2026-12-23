@@ -37,6 +37,7 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { ClassoraLogo } from '@/components/brand/Logo';
+import { PortalHandwritingWelcome } from '@/components/portal/PortalHandwritingWelcome';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { BlurText, GlareHover, SpotlightCard, TiltedCard } from '@/components/reactbits';
 import { CorrectionRequestModal } from '@/components/ui/CorrectionRequestModal';
@@ -998,41 +999,50 @@ export default function StudentPortalPage() {
 
   return (
     <SkeletonHandoff loading={false} contentKey={`student-${student.id}`}>
-    <div className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] text-[#09090B] dark:text-zinc-50">
-      <header className="sticky top-0 z-30 border-b border-[#E4E4E7] dark:border-white/[0.08] bg-white/85 dark:bg-[#09090B]/85 backdrop-blur-xl px-4 sm:px-6 py-3">
-        <div className="mx-auto max-w-5xl flex items-center justify-between">
-          <div className="flex items-center gap-3">
+    <div className="min-h-screen overflow-x-clip bg-[#F9F9FB] dark:bg-[#09090B] text-[#09090B] dark:text-zinc-50">
+      <header className="sticky top-0 z-30 border-b border-[#E4E4E7] dark:border-white/[0.08] bg-white/85 dark:bg-[#09090B]/85 backdrop-blur-xl px-3 sm:px-6 py-3">
+        <div className="mx-auto max-w-5xl flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
             <ClassoraLogo size="sm" showWordmark={false} />
-            <div>
-              <p className="text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6] truncate">
                 {tuition.name}
               </p>
-              <p className="text-xs text-[#52525B] dark:text-zinc-400 font-mono-num">
+              <p className="text-[11px] sm:text-xs text-[#52525B] dark:text-zinc-400 font-mono-num truncate">
                 {student.student_code} · {student.level}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setQrModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-3 py-1.5 text-xs font-semibold text-white shadow-sm cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-white shadow-sm cursor-pointer whitespace-nowrap"
             >
-              <QrCode className="h-3.5 w-3.5" /> Door QR Pass
+              <QrCode className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden sm:inline">Door QR Pass</span>
+              <span className="sm:hidden">QR</span>
             </button>
             <ThemeToggle />
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-rose-400 cursor-pointer"
+              aria-label="Logout"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-rose-400 cursor-pointer whitespace-nowrap"
             >
-              <LogOut className="h-3.5 w-3.5" /> Logout
+              <LogOut className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden sm:inline">Logout</span>
             </button>
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-5xl px-4 sm:px-6 py-6 space-y-6">
+        <PortalHandwritingWelcome
+          greeting="Welcome,"
+          name={student.full_name}
+          accentClassName="text-[#1D4ED8] dark:text-[#60A5FA]"
+        />
         {/* Indigo + Violet 3D Tilted Scholar Card with flipOnClick + gyroscope + GlareHover badges */}
         <TiltedCard
           containerWidth="100%"
@@ -1098,7 +1108,7 @@ export default function StudentPortalPage() {
                 </div>
                 <div className="mt-2">
                   <BlurText
-                    as="h1"
+                    as="h2"
                     text={`Hey ${student.full_name.split(' ')[0]}, ready to level up?`}
                     className="text-xl sm:text-2xl font-bold text-white"
                   />

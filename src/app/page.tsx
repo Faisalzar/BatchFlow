@@ -40,20 +40,11 @@ const instrumentSerif = localFont({
   display: 'swap',
 });
 
-const caveatHand = localFont({
-  src: [
-    { path: './fonts/caveat-latin-600-normal.woff2', weight: '600', style: 'normal' },
-    { path: './fonts/caveat-latin-700-normal.woff2', weight: '700', style: 'normal' },
-  ],
-  variable: '--font-handwriting',
-  display: 'swap',
-});
-
 export default function HomePage() {
   const jsonLd = buildHomeJsonLd();
   return (
     <div
-      className={`${bricolageDisplay.variable} ${plusJakartaBody.variable} ${instrumentSerif.variable} ${caveatHand.variable}`}
+      className={`${bricolageDisplay.variable} ${plusJakartaBody.variable} ${instrumentSerif.variable}`}
     >
       <script
         type="application/ld+json"

@@ -182,3 +182,17 @@ html:has([data-curtain-reveal="true"]),
 body:has([data-curtain-reveal="true"]) {
   overflow: hidden !important;
 }
+
+.font-portal-hand {
+  font-family: var(--font-handwriting), 'Segoe Script', cursive;
+}
+
+.hw-ink-pending {
+  clip-path: polygon(-60px -25%, -36px -25%, -42px 125%, -60px 125%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hw-ink-pending {
+    clip-path: none !important;
+  }
+}

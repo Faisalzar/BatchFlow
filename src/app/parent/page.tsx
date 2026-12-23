@@ -34,6 +34,7 @@ import { DashboardShell } from '@/components/layout/DashboardShell';
 import { ParentPasscodeSecurityCard } from '@/components/parent/ParentPasscodeSecurityCard';
 import { SiblingSwitcher } from '@/components/parent/SiblingSwitcher';
 import { UnlinkedParentConnectCard } from '@/components/parent/UnlinkedParentConnectCard';
+import { PortalHandwritingWelcome } from '@/components/portal/PortalHandwritingWelcome';
 import { PushNotificationBanner } from '@/components/pwa/PushNotificationBanner';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { AnimatedList, BlurText, Magnet, SpotlightCard } from '@/components/reactbits';
@@ -274,6 +275,15 @@ export default function ParentDailyFeedPage() {
   return (
     <DashboardShell role="parent">
       <div className="space-y-6">
+        <PortalHandwritingWelcome
+          greeting="Welcome,"
+          name={
+            currentUser?.full_name?.trim() ||
+            (activeChild ? `${activeChild.full_name}'s Parent` : 'Parent')
+          }
+          accentClassName="text-[#BE123C] dark:text-[#FDA4AF]"
+          inkTipClassName="from-[#FDA4AF] via-[#E11D48] to-transparent"
+        />
         <ParentPasscodeSecurityCard />
         <SiblingSwitcher />
 
@@ -284,9 +294,9 @@ export default function ParentDailyFeedPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <BlurText
-                  as="h1"
+                  as="h2"
                   text={`${activeChild.full_name}'s Daily Feed`}
-                  className="text-2xl sm:text-3xl font-bold text-[#09090B] dark:text-white"
+                  className="text-xl sm:text-2xl font-bold text-[#09090B] dark:text-white"
                 />
                 <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400 mt-1">
                   {activeChild.level}

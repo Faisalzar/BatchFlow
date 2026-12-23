@@ -32,6 +32,15 @@ const anton = localFont({
   display: 'swap',
 });
 
+const caveatHand = localFont({
+  src: [
+    { path: './fonts/caveat-latin-600-normal.woff2', weight: '600', style: 'normal' },
+    { path: './fonts/caveat-latin-700-normal.woff2', weight: '700', style: 'normal' },
+  ],
+  variable: '--font-handwriting',
+  display: 'swap',
+});
+
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://batchflow-app.vercel.app'),
   title: 'BatchFlow — Multi-Tenant Tuition & Coaching Management SaaS',
@@ -79,11 +88,11 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${poppins.variable} ${jetbrainsMono.variable} ${anton.variable}`}
+      className={`${poppins.variable} ${jetbrainsMono.variable} ${anton.variable} ${caveatHand.variable}`}
     >
       <body
         suppressHydrationWarning
-        className={`${poppins.variable} ${jetbrainsMono.variable} ${anton.variable} font-sans antialiased min-h-screen bg-[#F9F9FB] text-[#09090B] dark:bg-[#09090B] dark:text-zinc-50`}
+        className={`${poppins.variable} ${jetbrainsMono.variable} ${anton.variable} ${caveatHand.variable} font-sans antialiased min-h-screen bg-[#F9F9FB] text-[#09090B] dark:bg-[#09090B] dark:text-zinc-50`}
       >
         <ThemeProvider>
           <DataProvider>

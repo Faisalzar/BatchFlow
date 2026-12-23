@@ -34,11 +34,11 @@ import {
 } from 'recharts';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/DashboardShell';
+import { PortalHandwritingWelcome } from '@/components/portal/PortalHandwritingWelcome';
 import { PushNotificationBanner } from '@/components/pwa/PushNotificationBanner';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import {
   AnimatedList,
-  BlurText,
   Counter,
   Magnet,
   SpotlightCard,
@@ -245,10 +245,10 @@ export default function TutorOverviewPage() {
       <div className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <BlurText
-              as="h1"
-              text={`Welcome, ${activeTuition?.name ?? 'BatchFlow Tutor'}`}
-              className="text-2xl sm:text-3xl font-bold text-[#09090B] dark:text-white"
+            <PortalHandwritingWelcome
+              greeting="Welcome,"
+              name={currentUser?.full_name?.trim() || activeTuition?.name || 'BatchFlow Tutor'}
+              accentClassName="text-[#1D4ED8] dark:text-[#3B82F6]"
             />
             <p className="text-sm text-[#52525B] dark:text-zinc-400 mt-1">
               {activeTuition?.levels_offered.length ?? 0} levels configured · Invite Code:{' '}

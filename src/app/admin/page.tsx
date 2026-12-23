@@ -40,6 +40,7 @@ import {
 import { toast } from 'sonner';
 import { AdminLoginGate } from '@/components/auth/AdminLoginGate';
 import { DashboardShell } from '@/components/layout/DashboardShell';
+import { PortalHandwritingWelcome } from '@/components/portal/PortalHandwritingWelcome';
 import { ChangePasswordCard } from '@/components/settings/ChangePasswordCard';
 import { ExpandableSearch } from '@/components/ui/ExpandableSearch';
 import { PortalWorkspaceSkeleton, SkeletonHandoff } from '@/components/ui/SkeletonHandoff';
@@ -846,9 +847,15 @@ export default function SuperAdminPage() {
                 <CheckCircle2 className="h-3.5 w-3.5" /> Authenticator Active
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#09090B] dark:text-white mt-2">
+            <PortalHandwritingWelcome
+              greeting="Welcome,"
+              name={currentUser?.full_name?.trim() || 'Founder'}
+              accentClassName="text-[#1D4ED8] dark:text-sky-400"
+              className="mt-2"
+            />
+            <h2 className="text-lg sm:text-xl font-bold text-[#09090B] dark:text-white mt-1.5">
               Multi-Tenant Platform Overview
-            </h1>
+            </h2>
             <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
               Monitor registered classes, SaaS MRR, seat quotas, UPI readiness, and enforce suspension policies safely.
             </p>
