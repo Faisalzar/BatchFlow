@@ -24,10 +24,10 @@ import TiltedCard from '@/components/TiltedCard';
 import { ClassoraLogo } from '@/components/brand/Logo';
 import { AscendAtmosphereCanvas } from '@/components/contact/AscendAtmosphereCanvas';
 import { StudioCursor } from '@/components/contact/StudioCursor';
+import { CurtainReveal } from '@/components/contact/CurtainReveal';
 import { RubyMobileDrawer, type MobileNavEntry } from '@/components/home/RubyMobileDrawer';
 import { ThemeToggle, useTheme } from '@/components/providers/ThemeProvider';
 import { ClickSpark, GooeyNav, Magnet } from '@/components/reactbits';
-import { BatchFlowBootSplash } from '@/components/ui/BatchFlowLoader';
 import { BotProtectionFields } from '@/components/ui/BotProtectionFields';
 import { OdometerNumber } from '@/components/ui/OdometerNumber';
 import { getLocalTimeHHMM, WORKSPACE_TIMEZONE } from '@/lib/attendance-eod';
@@ -378,7 +378,14 @@ export default function ContactPage() {
 
   return (
     <div className="relative min-h-screen overflow-x-clip bg-[#EBE3E2] dark:bg-[#0E0307] text-[#1B0D11] dark:text-[#FDF2F4] transition-[background-color,color] duration-300">
-      <BatchFlowBootSplash durationMs={460} />
+      <CurtainReveal
+        curtainColor={isDark ? '#330511' : '#4E091B'}
+        highlightColor={isDark ? '#5A0B20' : '#7C122D'}
+        shadowColor={isDark ? '#0C0104' : '#140207'}
+        delay={0.3}
+        duration={2.0}
+        ease="theatre"
+      />
       <StudioCursor isDark={isDark} accent="ruby" />
 
       {/* Matching Ambient Ruby Editorial Backdrop (No 3D Book) */}

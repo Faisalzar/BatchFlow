@@ -176,3 +176,9 @@ textarea {
 .animate-bf-shimmer {
   animation: bf-shimmer-slide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
+
+/* Pre-hydration scroll lock while contact theatre curtains are in DOM */
+html:has([data-curtain-reveal="true"]),
+body:has([data-curtain-reveal="true"]) {
+  overflow: hidden !important;
+}
