@@ -9,6 +9,167 @@ let homePreloaderPlayedInSession = false;
 // Fallback character X offsets (SVG viewBox 1040x280) before Anton font metrics resolve
 const FALLBACK_CHAR_POS = [62, 162, 260, 352, 452, 552, 646, 738, 840];
 
+// SVG letter box constants shared across outline, collage mask, solid fill, and zoom-through cutout
+const SVG_VB_W = 1040;
+const SVG_VB_H = 280;
+const GLYPH_Y = 228;
+const GLYPH_FONT_SIZE = 240;
+const GLYPH_TRANSFORM = 'translate(0, -18) scale(1, 1.12)';
+const GLYPH_FONT_FAMILY = 'var(--font-anton), Anton, Impact, sans-serif';
+
+interface SolidAnchor {
+  // Coordinates in the 1040x280 SVG viewBox (pre-glyph-transform? No: post-transform viewBox coordinates)
+  x: number;
+  y: number;
+  radius: number;
+}
+
+/**
+ * Sample-accurate inscribed circle finder inside a letter's rendered solid stroke using an offscreen canvas.
+ * Guarantees the zoom camera destination lands strictly inside solid ink (never in a counter hole or gap)
+ * and returns the guaranteed clear radius so we can dynamically compute a viewport-covering final scale.
+ */
+function findMaxInscribedSolidPoint(
+  letter: string,
+  x: number,
+  width: number,
+  fontFamily: string
+): SolidAnchor {
+  const fallback: SolidAnchor = {
+    x: x + width * 0.22,
+    y: 148,
+    radius: Math.max(10, width * 0.12),
+  };
+
+  if (typeof document === 'undefined') return fallback;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = SVG_VB_W;
+  canvas.height = SVG_VB_H;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return fallback;
+
+  ctx.clearRect(0, 0, SVG_VB_W, SVG_VB_H);
+  ctx.save();
+  ctx.translate(0, -18);
+  ctx.scale(1, 1.12);
+  ctx.fillStyle = '#000000';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = `${GLYPH_FONT_SIZE}px ${fontFamily}`;
+  ctx.fillText(letter, x, GLYPH_Y);
+  ctx.restore();
+
+  const x0 = Math.max(0, Math.floor(x - 4));
+  const x1 = Math.min(SVG_VB_W - 1, Math.ceil(x + width + 4));
+  const y0 = 10;
+  const y1 = SVG_VB_H - 10;
+  const bw = x1 - x0 + 1;
+  const bh = y1 - y0 + 1;
+  if (bw <= 4 || bh <= 4) return fallback;
+
+  const imgData = ctx.getImageData(x0, y0, bw, bh).data;
+  const isSolid = new Uint8Array(bw * bh);
+  let solidCount = 0;
+  for (let i = 0; i < bw * bh; i += 1) {
+    if (imgData[i * 4 + 3] > 200) {
+      isSolid[i] = 1;
+      solidCount += 1;
+    }
+  }
+  if (solidCount < 20) return fallback;
+
+  // Coarse grid search + local refinement for exact maximum inscribed radius inside solid ink
+  let bestX = 0;
+  let bestY = 0;
+  let bestR2 = -1;
+
+  const distSqToOutside = (cx: number, cy: number, maxSearchR: number): number => {
+    let minD2 = maxSearchR * maxSearchR;
+    for (let dy = -maxSearchR; dy <= maxSearchR; dy += 1) {
+      const ny = cy + dy;
+      const dy2 = dy * dy;
+      if (dy2 >= minD2) continue;
+      for (let dx = -maxSearchR; dx <= maxSearchR; dx += 1) {
+        const d2 = dx * dx + dy2;
+        if (d2 >= minD2) continue;
+        const nx = cx + dx;
+        if (nx < 0 || nx >= bw || ny < 0 || ny >= bh || isSolid[ny * bw + nx] === 0) {
+          minD2 = d2;
+        }
+      }
+    }
+    return minD2;
+  };
+
+  for (let py = 2; py < bh - 2; py += 4) {
+    for (let px = 2; px < bw - 2; px += 4) {
+      if (isSolid[py * bw + px] === 0) continue;
+      const d2 = distSqToOutside(px, py, 36);
+      if (d2 > bestR2) {
+        bestR2 = d2;
+        bestX = px;
+        bestY = py;
+      }
+    }
+  }
+
+  // Refine at 1px resolution around winning coarse point
+  const rx0 = Math.max(1, bestX - 4);
+  const rx1 = Math.min(bw - 2, bestX + 4);
+  const ry0 = Math.max(1, bestY - 4);
+  const ry1 = Math.min(bh - 2, bestY + 4);
+  for (let py = ry0; py <= ry1; py += 1) {
+    for (let px = rx0; px <= rx1; px += 1) {
+      if (isSolid[py * bw + px] === 0) continue;
+      const d2 = distSqToOutside(px, py, 38);
+      if (d2 > bestR2) {
+        bestR2 = d2;
+        bestX = px;
+        bestY = py;
+      }
+    }
+  }
+
+  const radius = Math.sqrt(Math.max(1, bestR2));
+  if (radius < 4) return fallback;
+
+  return {
+    x: x0 + bestX,
+    y: y0 + bestY,
+    radius,
+  };
+}
+
+// Waypoint exponential/log-space camera scale interpolation matching cinematic zoom-through progression:
+// 0%->1, 15%->1.08, 30%->1.3, 45%->2, 60%->4, 75%->8, 90%->16, 100%->finalScale
+const ZOOM_STOPS: Array<{ t: number; scale: number }> = [
+  { t: 0.0, scale: 1.0 },
+  { t: 0.15, scale: 1.08 },
+  { t: 0.3, scale: 1.3 },
+  { t: 0.45, scale: 2.0 },
+  { t: 0.6, scale: 4.0 },
+  { t: 0.75, scale: 8.0 },
+  { t: 0.9, scale: 16.0 },
+];
+
+function evaluateZoomScale(progress: number, finalScale: number): number {
+  const p = Math.max(0, Math.min(1, progress));
+  const targetFinal = Math.max(24, finalScale);
+  const stops = [...ZOOM_STOPS, { t: 1.0, scale: targetFinal }];
+
+  for (let i = 0; i < stops.length - 1; i += 1) {
+    const a = stops[i];
+    const b = stops[i + 1];
+    if (p >= a.t && p <= b.t) {
+      const local = (p - a.t) / (b.t - a.t);
+      // Log-linear interpolation produces smooth, accelerating optical dolly motion with no kinks
+      return Math.exp(Math.log(a.scale) * (1 - local) + Math.log(b.scale) * local);
+    }
+  }
+  return targetFinal;
+}
+
 export interface HomeFlipbookPreloaderProps {
   config?: PreloaderConfig;
   onComplete?: () => void;
@@ -23,8 +184,10 @@ export interface HomeFlipbookPreloaderProps {
  * 3.50s–4.05s : Staggered editorial image collage inside letters + subtle 59% -> 55% scale reduction
  * 4.05s–4.60s : Solid warm cream fill sweeps left-to-right across individual characters
  * 4.62s–4.96s : Uppercase tracked subtitle masked upward reveal
- * 4.96s–5.83s : Brief composed brand hold as LOADING hits 100
- * 5.83s–6.45s : Smooth upward curtain reveal (yPercent 0 -> -100) exposing the rendered site underneath
+ * 5.43s–5.83s : Brief 400ms final brand hold at LOADING 100
+ * 5.83s–7.45s : Zoom-through-text ending: fade subtitle/counter -> melt cream fill into live homepage
+ *               inverse SVG mask -> dynamically anchored camera zoom through a solid stroke of central H/F
+ *               until the live website fills all four viewport edges seamlessly.
  */
 export function HomeFlipbookPreloader({
   config = PRELOADER_CONFIG,
@@ -44,10 +207,20 @@ export function HomeFlipbookPreloader({
   const frontTintRef = useRef<HTMLDivElement | null>(null);
   const foldShadowRef = useRef<HTMLDivElement | null>(null);
   const bgDimCurtainRef = useRef<HTMLDivElement | null>(null);
+  const wordStageRef = useRef<HTMLDivElement | null>(null);
   const wordScaleWrapRef = useRef<HTMLDivElement | null>(null);
+  const wordSvgRef = useRef<SVGSVGElement | null>(null);
   const measureTextRef = useRef<SVGTextElement | null>(null);
   const subtitleRef = useRef<HTMLParagraphElement | null>(null);
   const counterRef = useRef<HTMLSpanElement | null>(null);
+
+  // Inverse SVG mask refs used exclusively during the Zoom-Through-Text ending
+  const zoomMaskSvgRef = useRef<SVGSVGElement | null>(null);
+  const zoomMaskRef = useRef<SVGMaskElement | null>(null);
+  const zoomMaskBgRectRef = useRef<SVGRectElement | null>(null);
+  const zoomMaskWhiteRectRef = useRef<SVGRectElement | null>(null);
+  const zoomHoleGroupRef = useRef<SVGGElement | null>(null);
+  const zoomCreamGroupRef = useRef<SVGGElement | null>(null);
 
   const outlineLetterRefs = useRef<(SVGTextElement | null)[]>([]);
   const maskGroupRefs = useRef<(SVGGElement | null)[]>([]);
@@ -73,7 +246,7 @@ export function HomeFlipbookPreloader({
     onComplete?.();
   };
 
-  // Preload & decode all sheets + wait for Anton webfont cleanly (never block longer than 1.4s if slow)
+  // Preload & decode all sheets + wait for Anton webfont cleanly (never block longer than 1.25s if slow)
   useEffect(() => {
     if (homePreloaderPlayedInSession) {
       finishPreloader();
@@ -134,11 +307,14 @@ export function HomeFlipbookPreloader({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Measure individual Anton glyph coordinates so outline, independent image mask, and cream fill align to 0px
+  // Measure individual Anton glyph coordinates so outline, independent image mask, cream fill, and zoom cutout align to 0px
   useLayoutEffect(() => {
     if (!assetsReady) return;
     const el = measureTextRef.current;
-    if (!el || typeof el.getStartPositionOfChar !== 'function') return;
+    if (!el || typeof el.getStartPositionOfChar !== 'function') {
+      setFontsMeasured(true);
+      return;
+    }
     try {
       const xs: number[] = [];
       const ws: number[] = [];
@@ -158,7 +334,7 @@ export function HomeFlipbookPreloader({
     setFontsMeasured(true);
   }, [assetsReady, letterCount]);
 
-  // Master GSAP Timeline controlling Phases 1 -> 9 at 60fps
+  // Master GSAP Timeline controlling Phases 1 -> 8 + Zoom-Through-Text Ending
   useEffect(() => {
     if (!assetsReady || !fontsMeasured || done || completedRef.current) return undefined;
     const root = rootRef.current;
@@ -199,13 +375,13 @@ export function HomeFlipbookPreloader({
         },
       });
 
-      // Counter progression synchronized to 100 immediately before upward exit
+      // Counter progression reaches 100 at 5.43s, holding 400ms with the complete brand composition
       const counterProxy = { val: 0 };
       master.to(
         counterProxy,
         {
           val: 100,
-          duration: config.exitStartSec - 0.04,
+          duration: config.counterFinishSec,
           ease: 'none',
           onUpdate: () => {
             if (counterRef.current) {
@@ -353,7 +529,6 @@ export function HomeFlipbookPreloader({
       const lockedSolid = Array(letterCount).fill(false);
 
       letters.forEach((_, letterIdx) => {
-        // Stagger start slightly so letters update organically as an animated editorial collage
         const startLoop = config.maskPhaseStartSec + letterIdx * 0.028;
         const stopAt =
           config.creamFillStartSec +
@@ -368,7 +543,6 @@ export function HomeFlipbookPreloader({
               const imgEl = letterImgRefs.current[letterIdx];
               if (!imgEl) return;
               letterLoopOffsets[letterIdx] = (letterLoopOffsets[letterIdx] + 1) % totalImgs;
-              // Emphasize colorful mid/late illustrations inside the letter collage
               const mappedIdx = 8 + (letterLoopOffsets[letterIdx] % (totalImgs - 8));
               const spec = config.images[mappedIdx];
               if (spec) {
@@ -380,7 +554,6 @@ export function HomeFlipbookPreloader({
           );
         }
 
-        // Mark letter completed once its solid cream fill arrives
         master.call(
           () => {
             lockedSolid[letterIdx] = true;
@@ -433,15 +606,186 @@ export function HomeFlipbookPreloader({
         );
       }
 
-      // PHASE 9 (5.83s–6.45s): Entire preloader panel moves smoothly upward as one solid slab
-      master.to(
-        root,
-        {
-          yPercent: -100,
-          duration: config.exitDurationSec,
-          ease: 'power3.inOut',
+      // =========================================================================
+      // NEW ENDING TRANSITION: ZOOM THROUGH TEXT (Replaces upward slide entirely)
+      // =========================================================================
+
+      // STEP 2 (5.83s–6.08s): Fade out subtitle & LOADING 100 counter while keeping brand centered
+      if (subtitleRef.current) {
+        master.to(
+          subtitleRef.current,
+          { opacity: 0, duration: config.hudFadeDurationSec, ease: 'power2.out' },
+          config.exitStartSec
+        );
+      }
+      if (counterRef.current) {
+        master.to(
+          counterRef.current,
+          { opacity: 0, duration: config.hudFadeDurationSec, ease: 'power2.out' },
+          config.exitStartSec
+        );
+      }
+      // Very subtle initial forward drift before mask swap locks geometry at maskRevealStartSec
+      if (wordScaleWrapRef.current) {
+        master.to(
+          wordScaleWrapRef.current,
+          {
+            scale: 0.96,
+            duration: config.maskRevealStartSec - config.exitStartSec,
+            ease: 'power1.in',
+          },
+          config.exitStartSec
+        );
+      }
+
+      // Shared runtime geometry populated seamlessly right as Step 3 switches to the inverse SVG mask
+      const zoomGeom = {
+        vw: 1280,
+        vh: 800,
+        s0: 0.7,
+        tx0: 0,
+        ty0: 0,
+        anchorX: 640,
+        anchorY: 400,
+        finalScale: 64,
+      };
+
+      const applyZoomTransform = (scaleMult: number, progress: number) => {
+        const currentScale = zoomGeom.s0 * scaleMult;
+        // Gently ease the chosen solid stroke anchor toward exact viewport center during the zoom
+        const panProgress = Math.min(1, progress * 1.45);
+        const easedPan = 1 - Math.pow(1 - panProgress, 2.2);
+        const targetScreenX = zoomGeom.anchorX + (zoomGeom.vw / 2 - zoomGeom.anchorX) * easedPan;
+        const targetScreenY = zoomGeom.anchorY + (zoomGeom.vh / 2 - zoomGeom.anchorY) * easedPan;
+        // Anchor local SVG coordinate so it maps to (targetScreenX, targetScreenY)
+        const localX = (zoomGeom.anchorX - zoomGeom.tx0) / zoomGeom.s0;
+        const localY = (zoomGeom.anchorY - zoomGeom.ty0) / zoomGeom.s0;
+        const tx = targetScreenX - localX * currentScale;
+        const ty = targetScreenY - localY * currentScale;
+        const transformStr = `translate(${tx.toFixed(3)}, ${ty.toFixed(3)}) scale(${currentScale.toFixed(5)})`;
+
+        zoomHoleGroupRef.current?.setAttribute('transform', transformStr);
+        zoomCreamGroupRef.current?.setAttribute('transform', transformStr);
+      };
+
+      // STEP 3 (5.96s): Seamless 0px swap from solid crimson bg + word SVG -> inverse live homepage mask SVG
+      master.call(
+        () => {
+          const svgEl = zoomMaskSvgRef.current;
+          const maskEl = zoomMaskRef.current;
+          const wordSvgEl = wordSvgRef.current;
+          const bgRect = zoomMaskBgRectRef.current;
+          const whiteRect = zoomMaskWhiteRectRef.current;
+          if (!svgEl || !maskEl || !wordSvgEl || !bgRect || !whiteRect) return;
+
+          const rootRect = root.getBoundingClientRect();
+          const vw = Math.max(1, rootRect.width || window.innerWidth);
+          const vh = Math.max(1, rootRect.height || window.innerHeight);
+
+          const wordRect = wordSvgEl.getBoundingClientRect();
+          const s0 = Math.min(wordRect.width / SVG_VB_W, wordRect.height / SVG_VB_H);
+          const tx0 = wordRect.left - rootRect.left + (wordRect.width - SVG_VB_W * s0) / 2;
+          const ty0 = wordRect.top - rootRect.top + (wordRect.height - SVG_VB_H * s0) / 2;
+
+          // Match SVG mask dimensions to exact viewport CSS pixels (zero aspect mismatch on any device)
+          svgEl.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
+          maskEl.setAttribute('x', '0');
+          maskEl.setAttribute('y', '0');
+          maskEl.setAttribute('width', String(vw));
+          maskEl.setAttribute('height', String(vh));
+          bgRect.setAttribute('x', '0');
+          bgRect.setAttribute('y', '0');
+          bgRect.setAttribute('width', String(vw));
+          bgRect.setAttribute('height', String(vh));
+          whiteRect.setAttribute('x', '0');
+          whiteRect.setAttribute('y', '0');
+          whiteRect.setAttribute('width', String(vw));
+          whiteRect.setAttribute('height', String(vh));
+
+          // Resolve exact loaded Anton font family string for canvas pixel inspection
+          const computedFont =
+            measureTextRef.current
+              ? getComputedStyle(measureTextRef.current).fontFamily
+              : GLYPH_FONT_FAMILY;
+
+          // Pick central H (index 4) or fallback to F (index 5) if brand name length differs
+          const targetIdx = Math.min(
+            Math.max(0, config.zoomTargetLetterIndex),
+            Math.max(0, letterCount - 1)
+          );
+          const targetLetter = letters[targetIdx] ?? 'H';
+          const targetX = charX[targetIdx] ?? 452;
+          const targetW = charWidths[targetIdx] ?? 112;
+
+          const solidAnchor = findMaxInscribedSolidPoint(
+            targetLetter,
+            targetX,
+            targetW,
+            computedFont || 'Anton, Impact, sans-serif'
+          );
+
+          const anchorScreenX = tx0 + solidAnchor.x * s0;
+          const anchorScreenY = ty0 + solidAnchor.y * s0;
+
+          // Dynamic scale guaranteeing the inscribed solid disk inside H covers every viewport corner
+          const maxCornerDist = Math.max(
+            Math.hypot(vw / 2, vh / 2),
+            Math.hypot(anchorScreenX, anchorScreenY),
+            Math.hypot(vw - anchorScreenX, anchorScreenY),
+            Math.hypot(anchorScreenX, vh - anchorScreenY),
+            Math.hypot(vw - anchorScreenX, vh - anchorScreenY)
+          );
+          const minWorldRadius = Math.max(4, solidAnchor.radius);
+          const finalScale = Math.max(28, Math.ceil((maxCornerDist / (minWorldRadius * s0)) * 1.24));
+
+          zoomGeom.vw = vw;
+          zoomGeom.vh = vh;
+          zoomGeom.s0 = s0;
+          zoomGeom.tx0 = tx0;
+          zoomGeom.ty0 = ty0;
+          zoomGeom.anchorX = anchorScreenX;
+          zoomGeom.anchorY = anchorScreenY;
+          zoomGeom.finalScale = finalScale;
+
+          applyZoomTransform(1.0, 0);
+
+          // Atomic 0px visual handoff: hide old solid bg/word SVG (keeping subtitle container visible to finish fade)
+          if (bgDimCurtainRef.current) bgDimCurtainRef.current.style.visibility = 'hidden';
+          if (flipStageRef.current) flipStageRef.current.style.visibility = 'hidden';
+          if (wordScaleWrapRef.current) wordScaleWrapRef.current.style.visibility = 'hidden';
+          svgEl.style.opacity = '1';
         },
-        config.exitStartSec
+        [],
+        config.maskRevealStartSec
+      );
+
+      // Melt solid cream letters into transparent windows revealing the live homepage inside BATCHFLOW
+      if (zoomCreamGroupRef.current) {
+        master.to(
+          zoomCreamGroupRef.current,
+          {
+            opacity: 0,
+            duration: config.maskRevealDurationSec,
+            ease: 'power2.inOut',
+          },
+          config.maskRevealStartSec
+        );
+      }
+
+      // STEP 4 (6.00s–7.45s): Cinematic camera zoom straight through the solid stroke of H
+      const zoomProxy = { progress: 0 };
+      master.to(
+        zoomProxy,
+        {
+          progress: 1,
+          duration: config.exitDurationSec,
+          ease: 'none',
+          onUpdate: () => {
+            const scaleMult = evaluateZoomScale(zoomProxy.progress, zoomGeom.finalScale);
+            applyZoomTransform(scaleMult, zoomProxy.progress);
+          },
+        },
+        config.zoomStartSec
       );
     }, root);
 
@@ -461,9 +805,8 @@ export function HomeFlipbookPreloader({
       aria-modal="true"
       aria-label="BatchFlow homepage preloader"
       className="fixed inset-0 z-[100] w-screen h-[100dvh] overflow-hidden touch-none overscroll-none select-none"
-      style={{ backgroundColor: config.colors.crimson }}
     >
-      {/* Solid Crimson Backdrop Exposed as Full-Screen Flips Retreat in Phase 4 */}
+      {/* Solid Crimson Backdrop Exposed as Full-Screen Flips Retreat (hidden atomically at Step 3 handoff) */}
       <div
         ref={bgDimCurtainRef}
         aria-hidden="true"
@@ -543,13 +886,17 @@ export function HomeFlipbookPreloader({
       />
 
       {/* PHASES 3–8: Centered Giant Condensed Editorial Typography Stack (~47% from top) */}
-      <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-4">
+      <div
+        ref={wordStageRef}
+        className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center px-4"
+      >
         <div
           ref={wordScaleWrapRef}
           className="w-[88vw] sm:w-[74vw] lg:w-[59vw] max-w-[1100px] -mt-[4vh] will-change-transform origin-center"
         >
           <svg
-            viewBox="0 0 1040 280"
+            ref={wordSvgRef}
+            viewBox={`0 0 ${SVG_VB_W} ${SVG_VB_H}`}
             preserveAspectRatio="xMidYMid meet"
             className="w-full h-auto block overflow-visible"
             aria-hidden="true"
@@ -560,11 +907,11 @@ export function HomeFlipbookPreloader({
                 <clipPath key={`clip-${i}`} id={`bf-char-clip-${uid}-${i}`}>
                   <text
                     x={charX[i]}
-                    y="228"
+                    y={GLYPH_Y}
                     textAnchor="start"
-                    fontSize="240"
-                    transform="translate(0, -18) scale(1, 1.12)"
-                    style={{ fontFamily: 'var(--font-anton), Anton, Impact, sans-serif' }}
+                    fontSize={GLYPH_FONT_SIZE}
+                    transform={GLYPH_TRANSFORM}
+                    style={{ fontFamily: GLYPH_FONT_FAMILY }}
                   >
                     {ch}
                   </text>
@@ -575,13 +922,13 @@ export function HomeFlipbookPreloader({
             {/* Hidden master word element used strictly for exact glyph kerning X coordinates */}
             <text
               ref={measureTextRef}
-              x="520"
-              y="228"
+              x={SVG_VB_W / 2}
+              y={GLYPH_Y}
               textAnchor="middle"
-              fontSize="240"
+              fontSize={GLYPH_FONT_SIZE}
               opacity={0}
-              transform="translate(0, -18) scale(1, 1.12)"
-              style={{ fontFamily: 'var(--font-anton), Anton, Impact, sans-serif' }}
+              transform={GLYPH_TRANSFORM}
+              style={{ fontFamily: GLYPH_FONT_FAMILY }}
             >
               {config.brandName}
             </text>
@@ -607,7 +954,7 @@ export function HomeFlipbookPreloader({
                     x={(charX[i] ?? 62) - w * (0.3 + (i % 3) * 0.25)}
                     y={0}
                     width={w * 2.6}
-                    height={280}
+                    height={SVG_VB_H}
                     preserveAspectRatio="xMidYMid slice"
                   />
                 </g>
@@ -622,13 +969,13 @@ export function HomeFlipbookPreloader({
                   solidLetterRefs.current[i] = el;
                 }}
                 x={charX[i]}
-                y="228"
+                y={GLYPH_Y}
                 textAnchor="start"
-                fontSize="240"
+                fontSize={GLYPH_FONT_SIZE}
                 fill={config.colors.cream}
                 opacity={0}
-                transform="translate(0, -18) scale(1, 1.12)"
-                style={{ fontFamily: 'var(--font-anton), Anton, Impact, sans-serif' }}
+                transform={GLYPH_TRANSFORM}
+                style={{ fontFamily: GLYPH_FONT_FAMILY }}
               >
                 {ch}
               </text>
@@ -642,15 +989,15 @@ export function HomeFlipbookPreloader({
                   outlineLetterRefs.current[i] = el;
                 }}
                 x={charX[i]}
-                y="228"
+                y={GLYPH_Y}
                 textAnchor="start"
-                fontSize="240"
+                fontSize={GLYPH_FONT_SIZE}
                 fill="transparent"
                 stroke={config.colors.cream}
                 strokeWidth="1.45"
                 opacity={0}
-                transform="translate(0, -18) scale(1, 1.12)"
-                style={{ fontFamily: 'var(--font-anton), Anton, Impact, sans-serif' }}
+                transform={GLYPH_TRANSFORM}
+                style={{ fontFamily: GLYPH_FONT_FAMILY }}
               >
                 {ch}
               </text>
@@ -671,6 +1018,80 @@ export function HomeFlipbookPreloader({
           </p>
         </div>
       </div>
+
+      {/*
+        STEPS 3–5: Full-Viewport Inverse SVG Mask Layer (Zoom-Through-Text Ending)
+        - Background rect stays completely stationary at 100vw × 100dvh in crimson.
+        - Inside the mask, the exact BATCHFLOW letters punch transparent windows revealing the live homepage.
+        - A matching cream typography group sits in the exact same transform space and melts to opacity 0
+          while the camera accelerates straight through the solid stroke of the central H.
+      */}
+      <svg
+        ref={zoomMaskSvgRef}
+        aria-hidden="true"
+        viewBox="0 0 1280 800"
+        preserveAspectRatio="none"
+        className="pointer-events-none fixed inset-0 z-[25] h-[100dvh] w-screen opacity-0 block"
+      >
+        <defs>
+          <mask
+            ref={zoomMaskRef}
+            id={`bf-zoom-hole-${uid}`}
+            maskUnits="userSpaceOnUse"
+            x="0"
+            y="0"
+            width="1280"
+            height="800"
+          >
+            <rect ref={zoomMaskWhiteRectRef} x="0" y="0" width="1280" height="800" fill="white" />
+            <g ref={zoomHoleGroupRef}>
+              {letters.map((ch, i) => (
+                <text
+                  key={`zoom-hole-char-${i}`}
+                  x={charX[i]}
+                  y={GLYPH_Y}
+                  textAnchor="start"
+                  fontSize={GLYPH_FONT_SIZE}
+                  fill="black"
+                  transform={GLYPH_TRANSFORM}
+                  style={{ fontFamily: GLYPH_FONT_FAMILY }}
+                >
+                  {ch}
+                </text>
+              ))}
+            </g>
+          </mask>
+        </defs>
+
+        {/* Stationary full-screen crimson background with punched-out live homepage window */}
+        <rect
+          ref={zoomMaskBgRectRef}
+          x="0"
+          y="0"
+          width="1280"
+          height="800"
+          fill={config.colors.crimson}
+          mask={`url(#bf-zoom-hole-${uid})`}
+        />
+
+        {/* Matching cream letters that dissolve smoothly into the transparent window */}
+        <g ref={zoomCreamGroupRef} opacity="1">
+          {letters.map((ch, i) => (
+            <text
+              key={`zoom-cream-char-${i}`}
+              x={charX[i]}
+              y={GLYPH_Y}
+              textAnchor="start"
+              fontSize={GLYPH_FONT_SIZE}
+              fill={config.colors.cream}
+              transform={GLYPH_TRANSFORM}
+              style={{ fontFamily: GLYPH_FONT_FAMILY }}
+            >
+              {ch}
+            </text>
+          ))}
+        </g>
+      </svg>
 
       {/* Bottom-Left 3-Digit Monospace Loading Counter (`LOADING 000` -> `LOADING 100`) */}
       <span

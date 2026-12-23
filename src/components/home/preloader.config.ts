@@ -31,8 +31,14 @@ export interface PreloaderConfig {
   creamFillStaggerSec: number;
   subtitleRevealStartSec: number;
   subtitleRevealDurationSec: number;
+  counterFinishSec: number;
   exitStartSec: number;
+  hudFadeDurationSec: number;
+  maskRevealStartSec: number;
+  maskRevealDurationSec: number;
+  zoomStartSec: number;
   exitDurationSec: number;
+  zoomTargetLetterIndex: number;
 }
 
 export const PRELOADER_CONFIG: PreloaderConfig = {
@@ -84,6 +90,13 @@ export const PRELOADER_CONFIG: PreloaderConfig = {
   creamFillStaggerSec: 0.06,
   subtitleRevealStartSec: 4.62,
   subtitleRevealDurationSec: 0.34,
+  counterFinishSec: 5.43,
   exitStartSec: 5.83,
-  exitDurationSec: 0.62,
+  hudFadeDurationSec: 0.25,
+  maskRevealStartSec: 5.96,
+  maskRevealDurationSec: 0.28,
+  zoomStartSec: 6.0,
+  exitDurationSec: 1.45,
+  // Index 4 is 'H' in BATCHFLOW (solid vertical stems + crossbar intersection for clean zoom-through)
+  zoomTargetLetterIndex: 4,
 };
