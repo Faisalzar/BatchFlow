@@ -58,6 +58,8 @@ function assert(condition, message) {
 const phone = loadTsModule('src/lib/phone.ts');
 const pwd = loadTsModule('src/lib/password.ts');
 const sanitize = loadTsModule('src/lib/sanitize.ts');
+const waGateway = loadTsModule('src/lib/whatsapp-gateway.ts');
+const emailVerify = loadTsModule('src/lib/email-verification.ts');
 const alphabet = loadTsModule('src/lib/alphabet.ts');
 const eod = loadTsModule('src/lib/attendance-eod.ts');
 const upi = loadTsModule('src/lib/upi.ts');
@@ -306,4 +308,67 @@ const replayScan = await qrTokenLib.verifyAndConsumeDoorQrToken({
 });
 assert(replayScan.ok === false, 'Replayed screenshot within 20s must be blocked after single scan');
 console.log('  [PASS] 20-second single-use rotating Student Door QR security');
+
+// 10. OpenWA & Meta WhatsApp OTP Gateway Adapter + Phone Verification Proof
+assert(
+  waGateway.normalizeOpenWaBaseUrl('https://openwa.example.com/api/') === 'https://openwa.example.com',
+  'OpenWA base URL must strip trailing /api cleanly'
+);
+assert(
+  waGateway.normalizeOpenWaBaseUrl('ftp://invalid.example.com') === '',
+  'Non-HTTP OpenWA base URLs must be rejected'
+);
+assert(
+  waGateway.toOpenWaChatId('9820012345') === '919820012345@c.us',
+  'Indian 10-digit phone must format as OpenWA @c.us WID'
+);
+assert(
+  waGateway.maskIndianPhone('9820012345') === '+91 ******2345',
+  'Phone masking must reveal only last 4 digits'
+);
+const openwaAuto = waGateway.getWhatsAppGatewayStatus({
+  OPENWA_BASE_URL: 'https://wa.batchflow.in',
+  OPENWA_API_KEY: 'owa_k1_secret',
+  OPENWA_SESSION_ID: 'otp-session',
+});
+assert(
+  openwaAuto.configured === true && openwaAuto.activeProvider === 'openwa' && openwaAuto.sessionId === 'otp-session',
+  'OpenWA should activate automatically when OPENWA_BASE_URL and OPENWA_API_KEY are set'
+);
+const metaOverride = waGateway.getWhatsAppGatewayStatus({
+  WHATSAPP_GATEWAY_PROVIDER: 'meta',
+  OPENWA_BASE_URL: 'https://wa.batchflow.in',
+  OPENWA_API_KEY: 'owa_k1_secret',
+  META_WHATSAPP_TOKEN: 'EAAG_token',
+  META_WHATSAPP_PHONE_ID: '1234567890',
+});
+assert(
+  metaOverride.configured === true && metaOverride.activeProvider === 'meta_cloud',
+  'Explicit Meta Cloud preference must select meta_cloud'
+);
+const disabledStatus = waGateway.getWhatsAppGatewayStatus({
+  WHATSAPP_GATEWAY_PROVIDER: 'disabled',
+  OPENWA_BASE_URL: 'https://wa.batchflow.in',
+  OPENWA_API_KEY: 'owa_k1_secret',
+});
+assert(disabledStatus.configured === false, 'Disabled preference must turn off gateway');
+assert(
+  waGateway.pickOpenWaSessionIdFromList(
+    [
+      { id: '11111111-1111-4111-8111-111111111111', name: 'backup', status: 'disconnected' },
+      { id: 'dbd8a8f6-9c6c-4aaf-bbb0-76102a92e4c5', name: 'default', status: 'ready' },
+    ],
+    'default'
+  ) === 'dbd8a8f6-9c6c-4aaf-bbb0-76102a92e4c5',
+  'OpenWA session name lookup must resolve session name default to UUID'
+);
+
+process.env.STUDENT_SESSION_SECRET = process.env.STUDENT_SESSION_SECRET || 'batchflow_test_secret_at_least_32_bytes_long';
+const phoneProof = emailVerify.signTutorPhoneVerificationProof('9820012345');
+assert(
+  emailVerify.verifyTutorPhoneVerificationProof(phoneProof, '9820012345') === true &&
+    emailVerify.verifyTutorPhoneVerificationProof(phoneProof, '9999999999') === false,
+  'Signed WhatsApp verification proof must match exact 10-digit phone'
+);
+console.log('  [PASS] OpenWA / Meta WhatsApp OTP gateway routing & phone proof verification');
 console.log('ALL CORE BUSINESS LOGIC & TIMEZONE TESTS PASSED.');

@@ -190,6 +190,24 @@ export default function RegisterPage() {
   const pendingVerificationTokenRef = useRef('');
   const otpRequestSeqRef = useRef(0);
 
+  // Optional WhatsApp OTP Verification State (powered by OpenWA / Meta Cloud API)
+  const phoneInputRef = useRef<HTMLInputElement | null>(null);
+  const [waInlineErr, setWaInlineErr] = useState<string | null>(null);
+  const [waSendingOtp, setWaSendingOtp] = useState(false);
+  const [waOtpOpen, setWaOtpOpen] = useState(false);
+  const [waChallengeToken, setWaChallengeToken] = useState('');
+  const [waMaskedTarget, setWaMaskedTarget] = useState('');
+  const [waLocalHint, setWaLocalHint] = useState<string | null>(null);
+  const [verifiedPhone, setVerifiedPhone] = useState('');
+  const [phoneVerificationToken, setPhoneVerificationToken] = useState('');
+  const pendingPhoneTokenRef = useRef('');
+  const waRequestSeqRef = useRef(0);
+
+  const phoneIsVerified =
+    Boolean(phoneVerificationToken) &&
+    verifiedPhone === phone.trim() &&
+    phone.trim().length === 10;
+
   const emailIsVerified =
     Boolean(emailVerificationToken) &&
     verifiedEmail === email.trim().toLowerCase() &&
@@ -550,6 +568,143 @@ export default function RegisterPage() {
     toast.success('Email verified and locked for 1 hour! Continue setting up your workspace.');
   };
 
+  const sendWhatsAppVerificationOtp = async (
+    targetPhone10: string
+  ): Promise<{ ok: boolean; error?: string; localHintOtp?: string | null; cancelled?: boolean }> => {
+    const clean10 = sanitizePhoneInput(targetPhone10);
+    const seq = ++waRequestSeqRef.current;
+    try {
+      const res = await fetch('/api/auth/verify-whatsapp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send',
+          phone: clean10,
+          ...(honeypot ? { honeypot } : {}),
+          ...(botToken ? { botToken } : {}),
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        maskedPhone?: string;
+        challengeToken?: string;
+        localHintOtp?: string;
+        mode?: string;
+      } | null;
+
+      if (waRequestSeqRef.current !== seq) {
+        return { ok: false, cancelled: true };
+      }
+
+      if (!res.ok || !data?.ok) {
+        return { ok: false, error: data?.error || 'Could not send WhatsApp OTP.' };
+      }
+
+      const masked = data.maskedPhone || `+91 ${clean10}`;
+      setWaMaskedTarget(masked);
+      setWaChallengeToken(data.challengeToken || '');
+      setWaLocalHint(data.mode === 'local' ? data.localHintOtp || '482910' : null);
+      return {
+        ok: true,
+        localHintOtp: data.mode === 'local' ? data.localHintOtp || '482910' : null,
+      };
+    } catch {
+      return { ok: false, error: 'Network error while sending WhatsApp verification code.' };
+    }
+  };
+
+  const handleOpenWhatsAppVerify = async () => {
+    const clean10 = sanitizePhoneInput(phone);
+    const phoneErr = getMobilePhoneError(clean10, {
+      required: true,
+      label: 'Mobile / WhatsApp number',
+    });
+    if (phoneErr) {
+      setWaInlineErr(phoneErr);
+      toast.error(phoneErr);
+      phoneInputRef.current?.focus();
+      return;
+    }
+
+    setWaInlineErr(null);
+    setWaLocalHint(null);
+    setWaMaskedTarget(`+91 ${clean10}`);
+    setWaOtpOpen(true);
+    setWaSendingOtp(true);
+
+    const res = await sendWhatsAppVerificationOtp(clean10);
+    setWaSendingOtp(false);
+
+    if (res.cancelled) return;
+    if (!res.ok) {
+      const msg = res.error || 'Could not send WhatsApp OTP.';
+      setWaChallengeToken('');
+      setWaMaskedTarget('');
+      setWaLocalHint(null);
+      setWaOtpOpen(false);
+      setWaInlineErr(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (res.localHintOtp) {
+      toast.info(`WhatsApp OTP ready! Local mode test code: ${res.localHintOtp}`);
+    } else {
+      toast.success(`6-digit OTP sent on WhatsApp to +91 ******${clean10.slice(-4)}`);
+    }
+  };
+
+  const handleCheckWhatsAppOtp = async (code: string): Promise<{ ok: boolean; error?: string }> => {
+    const clean10 = sanitizePhoneInput(phone);
+    const res = await fetch('/api/auth/verify-whatsapp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'check',
+        phone: clean10,
+        otp: code,
+        challengeToken: waChallengeToken || undefined,
+      }),
+    });
+    const data = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      error?: string;
+      phoneVerificationToken?: string;
+    } | null;
+
+    if (!res.ok || !data?.ok || !data.phoneVerificationToken) {
+      return { ok: false, error: data?.error || 'Incorrect 6-digit WhatsApp code.' };
+    }
+
+    pendingPhoneTokenRef.current = data.phoneVerificationToken;
+    return { ok: true };
+  };
+
+  const handleChangePhoneFromOtp = () => {
+    waRequestSeqRef.current += 1;
+    setWaOtpOpen(false);
+    setWaSendingOtp(false);
+    setWaChallengeToken('');
+    setWaMaskedTarget('');
+    setWaLocalHint(null);
+    setWaInlineErr(null);
+    setTimeout(() => {
+      phoneInputRef.current?.focus();
+    }, 60);
+  };
+
+  const handleWhatsAppVerifiedComplete = () => {
+    const clean10 = sanitizePhoneInput(phone);
+    setVerifiedPhone(clean10);
+    setPhoneVerificationToken(pendingPhoneTokenRef.current);
+    setWaChallengeToken('');
+    setWaLocalHint(null);
+    setWaInlineErr(null);
+    setWaOtpOpen(false);
+    toast.success('WhatsApp number verified!');
+  };
+
   const getStep1Error = (): string | null => {
     if (!ownerName.trim()) return 'Full Name is required.';
     const phoneErr = getMobilePhoneError(phone, {
@@ -895,20 +1050,78 @@ export default function RegisterPage() {
                               {phone.length}/10 digits
                             </span>
                           </div>
-                          <input
-                            id="reg-phone"
-                            type="tel"
-                            inputMode="numeric"
-                            maxLength={10}
-                            required
-                            value={phone}
-                            onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
-                            placeholder="10-digit mobile e.g., 9820012345"
-                            className="reg-input font-mono-num"
-                          />
-                          <p className="text-[11px] text-[#8C5B68] dark:text-rose-200/60 mt-1">
-                            Required for Forgot Password recovery &amp; WhatsApp alerts.
-                          </p>
+                          <div className="flex items-center gap-2">
+                            <input
+                              ref={phoneInputRef}
+                              id="reg-phone"
+                              type="tel"
+                              inputMode="numeric"
+                              maxLength={10}
+                              required
+                              disabled={phoneIsVerified}
+                              value={phone}
+                              onChange={(e) => {
+                                if (phoneIsVerified) return;
+                                setPhone(sanitizePhoneInput(e.target.value));
+                                if (waInlineErr) setWaInlineErr(null);
+                              }}
+                              placeholder="10-digit mobile e.g., 9820012345"
+                              className={`reg-input font-mono-num flex-1 min-w-0 ${
+                                waInlineErr
+                                  ? '!border-[#E11D48] !ring-2 !ring-[#E11D48]/15'
+                                  : phoneIsVerified
+                                    ? '!border-emerald-500/50 dark:!border-emerald-400/50'
+                                    : ''
+                              }`}
+                            />
+                            <AnimatePresence mode="wait" initial={false}>
+                              {phoneIsVerified ? (
+                                <motion.span
+                                  key="btn-wa-verified"
+                                  initial={{ scale: 0.72, opacity: 0 }}
+                                  animate={{ scale: 1, opacity: 1 }}
+                                  exit={{ scale: 0.85, opacity: 0 }}
+                                  transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+                                  aria-live="polite"
+                                  className="inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-[13px] border border-emerald-500/40 bg-emerald-500/12 dark:bg-emerald-500/20 px-3 text-xs font-bold text-emerald-700 dark:text-emerald-300"
+                                >
+                                  <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                  <span>WA Verified</span>
+                                </motion.span>
+                              ) : (
+                                <motion.button
+                                  key="btn-wa-verify"
+                                  type="button"
+                                  initial={{ scale: 0.92, opacity: 0 }}
+                                  animate={{ scale: 1, opacity: 1 }}
+                                  exit={{ scale: 0.85, opacity: 0 }}
+                                  whileTap={{ scale: 0.95 }}
+                                  disabled={waSendingOtp}
+                                  onClick={() => void handleOpenWhatsAppVerify()}
+                                  data-cursor="cta"
+                                  className="inline-flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-[13px] border border-rose-950/15 dark:border-rose-200/20 bg-white/90 dark:bg-[#19060D]/90 hover:border-[#BE123C]/50 px-3 text-xs font-semibold text-[#1D0B12] dark:text-rose-100 transition-all disabled:opacity-60 cursor-pointer"
+                                >
+                                  {waSendingOtp ? (
+                                    <>
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                      <span>Sending</span>
+                                    </>
+                                  ) : (
+                                    <span>Verify WA</span>
+                                  )}
+                                </motion.button>
+                              )}
+                            </AnimatePresence>
+                          </div>
+                          {waInlineErr ? (
+                            <p role="alert" className="text-[11px] font-medium text-[#BE123C] dark:text-rose-300 mt-1">
+                              {waInlineErr}
+                            </p>
+                          ) : (
+                            <p className="text-[11px] text-[#8C5B68] dark:text-rose-200/60 mt-1">
+                              Required for WhatsApp recovery &amp; instant parent alerts.
+                            </p>
+                          )}
                         </div>
                       </div>
 
@@ -1689,6 +1902,25 @@ export default function RegisterPage() {
           onVerify={handleCheckEmailOtp}
           onVerifiedComplete={handleEmailVerifiedComplete}
           onResend={() => sendEmailVerificationOtp(email)}
+        />
+
+        <OtpVerificationModal
+          open={waOtpOpen}
+          onClose={() => setWaOtpOpen(false)}
+          onCancelAction={handleChangePhoneFromOtp}
+          channelType="whatsapp"
+          titlePrefix="Verify via"
+          titleAccent="WhatsApp"
+          subtitle="Enter the 6-digit OTP sent on WhatsApp to"
+          maskedTarget={waMaskedTarget || `+91 ${phone}`}
+          sending={waSendingOtp}
+          localHintOtp={waLocalHint}
+          submitLabel="Verify WhatsApp"
+          verifiedLabel="WhatsApp Verified!"
+          cancelLabel="Change number"
+          onVerify={handleCheckWhatsAppOtp}
+          onVerifiedComplete={handleWhatsAppVerifiedComplete}
+          onResend={() => sendWhatsAppVerificationOtp(phone)}
         />
       </div>
     </AuthRedirectGuard>

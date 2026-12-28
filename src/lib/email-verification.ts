@@ -104,3 +104,26 @@ export function verifyTutorEmailVerificationProof(
   if (!verified || verified.purpose !== 'tutor_email_verify') return false;
   return verified.email === expectedEmail.trim().toLowerCase();
 }
+
+export interface VerifiedPhoneProof {
+  phone: string;
+  purpose: 'tutor_whatsapp_verify';
+  exp: number;
+}
+
+export function signTutorPhoneVerificationProof(phone10: string): string {
+  return signHmacToken<VerifiedPhoneProof>({
+    phone: phone10.trim(),
+    purpose: 'tutor_whatsapp_verify',
+    exp: Date.now() + 60 * 60 * 1000,
+  });
+}
+
+export function verifyTutorPhoneVerificationProof(
+  token: string | undefined | null,
+  expectedPhone10: string
+): boolean {
+  const verified = verifyHmacToken<VerifiedPhoneProof>(token);
+  if (!verified || verified.purpose !== 'tutor_whatsapp_verify') return false;
+  return verified.phone === expectedPhone10.trim();
+}

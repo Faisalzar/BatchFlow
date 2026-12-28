@@ -9,6 +9,7 @@ import {
   type IncidentAlertRecord,
 } from '@/lib/error-monitor';
 import { getEmailProviderConfig } from '@/lib/mailer';
+import { getWhatsAppGatewayStatus } from '@/lib/whatsapp-gateway';
 import {
   attachRateLimitHeaders,
   checkDistributedRateLimit,
@@ -80,9 +81,12 @@ export async function GET(req: NextRequest) {
   }
 
   const emailCfg = getEmailProviderConfig();
+  const waStatus = getWhatsAppGatewayStatus();
   const channels = {
     emailConfigured: emailCfg.emailConfigured,
     receiverEmail: emailCfg.receiverEmail,
+    whatsappConfigured: waStatus.configured,
+    whatsappProvider: waStatus.activeProvider,
     pushConfigured: Boolean(
       process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() && process.env.VAPID_PRIVATE_KEY?.trim()
     ),

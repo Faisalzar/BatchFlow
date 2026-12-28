@@ -12,12 +12,14 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 
 export interface OtpVerificationModalProps {
   open: boolean;
   onClose: () => void;
   onCancelAction?: () => void;
   lockDismiss?: boolean;
+  channelType?: 'email' | 'whatsapp';
   titlePrefix?: string;
   titleAccent?: string;
   subtitle?: string;
@@ -40,6 +42,7 @@ export function OtpVerificationModal({
   onClose,
   onCancelAction,
   lockDismiss = false,
+  channelType = 'email',
   titlePrefix = 'Verify your',
   titleAccent = 'email',
   subtitle = 'Enter the 6-digit code we sent to',
@@ -327,8 +330,18 @@ export function OtpVerificationModal({
                 >
                   {/* Header Icon + Copy */}
                   <div className="text-center space-y-2 pt-1">
-                    <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#BE123C] to-[#E11D48] text-white shadow-[0_12px_28px_-6px_rgba(190,18,60,0.45)]">
-                      <MailCheck className="h-6 w-6" />
+                    <div
+                      className={`mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl text-white ${
+                        channelType === 'whatsapp'
+                          ? 'bg-gradient-to-br from-[#059669] to-[#10B981] shadow-[0_12px_28px_-6px_rgba(16,185,129,0.45)]'
+                          : 'bg-gradient-to-br from-[#BE123C] to-[#E11D48] shadow-[0_12px_28px_-6px_rgba(190,18,60,0.45)]'
+                      }`}
+                    >
+                      {channelType === 'whatsapp' ? (
+                        <WhatsAppIcon className="h-6 w-6" />
+                      ) : (
+                        <MailCheck className="h-6 w-6" />
+                      )}
                     </div>
                     <h2
                       style={{ fontFamily: 'var(--font-display), var(--font-body), sans-serif' }}
@@ -337,7 +350,11 @@ export function OtpVerificationModal({
                       {titlePrefix}{' '}
                       <span
                         style={{ fontFamily: 'var(--font-instrument-italic), Georgia, serif' }}
-                        className="italic font-normal text-[#BE123C] dark:text-[#FB7185]"
+                        className={`italic font-normal ${
+                          channelType === 'whatsapp'
+                            ? 'text-[#059669] dark:text-emerald-400'
+                            : 'text-[#BE123C] dark:text-[#FB7185]'
+                        }`}
                       >
                         {titleAccent}
                       </span>
@@ -355,7 +372,11 @@ export function OtpVerificationModal({
                         className="inline-flex items-center gap-2 rounded-lg border border-[#BE123C]/25 dark:border-rose-300/25 bg-[#FFF1F2] dark:bg-[#BE123C]/20 px-3 py-1 text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]"
                       >
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        <span>Sending 6-digit code to your inbox...</span>
+                        <span>
+                          {channelType === 'whatsapp'
+                            ? 'Sending 6-digit code via WhatsApp...'
+                            : 'Sending 6-digit code to your inbox...'}
+                        </span>
                       </div>
                     )}
 
