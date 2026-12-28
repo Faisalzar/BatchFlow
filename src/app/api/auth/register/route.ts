@@ -2,10 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { verifyBotAndCsrf } from '@/lib/bot-protection';
-import {
-  verifyTutorEmailVerificationProof,
-  verifyTutorPhoneVerificationProof,
-} from '@/lib/email-verification';
+import { verifyTutorEmailVerificationProof } from '@/lib/email-verification';
 import { reportSystemError } from '@/lib/error-monitor';
 import { getFirstPasswordError } from '@/lib/password';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
@@ -44,7 +41,6 @@ const TutorRegisterSchema = z.object({
   tagline: z.string().trim().max(240).optional().default(''),
   address: z.string().trim().max(320).optional().default(''),
   emailVerificationToken: z.string().max(1024).optional(),
-  phoneVerificationToken: z.string().max(1024).optional(),
   honeypot: z.string().max(120).optional(),
   botToken: z.string().max(512).optional(),
   turnstileToken: z.string().max(2048).optional(),
@@ -194,25 +190,6 @@ export async function POST(req: NextRequest) {
               ok: false,
               code: 'EMAIL_NOT_VERIFIED',
               error: 'Your email verification session expired. Please verify your email again.',
-            },
-            { status: 400 }
-          ),
-          rl
-        );
-      }
-      if (
-        data.phoneVerificationToken &&
-        !verifyTutorPhoneVerificationProof(
-          data.phoneVerificationToken,
-          sanitizePhoneInput(data.phone)
-        )
-      ) {
-        return attachRateLimitHeaders(
-          NextResponse.json(
-            {
-              ok: false,
-              code: 'PHONE_VERIFICATION_INVALID',
-              error: 'Your WhatsApp verification session expired. Please verify your number again.',
             },
             { status: 400 }
           ),

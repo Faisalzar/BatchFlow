@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { reportSystemError } from '@/lib/error-monitor';
 import { getEmailProviderConfig } from '@/lib/mailer';
-import { getWhatsAppGatewayStatus } from '@/lib/whatsapp-gateway';
 import {
   attachRateLimitHeaders,
   checkMemoryRateLimit,
@@ -25,7 +24,6 @@ export async function GET(req: NextRequest) {
   const startedAt = Date.now();
   const supabaseConfigured = isSupabaseConfigured();
   const emailCfg = getEmailProviderConfig();
-  const waStatus = getWhatsAppGatewayStatus();
 
   let dbStatus: 'ok' | 'degraded' | 'local' = supabaseConfigured ? 'ok' : 'local';
   let dbLatencyMs = 0;
@@ -85,8 +83,6 @@ export async function GET(req: NextRequest) {
             ...(dbError ? { error: dbError } : {}),
           },
           emailAlertsConfigured: emailCfg.emailConfigured,
-          whatsappOtpConfigured: waStatus.configured,
-          whatsappGatewayProvider: waStatus.activeProvider,
           pushAlertsConfigured: pushConfigured,
           webhookAlertsConfigured: Boolean(process.env.ALERT_WEBHOOK_URL?.trim()),
           studentSecretConfigured,

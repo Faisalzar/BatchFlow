@@ -25,7 +25,6 @@ import {
 } from '@/lib/rate-limit';
 import { getSupabaseEnv, isSupabaseConfigured } from '@/lib/supabase/config';
 import { getSupabaseAdminClient, getSupabaseServerClient } from '@/lib/supabase/server';
-import { getWhatsAppGatewayStatus, maskIndianPhone, sendWhatsAppOtp } from '@/lib/whatsapp-gateway';
 
 export const runtime = 'nodejs';
 
@@ -49,13 +48,6 @@ interface VerifiedResetPayload {
   userId?: string;
   recoveryAccessToken?: string;
   purpose: 'pwd_reset_verified';
-  exp: number;
-}
-
-interface LocalWhatsAppResetChallenge {
-  phone: string;
-  otpHash: string;
-  purpose: 'local_whatsapp_pwd_reset';
   exp: number;
 }
 
@@ -186,48 +178,9 @@ export async function POST(req: NextRequest) {
       }
 
       if (!supabaseConfigured) {
-        if (channel === 'phone' && getWhatsAppGatewayStatus().configured) {
-          const cleanPhone10 = sanitizePhoneInput(rawId);
-          const otpCode = String(crypto.randomInt(100000, 999999));
-          const waResult = await sendWhatsAppOtp({
-            phone10: cleanPhone10,
-            otpCode,
-            purpose: 'password_reset',
-            accountLabel: roleFilter === 'parent' ? 'Parent Portal' : 'Tutor Workspace',
-          });
-          if (!waResult.delivered) {
-            return NextResponse.json(
-              {
-                ok: false,
-                error:
-                  waResult.error ||
-                  'Could not send WhatsApp OTP via OpenWA. Confirm session is ready in OpenWA.',
-              },
-              { status: waResult.unregisteredNumber ? 400 : 503 }
-            );
-          }
-
-          return NextResponse.json({
-            ok: true,
-            mode: 'custom_otp',
-            deliveryChannel: 'whatsapp',
-            whatsappProvider: waResult.provider,
-            maskedTarget: maskIndianPhone(cleanPhone10),
-            maskedEmail: 'local workspace',
-            resetToken: sealEncryptedToken<LocalWhatsAppResetChallenge>({
-              phone: cleanPhone10,
-              otpHash: sha256(otpCode),
-              purpose: 'local_whatsapp_pwd_reset',
-              exp: Date.now() + 10 * 60 * 1000,
-            }),
-          });
-        }
-
         return NextResponse.json({
           ok: true,
           mode: 'local',
-          deliveryChannel: channel === 'phone' ? 'whatsapp' : 'email',
-          maskedTarget: channel === 'phone' ? maskIndianPhone(rawId) : maskEmail(rawId.toLowerCase()),
           maskedEmail: channel === 'email' ? maskEmail(rawId.toLowerCase()) : 'local workspace',
           localHintOtp: '482910',
         });
@@ -307,42 +260,11 @@ export async function POST(req: NextRequest) {
       });
       const masked = maskEmail(targetEmail);
 
-      // Path A: Instant 6-digit OTP via WhatsApp Gateway (for phone channel) or Email SMTP/Resend
+      // Path A: Instant 6-digit Email OTP via Nodemailer SMTP / Resend + Admin Update
       if (adminClient) {
         const otpCode = String(crypto.randomInt(100000, 999999));
         const otpHash = sha256(otpCode);
         const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-
-        // Try real WhatsApp OTP first whenever the user chose mobile lookup
-        if (channel === 'phone') {
-          const cleanPhone10 = sanitizePhoneInput(rawId);
-          const { error: waStoreErr } = await adminClient.from('password_reset_otps').insert({
-            email: targetEmail,
-            otp_hash: otpHash,
-            channel: 'whatsapp',
-            expires_at: expiresAt,
-          });
-
-          if (!waStoreErr) {
-            const waResult = await sendWhatsAppOtp({
-              phone10: cleanPhone10,
-              otpCode,
-              purpose: 'password_reset',
-              accountLabel: matchedRoleLabel,
-            });
-            if (waResult.delivered) {
-              return NextResponse.json({
-                ok: true,
-                mode: 'custom_otp',
-                deliveryChannel: 'whatsapp',
-                whatsappProvider: waResult.provider,
-                maskedTarget: maskIndianPhone(cleanPhone10),
-                maskedEmail: masked,
-                resetToken,
-              });
-            }
-          }
-        }
 
         const { error: storeErr } = await adminClient.from('password_reset_otps').insert({
           email: targetEmail,
@@ -358,7 +280,6 @@ export async function POST(req: NextRequest) {
               ok: true,
               mode: 'custom_otp',
               deliveryChannel: channel === 'phone' ? 'email_via_phone' : 'email',
-              maskedTarget: masked,
               maskedEmail: masked,
               resetToken,
             });
@@ -405,30 +326,6 @@ export async function POST(req: NextRequest) {
       }
 
       if (!supabaseConfigured) {
-        const localWa = openEncryptedToken<LocalWhatsAppResetChallenge>(body.resetToken);
-        if (localWa && localWa.purpose === 'local_whatsapp_pwd_reset') {
-          const submittedBuf = Buffer.from(sha256(otp), 'hex');
-          const expectedBuf = Buffer.from(localWa.otpHash, 'hex');
-          if (
-            submittedBuf.length !== expectedBuf.length ||
-            !crypto.timingSafeEqual(submittedBuf, expectedBuf)
-          ) {
-            return NextResponse.json(
-              { ok: false, error: 'Incorrect 6-digit WhatsApp OTP code. Please try again.' },
-              { status: 400 }
-            );
-          }
-          return NextResponse.json({
-            ok: true,
-            mode: 'local',
-            verifiedResetToken: sealEncryptedToken<VerifiedResetPayload>({
-              email: `wa-${localWa.phone}@local.batchflow.in`,
-              purpose: 'pwd_reset_verified',
-              exp: Date.now() + 10 * 60 * 1000,
-            }),
-          });
-        }
-
         if (otp !== '482910') {
           return NextResponse.json(
             { ok: false, error: 'Incorrect 6-digit OTP code. In local mode, enter 482910.' },

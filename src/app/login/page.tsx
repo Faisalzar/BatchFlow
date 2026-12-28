@@ -287,7 +287,6 @@ function LoginHubContent() {
   const [forgotVerifiedToken, setForgotVerifiedToken] = useState('');
   const pendingForgotVerifiedTokenRef = useRef('');
   const [forgotMaskedEmail, setForgotMaskedEmail] = useState('');
-  const [forgotDeliveryChannel, setForgotDeliveryChannel] = useState<string | null>(null);
   const [forgotModeInfo, setForgotModeInfo] = useState<
     'custom_otp' | 'supabase_recovery' | 'local' | null
   >(null);
@@ -308,7 +307,6 @@ function LoginHubContent() {
     setForgotVerifiedToken('');
     pendingForgotVerifiedTokenRef.current = '';
     setForgotMaskedEmail('');
-    setForgotDeliveryChannel(null);
     setForgotModeInfo(null);
     setForgotLocalHint(null);
     setForgotNewPassword('');
@@ -338,7 +336,6 @@ function LoginHubContent() {
         ok?: boolean;
         error?: string;
         mode?: 'custom_otp' | 'supabase_recovery' | 'local';
-        maskedTarget?: string;
         maskedEmail?: string;
         resetToken?: string;
         deliveryChannel?: string;
@@ -349,17 +346,14 @@ function LoginHubContent() {
       }
 
       setForgotModeInfo(data.mode ?? 'supabase_recovery');
-      setForgotDeliveryChannel(data.deliveryChannel ?? null);
-      setForgotMaskedEmail(data.maskedTarget || data.maskedEmail || '');
+      setForgotMaskedEmail(data.maskedEmail ?? '');
       setForgotResetToken(data.resetToken ?? '');
       setForgotLocalHint(data.mode === 'local' ? data.localHintOtp ?? '482910' : null);
 
       if (data.mode === 'local') {
         toast.info(`Local mode test OTP: ${data.localHintOtp ?? '482910'}`);
-      } else if (data.deliveryChannel === 'whatsapp') {
-        toast.success(`6-digit WhatsApp OTP sent to ${data.maskedTarget || data.maskedEmail}`);
       } else if (data.deliveryChannel === 'email_via_phone') {
-        toast.success(`WhatsApp gateway offline — sent backup OTP to ${data.maskedEmail}`);
+        toast.success(`Found account! Sent OTP to ${data.maskedEmail}`);
       } else {
         toast.success(`6-digit reset OTP sent to ${data.maskedEmail}`);
       }
@@ -1204,7 +1198,7 @@ function LoginHubContent() {
                           : 'text-[#5C3A45] dark:text-rose-200/70'
                       }`}
                     >
-                      <Phone className="h-3.5 w-3.5" /> WhatsApp OTP
+                      <Phone className="h-3.5 w-3.5" /> Phone Lookup
                     </button>
                   </>
                 )}
@@ -1227,7 +1221,7 @@ function LoginHubContent() {
               ) : (
                 <div>
                   <label className="block text-xs font-semibold mb-1">
-                    Registered 10-Digit Mobile / WhatsApp *
+                    Registered 10-Digit Mobile Number *
                   </label>
                   <input
                     type="tel"
@@ -1242,7 +1236,7 @@ function LoginHubContent() {
                   <p className="text-[11px] text-[#5C3A45] dark:text-rose-200/65 mt-1">
                     {portal === 'parent'
                       ? 'Submits your mobile number to your Primary Tutor & platform audit log so your tutor can issue a fresh 24-hour temporary passcode.'
-                      : 'Sends your 6-digit password reset OTP via WhatsApp to this mobile number (automatically falling back to linked email if gateway is offline).'}
+                      : 'Looks up your account by mobile number and sends your 6-digit OTP directly to the linked email.'}
                   </p>
                 </div>
               )}
@@ -1314,20 +1308,14 @@ function LoginHubContent() {
         <OtpVerificationModal
           open={forgotOpen && forgotStep === 'otp'}
           onClose={() => setForgotStep('request')}
-          channelType={forgotDeliveryChannel === 'whatsapp' ? 'whatsapp' : 'email'}
-          titlePrefix={forgotDeliveryChannel === 'whatsapp' ? 'Verify via' : 'Enter reset'}
-          titleAccent={forgotDeliveryChannel === 'whatsapp' ? 'WhatsApp' : 'code'}
-          subtitle={
-            forgotDeliveryChannel === 'whatsapp'
-              ? 'We sent a 6-digit WhatsApp OTP to'
-              : 'We sent a 6-digit password reset code to'
-          }
+          titlePrefix="Enter reset"
+          titleAccent="code"
+          subtitle="We sent a 6-digit password reset code to"
           maskedTarget={forgotMaskedEmail || forgotIdentifier.trim()}
           sending={forgotBusy}
           localHintOtp={forgotLocalHint}
           submitLabel="Verify Code"
           verifiedLabel="Code Verified!"
-          cancelLabel={forgotDeliveryChannel === 'whatsapp' ? 'Change number' : 'Change email'}
           onVerify={handleCheckForgotOtp}
           onVerifiedComplete={handleForgotOtpVerifiedComplete}
           onResend={dispatchForgotOtp}

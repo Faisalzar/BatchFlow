@@ -23,7 +23,6 @@ export const RATE_LIMIT_POLICIES: Record<string, RateLimitPolicy> = {
   student_pin_account: { name: 'student_pin_account', maxRequests: 6, windowSeconds: 300 },
   forgot_password: { name: 'forgot_password', maxRequests: 6, windowSeconds: 300 },
   verify_email: { name: 'verify_email', maxRequests: 10, windowSeconds: 300 },
-  verify_whatsapp: { name: 'verify_whatsapp', maxRequests: 8, windowSeconds: 300 },
   auth_register: { name: 'auth_register', maxRequests: 8, windowSeconds: 60 },
   contact: { name: 'contact', maxRequests: 5, windowSeconds: 300 },
   inquiries: { name: 'inquiries', maxRequests: 6, windowSeconds: 300 },

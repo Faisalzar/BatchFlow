@@ -173,8 +173,6 @@ export default function SuperAdminPage() {
   >([]);
   const [alertChannels, setAlertChannels] = useState<{
     emailConfigured: boolean;
-    whatsappConfigured?: boolean;
-    whatsappProvider?: 'openwa' | 'meta_cloud' | null;
     pushConfigured: boolean;
     webhookConfigured: boolean;
     cronSecretConfigured: boolean;
@@ -1163,19 +1161,6 @@ export default function SuperAdminPage() {
               >
                 <span className={`h-1.5 w-1.5 rounded-full ${alertChannels.emailConfigured ? 'bg-emerald-500' : 'bg-amber-500'}`} />
                 Email Alerts: {alertChannels.emailConfigured ? 'Active' : 'SMTP/Resend Not Set'}
-              </span>
-              <span
-                className={`inline-flex items-center gap-1.5 font-medium ${
-                  alertChannels.whatsappConfigured
-                    ? 'text-[#059669] dark:text-emerald-300'
-                    : 'text-[#52525B] dark:text-zinc-400'
-                }`}
-              >
-                <span className={`h-1.5 w-1.5 rounded-full ${alertChannels.whatsappConfigured ? 'bg-emerald-500' : 'bg-zinc-400'}`} />
-                WhatsApp OTP:{' '}
-                {alertChannels.whatsappConfigured
-                  ? `Active (${alertChannels.whatsappProvider === 'meta_cloud' ? 'Meta Cloud' : 'OpenWA'})`
-                  : 'Set OpenWA / Meta Env'}
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 font-medium ${
