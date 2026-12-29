@@ -16,7 +16,7 @@ import {
   getClientIp,
   RATE_LIMIT_POLICIES,
 } from '@/lib/rate-limit';
-import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { isLocalDemoAllowed, isSupabaseConfigured } from '@/lib/supabase/config';
 import { getSupabaseAdminClient, getSupabaseServerClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
@@ -24,6 +24,9 @@ export const dynamic = 'force-dynamic';
 
 async function authorizeSuperAdmin() {
   if (!isSupabaseConfigured()) {
+    if (!isLocalDemoAllowed()) {
+      return { ok: false as const, status: 503, error: 'Database authentication required in production.' };
+    }
     return { ok: true as const, mode: 'local' as const };
   }
 

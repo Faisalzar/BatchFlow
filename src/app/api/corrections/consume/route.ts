@@ -15,7 +15,7 @@ import {
   RATE_LIMIT_POLICIES,
 } from '@/lib/rate-limit';
 import { hasStaffPermission } from '@/lib/staff-permissions';
-import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { isLocalDemoAllowed, isSupabaseConfigured } from '@/lib/supabase/config';
 import { getSupabaseAdminClient, getSupabaseServerClient } from '@/lib/supabase/server';
 import { getTodayISO } from '@/lib/upi';
 import type { CorrectionRequest, Profile, Tuition } from '@/types/database';
@@ -69,6 +69,12 @@ export async function POST(req: NextRequest) {
   const body = parsed.data;
 
   if (!isSupabaseConfigured()) {
+    if (!isLocalDemoAllowed()) {
+      return attachRateLimitHeaders(
+        NextResponse.json({ ok: false, error: 'Database required in production.' }, { status: 503 }),
+        rl
+      );
+    }
     const unlocked = body.tuitionId
       ? findLocalApprovedUnlock({
           tuitionId: body.tuitionId,
@@ -149,6 +155,12 @@ export async function POST(req: NextRequest) {
       rl
     );
   }
+  if (profile.staff_active === false) {
+    return attachRateLimitHeaders(
+      NextResponse.json({ ok: false, error: 'Paused staff accounts cannot execute unlocked edits.' }, { status: 403 }),
+      rl
+    );
+  }
 
   const { data: tuitionData } = await admin
     .from('tuitions')
@@ -163,7 +175,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Enforce Co-Teacher role permission for the target section
+  // Enforce Co-Teacher role permission across ALL correction record types
   const permNeeded =
     body.recordType === 'attendance'
       ? 'attendance'
@@ -171,8 +183,12 @@ export async function POST(req: NextRequest) {
         ? 'homework'
         : body.recordType === 'fee' || body.recordType === 'fee_installment'
           ? 'fees'
-          : undefined;
-  if (permNeeded && !hasStaffPermission(profile, permNeeded, tuition)) {
+          : body.recordType === 'test_score'
+            ? 'tests'
+            : body.recordType === 'certificate'
+              ? 'achievements'
+              : undefined;
+  if (!permNeeded || !hasStaffPermission(profile, permNeeded, tuition)) {
     return attachRateLimitHeaders(
       NextResponse.json({ ok: false, error: 'You do not have permission for this module.' }, { status: 403 }),
       rl
@@ -210,6 +226,38 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Atomically claim the 1-time unlock BEFORE applying target DB mutations (eliminates TOCTOU double-consume race)
+  const nowIso = new Date().toISOString();
+  const { data: claimedUnlock } = await admin
+    .from('correction_requests')
+    .update({
+      status: 'consumed',
+      consumed_at: nowIso,
+    })
+    .eq('id', unlockReq.id)
+    .eq('tuition_id', tuition.id)
+    .eq('status', 'approved')
+    .select('*')
+    .maybeSingle();
+
+  if (!claimedUnlock) {
+    return attachRateLimitHeaders(
+      NextResponse.json(
+        { ok: false, error: 'This 1-time edit permission was already used. Submit a new request if needed.' },
+        { status: 409 }
+      ),
+      rl
+    );
+  }
+
+  const rollbackClaim = async () => {
+    await admin
+      .from('correction_requests')
+      .update({ status: 'approved', consumed_at: null })
+      .eq('id', unlockReq.id)
+      .eq('status', 'consumed');
+  };
+
   const p = body.editPayload;
   let auditSummary = '';
   let updatedRecord: unknown = null;
@@ -222,6 +270,7 @@ export async function POST(req: NextRequest) {
     const nextStatus = String(p.status || '').toLowerCase();
 
     if (!['present', 'late', 'absent', 'clear'].includes(nextStatus)) {
+      await rollbackClaim();
       return attachRateLimitHeaders(
         NextResponse.json({ ok: false, error: 'Invalid attendance status.' }, { status: 400 }),
         rl
@@ -237,6 +286,7 @@ export async function POST(req: NextRequest) {
         .eq('attendance_date', attendanceDate)
         .eq('session', session);
       if (error) {
+        await rollbackClaim();
         return attachRateLimitHeaders(
           NextResponse.json({ ok: false, error: error.message }, { status: 400 }),
           rl
@@ -268,6 +318,7 @@ export async function POST(req: NextRequest) {
         .select('*')
         .single();
       if (error) {
+        await rollbackClaim();
         return attachRateLimitHeaders(
           NextResponse.json({ ok: false, error: error.message }, { status: 400 }),
           rl
@@ -281,6 +332,7 @@ export async function POST(req: NextRequest) {
     const nextStatus = String(p.status || '');
     const tutorFeedback = String(p.tutorFeedback ?? '').trim();
     if (!['checked', 'needs_revision'].includes(nextStatus)) {
+      await rollbackClaim();
       return attachRateLimitHeaders(
         NextResponse.json({ ok: false, error: 'Invalid homework review status.' }, { status: 400 }),
         rl
@@ -328,6 +380,7 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (error) {
+      await rollbackClaim();
       return attachRateLimitHeaders(
         NextResponse.json({ ok: false, error: error.message }, { status: 400 }),
         rl
@@ -353,7 +406,8 @@ export async function POST(req: NextRequest) {
     const [testId, studentId] = unlockReq.record_id.split('|');
     const marksObtained = Number(p.marksObtained);
     const remarks = String(p.remarks ?? '').trim();
-    if (Number.isNaN(marksObtained) || marksObtained < 0) {
+    if (!Number.isFinite(marksObtained) || marksObtained < 0) {
+      await rollbackClaim();
       return attachRateLimitHeaders(
         NextResponse.json({ ok: false, error: 'Invalid test marks value.' }, { status: 400 }),
         rl
@@ -364,8 +418,16 @@ export async function POST(req: NextRequest) {
       .from('tests')
       .select('max_marks')
       .eq('id', testId)
+      .eq('tuition_id', tuition.id)
       .maybeSingle();
     const maxMarks = Number((tRow as { max_marks?: number } | null)?.max_marks ?? 100);
+    if (marksObtained > maxMarks) {
+      await rollbackClaim();
+      return attachRateLimitHeaders(
+        NextResponse.json({ ok: false, error: `Marks cannot exceed max marks (${maxMarks}).` }, { status: 400 }),
+        rl
+      );
+    }
     const nextStars = computeTestScoreStars(marksObtained, maxMarks);
 
     const { data: savedScore, error } = await admin
@@ -385,6 +447,7 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (error) {
+      await rollbackClaim();
       return attachRateLimitHeaders(
         NextResponse.json({ ok: false, error: error.message }, { status: 400 }),
         rl
@@ -394,8 +457,30 @@ export async function POST(req: NextRequest) {
     auditSummary = `Updated test score -> ${marksObtained}/${maxMarks} & relocked`;
   } else if (body.recordType === 'fee') {
     const feeId = unlockReq.record_id;
-    const amountPaid = Math.max(0, Number(p.amountPaid) || 0);
-    const amountDue = Math.max(0, Number(p.amountDue) || 0);
+    const rawAmountPaid =
+      p.amountPaid === undefined || p.amountPaid === null || p.amountPaid === ''
+        ? 0
+        : Number(p.amountPaid);
+    const rawAmountDue =
+      p.amountDue === undefined || p.amountDue === null || p.amountDue === ''
+        ? 0
+        : Number(p.amountDue);
+    if (
+      !Number.isFinite(rawAmountPaid) ||
+      rawAmountPaid < 0 ||
+      rawAmountPaid > 10000000 ||
+      !Number.isFinite(rawAmountDue) ||
+      rawAmountDue < 0 ||
+      rawAmountDue > 10000000
+    ) {
+      await rollbackClaim();
+      return attachRateLimitHeaders(
+        NextResponse.json({ ok: false, error: 'Invalid fee amount values.' }, { status: 400 }),
+        rl
+      );
+    }
+    const amountPaid = rawAmountPaid;
+    const amountDue = rawAmountDue;
     const paymentMode =
       p.paymentMode === 'upi' || p.paymentMode === 'cash'
         ? p.paymentMode
@@ -430,6 +515,7 @@ export async function POST(req: NextRequest) {
       .select('*')
       .single();
     if (error) {
+      await rollbackClaim();
       return attachRateLimitHeaders(
         NextResponse.json({ ok: false, error: error.message }, { status: 400 }),
         rl
@@ -446,6 +532,7 @@ export async function POST(req: NextRequest) {
         .eq('id', unlockReq.record_id)
         .eq('tuition_id', tuition.id);
       if (error) {
+        await rollbackClaim();
         return attachRateLimitHeaders(
           NextResponse.json({ ok: false, error: error.message }, { status: 400 }),
           rl
@@ -455,7 +542,17 @@ export async function POST(req: NextRequest) {
     } else {
       const patch: Record<string, unknown> = {};
       if (p.paymentMode === 'upi' || p.paymentMode === 'cash') patch.payment_mode = p.paymentMode;
-      if (p.amountPaid !== undefined) patch.amount_paid = Math.max(0, Number(p.amountPaid) || 0);
+      if (p.amountPaid !== undefined) {
+        const instPaid = Number(p.amountPaid);
+        if (!Number.isFinite(instPaid) || instPaid < 0 || instPaid > 10000000) {
+          await rollbackClaim();
+          return attachRateLimitHeaders(
+            NextResponse.json({ ok: false, error: 'Invalid installment payment amount.' }, { status: 400 }),
+            rl
+          );
+        }
+        patch.amount_paid = instPaid;
+      }
       if (typeof p.status === 'string' && ['unpaid', 'partial', 'paid'].includes(p.status)) {
         patch.status = p.status;
       }
@@ -467,6 +564,7 @@ export async function POST(req: NextRequest) {
         .select('*')
         .single();
       if (error) {
+        await rollbackClaim();
         return attachRateLimitHeaders(
           NextResponse.json({ ok: false, error: error.message }, { status: 400 }),
           rl
@@ -484,6 +582,7 @@ export async function POST(req: NextRequest) {
         .eq('id', unlockReq.record_id)
         .eq('tuition_id', tuition.id);
       if (error) {
+        await rollbackClaim();
         return attachRateLimitHeaders(
           NextResponse.json({ ok: false, error: error.message }, { status: 400 }),
           rl
@@ -504,6 +603,7 @@ export async function POST(req: NextRequest) {
         .select('*')
         .single();
       if (error) {
+        await rollbackClaim();
         return attachRateLimitHeaders(
           NextResponse.json({ ok: false, error: error.message }, { status: 400 }),
           rl
@@ -513,24 +613,12 @@ export async function POST(req: NextRequest) {
       auditSummary = 'Updated unlocked certificate & relocked';
     }
   } else {
+    await rollbackClaim();
     return attachRateLimitHeaders(
       NextResponse.json({ ok: false, error: 'Unsupported unlock record type.' }, { status: 400 }),
       rl
     );
   }
-
-  // Consume the unlock atomically so it cannot be used twice
-  const nowIso = new Date().toISOString();
-  const { data: consumedRow } = await admin
-    .from('correction_requests')
-    .update({
-      status: 'consumed',
-      consumed_at: nowIso,
-    })
-    .eq('id', unlockReq.id)
-    .eq('status', 'approved')
-    .select('*')
-    .maybeSingle();
 
   await recordSecurityAuditLog(
     {
@@ -552,7 +640,7 @@ export async function POST(req: NextRequest) {
     NextResponse.json({
       ok: true,
       mode: 'supabase',
-      request: consumedRow ?? { ...unlockReq, status: 'consumed', consumed_at: nowIso },
+      request: claimedUnlock,
       record: updatedRecord,
     }),
     rl

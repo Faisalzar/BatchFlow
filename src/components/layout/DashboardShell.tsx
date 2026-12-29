@@ -617,6 +617,7 @@ export function DashboardShell({
               <Link
                 href={`/t/${activeTuition.slug}`}
                 target="_blank"
+                rel="noopener noreferrer"
                 title={collapsed ? 'Public Mini-Site' : undefined}
                 aria-label="Public Mini-Site"
                 className={cn(
@@ -784,6 +785,7 @@ export function DashboardShell({
                   <Link
                     href={`/t/${activeTuition.slug}`}
                     target="_blank"
+                    rel="noopener noreferrer"
                     onClick={() => setMobileMenuOpen(false)}
                     className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-2 text-xs font-medium"
                   >

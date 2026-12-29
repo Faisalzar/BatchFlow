@@ -23,6 +23,7 @@ import { Modal } from '@/components/ui/Modal';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
+import { isValidUpiId } from '@/lib/upi';
 import { isPrimaryTuitionOwner } from '@/lib/staff-permissions';
 import { buildUpiPayLink } from '@/lib/upi';
 import { Inquiry, InquiryStatus } from '@/types/database';
@@ -97,6 +98,10 @@ export default function TutorSettingsPage() {
     }
     if (!levelsOffered.length || !sessionsOffered.length) {
       toast.error('Keep at least one Level/Course and one Session.');
+      return;
+    }
+    if (upiId.trim() && !isValidUpiId(upiId)) {
+      toast.error('Enter a valid UPI ID (e.g., brightminds@okaxis or 9876543210@ybl).');
       return;
     }
     await updateTuitionSettings({

@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { verifyBotAndCsrf } from '@/lib/bot-protection';
 import {
   maskEmail,
+  openEncryptedToken,
+  sealEncryptedToken,
   sha256HexSync,
   signHmacToken,
   signTutorEmailVerificationProof,
@@ -18,7 +20,7 @@ import {
   getClientIp,
   RATE_LIMIT_POLICIES,
 } from '@/lib/rate-limit';
-import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { isLocalDemoAllowed, isSupabaseConfigured } from '@/lib/supabase/config';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
@@ -36,11 +38,28 @@ const VerifyEmailSchema = z.object({
   turnstileToken: z.string().max(2048).optional(),
 });
 
-interface EmailChallengePayload {
+interface DbEmailChallengePayload {
   email: string;
-  otpHash: string;
+  challengeId: string;
+  mode: 'db';
   purpose: 'tutor_email_challenge';
   exp: number;
+}
+
+interface SealedLocalEmailChallengePayload {
+  email: string;
+  otpHash: string;
+  nonce: string;
+  mode: 'local';
+  purpose: 'tutor_email_challenge';
+  exp: number;
+}
+
+function safeHexEqual(aHex: string, bHex: string): boolean {
+  const a = Buffer.from(aHex, 'utf8');
+  const b = Buffer.from(bHex, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
 }
 
 async function sendSignupOtpEmail(toEmail: string, otpCode: string): Promise<boolean> {
@@ -132,11 +151,23 @@ export async function POST(req: NextRequest) {
     const supabaseConfigured = isSupabaseConfigured();
     const adminClient = getSupabaseAdminClient();
 
+    if (!supabaseConfigured && !isLocalDemoAllowed()) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { ok: false, error: 'Database authentication required in production.' },
+          { status: 503 }
+        ),
+        rl
+      );
+    }
+
     if (body.action === 'send') {
       if (!supabaseConfigured) {
-        const challengeToken = signHmacToken<EmailChallengePayload>({
+        const challengeToken = sealEncryptedToken<SealedLocalEmailChallengePayload>({
           email: cleanEmail,
           otpHash: sha256HexSync(LOCAL_TEST_OTP),
+          nonce: crypto.randomBytes(12).toString('hex'),
+          mode: 'local',
           purpose: 'tutor_email_challenge',
           exp: Date.now() + 10 * 60 * 1000,
         });
@@ -152,46 +183,65 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // Check if an account with this email already exists before dispatching OTP
-      if (adminClient) {
-        const { data: existingProf } = await adminClient
-          .from('profiles')
-          .select('id')
-          .ilike('email', cleanEmail)
-          .maybeSingle();
+      if (!adminClient) {
+        return attachRateLimitHeaders(
+          NextResponse.json(
+            { ok: false, error: 'Server verification storage unavailable.' },
+            { status: 503 }
+          ),
+          rl
+        );
+      }
 
-        if (existingProf?.id) {
-          return attachRateLimitHeaders(
-            NextResponse.json(
-              {
-                ok: false,
-                code: 'EMAIL_EXISTS',
-                error: 'An account with this email already exists. Please sign in instead.',
-              },
-              { status: 409 }
-            ),
-            rl
-          );
-        }
+      // Strict exact normalized equality (prevents PostgREST % / _ wildcard abuse)
+      const { data: existingProf } = await adminClient
+        .from('profiles')
+        .select('id')
+        .eq('email', cleanEmail)
+        .maybeSingle();
+
+      if (existingProf?.id) {
+        return attachRateLimitHeaders(
+          NextResponse.json(
+            {
+              ok: false,
+              code: 'EMAIL_EXISTS',
+              error: 'An account with this email already exists. Please sign in instead.',
+            },
+            { status: 409 }
+          ),
+          rl
+        );
       }
 
       const otpCode = String(crypto.randomInt(100000, 999999));
       const otpHash = sha256HexSync(otpCode);
       const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
-      let storedInDb = false;
-      if (adminClient) {
-        const { error: storeErr } = await adminClient.from('password_reset_otps').insert({
+      const { data: storedOtp, error: storeErr } = await adminClient
+        .from('password_reset_otps')
+        .insert({
           email: cleanEmail,
           otp_hash: otpHash,
           channel: SIGNUP_CHANNEL,
           expires_at: expiresAt,
-        });
-        storedInDb = !storeErr;
+        })
+        .select('id')
+        .single();
+
+      if (storeErr || !storedOtp?.id) {
+        return attachRateLimitHeaders(
+          NextResponse.json(
+            { ok: false, error: 'Could not store verification challenge. Please retry.' },
+            { status: 503 }
+          ),
+          rl
+        );
       }
 
       const delivered = await sendSignupOtpEmail(cleanEmail, otpCode);
       if (!delivered) {
+        await adminClient.from('password_reset_otps').delete().eq('id', storedOtp.id);
         return attachRateLimitHeaders(
           NextResponse.json(
             {
@@ -205,10 +255,11 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // Sign fallback challenge token too in case password_reset_otps table is unavailable
-      const challengeToken = signHmacToken<EmailChallengePayload>({
+      // Challenge token embeds ONLY opaque DB row pointer — never otpHash
+      const challengeToken = signHmacToken<DbEmailChallengePayload>({
         email: cleanEmail,
-        otpHash,
+        challengeId: String(storedOtp.id),
+        mode: 'db',
         purpose: 'tutor_email_challenge',
         exp: Date.now() + 10 * 60 * 1000,
       });
@@ -216,7 +267,7 @@ export async function POST(req: NextRequest) {
       return attachRateLimitHeaders(
         NextResponse.json({
           ok: true,
-          mode: storedInDb ? 'email_otp' : 'signed_otp',
+          mode: 'email_otp',
           maskedEmail: maskEmail(cleanEmail),
           challengeToken,
         }),
@@ -237,17 +288,32 @@ export async function POST(req: NextRequest) {
     }
 
     if (!supabaseConfigured) {
-      const challenge = verifyHmacToken<EmailChallengePayload>(body.challengeToken);
-      const expectedMatch =
-        challenge &&
-        challenge.purpose === 'tutor_email_challenge' &&
-        challenge.email === cleanEmail &&
-        challenge.otpHash === sha256HexSync(otp);
-      if (!expectedMatch && otp !== LOCAL_TEST_OTP) {
+      const challenge = openEncryptedToken<SealedLocalEmailChallengePayload>(body.challengeToken);
+      if (
+        !challenge ||
+        challenge.purpose !== 'tutor_email_challenge' ||
+        challenge.mode !== 'local' ||
+        challenge.email !== cleanEmail ||
+        !safeHexEqual(challenge.otpHash, sha256HexSync(otp))
+      ) {
         return attachRateLimitHeaders(
           NextResponse.json(
             { ok: false, error: `Incorrect 6-digit code. In local mode, enter ${LOCAL_TEST_OTP}.` },
             { status: 400 }
+          ),
+          rl
+        );
+      }
+      const onceLocal = await checkDistributedRateLimit(`once:local_email_otp:${challenge.nonce}`, {
+        name: 'once_local_email_otp',
+        maxRequests: 1,
+        windowSeconds: 610,
+      });
+      if (!onceLocal.allowed) {
+        return attachRateLimitHeaders(
+          NextResponse.json(
+            { ok: false, error: 'Verification code already used. Request a fresh OTP.' },
+            { status: 409 }
           ),
           rl
         );
@@ -262,72 +328,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Supabase DB-backed OTP verification with attempt tracking (prevents replay/brute force)
-    if (adminClient) {
-      const { data: otpRows } = await adminClient
-        .from('password_reset_otps')
-        .select('id, otp_hash, expires_at, attempts')
-        .eq('email', cleanEmail)
-        .eq('channel', SIGNUP_CHANNEL)
-        .is('used_at', null)
-        .order('created_at', { ascending: false })
-        .limit(1);
-
-      const latestOtp = otpRows?.[0] as
-        | { id: string; otp_hash: string; expires_at: string; attempts: number }
-        | undefined;
-
-      if (latestOtp) {
-        if (new Date(latestOtp.expires_at).getTime() < Date.now()) {
-          return attachRateLimitHeaders(
-            NextResponse.json(
-              { ok: false, error: 'This code has expired. Tap Resend code for a fresh OTP.' },
-              { status: 400 }
-            ),
-            rl
-          );
-        }
-        if (latestOtp.attempts >= 5) {
-          return attachRateLimitHeaders(
-            NextResponse.json(
-              { ok: false, error: 'Too many wrong attempts. Please resend a new code.' },
-              { status: 429 }
-            ),
-            rl
-          );
-        }
-        if (latestOtp.otp_hash !== sha256HexSync(otp)) {
-          await adminClient
-            .from('password_reset_otps')
-            .update({ attempts: latestOtp.attempts + 1 })
-            .eq('id', latestOtp.id);
-          return attachRateLimitHeaders(
-            NextResponse.json(
-              { ok: false, error: 'Incorrect 6-digit verification code. Please try again.' },
-              { status: 400 }
-            ),
-            rl
-          );
-        }
-
-        await adminClient
-          .from('password_reset_otps')
-          .update({ used_at: new Date().toISOString() })
-          .eq('id', latestOtp.id);
-
-        return attachRateLimitHeaders(
-          NextResponse.json({
-            ok: true,
-            emailVerificationToken: signTutorEmailVerificationProof(cleanEmail),
-          }),
-          rl
-        );
-      }
-    }
-
-    // Signed challenge fallback when password_reset_otps table has no row
-    const challenge = verifyHmacToken<EmailChallengePayload>(body.challengeToken);
-    if (!challenge || challenge.purpose !== 'tutor_email_challenge' || challenge.email !== cleanEmail) {
+    // Supabase DB-backed OTP verification with atomic single-use claim (never falls back to client token hash)
+    const challenge = verifyHmacToken<DbEmailChallengePayload>(body.challengeToken);
+    if (
+      !challenge ||
+      challenge.purpose !== 'tutor_email_challenge' ||
+      challenge.mode !== 'db' ||
+      challenge.email !== cleanEmail ||
+      !challenge.challengeId ||
+      !adminClient
+    ) {
       return attachRateLimitHeaders(
         NextResponse.json(
           { ok: false, error: 'Verification session expired. Please resend a fresh code.' },
@@ -337,11 +347,70 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (challenge.otpHash !== sha256HexSync(otp)) {
+    const { data: latestOtp } = await adminClient
+      .from('password_reset_otps')
+      .select('id, otp_hash, expires_at, attempts, used_at')
+      .eq('id', challenge.challengeId)
+      .eq('email', cleanEmail)
+      .eq('channel', SIGNUP_CHANNEL)
+      .maybeSingle();
+
+    if (!latestOtp || latestOtp.used_at) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { ok: false, error: 'This code was already used or expired. Tap Resend code.' },
+          { status: 400 }
+        ),
+        rl
+      );
+    }
+
+    if (new Date(latestOtp.expires_at as string).getTime() < Date.now()) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { ok: false, error: 'This code has expired. Tap Resend code for a fresh OTP.' },
+          { status: 400 }
+        ),
+        rl
+      );
+    }
+    if (Number(latestOtp.attempts ?? 0) >= 5) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { ok: false, error: 'Too many wrong attempts. Please resend a new code.' },
+          { status: 429 }
+        ),
+        rl
+      );
+    }
+    if (!safeHexEqual(String(latestOtp.otp_hash ?? ''), sha256HexSync(otp))) {
+      await adminClient
+        .from('password_reset_otps')
+        .update({ attempts: Number(latestOtp.attempts ?? 0) + 1 })
+        .eq('id', latestOtp.id)
+        .is('used_at', null);
       return attachRateLimitHeaders(
         NextResponse.json(
           { ok: false, error: 'Incorrect 6-digit verification code. Please try again.' },
           { status: 400 }
+        ),
+        rl
+      );
+    }
+
+    const { data: consumedRow } = await adminClient
+      .from('password_reset_otps')
+      .update({ used_at: new Date().toISOString() })
+      .eq('id', latestOtp.id)
+      .is('used_at', null)
+      .select('id')
+      .maybeSingle();
+
+    if (!consumedRow?.id) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { ok: false, error: 'This code was already used. Tap Resend code for a fresh OTP.' },
+          { status: 409 }
         ),
         rl
       );

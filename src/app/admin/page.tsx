@@ -1850,6 +1850,7 @@ export default function SuperAdminPage() {
                         <Link
                           href={`/t/${t.slug}`}
                           target="_blank"
+                          rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800"
                         >
                           <ExternalLink className="h-3.5 w-3.5" /> Mini-Site

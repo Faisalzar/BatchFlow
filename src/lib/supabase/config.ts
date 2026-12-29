@@ -65,6 +65,13 @@ export function isSupabaseConfigured(): boolean {
   return url.startsWith('https://') || url.startsWith('http://');
 }
 
+export function isLocalDemoAllowed(): boolean {
+  if (isSupabaseConfigured()) return false;
+  if (process.env.ALLOW_LOCAL_DEMO_MODE === 'true') return true;
+  // Fail closed in hosted Vercel and Node production builds when Supabase env is missing
+  return process.env.VERCEL !== '1' && process.env.NODE_ENV !== 'production';
+}
+
 export function getSupabaseEnv() {
   const rawKey =
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ||

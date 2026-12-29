@@ -64,6 +64,32 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const { data: stuRow } = await admin
+    .from('students')
+    .select('id, is_active, student_portal_enabled, tuitions(is_active)')
+    .eq('id', session.studentId)
+    .eq('tuition_id', session.tuitionId)
+    .maybeSingle();
+
+  const joinedTuition = Array.isArray(stuRow?.tuitions)
+    ? (stuRow.tuitions[0] as { is_active?: boolean } | undefined)
+    : (stuRow?.tuitions as { is_active?: boolean } | null | undefined);
+
+  if (
+    !stuRow ||
+    stuRow.is_active === false ||
+    stuRow.student_portal_enabled === false ||
+    joinedTuition?.is_active === false
+  ) {
+    return attachRateLimitHeaders(
+      NextResponse.json(
+        { error: 'Student Portal access is disabled or paused.' },
+        { status: 403 }
+      ),
+      rl
+    );
+  }
+
   let formData: FormData;
   try {
     formData = await req.formData();

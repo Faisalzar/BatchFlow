@@ -1,8 +1,18 @@
+import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { reportSystemError } from '@/lib/error-monitor';
 import { finalizeAutoAbsentForAllTuitions } from '@/lib/supabase/auto-absent-server';
 
 export const runtime = 'nodejs';
+
+function safeBearerMatch(authHeader: string | null, secret: string): boolean {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return false;
+  const expected = `Bearer ${secret}`;
+  const a = Buffer.from(authHeader, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 
 /**
  * Vercel Cron endpoint running daily at 18:30 UTC (00:00 AM IST)
@@ -25,7 +35,7 @@ export async function GET(req: NextRequest) {
   }
 
   const authHeader = req.headers.get('authorization');
-  if (authHeader !== `Bearer ${cronSecret}`) {
+  if (!safeBearerMatch(authHeader, cronSecret)) {
     return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
   }
 

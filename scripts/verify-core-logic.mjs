@@ -93,10 +93,20 @@ console.log('  [PASS] Strong password enforcement & 25x unique generator');
 // 3. XSS, CSV injection, & URL sanitizer
 assert(sanitize.escapeHtml('<script>alert(1)</script>') === '&lt;script&gt;alert(1)&lt;/script&gt;', 'HTML escape failed');
 assert(sanitize.escapeCsvFormulaCell('=CMD("calc")') === '"\'=CMD(""calc"")"', 'CSV formula guard failed');
+assert(sanitize.escapeCsvFormulaCell(' =1+1') === "' =1+1", 'Leading-space CSV formula guard failed');
+assert(sanitize.escapeCsvFormulaCell('\t+cmd') === "'\t+cmd", 'Leading-tab CSV formula guard failed');
 assert(sanitize.sanitizeSafeUrl('javascript:alert(1)') === '', 'javascript: scheme allowed');
 assert(sanitize.sanitizeSafeUrl('data:image/svg+xml;base64,PHN2Zz4=') === '', 'SVG data URI allowed');
+assert(sanitize.sanitizeSafeUrl('data:application/pdf;base64,JVBERi0=') === '', 'PDF data URI allowed');
 assert(sanitize.sanitizeSafeUrl('//evil.example.com') === '', 'Protocol-relative redirect allowed');
+assert(sanitize.sanitizeSafeUrl('/\\evil.example.com') === '', 'Backslash protocol-relative bypass allowed');
 assert(sanitize.sanitizeSafeUrl('/tutor/fees') === '/tutor/fees', 'Safe relative URL rejected');
+assert(sanitize.sanitizeSameOriginPath('https://evil.example.com/login', '/') === '/', 'External push URL allowed');
+assert(sanitize.sanitizeSameOriginPath('/\\evil.example.com', '/') === '/', 'Backslash push path allowed');
+assert(sanitize.sanitizeSameOriginPath('/tutor/fees?tab=due', '/') === '/tutor/fees?tab=due', 'Valid same-origin path rejected');
+assert(upi.isValidUpiId('brightacademy@okicici') === true, 'Valid UPI VPA rejected');
+assert(upi.isValidUpiId('invalid vpa spaces') === false, 'Invalid UPI VPA accepted');
+assert(upi.buildUpiPayLink({ upiId: 'bad-vpa', payeeName: 'Test', amount: 500, note: 'Fee' }) === '', 'Invalid VPA built UPI link');
 console.log('  [PASS] HTML, CSV formula, and scheme URL sanitization');
 
 // 4. Alphabetical grouping, join-date billing eligibility, & attendance percentage
@@ -269,6 +279,69 @@ assert(
   }) === false,
   'Tampered WebAuthn assertion signature accepted'
 );
+
+// WebAuthn attestation CBOR SPKI extraction + anti-substitution binding checks
+function cborBytes(buf) {
+  if (buf.length < 24) return Buffer.concat([Buffer.from([0x40 | buf.length]), buf]);
+  return Buffer.concat([Buffer.from([0x58, buf.length]), buf]);
+}
+function cborText(str) {
+  const b = Buffer.from(str, 'utf8');
+  return Buffer.concat([Buffer.from([0x60 | b.length]), b]);
+}
+const jwk = publicKey.export({ format: 'jwk' });
+const xBytes = Buffer.from(jwk.x, 'base64url');
+const yBytes = Buffer.from(jwk.y, 'base64url');
+// CBOR map { 1: 2 (EC2), -1: 1 (P-256), -2: xBytes, -3: yBytes } -> key count 4 -> 0xa4
+const coseKeyCbor = Buffer.concat([
+  Buffer.from([0xa4]),
+  Buffer.from([0x01, 0x02]),       // 1: 2
+  Buffer.from([0x20, 0x01]),       // -1: 1
+  Buffer.from([0x21]), cborBytes(xBytes), // -2: x
+  Buffer.from([0x22]), cborBytes(yBytes), // -3: y
+]);
+const attCredId = Buffer.from('0123456789abcdef', 'utf8');
+const credIdLenBuf = Buffer.alloc(2);
+credIdLenBuf.writeUInt16BE(attCredId.length, 0);
+const attFlags = Buffer.from([0x45]); // UP + UV + AT
+const attAaguid = Buffer.alloc(16, 0xaa);
+const attAuthData = Buffer.concat([rpHash, attFlags, counterBuf, attAaguid, credIdLenBuf, attCredId, coseKeyCbor]);
+const attestationObjectCbor = Buffer.concat([
+  Buffer.from([0xa1]),
+  cborText('authData'),
+  cborBytes(attAuthData),
+]);
+const extractedAtt = webauthnServer.extractSpkiPublicKeyFromAttestation({
+  attestationObjectB64Url: webauthnServer.toBase64Url(attestationObjectCbor),
+  expectedCredentialIdB64Url: webauthnServer.toBase64Url(attCredId),
+  spkiPublicKeyB64Url: webauthnServer.toBase64Url(Buffer.from(spkiBase64, 'base64')),
+});
+assert(extractedAtt.spkiBase64 === spkiBase64, 'Attestation CBOR SPKI extraction mismatch');
+
+let credIdMismatchRejected = false;
+try {
+  webauthnServer.extractSpkiPublicKeyFromAttestation({
+    attestationObjectB64Url: webauthnServer.toBase64Url(attestationObjectCbor),
+    expectedCredentialIdB64Url: webauthnServer.toBase64Url(Buffer.from('wrong-cred-id', 'utf8')),
+  });
+} catch {
+  credIdMismatchRejected = true;
+}
+assert(credIdMismatchRejected, 'Attestation accepted mismatched credential ID');
+
+let spkiMismatchRejected = false;
+const altPair = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+const altSpkiDer = altPair.publicKey.export({ format: 'der', type: 'spki' });
+try {
+  webauthnServer.extractSpkiPublicKeyFromAttestation({
+    attestationObjectB64Url: webauthnServer.toBase64Url(attestationObjectCbor),
+    expectedCredentialIdB64Url: webauthnServer.toBase64Url(attCredId),
+    spkiPublicKeyB64Url: webauthnServer.toBase64Url(altSpkiDer),
+  });
+} catch {
+  spkiMismatchRejected = true;
+}
+assert(spkiMismatchRejected, 'Attestation accepted attacker-substituted SPKI public key');
 
 console.log('  [PASS] Tutor-issued parent passcodes, 24h temp TTL, WebAuthn P-256 verification & strict portal role checks');
 

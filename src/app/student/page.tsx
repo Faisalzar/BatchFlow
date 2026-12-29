@@ -46,6 +46,7 @@ import { Modal } from '@/components/ui/Modal';
 import { OdometerNumber } from '@/components/ui/OdometerNumber';
 import { PortalWorkspaceSkeleton, SkeletonHandoff } from '@/components/ui/SkeletonHandoff';
 import { useClassora } from '@/lib/data-provider';
+import { sanitizeSafeUrl } from '@/lib/sanitize';
 import { computeStudentAttendanceStats } from '@/lib/alphabet';
 import { AUTO_ABSENT_NOTE, isHolidayOrWeeklyOffDate } from '@/lib/attendance-eod';
 import {
@@ -237,9 +238,22 @@ export default function StudentPortalPage() {
       homework_status: ds.homework_status.filter((hs) => hs.student_id === stu.id),
       tests: ds.tests.filter((tst) => tst.tuition_id === t.id && tst.level === stu.level),
       test_scores: ds.test_scores.filter((ts) => ts.student_id === stu.id),
-      quizzes: ds.quizzes.filter(
-        (q) => q.tuition_id === t.id && q.level === stu.level && q.is_active
-      ),
+      quizzes: ds.quizzes
+        .filter((q) => q.tuition_id === t.id && q.level === stu.level && q.is_active)
+        .map((q) => {
+          const hasCompleted = ds.quiz_attempts.some(
+            (qa) => qa.quiz_id === q.id && qa.student_id === stu.id
+          );
+          if (hasCompleted) return q;
+          return {
+            ...q,
+            questions_json: (q.questions_json ?? []).map((item) => ({
+              ...item,
+              correctIndex: -1,
+              explanation: '',
+            })),
+          };
+        }),
       quiz_attempts: ds.quiz_attempts.filter((qa) => qa.student_id === stu.id),
       certificates: (ds.certificates ?? []).filter((c) => c.student_id === stu.id),
       study_materials: (ds.study_materials ?? []).filter(
@@ -2303,12 +2317,21 @@ export default function StudentPortalPage() {
                   </div>
                 );
               }
-              const isPdf = (u: string) => /^data:application\/pdf/i.test(u) || /\.pdf(\?|$)/i.test(u);
+              const isPdf = (u: string) => /\.pdf(\?|$)/i.test(u);
               return (
                 <div className="grid gap-4 md:grid-cols-2">
                   {mats.map((mat) => {
-                    const imgs = (mat.file_urls ?? []).filter((u) => !isPdf(u));
-                    const pdfs = (mat.file_urls ?? []).filter((u) => isPdf(u));
+                    const safeFiles = (mat.file_urls ?? [])
+                      .map((u) => sanitizeSafeUrl(u, { allowDataImage: true, allowRelative: true }))
+                      .filter(Boolean);
+                    const imgs = safeFiles.filter((u) => !isPdf(u));
+                    const pdfs = safeFiles
+                      .map((u) => sanitizeSafeUrl(u, { allowDataImage: false, allowRelative: true }))
+                      .filter((u) => Boolean(u) && isPdf(u));
+                    const safeExtUrl = sanitizeSafeUrl(mat.external_url, {
+                      allowDataImage: false,
+                      allowRelative: false,
+                    });
                     return (
                       <div
                         key={mat.id}
@@ -2352,7 +2375,7 @@ export default function StudentPortalPage() {
                             ))}
                           </div>
                         )}
-                        {(pdfs.length > 0 || mat.external_url) && (
+                        {(pdfs.length > 0 || safeExtUrl) && (
                           <div className="flex flex-wrap gap-2 pt-1">
                             {pdfs.map((p, idx) => (
                               <a
@@ -2366,9 +2389,9 @@ export default function StudentPortalPage() {
                                 <FileText className="h-3.5 w-3.5" /> Open PDF {pdfs.length > 1 ? `#${idx + 1}` : ''}
                               </a>
                             ))}
-                            {mat.external_url && (
+                            {safeExtUrl && (
                               <a
-                                href={mat.external_url}
+                                href={safeExtUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] bg-[#F0F9FF] px-3 py-1.5 text-xs font-semibold text-[#1D4ED8]"

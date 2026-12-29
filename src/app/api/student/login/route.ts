@@ -12,7 +12,7 @@ import {
   RATE_LIMIT_POLICIES,
 } from '@/lib/rate-limit';
 import { getSupabaseAdminClient, getSupabaseServerClient } from '@/lib/supabase/server';
-import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { isLocalDemoAllowed, isSupabaseConfigured } from '@/lib/supabase/config';
 import {
   isSecureCookieContext,
   sha256Hex,
@@ -94,15 +94,36 @@ export async function POST(req: NextRequest) {
     const studentCode = body.studentCode.trim().toUpperCase();
     const pin = body.pin.trim();
 
-    // Account-level PIN brute-force protection across all IPs (max 6 tries / 5 mins per Student ID)
+    // Protect each Student ID per IP + higher aggregate ceiling so external attackers cannot lock out genuine students
     const pinAccountLimit = await checkDistributedRateLimit(
-      `api:student_pin_acct:${studentCode}`,
+      `api:student_pin_acct:${ip}:${studentCode}`,
       RATE_LIMIT_POLICIES.student_pin_account
     );
     if (!pinAccountLimit.allowed) {
       return createRateLimitResponse(
         pinAccountLimit,
         'Too many PIN attempts for this Student ID. Please wait 5 minutes or ask your tutor to reset your PIN.'
+      );
+    }
+
+    const pinGlobalLimit = await checkDistributedRateLimit(
+      `api:student_pin_global:${studentCode}`,
+      { name: 'student_pin_global', maxRequests: 25, windowSeconds: 300 }
+    );
+    if (!pinGlobalLimit.allowed) {
+      return createRateLimitResponse(
+        pinGlobalLimit,
+        'Too many PIN attempts for this Student ID across multiple devices. Wait a few minutes.'
+      );
+    }
+
+    if (!isSupabaseConfigured() && !isLocalDemoAllowed()) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { error: 'Database authentication required in production.' },
+          { status: 503 }
+        ),
+        ipLimit
       );
     }
 
@@ -126,8 +147,9 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      if (!identity && supabase) {
-        const { data, error } = await supabase.rpc('verify_student_portal_login', {
+      if (!identity && (admin || supabase)) {
+        const rpcClient = admin ?? supabase!;
+        const { data, error } = await rpcClient.rpc('verify_student_portal_login', {
           p_student_code: studentCode,
           p_pin_hash: pinHash,
         });

@@ -74,8 +74,10 @@ import {
   formatBillingMonthLabel,
   generateReceiptNumber,
   getTodayISO,
+  isValidUpiId,
   UnpaidMonthItem,
 } from './upi';
+import { sanitizeMediaUrlList, sanitizeSafeUrl, stripControlChars } from './sanitize';
 import { isStudentEligibleForBillingMonth, isStudentJoinedOnDate } from './alphabet';
 import {
   addDaysISO,
@@ -130,15 +132,30 @@ function readLocalParentPasscodes(): Record<string, string> {
   }
 }
 
-function writeLocalParentPasscode(parentId: string, passcode: string) {
+async function writeLocalParentPasscode(parentId: string, passcode: string) {
   if (typeof window === 'undefined') return;
   try {
     const map = readLocalParentPasscodes();
-    map[parentId] = passcode.trim();
+    const digest = await hashPinSHA256(`${parentId}:${passcode.trim()}`);
+    map[parentId] = `sha256:${digest}`;
     window.localStorage.setItem(LOCAL_PARENT_PASSCODE_KEY, JSON.stringify(map));
   } catch {
     // Ignore storage quota errors in demo mode
   }
+}
+
+async function matchesLocalParentPasscode(
+  parentId: string,
+  candidate: string,
+  storedValue?: string
+): Promise<boolean> {
+  if (!storedValue) return false;
+  const trimmed = candidate.trim();
+  if (storedValue.startsWith('sha256:')) {
+    const digest = await hashPinSHA256(`${parentId}:${trimmed}`);
+    return storedValue.slice(7) === digest;
+  }
+  return storedValue === trimmed;
 }
 
 function emitAuditEventBestEffort(payload: {
@@ -634,50 +651,79 @@ function maskStudentFinancialsForRestrictedStaff(rows: Student[]): Student[] {
   }));
 }
 
+const SAFE_STUDENT_PUBLIC_COLS = [
+  'id',
+  'tuition_id',
+  'parent_id',
+  'parent_name',
+  'parent_phone',
+  'student_phone',
+  'full_name',
+  'level',
+  'stream_or_board',
+  'usual_slot',
+  'preferred_payment_mode',
+  'student_code',
+  'student_portal_enabled',
+  'portal_shared_with_parent',
+  'streak_days',
+  'stars_count',
+  'last_streak_date',
+  'is_active',
+  'joined_at',
+  'unlinked_by_parent_at',
+  'unlinked_by_parent_name',
+  'unlinked_phone_snapshot',
+  'created_at',
+] as const;
+
+const SAFE_STUDENT_LEGACY_COLS =
+  'id, tuition_id, parent_id, parent_name, parent_phone, student_phone, full_name, level, stream_or_board, usual_slot, preferred_payment_mode, student_code, student_portal_enabled, streak_days, stars_count, is_active, joined_at, created_at';
+
 async function fetchStudentsForSession(
   supabase: NonNullable<ReturnType<typeof getSupabaseBrowserClient>>,
   tid: string,
-  includeFinancials: boolean
+  includeFinancials: boolean,
+  includePins = false,
+  role: string = 'tutor'
 ): Promise<Student[]> {
-  if (includeFinancials) {
-    const res = await supabase
-      .from('students')
-      .select('*')
-      .eq('tuition_id', tid)
-      .order('created_at', { ascending: true });
-    return ((res.data as Student[]) ?? []).map((s) => ({
-      ...s,
-      student_pin_hash: null,
-    }));
-  }
+  const cols = [
+    ...SAFE_STUDENT_PUBLIC_COLS,
+    ...(includeFinancials ? ['monthly_fee', 'sibling_discount'] : []),
+    ...(includePins ? ['student_portal_pin'] : []),
+  ].join(', ');
 
-  const nonFee = await supabase
+  const scopedRes = await supabase
     .from('students')
-    .select(
-      'id, tuition_id, parent_id, parent_name, parent_phone, student_phone, full_name, level, stream_or_board, usual_slot, preferred_payment_mode, student_code, student_portal_enabled, streak_days, stars_count, is_active, joined_at, created_at'
-    )
+    .select(cols)
     .eq('tuition_id', tid)
     .order('created_at', { ascending: true });
 
-  if (!nonFee.error && Array.isArray(nonFee.data)) {
-    return (nonFee.data as Partial<Student>[]).map((s) => ({
-      ...(s as Student),
+  const normalizeRow = (s: Student): Student => {
+    const canSeePin =
+      includePins &&
+      (role !== 'parent' || Boolean(s.student_portal_enabled && s.portal_shared_with_parent));
+    return {
+      ...s,
       student_pin_hash: null,
-      monthly_fee: 0,
-      sibling_discount: 0,
-    }));
+      student_portal_pin: canSeePin ? (s.student_portal_pin ?? null) : null,
+      monthly_fee: includeFinancials ? Number(s.monthly_fee ?? 0) : 0,
+      sibling_discount: includeFinancials ? Number(s.sibling_discount ?? 0) : 0,
+    };
+  };
+
+  if (!scopedRes.error && Array.isArray(scopedRes.data)) {
+    return (scopedRes.data as unknown as Student[]).map(normalizeRow);
   }
 
   const fallback = await supabase
     .from('students')
-    .select('*')
+    .select(SAFE_STUDENT_LEGACY_COLS)
     .eq('tuition_id', tid)
     .order('created_at', { ascending: true });
-  return maskStudentFinancialsForRestrictedStaff(
-    ((fallback.data as Student[]) ?? []).map((s) => ({
-      ...s,
-      student_pin_hash: null,
-    }))
+
+  return ((fallback.data as unknown as Student[]) ?? []).map((s) =>
+    normalizeRow({ ...s, student_portal_pin: null })
   );
 }
 
@@ -1408,19 +1454,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       return true;
     }
 
-    // Warm-start non-sensitive reference metadata immediately while fresh data resolves in parallel
+    // Warm-start non-sensitive reference metadata cleanly from an empty dataset
     const warmRef = readWorkspaceRefSnapshot(profile.id, tid, profile.role);
     if (warmRef) {
-      setSupabaseDb((prev) => ({
-        ...prev,
-        tuitions: warmRef.tuition ? [warmRef.tuition] : prev.tuitions,
-        profiles: prev.profiles.length ? prev.profiles : [profile],
+      setSupabaseDb({
+        ...emptyDataset(),
+        tuitions: warmRef.tuition ? [warmRef.tuition] : [],
+        profiles: [profile],
         holidays: warmRef.holidays,
         study_materials: warmRef.study_materials,
         timetable_slots: warmRef.timetable_slots,
         schedule_updates: warmRef.schedule_updates,
         quizzes: warmRef.quizzes,
-      }));
+      });
       setSession((prev) =>
         prev.activeTuitionId === tid
           ? prev
@@ -1435,6 +1481,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
     const canViewFees =
       profile.role === 'parent' || hasStaffPermission(profile, 'fees');
+    const canViewStudentPins =
+      profile.role === 'parent' || hasStaffPermission(profile, 'students_edit');
     const canViewExpenses =
       profile.role === 'tutor' &&
       (hasStaffPermission(profile, 'expenses') || hasStaffPermission(profile, 'fees'));
@@ -1472,7 +1520,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       fetchStudentsForSession(
         supabase,
         tid,
-        profile.role === 'parent' || hasStaffPermission(profile, 'fees')
+        canViewFees,
+        canViewStudentPins,
+        profile.role
       ),
       supabase.from('attendance').select('*').eq('tuition_id', tid).order('attendance_date', { ascending: false }),
       supabase.from('homework').select('*').eq('tuition_id', tid).order('created_at', { ascending: false }),
@@ -1546,6 +1596,27 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         .order('created_at', { ascending: false })
         .limit(250),
     ]);
+
+    const loadedTuition = tuitionRes.data ? (tuitionRes.data as Tuition) : null;
+    if (
+      loadedTuition &&
+      loadedTuition.is_active === false &&
+      (profile.role === 'tutor' || Boolean(loadedTuition.suspended_strict))
+    ) {
+      clearWorkspaceRefSnapshots();
+      setSupabaseDb({
+        ...emptyDataset(),
+        tuitions: [loadedTuition],
+        profiles: [profile],
+      });
+      setSession({
+        mode: 'supabase',
+        currentUserId: profile.id,
+        activeTuitionId: tid,
+        activeChildId: null,
+      });
+      return true;
+    }
 
     const nextDataset: ClassoraDataset = {
       tuitions: tuitionRes.data ? [tuitionRes.data as Tuition] : [],
@@ -2636,11 +2707,52 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     clearWorkspaceRefSnapshots();
     publicSlugCacheRef.current.clear();
     publicInviteCacheRef.current.clear();
+    knownMessageIdsRef.current.clear();
+    seededKnownMessagesRef.current = null;
+
+    if (typeof window !== 'undefined') {
+      try {
+        // Unbind Web Push endpoint on logout so shared devices never receive notifications for the prior user
+        if ('serviceWorker' in navigator && 'PushManager' in window) {
+          const reg = await navigator.serviceWorker.getRegistration('/sw.js');
+          const sub = await reg?.pushManager.getSubscription();
+          if (sub) {
+            await fetch('/api/push/subscribe', {
+              method: 'DELETE',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ endpoint: sub.endpoint }),
+            }).catch(() => null);
+            await sub.unsubscribe().catch(() => null);
+          }
+        }
+      } catch {
+        // Best-effort push unsubscribe
+      }
+      await fetch('/api/student/logout', { method: 'POST' }).catch(() => null);
+
+      try {
+        window.localStorage.removeItem(PENDING_TUTOR_SETUP_KEY);
+        window.localStorage.removeItem('bf_reg_pending_otp_v1');
+        window.localStorage.removeItem('bf_reg_verified_email_v1');
+        window.sessionStorage.removeItem('bf_reg_pending_otp_v1');
+        window.sessionStorage.removeItem('bf_reg_verified_email_v1');
+        const keysToDelete: string[] = [];
+        for (let i = 0; i < window.localStorage.length; i++) {
+          const k = window.localStorage.key(i);
+          if (k && k.startsWith('batchflow_reminded_')) keysToDelete.push(k);
+        }
+        keysToDelete.forEach((k) => window.localStorage.removeItem(k));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
     if (supabaseEnabled) {
       const supabase = getSupabaseBrowserClient();
       await supabase?.auth.signOut();
     }
     setSupabaseProfile(null);
+    setSupabaseDb(emptyDataset());
     setAdminMfaVerified(false);
     persistSession({
       mode: null,
@@ -3132,14 +3244,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       let localProfile: Profile | undefined = candidateProfiles[0];
       if (portal === 'parent' && candidateProfiles.length > 0) {
         const passcodes = readLocalParentPasscodes();
-        const exactPasscodeMatch = candidateProfiles.find((p) => {
-          const expected = passcodes[p.id];
-          return expected ? password.trim() === expected : false;
-        });
+        let exactPasscodeMatch: Profile | undefined;
+        for (const p of candidateProfiles) {
+          if (await matchesLocalParentPasscode(p.id, password, passcodes[p.id])) {
+            exactPasscodeMatch = p;
+            break;
+          }
+        }
         const noPasscodeSeedMatch = candidateProfiles.find((p) => !passcodes[p.id]);
         localProfile = exactPasscodeMatch ?? noPasscodeSeedMatch ?? candidateProfiles[0];
         const expectedPasscode = passcodes[localProfile.id];
-        if (expectedPasscode && password.trim() !== expectedPasscode) {
+        if (expectedPasscode && !(await matchesLocalParentPasscode(localProfile.id, password, expectedPasscode))) {
           emitAuditEventBestEffort({
             eventType: 'login_failed',
             severity: 'warning',
@@ -3402,6 +3517,27 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const updateTuitionSettings = useCallback(
     async (patch: Partial<Tuition>) => {
       if (!activeTuition) return;
+      const sanitizedPatch: Partial<Tuition> = { ...patch };
+      if (sanitizedPatch.upi_id !== undefined) {
+        const cleanVpa = sanitizedPatch.upi_id.trim();
+        if (cleanVpa && !isValidUpiId(cleanVpa)) {
+          toast.error('Enter a valid UPI ID (e.g., class@okaxis).');
+          return;
+        }
+        sanitizedPatch.upi_id = cleanVpa;
+      }
+      if (sanitizedPatch.logo_url !== undefined) {
+        sanitizedPatch.logo_url = sanitizeSafeUrl(sanitizedPatch.logo_url, {
+          allowDataImage: true,
+          allowRelative: true,
+        });
+      }
+      if (sanitizedPatch.upi_qr_url !== undefined) {
+        sanitizedPatch.upi_qr_url = sanitizeSafeUrl(sanitizedPatch.upi_qr_url, {
+          allowDataImage: true,
+          allowRelative: true,
+        });
+      }
       let prevTuitionSnapshot: Tuition | null = null;
       invalidatePublicTuitionCaches();
       updateActiveDb((prev) => {
@@ -3409,7 +3545,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         return {
           ...prev,
           tuitions: prev.tuitions.map((t) =>
-            t.id === activeTuition.id ? { ...t, ...patch } : t
+            t.id === activeTuition.id ? { ...t, ...sanitizedPatch } : t
           ),
         };
       });
@@ -3418,7 +3554,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         if (supabase) {
           const { error } = await supabase
             .from('tuitions')
-            .update(patch)
+            .update(sanitizedPatch)
             .eq('id', activeTuition.id);
           if (error) {
             if (prevTuitionSnapshot) {
@@ -3509,11 +3645,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             const { portal_pin_display: _ignored, ...dbPayload } = attemptRow;
             void _ignored;
 
-            let { data, error } = await supabase
+            const insertCols = [
+              ...SAFE_STUDENT_PUBLIC_COLS,
+              'monthly_fee',
+              'sibling_discount',
+              'student_portal_pin',
+            ].join(', ');
+
+            let { data, error } = (await supabase
               .from('students')
               .insert(dbPayload)
-              .select('*')
-              .single();
+              .select(insertCols)
+              .single()) as unknown as { data: Student | null; error: { code?: string; message: string } | null };
 
             if (error && isMissingPortalShareColumnError(error)) {
               const {
@@ -3523,17 +3666,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
               } = dbPayload;
               void _dropPin;
               void _dropShared;
-              const retry = await supabase
+              const retry = (await supabase
                 .from('students')
                 .insert(legacyPayload)
-                .select('*')
-                .single();
+                .select(SAFE_STUDENT_LEGACY_COLS)
+                .single()) as unknown as { data: Student | null; error: { code?: string; message: string } | null };
               data = retry.data;
               error = retry.error;
             }
 
             if (!error && data) {
-              insertedData = data as Student;
+              insertedData = data;
               break;
             }
 
@@ -3879,7 +4022,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         temp_passcode_expires_at: tempExpiresIso,
         created_at: new Date().toISOString(),
       };
-      writeLocalParentPasscode(createdProf.id, finalPasscode);
+      await writeLocalParentPasscode(createdProf.id, finalPasscode);
 
       updateActiveDb((prev) => ({
         ...prev,
@@ -3984,7 +4127,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
       const finalPasscode = requestedPasscode || generateParentPasscode();
       const expiresAtIso = computeTempPasscodeExpiryIso();
-      writeLocalParentPasscode(targetParent.id, finalPasscode);
+      await writeLocalParentPasscode(targetParent.id, finalPasscode);
       updateActiveDb((prev) => ({
         ...prev,
         profiles: prev.profiles.map((p) =>
@@ -4116,13 +4259,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const passcodes = readLocalParentPasscodes();
       const expected = passcodes[currentUser.id];
       if (!currentUser.must_change_passcode || (currentPasscode ?? '').trim().length > 0) {
-        if (expected && (currentPasscode ?? '').trim() !== expected) {
+        if (expected && !(await matchesLocalParentPasscode(currentUser.id, currentPasscode ?? '', expected))) {
           return { ok: false, error: 'Current PIN / passcode is incorrect.' };
         }
       }
 
       const nowIso = new Date().toISOString();
-      writeLocalParentPasscode(currentUser.id, newPasscode.trim());
+      await writeLocalParentPasscode(currentUser.id, newPasscode.trim());
       updateActiveDb((prev) => ({
         ...prev,
         profiles: prev.profiles.map((p) =>
@@ -4276,58 +4419,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateParentPhoneAndRelink = useCallback(
-    async (phone: string): Promise<{ ok: boolean; linkedCount: number; error?: string }> => {
-      if (!currentUser || currentUser.role !== 'parent') {
-        return { ok: false, linkedCount: 0, error: 'Parent account required.' };
-      }
-      const phoneErr = getMobilePhoneError(phone, { required: true, label: 'Parent mobile number' });
-      if (phoneErr) return { ok: false, linkedCount: 0, error: phoneErr };
-
-      const cleanPhone = sanitizePhoneInput(phone);
-      const clean10 = normalizePhone10(cleanPhone);
-
-      if (session.mode === 'supabase' && supabaseEnabled) {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return { ok: false, linkedCount: 0, error: 'Supabase unavailable.' };
-
-        const { error: profErr } = await supabase
-          .from('profiles')
-          .update({ phone: cleanPhone })
-          .eq('id', currentUser.id);
-        if (profErr) return { ok: false, linkedCount: 0, error: profErr.message };
-
-        await loadSupabaseSession();
-        const { data: linkedRows } = await supabase
-          .from('students')
-          .select('id')
-          .eq('parent_id', currentUser.id)
-          .eq('is_active', true);
-
-        return { ok: true, linkedCount: linkedRows?.length ?? 0 };
-      }
-
-      let matchedCount = 0;
-      updateActiveDb((prev) => ({
-        ...prev,
-        profiles: prev.profiles.map((p) =>
-          p.id === currentUser.id ? { ...p, phone: cleanPhone } : p
-        ),
-        students: prev.students.map((s) => {
-          if (
-            s.tuition_id === currentUser.tuition_id &&
-            s.is_active &&
-            normalizePhone10(s.parent_phone) === clean10
-          ) {
-            matchedCount += 1;
-            return { ...s, parent_id: currentUser.id };
-          }
-          return s;
-        }),
-      }));
-
-      return { ok: true, linkedCount: matchedCount };
+    async (_phone: string): Promise<{ ok: boolean; linkedCount: number; error?: string }> => {
+      void _phone;
+      return {
+        ok: false,
+        linkedCount: 0,
+        error:
+          'Parent phone linking is managed by your Coaching Tutor for child safety. Contact your tutor via WhatsApp below or enter Student ID & PIN.',
+      };
     },
-    [currentUser, session.mode, supabaseEnabled, loadSupabaseSession, updateActiveDb]
+    []
   );
 
   const linkChildWithStudentCode = useCallback(
@@ -6269,12 +6370,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       paymentProofUrl?: string | null;
     }) => {
       if (!activeTuition) return;
+      const cleanUtr = params.utrLast4?.replace(/\D/g, '').slice(-4) || '';
+      const safeProof = sanitizeSafeUrl(params.paymentProofUrl, {
+        allowDataImage: true,
+        allowRelative: true,
+      });
       const patch = {
         status: 'verification_pending' as const,
         payment_mode: params.paymentMode,
-        utr_last4: params.paymentMode === 'upi' ? params.utrLast4?.trim() || null : null,
-        payment_note: params.paymentNote?.trim() || null,
-        payment_proof_url: params.paymentProofUrl ?? null,
+        utr_last4: params.paymentMode === 'upi' ? (cleanUtr.length === 4 ? cleanUtr : null) : null,
+        payment_note: stripControlChars(params.paymentNote) || null,
+        payment_proof_url: safeProof || null,
       };
       let prevFee: Fee | null = null;
       updateActiveDb((prev) => {
@@ -7639,13 +7745,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const newRow: StudyMaterial = {
         id: createUuid(),
         tuition_id: activeTuition.id,
-        title: input.title.trim(),
-        description: input.description.trim(),
-        subject: input.subject.trim() || 'General',
-        level: input.level.trim() || 'All Levels',
+        title: stripControlChars(input.title),
+        description: stripControlChars(input.description),
+        subject: stripControlChars(input.subject) || 'General',
+        level: stripControlChars(input.level) || 'All Levels',
         category: input.category,
-        file_urls: input.fileUrls ?? [],
-        external_url: (input.externalUrl ?? '').trim(),
+        file_urls: sanitizeMediaUrlList(input.fileUrls ?? [], { allowDataImage: true }),
+        external_url: sanitizeSafeUrl(input.externalUrl, {
+          allowDataImage: false,
+          allowRelative: false,
+        }),
         is_pinned: Boolean(input.isPinned),
         created_by: currentUser?.id ?? null,
         created_at: new Date().toISOString(),
@@ -7718,13 +7827,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (!existing) return { ok: false, error: 'Material not found.' };
 
       const patch = {
-        title: input.title.trim(),
-        description: input.description.trim(),
-        subject: input.subject.trim() || 'General',
-        level: input.level.trim() || 'All Levels',
+        title: stripControlChars(input.title),
+        description: stripControlChars(input.description),
+        subject: stripControlChars(input.subject) || 'General',
+        level: stripControlChars(input.level) || 'All Levels',
         category: input.category,
-        file_urls: input.fileUrls ?? existing.file_urls,
-        external_url: input.externalUrl !== undefined ? input.externalUrl.trim() : existing.external_url,
+        file_urls:
+          input.fileUrls !== undefined
+            ? sanitizeMediaUrlList(input.fileUrls, { allowDataImage: true })
+            : existing.file_urls,
+        external_url:
+          input.externalUrl !== undefined
+            ? sanitizeSafeUrl(input.externalUrl, { allowDataImage: false, allowRelative: false })
+            : existing.external_url,
         is_pinned: input.isPinned !== undefined ? input.isPinned : existing.is_pinned,
       };
 
@@ -8627,7 +8742,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     }): Promise<FeeInstallment | null> => {
       if (!activeTuition) return null;
       const target = feeInstallments.find((fi) => fi.id === params.installmentId);
-      if (!target) return null;
+      if (!target) {
+        toast.error('Installment record is no longer available.');
+        return null;
+      }
+      if (target.status === 'paid') {
+        toast.error('This installment is already marked Paid and locked. Contact Super Admin.');
+        return null;
+      }
 
       const nextStatus: FeeStatus =
         params.amountPaid >= Number(target.amount_due) ? 'paid' : 'partial';
@@ -8669,6 +8791,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             })
             .eq('id', target.id)
             .eq('tuition_id', activeTuition.id)
+            .eq('status', target.status)
+            .eq('amount_paid', target.amount_paid)
             .select('*')
             .maybeSingle();
 
@@ -8676,7 +8800,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             toast.error(error.message || 'Could not update installment.');
             return { ok: false, error: error.message };
           }
-          committed = (data as FeeInstallment) ?? updated;
+          if (!data) {
+            toast.error('This installment changed concurrently or is locked. Refreshed latest state.');
+            return { ok: false, error: 'Concurrent installment update' };
+          }
+          committed = data as FeeInstallment;
           return {
             ok: true,
             reconcileList: (list) => list.map((fi) => (fi.id === target.id ? committed : fi)),
@@ -8731,12 +8859,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (!activeTuition) return;
       const target = feeInstallments.find((fi) => fi.id === params.installmentId);
       if (!target) return;
+      const cleanUtr = params.utrLast4?.replace(/\D/g, '').slice(-4) || '';
+      const safeProof = sanitizeSafeUrl(params.paymentProofUrl, {
+        allowDataImage: true,
+        allowRelative: true,
+      });
       const patch = {
         status: 'verification_pending' as const,
         payment_mode: params.paymentMode,
-        utr_last4: params.paymentMode === 'upi' ? (params.utrLast4?.trim() || null) : null,
-        payment_note: params.paymentNote?.trim() || null,
-        payment_proof_url: params.paymentProofUrl ?? null,
+        utr_last4: params.paymentMode === 'upi' ? (cleanUtr.length === 4 ? cleanUtr : null) : null,
+        payment_note: stripControlChars(params.paymentNote) || null,
+        payment_proof_url: safeProof || null,
       };
       const res = await runOptimisticSlice(
         'fee_installments',

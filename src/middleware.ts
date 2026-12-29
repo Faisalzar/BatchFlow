@@ -67,15 +67,45 @@ function applyEdgeSecurityHeaders(res: NextResponse): NextResponse {
   return res;
 }
 
+function isAllowedUpgradeHost(hostHeader: string): string | null {
+  const bare = hostHeader.split(':')[0].trim().toLowerCase();
+  if (!bare || isLocalHostname(bare)) return null;
+  const configuredSite = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configuredSite) {
+    try {
+      const siteUrl = new URL(configuredSite);
+      if (bare === siteUrl.hostname.toLowerCase()) {
+        return siteUrl.host;
+      }
+    } catch {
+      // ignore invalid env
+    }
+  }
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)*\.vercel\.app$/i.test(bare) || bare === 'batchflow-app.vercel.app') {
+    return bare;
+  }
+  if (configuredSite) {
+    try {
+      return new URL(configuredSite).host;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
-  const host = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || req.headers.get('host') || '';
+  const rawHost = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || req.headers.get('host') || '';
   const proto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
 
-  // 1. Force HTTPS on all hosted traffic when behind reverse proxy (never break local localhost dev/tests)
-  if (proto === 'http' && host && !isLocalHostname(host)) {
-    const httpsUrl = new URL(`https://${host}${pathname}${search}`);
-    return applyEdgeSecurityHeaders(NextResponse.redirect(httpsUrl, 308));
+  // 1. Force HTTPS on trusted hosted domains without trusting arbitrary Host / X-Forwarded-Host headers
+  if (proto === 'http' && rawHost && !isLocalHostname(rawHost)) {
+    const safeHost = isAllowedUpgradeHost(rawHost);
+    if (safeHost) {
+      const httpsUrl = new URL(`https://${safeHost}${pathname}${search}`);
+      return applyEdgeSecurityHeaders(NextResponse.redirect(httpsUrl, 308));
+    }
   }
 
   // 2. Block common secret-file / CMS exploit scanners immediately

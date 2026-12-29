@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { recordSecurityAuditLog } from '@/lib/audit-log';
-import { verifyBotAndCsrf } from '@/lib/bot-protection';
+import { verifyBotAndCsrf, verifySameOriginRequest } from '@/lib/bot-protection';
 import { signHmacToken, verifyHmacToken } from '@/lib/email-verification';
 import { reportSystemError } from '@/lib/error-monitor';
 import {
@@ -37,6 +37,7 @@ interface PasskeyAuthChallengePayload {
   challenge: string;
   rpId: string;
   userIds: string[];
+  nonce: string;
   exp: number;
 }
 
@@ -188,11 +189,13 @@ export async function POST(req: NextRequest) {
       }
 
       const challenge = toBase64Url(crypto.randomBytes(32));
+      const nonce = crypto.randomBytes(16).toString('hex');
       const challengeToken = signHmacToken<PasskeyAuthChallengePayload>({
         kind: 'passkey_auth',
         challenge,
         rpId,
         userIds,
+        nonce,
         exp: Date.now() + 5 * 60 * 1000,
       });
 
@@ -208,12 +211,35 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const verifyCsrf = verifySameOriginRequest(req);
+    if (!verifyCsrf.ok) {
+      return attachRateLimitHeaders(
+        NextResponse.json({ ok: false, error: verifyCsrf.error }, { status: 403 }),
+        rl
+      );
+    }
+
     // Action: verify assertion and issue Supabase session
     const { challengeToken, credentialId, clientDataJSON, authenticatorData, signature } = parsed.data;
     const challengeData = verifyHmacToken<PasskeyAuthChallengePayload>(challengeToken);
-    if (!challengeData || challengeData.kind !== 'passkey_auth') {
+    if (!challengeData || challengeData.kind !== 'passkey_auth' || !challengeData.nonce) {
       return attachRateLimitHeaders(
         NextResponse.json({ ok: false, error: 'Biometric prompt expired. Please try again.' }, { status: 400 }),
+        rl
+      );
+    }
+
+    const onceChallenge = await checkDistributedRateLimit(`once:passkey_auth:${challengeData.nonce}`, {
+      name: 'once_passkey_auth',
+      maxRequests: 1,
+      windowSeconds: 310,
+    });
+    if (!onceChallenge.allowed) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { ok: false, error: 'Biometric challenge already used. Please tap Fingerprint again.' },
+          { status: 409 }
+        ),
         rl
       );
     }

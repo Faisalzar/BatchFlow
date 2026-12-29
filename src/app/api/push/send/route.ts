@@ -9,9 +9,11 @@ import {
   getClientIp,
   RATE_LIMIT_POLICIES,
 } from '@/lib/rate-limit';
-import { sanitizeSafeUrl, stripControlChars } from '@/lib/sanitize';
-import { getSupabaseServerClient } from '@/lib/supabase/server';
-import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { sanitizeSameOriginPath, stripControlChars } from '@/lib/sanitize';
+import { hasStaffPermission } from '@/lib/staff-permissions';
+import { getSupabaseAdminClient, getSupabaseServerClient } from '@/lib/supabase/server';
+import { isLocalDemoAllowed, isSupabaseConfigured } from '@/lib/supabase/config';
+import type { Profile, Tuition } from '@/types/database';
 
 export const runtime = 'nodejs';
 
@@ -59,6 +61,12 @@ export async function POST(req: NextRequest) {
   }
 
   if (!isSupabaseConfigured()) {
+    if (!isLocalDemoAllowed()) {
+      return attachRateLimitHeaders(
+        NextResponse.json({ ok: false, error: 'Database required in production.' }, { status: 503 }),
+        rl
+      );
+    }
     return attachRateLimitHeaders(
       NextResponse.json({ ok: true, configured: true, sent: 0 }),
       rl
@@ -96,9 +104,44 @@ export async function POST(req: NextRequest) {
   }
 
   const body = parsed.data;
+  const admin = getSupabaseAdminClient();
+  const dbLookup = admin ?? supabase;
+  const { data: callerProfData } = await dbLookup
+    .from('profiles')
+    .select('*')
+    .eq('id', user.id)
+    .maybeSingle();
+  const callerProfile = callerProfData as Profile | null;
+  if (!callerProfile || (callerProfile.role !== 'super_admin' && callerProfile.tuition_id !== body.tuitionId)) {
+    return attachRateLimitHeaders(
+      NextResponse.json({ ok: false, error: 'Forbidden push scope.' }, { status: 403 }),
+      rl
+    );
+  }
+  if (callerProfile.role === 'tutor') {
+    if (callerProfile.staff_active === false) {
+      return attachRateLimitHeaders(
+        NextResponse.json({ ok: false, error: 'Paused staff account cannot send push alerts.' }, { status: 403 }),
+        rl
+      );
+    }
+    const { data: tRow } = await dbLookup
+      .from('tuitions')
+      .select('id, owner_id, is_active')
+      .eq('id', body.tuitionId)
+      .maybeSingle();
+    const tuition = tRow as Tuition | null;
+    if (!hasStaffPermission(callerProfile, 'messages', tuition)) {
+      return attachRateLimitHeaders(
+        NextResponse.json({ ok: false, error: 'Messages permission required to send push alerts.' }, { status: 403 }),
+        rl
+      );
+    }
+  }
+
   const safeTitle = stripControlChars(body.title).slice(0, 80);
   const safeBody = stripControlChars(body.messageBody).slice(0, 200);
-  const safeUrl = sanitizeSafeUrl(body.url, { allowDataImage: false, allowRelative: true }) || '/';
+  const safeUrl = sanitizeSameOriginPath(body.url, '/');
 
   const { data: targets, error } = await supabase.rpc('get_push_targets_for_tuition_message', {
     p_tuition_id: body.tuitionId,

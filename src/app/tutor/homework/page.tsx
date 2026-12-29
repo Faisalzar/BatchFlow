@@ -55,7 +55,9 @@ export default function TutorHomeworkPage() {
     consumeUnlockedEdit,
     refreshCorrectionRequests,
     uploadMediaFile,
+    canAccess,
   } = useClassora();
+  const canHomework = canAccess('homework');
 
   useEffect(() => {
     void refreshCorrectionRequests();
@@ -296,6 +298,20 @@ export default function TutorHomeworkPage() {
       },
     });
   };
+
+  if (!canHomework) {
+    return (
+      <DashboardShell role="tutor">
+        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
+          <Lock className="h-9 w-9 text-[#BE123C] mx-auto" />
+          <h1 className="text-xl font-bold text-[#09090B] dark:text-white">Homework Manager Restricted</h1>
+          <p className="text-sm text-[#52525B] dark:text-zinc-400">
+            Your Co-Teacher account does not have Homework &amp; Notebook Review permission.
+          </p>
+        </div>
+      </DashboardShell>
+    );
+  }
 
   return (
     <DashboardShell role="tutor">

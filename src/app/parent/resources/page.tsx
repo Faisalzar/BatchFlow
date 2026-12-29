@@ -18,6 +18,7 @@ import { ExpandableSearch } from '@/components/ui/ExpandableSearch';
 import { ImageLightboxModal } from '@/components/ui/ImageLightboxModal';
 import { useClassora } from '@/lib/data-provider';
 import { getTodayISO } from '@/lib/upi';
+import { sanitizeSafeUrl } from '@/lib/sanitize';
 import { StudyMaterialCategory } from '@/types/database';
 
 const WEEKDAYS_ORDERED = [
@@ -39,7 +40,7 @@ const CAT_LABELS: Record<StudyMaterialCategory, string> = {
 };
 
 function isPdfUrl(url: string): boolean {
-  return /^data:application\/pdf/i.test(url) || /\.pdf(\?|$)/i.test(url);
+  return /\.pdf(\?|$)/i.test(url);
 }
 
 export default function ParentResourcesPage() {
@@ -201,8 +202,17 @@ export default function ParentResourcesPage() {
                 ) : (
                   <div className="grid gap-4 md:grid-cols-2">
                     {childMaterials.map((mat) => {
-                      const imgs = (mat.file_urls ?? []).filter((u) => !isPdfUrl(u));
-                      const pdfs = (mat.file_urls ?? []).filter((u) => isPdfUrl(u));
+                      const safeFiles = (mat.file_urls ?? [])
+                        .map((u) => sanitizeSafeUrl(u, { allowDataImage: true, allowRelative: true }))
+                        .filter(Boolean);
+                      const imgs = safeFiles.filter((u) => !isPdfUrl(u));
+                      const pdfs = safeFiles
+                        .map((u) => sanitizeSafeUrl(u, { allowDataImage: false, allowRelative: true }))
+                        .filter((u) => Boolean(u) && isPdfUrl(u));
+                      const safeExtUrl = sanitizeSafeUrl(mat.external_url, {
+                        allowDataImage: false,
+                        allowRelative: false,
+                      });
                       return (
                         <div
                           key={mat.id}
@@ -252,7 +262,7 @@ export default function ParentResourcesPage() {
                             </div>
                           )}
 
-                          {(pdfs.length > 0 || mat.external_url) && (
+                          {(pdfs.length > 0 || safeExtUrl) && (
                             <div className="flex flex-wrap gap-2 pt-1">
                               {pdfs.map((p, idx) => (
                                 <a
@@ -266,9 +276,9 @@ export default function ParentResourcesPage() {
                                   <FileText className="h-3.5 w-3.5" /> Open PDF {pdfs.length > 1 ? `#${idx + 1}` : ''}
                                 </a>
                               ))}
-                              {mat.external_url && (
+                              {safeExtUrl && (
                                 <a
-                                  href={mat.external_url}
+                                  href={safeExtUrl}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] bg-[#F0F9FF] px-3 py-1.5 text-xs font-semibold text-[#1D4ED8]"

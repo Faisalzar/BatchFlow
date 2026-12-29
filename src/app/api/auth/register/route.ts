@@ -14,7 +14,7 @@ import {
   RATE_LIMIT_POLICIES,
 } from '@/lib/rate-limit';
 import { sanitizeSafeUrl, stripControlChars } from '@/lib/sanitize';
-import { getSupabaseEnv, isSupabaseConfigured } from '@/lib/supabase/config';
+import { getSupabaseEnv, isLocalDemoAllowed, isSupabaseConfigured } from '@/lib/supabase/config';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { createUuid, generateInviteCode, slugify } from '@/lib/utils';
 
@@ -137,6 +137,15 @@ export async function POST(req: NextRequest) {
     }
 
     const supabaseConfigured = isSupabaseConfigured();
+    if (!supabaseConfigured && !isLocalDemoAllowed()) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { ok: false, error: 'Database authentication required in production.' },
+          { status: 503 }
+        ),
+        rl
+      );
+    }
     const { url, anonKey } = getSupabaseEnv();
     const admin = getSupabaseAdminClient();
 

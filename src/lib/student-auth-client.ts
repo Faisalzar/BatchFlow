@@ -1,3 +1,4 @@
+import { getSupabaseBrowserClient } from './supabase/client';
 import { isSupabaseConfigured } from './supabase/config';
 
 export async function submitStudentPortalLogin(
@@ -6,6 +7,25 @@ export async function submitStudentPortalLogin(
   botProtection?: { honeypot?: string; botToken?: string }
 ): Promise<{ ok: boolean; fullName?: string; error?: string }> {
   try {
+    // Isolate shared-device logins: revoke any lingering Tutor/Parent session before opening Student Portal
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.removeItem('classora_session_state_v1');
+        const toDelete: string[] = [];
+        for (let i = 0; i < window.sessionStorage.length; i++) {
+          const k = window.sessionStorage.key(i);
+          if (k && k.startsWith('batchflow_ref_swr_v1_')) toDelete.push(k);
+        }
+        toDelete.forEach((k) => window.sessionStorage.removeItem(k));
+      } catch {
+        // Ignore storage access errors
+      }
+      if (isSupabaseConfigured()) {
+        const supabase = getSupabaseBrowserClient();
+        await supabase?.auth.signOut().catch(() => null);
+      }
+    }
+
     let localCandidate = null;
     if (!isSupabaseConfigured() && typeof window !== 'undefined') {
       try {

@@ -35,6 +35,7 @@ import {
   UnpaidMonthItem,
 } from '@/lib/upi';
 import { Fee, FeeInstallment } from '@/types/database';
+import { sanitizeSafeUrl } from '@/lib/sanitize';
 
 export default function ParentFeesPage() {
   const { theme } = useTheme();
@@ -524,9 +525,9 @@ export default function ParentFeesPage() {
                       <div className="rounded-2xl bg-white p-2.5 shadow-lg shrink-0">
                         {upiDeepLink ? (
                           <QRCodeSVG value={upiDeepLink} size={116} />
-                        ) : activeTuition.upi_qr_url ? (
+                        ) : sanitizeSafeUrl(activeTuition.upi_qr_url, { allowDataImage: true, allowRelative: true }) ? (
                           <img
-                            src={activeTuition.upi_qr_url}
+                            src={sanitizeSafeUrl(activeTuition.upi_qr_url, { allowDataImage: true, allowRelative: true })}
                             alt="Tuition UPI QR"
                             loading="lazy"
                             decoding="async"

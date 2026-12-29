@@ -10,6 +10,14 @@ export function formatINR(amount: number | string | null | undefined): string {
   }).format(num);
 }
 
+const VALID_UPI_VPA_RE = /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,64}$/;
+
+export function isValidUpiId(upiId?: string | null): boolean {
+  const clean = (upiId ?? '').trim();
+  if (!clean) return false;
+  return VALID_UPI_VPA_RE.test(clean);
+}
+
 export function buildUpiPayLink(params: {
   upiId: string;
   payeeName: string;
@@ -17,9 +25,10 @@ export function buildUpiPayLink(params: {
   note: string;
 }): string {
   const { upiId, payeeName, amount, note } = params;
-  if (!upiId.trim()) return '';
+  const cleanVpa = upiId.trim();
+  if (!cleanVpa || !VALID_UPI_VPA_RE.test(cleanVpa)) return '';
   const query = new URLSearchParams({
-    pa: upiId.trim(),
+    pa: cleanVpa,
     pn: payeeName.trim() || 'BatchFlow Tuition',
     am: Math.max(1, Math.round(amount)).toString(),
     cu: 'INR',

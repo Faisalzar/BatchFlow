@@ -17,7 +17,6 @@ import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { getSupabaseAdminClient, getSupabaseServerClient } from '@/lib/supabase/server';
 import {
   extractSpkiPublicKeyFromAttestation,
-  fromBase64Url,
   resolveWebAuthnRpAndOrigins,
   toBase64Url,
   verifyClientDataAndRp,
@@ -31,6 +30,7 @@ interface PasskeyRegisterChallengePayload {
   userId: string;
   challenge: string;
   rpId: string;
+  nonce: string;
   exp: number;
 }
 
@@ -199,6 +199,7 @@ export async function POST(req: NextRequest) {
 
     if (parsed.data.action === 'options') {
       const challenge = toBase64Url(crypto.randomBytes(32));
+      const nonce = crypto.randomBytes(16).toString('hex');
       const { data: existingKeys } = await admin
         .from('parent_passkeys')
         .select('credential_id')
@@ -209,6 +210,7 @@ export async function POST(req: NextRequest) {
         userId: profile.id,
         challenge,
         rpId,
+        nonce,
         exp: Date.now() + 5 * 60 * 1000,
       });
 
@@ -232,9 +234,26 @@ export async function POST(req: NextRequest) {
       parsed.data;
 
     const challengeData = verifyHmacToken<PasskeyRegisterChallengePayload>(challengeToken);
-    if (!challengeData || challengeData.kind !== 'passkey_register' || challengeData.userId !== profile.id) {
+    if (
+      !challengeData ||
+      challengeData.kind !== 'passkey_register' ||
+      challengeData.userId !== profile.id ||
+      !challengeData.nonce
+    ) {
       return attachRateLimitHeaders(
         NextResponse.json({ ok: false, error: 'Passkey setup challenge expired. Try again.' }, { status: 400 }),
+        rl
+      );
+    }
+
+    const onceChallenge = await checkDistributedRateLimit(`once:passkey_reg:${challengeData.nonce}`, {
+      name: 'once_passkey_reg',
+      maxRequests: 1,
+      windowSeconds: 310,
+    });
+    if (!onceChallenge.allowed) {
+      return attachRateLimitHeaders(
+        NextResponse.json({ ok: false, error: 'Passkey challenge already used. Try again.' }, { status: 409 }),
         rl
       );
     }
@@ -242,6 +261,7 @@ export async function POST(req: NextRequest) {
     const extracted = extractSpkiPublicKeyFromAttestation({
       spkiPublicKeyB64Url: spkiPublicKey,
       attestationObjectB64Url: attestationObject,
+      expectedCredentialIdB64Url: credentialId,
     });
 
     verifyClientDataAndRp({
@@ -253,31 +273,34 @@ export async function POST(req: NextRequest) {
       allowedOrigins,
     });
 
-    // Normalize credentialId
-    const normalizedCredId = toBase64Url(fromBase64Url(credentialId));
+    // Normalize credentialId from verified authData bytes (never blind trust)
+    const normalizedCredId = toBase64Url(extracted.credentialIdBytes);
 
     const { data: inserted, error: insErr } = await admin
       .from('parent_passkeys')
-      .upsert(
-        {
-          user_id: profile.id,
-          credential_id: normalizedCredId,
-          public_key_spki: extracted.spkiBase64,
-          counter: extracted.counter,
-          device_label: deviceLabel || 'Phone Biometric',
-          transports: transports ?? [],
-          created_at: new Date().toISOString(),
-        },
-        { onConflict: 'credential_id' }
-      )
+      .insert({
+        user_id: profile.id,
+        credential_id: normalizedCredId,
+        public_key_spki: extracted.spkiBase64,
+        counter: extracted.counter,
+        device_label: deviceLabel || 'Phone Biometric',
+        transports: transports ?? [],
+        created_at: new Date().toISOString(),
+      })
       .select('id, user_id, credential_id, device_label, last_used_at, created_at')
       .single();
 
     if (insErr || !inserted) {
+      const isConflict = insErr?.code === '23505';
       return attachRateLimitHeaders(
         NextResponse.json(
-          { ok: false, error: insErr?.message || 'Could not save passkey.' },
-          { status: 400 }
+          {
+            ok: false,
+            error: isConflict
+              ? 'This biometric credential is already registered on another account.'
+              : insErr?.message || 'Could not save passkey.',
+          },
+          { status: isConflict ? 409 : 400 }
         ),
         rl
       );

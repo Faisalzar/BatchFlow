@@ -122,34 +122,14 @@ function computeFingerprint(value: string): string {
 }
 
 function loadStoredHashes(): Set<string> {
-  const combined = new Set(sessionUsedHashes);
-  if (typeof window === 'undefined') return combined;
-  try {
-    const raw = window.localStorage.getItem(GENERATED_HISTORY_KEY);
-    if (raw) {
-      const arr = JSON.parse(raw);
-      if (Array.isArray(arr)) {
-        for (const item of arr) {
-          if (typeof item === 'string') combined.add(item);
-        }
-      }
-    }
-  } catch {
-    // Ignore storage read errors
-  }
-  return combined;
+  return new Set(sessionUsedHashes);
 }
 
 function recordGeneratedHash(hash: string): void {
   sessionUsedHashes.add(hash);
-  if (typeof window === 'undefined') return;
-  try {
-    const existing = Array.from(loadStoredHashes());
-    if (!existing.includes(hash)) existing.push(hash);
-    const bounded = existing.slice(-500);
-    window.localStorage.setItem(GENERATED_HISTORY_KEY, JSON.stringify(bounded));
-  } catch {
-    // Ignore storage quota errors
+  if (sessionUsedHashes.size > 500) {
+    const first = sessionUsedHashes.values().next().value;
+    if (first) sessionUsedHashes.delete(first);
   }
 }
 

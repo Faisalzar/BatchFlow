@@ -18,7 +18,8 @@ export function escapeHtml(raw: string | null | undefined): string {
  */
 export function escapeCsvFormulaCell(val: string | number | boolean | null | undefined): string {
   let s = String(val ?? '');
-  if (/^[=+\-@\t\r]/.test(s)) {
+  const trimmedLeading = s.trimStart();
+  if (/^[=+\-@\t\r]/.test(s) || /^[=+\-@\t\r]/.test(trimmedLeading)) {
     s = `'${s}`;
   }
   if (/[",\n\r]/.test(s)) {
@@ -32,7 +33,7 @@ const SAFE_RASTER_DATA_URI_RE =
 
 /**
  * Validates URLs rendered in links, homework attachments, or uploaded receipts.
- * Strictly blocks javascript:, vbscript:, data:text/html, data:image/svg+xml, and malformed schemes.
+ * Strictly blocks javascript:, vbscript:, data:text/html, data:image/svg+xml, backslash bypasses, and malformed schemes.
  */
 export function sanitizeSafeUrl(
   raw: string | null | undefined,
@@ -44,7 +45,10 @@ export function sanitizeSafeUrl(
   const allowDataImage = options?.allowDataImage ?? false;
   const allowRelative = options?.allowRelative ?? true;
 
-  if (allowRelative && value.startsWith('/') && !value.startsWith('//')) {
+  if (allowRelative && value.startsWith('/')) {
+    if (value.startsWith('//') || value.includes('\\')) {
+      return '';
+    }
     return value;
   }
 
@@ -53,6 +57,13 @@ export function sanitizeSafeUrl(
   }
 
   try {
+    const schemeEnd = value.indexOf('://');
+    if (schemeEnd > 0) {
+      const rest = value.slice(schemeEnd + 3);
+      if (rest.startsWith('/') || rest.startsWith('\\') || rest.slice(0, 64).includes('\\')) {
+        return '';
+      }
+    }
     const parsed = new URL(value);
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
       return parsed.toString();
@@ -61,6 +72,17 @@ export function sanitizeSafeUrl(
   } catch {
     return '';
   }
+}
+
+/**
+ * Restricts navigation URLs (e.g., Web Push notification click targets) strictly to same-origin paths.
+ */
+export function sanitizeSameOriginPath(raw: string | null | undefined, fallback = '/'): string {
+  const value = stripControlChars(raw);
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) {
+    return fallback;
+  }
+  return value;
 }
 
 export function sanitizeMediaUrlList(

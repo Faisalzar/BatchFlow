@@ -82,8 +82,12 @@ export async function GET(req: NextRequest) {
     .eq('id', invite.tuition_id)
     .maybeSingle();
 
-  // Hide PII fields once invite is revoked or already claimed
-  const isClosed = Boolean(invite.is_revoked || invite.accepted_at);
+  const isExpired =
+    Boolean((invite as { expires_at?: string | null }).expires_at && Date.parse(String((invite as { expires_at?: string | null }).expires_at)) < Date.now()) ||
+    Date.now() - Date.parse(String(invite.created_at)) > 7 * 24 * 60 * 60 * 1000;
+
+  // Hide PII fields once invite is revoked, expired, or already claimed
+  const isClosed = Boolean(invite.is_revoked || invite.accepted_at || isExpired);
 
   return attachRateLimitHeaders(
     NextResponse.json({
@@ -169,7 +173,7 @@ export async function POST(req: NextRequest) {
 
     const { data: invite, error: invErr } = await admin
       .from('staff_invites')
-      .select('id, tuition_id, email, full_name, staff_title, permissions, is_revoked, accepted_at')
+      .select('id, tuition_id, email, full_name, staff_title, permissions, is_revoked, accepted_at, created_at')
       .eq('invite_token', token)
       .maybeSingle();
 
@@ -188,6 +192,16 @@ export async function POST(req: NextRequest) {
     if (invite.accepted_at) {
       return attachRateLimitHeaders(
         NextResponse.json({ ok: false, error: 'This staff invite has already been claimed. Please sign in on Login.' }, { status: 409 }),
+        rl
+      );
+    }
+    const createdMs = Date.parse(String(invite.created_at || ''));
+    if (!Number.isNaN(createdMs) && Date.now() - createdMs > 7 * 24 * 60 * 60 * 1000) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { ok: false, error: 'This Co-Teacher invite link has expired (7-day limit). Ask the Tuition Owner for a new invite.' },
+          { status: 410 }
+        ),
         rl
       );
     }

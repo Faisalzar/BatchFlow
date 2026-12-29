@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, ExternalLink, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { sanitizeSafeUrl } from '@/lib/sanitize';
 
 interface ImageLightboxModalProps {
   images: string[];
@@ -45,10 +46,14 @@ export function ImageLightboxModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, images.length, onClose]);
 
-  if (!open || images.length === 0) return null;
+  const safeImages = images
+    .map((u) => sanitizeSafeUrl(u, { allowDataImage: true, allowRelative: true }))
+    .filter(Boolean);
 
-  const safeIdx = Math.max(0, Math.min(index, images.length - 1));
-  const currentUrl = images[safeIdx];
+  if (!open || safeImages.length === 0) return null;
+
+  const safeIdx = Math.max(0, Math.min(index, safeImages.length - 1));
+  const currentUrl = safeImages[safeIdx];
 
   return (
     <div
@@ -66,7 +71,7 @@ export function ImageLightboxModal({
         <div className="min-w-0">
           <p className="text-sm font-semibold truncate">{title || 'Attached Image'}</p>
           <p className="text-xs text-zinc-400 font-mono-num">
-            Page {safeIdx + 1} of {images.length}
+            Page {safeIdx + 1} of {safeImages.length}
           </p>
         </div>
 
@@ -106,12 +111,12 @@ export function ImageLightboxModal({
           if (e.target === e.currentTarget) onClose();
         }}
       >
-        {images.length > 1 && (
+        {safeImages.length > 1 && (
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              setIndex((prev) => (prev - 1 + images.length) % images.length);
+              setIndex((prev) => (prev - 1 + safeImages.length) % safeImages.length);
               setZoomed(false);
             }}
             aria-label="Previous page"

@@ -189,6 +189,11 @@ export function AdminLoginGate({
     }
 
     if (!supabaseEnabled) {
+      if (process.env.NODE_ENV === 'production') {
+        setErrorMsg('Supabase authentication is required in production deployments.');
+        toast.error('Supabase authentication is not configured.');
+        return;
+      }
       setActiveFactorId('local-totp');
       setOtpOpen(true);
       toast.info('Local mode: Enter test Authenticator code 482910.');
@@ -209,6 +214,9 @@ export function AdminLoginGate({
     code: string
   ): Promise<{ ok: boolean; error?: string }> => {
     if (!supabaseEnabled) {
+      if (process.env.NODE_ENV === 'production') {
+        return { ok: false, error: 'Supabase authentication required in production.' };
+      }
       if (code !== '482910') {
         return { ok: false, error: 'Incorrect 6-digit code. In local mode, enter 482910.' };
       }

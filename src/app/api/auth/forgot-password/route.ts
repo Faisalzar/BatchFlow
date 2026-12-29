@@ -23,7 +23,7 @@ import {
   getClientIp,
   RATE_LIMIT_POLICIES,
 } from '@/lib/rate-limit';
-import { getSupabaseEnv, isSupabaseConfigured } from '@/lib/supabase/config';
+import { getSupabaseEnv, isLocalDemoAllowed, isSupabaseConfigured } from '@/lib/supabase/config';
 import { getSupabaseAdminClient, getSupabaseServerClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
@@ -47,6 +47,7 @@ interface VerifiedResetPayload {
   email: string;
   userId?: string;
   recoveryAccessToken?: string;
+  nonce?: string;
   purpose: 'pwd_reset_verified';
   exp: number;
 }
@@ -150,6 +151,16 @@ export async function POST(req: NextRequest) {
     const { url, anonKey } = getSupabaseEnv();
     const adminClient = getSupabaseAdminClient();
 
+    if (!supabaseConfigured && !isLocalDemoAllowed()) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { ok: false, error: 'Database authentication required in production.' },
+          { status: 503 }
+        ),
+        rl
+      );
+    }
+
     if (body.action === 'request') {
       const channel = body.channel === 'phone' ? 'phone' : 'email';
       const rawId = (body.identifier ?? '').trim();
@@ -196,7 +207,8 @@ export async function POST(req: NextRequest) {
 
       if (channel === 'phone') {
         const cleanPhone = sanitizePhoneInput(rawId);
-        const { data: lookup, error: lookupErr } = await supabase.rpc('lookup_reset_account_by_phone', {
+        const rpcClient = adminClient ?? supabase;
+        const { data: lookup, error: lookupErr } = await rpcClient.rpc('lookup_reset_account_by_phone', {
           p_phone: cleanPhone,
           p_role: roleFilter || null,
         });
@@ -237,15 +249,16 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      if (adminClient && roleFilter) {
+      if (adminClient) {
         const { data: profRow } = await adminClient
           .from('profiles')
           .select('role')
           .eq('email', targetEmail)
           .maybeSingle();
         if (profRow?.role) {
+          // Enforce role isolation unconditionally even if `portal` was omitted (blocks admin resets)
           const roleMismatch = checkPortalRoleMismatch(
-            roleFilter as 'tutor' | 'parent',
+            (roleFilter || 'tutor') as 'tutor' | 'parent',
             profRow.role
           );
           if (roleMismatch) {
@@ -288,15 +301,22 @@ export async function POST(req: NextRequest) {
       }
 
       // Path B: Zero-extra-key Supabase built-in Recovery Email + /reset-password link + OTP verification
-      const origin =
-        req.headers.get('origin') ||
-        process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-        'https://batchflow-app.vercel.app';
+      const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+      const safeOrigin = (() => {
+        if (configuredSiteUrl) {
+          try {
+            return new URL(configuredSiteUrl).origin;
+          } catch {
+            // fallback below
+          }
+        }
+        return req.nextUrl.origin;
+      })();
       const anonClient = createClient(url, anonKey, {
         auth: { autoRefreshToken: false, persistSession: false },
       });
       const { error: recErr } = await anonClient.auth.resetPasswordForEmail(targetEmail, {
-        redirectTo: `${origin}/reset-password`,
+        redirectTo: `${safeOrigin}/reset-password`,
       });
 
       if (recErr) {
@@ -390,15 +410,26 @@ export async function POST(req: NextRequest) {
             );
           }
 
-          await adminClient
+          const { data: consumedOtp } = await adminClient
             .from('password_reset_otps')
             .update({ used_at: new Date().toISOString() })
-            .eq('id', latestOtp.id);
+            .eq('id', latestOtp.id)
+            .is('used_at', null)
+            .select('id')
+            .maybeSingle();
+
+          if (!consumedOtp?.id) {
+            return NextResponse.json(
+              { ok: false, error: 'This OTP was already used. Request a fresh one.' },
+              { status: 409 }
+            );
+          }
 
           return NextResponse.json({
             ok: true,
             verifiedResetToken: sealEncryptedToken<VerifiedResetPayload>({
               email: targetEmail,
+              nonce: crypto.randomBytes(12).toString('hex'),
               purpose: 'pwd_reset_verified',
               exp: Date.now() + 10 * 60 * 1000,
             }),
@@ -432,6 +463,7 @@ export async function POST(req: NextRequest) {
           email: targetEmail,
           userId: verifyData.user?.id,
           recoveryAccessToken: verifyData.session.access_token,
+          nonce: crypto.randomBytes(12).toString('hex'),
           purpose: 'pwd_reset_verified',
           exp: Date.now() + 10 * 60 * 1000,
         }),
@@ -455,6 +487,19 @@ export async function POST(req: NextRequest) {
             { status: 400 }
           );
         }
+        if (sealed.nonce) {
+          const onceReset = await checkDistributedRateLimit(`once:pwd_reset:${sealed.nonce}`, {
+            name: 'once_pwd_reset',
+            maxRequests: 1,
+            windowSeconds: 610,
+          });
+          if (!onceReset.allowed) {
+            return NextResponse.json(
+              { ok: false, error: 'Reset token already used. Request a fresh OTP.' },
+              { status: 409 }
+            );
+          }
+        }
         if (!supabaseConfigured) {
           return NextResponse.json({ ok: true, mode: 'local' });
         }
@@ -464,9 +509,15 @@ export async function POST(req: NextRequest) {
           if (!userId) {
             const { data: profRow } = await adminClient
               .from('profiles')
-              .select('id')
-              .ilike('email', targetEmail)
+              .select('id, role')
+              .eq('email', targetEmail)
               .maybeSingle();
+            if (profRow?.role === 'super_admin' || profRow?.role === 'admin') {
+              return NextResponse.json(
+                { ok: false, error: 'Administrator password resets are blocked here.' },
+                { status: 403 }
+              );
+            }
             userId = profRow?.id as string | undefined;
           }
           if (!userId) {
@@ -573,9 +624,16 @@ export async function POST(req: NextRequest) {
 
           const { data: profRow } = await adminClient
             .from('profiles')
-            .select('id')
-            .ilike('email', targetEmail)
+            .select('id, role')
+            .eq('email', targetEmail)
             .maybeSingle();
+
+          if (profRow?.role === 'super_admin' || profRow?.role === 'admin') {
+            return NextResponse.json(
+              { ok: false, error: 'Administrator password resets are blocked here.' },
+              { status: 403 }
+            );
+          }
 
           let userId = profRow?.id as string | undefined;
           if (!userId) {
@@ -609,10 +667,20 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ ok: false, error: updErr.message }, { status: 400 });
           }
 
-          await adminClient
+          const { data: consumedOtp } = await adminClient
             .from('password_reset_otps')
             .update({ used_at: new Date().toISOString() })
-            .eq('id', latestOtp.id);
+            .eq('id', latestOtp.id)
+            .is('used_at', null)
+            .select('id')
+            .maybeSingle();
+
+          if (!consumedOtp?.id) {
+            return NextResponse.json(
+              { ok: false, error: 'This OTP was already used.' },
+              { status: 409 }
+            );
+          }
 
           return NextResponse.json({ ok: true });
         }

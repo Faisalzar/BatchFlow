@@ -22,6 +22,7 @@ import { BotProtectionFields } from '@/components/ui/BotProtectionFields';
 import { BatchFlowLoader } from '@/components/ui/BatchFlowLoader';
 import { useClassora } from '@/lib/data-provider';
 import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
+import { sanitizeSafeUrl } from '@/lib/sanitize';
 import { Tuition } from '@/types/database';
 
 export function MiniSiteClient({
@@ -138,9 +139,11 @@ export function MiniSiteClient({
       <header className="border-b border-[#E4E4E7] dark:border-white/[0.08] bg-white/85 dark:bg-[#09090B]/85 backdrop-blur-xl sticky top-0 z-30">
         <div className="mx-auto max-w-6xl flex items-center justify-between px-4 sm:px-6 py-3">
           <div className="flex items-center gap-3">
-            {tuition.logo_url ? (
+            {(() => {
+              const safeLogoUrl = sanitizeSafeUrl(tuition.logo_url, { allowDataImage: true, allowRelative: true });
+              return safeLogoUrl ? (
               <img
-                src={tuition.logo_url}
+                src={safeLogoUrl}
                 alt={tuition.name}
                 className="h-10 w-10 rounded-xl object-cover border border-[#E4E4E7]"
               />
@@ -148,7 +151,8 @@ export function MiniSiteClient({
               <div className="h-10 w-10 rounded-xl bg-[#1D4ED8] dark:bg-[#3B82F6] flex items-center justify-center text-white font-bold text-lg shadow-sm">
                 {tuition.name.slice(0, 2).toUpperCase()}
               </div>
-            )}
+            );
+            })()}
             <div>
               <h1 className="text-base sm:text-lg font-bold text-[#09090B] dark:text-white leading-tight">
                 {tuition.name}

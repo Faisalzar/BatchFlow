@@ -43,6 +43,7 @@ import {
   getCurrentBillingMonth,
   getTodayISO,
 } from '@/lib/upi';
+import { sanitizeSafeUrl } from '@/lib/sanitize';
 import { sendWhatsAppNotification } from '@/lib/whatsapp';
 import { Fee, FeeStatus, PaymentMode } from '@/types/database';
 
@@ -1011,18 +1012,24 @@ function TutorFeesContent() {
                     className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
                   />
                 </div>
-                {paymentModalFee.payment_proof_url && (
+                {(() => {
+                  const safeProof = sanitizeSafeUrl(paymentModalFee.payment_proof_url, {
+                    allowDataImage: true,
+                    allowRelative: true,
+                  });
+                  return safeProof ? (
                   <div>
                     <p className="text-xs font-semibold mb-1">Parent Payment Screenshot:</p>
                     <img
-                      src={paymentModalFee.payment_proof_url}
+                      src={safeProof}
                       alt="UPI proof"
                       loading="lazy"
                       decoding="async"
                       className="h-32 rounded-xl border border-[#E4E4E7] object-cover"
                     />
                   </div>
-                )}
+                  ) : null;
+                })()}
               </div>
             ) : null}
 

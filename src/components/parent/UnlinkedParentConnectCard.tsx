@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import {
-  CheckCircle2,
   KeyRound,
   Link2,
   Phone,
@@ -13,7 +12,7 @@ import {
 import { toast } from 'sonner';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
-import { getMobilePhoneError, sanitizePhoneInput } from '@/lib/phone';
+import { sanitizePhoneInput } from '@/lib/phone';
 import { normalizeIndianPhone } from '@/lib/whatsapp';
 
 export function UnlinkedParentConnectCard() {
@@ -21,12 +20,9 @@ export function UnlinkedParentConnectCard() {
     currentUser,
     activeTuition,
     refreshWorkspace,
-    updateParentPhoneAndRelink,
     linkChildWithStudentCode,
   } = useClassora();
 
-  const [phone, setPhone] = useState(currentUser?.phone ?? '');
-  const [phoneSaving, setPhoneSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const [studentCode, setStudentCode] = useState('');
@@ -38,33 +34,6 @@ export function UnlinkedParentConnectCard() {
     await refreshWorkspace();
     setRefreshing(false);
     toast.info('Checked your workspace for linked children.');
-  };
-
-  const handleSavePhone = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const err = getMobilePhoneError(phone, {
-      required: true,
-      label: 'Parent mobile number',
-    });
-    if (err) {
-      toast.error(err);
-      return;
-    }
-    setPhoneSaving(true);
-    const res = await updateParentPhoneAndRelink(phone);
-    setPhoneSaving(false);
-
-    if (!res.ok) {
-      toast.error(res.error || 'Could not update your phone number.');
-      return;
-    }
-    if (res.linkedCount > 0) {
-      toast.success(`Found and linked ${res.linkedCount} child profile(s)!`);
-    } else {
-      toast.warning(
-        `Saved mobile ${sanitizePhoneInput(phone)}. No enrolled child matched yet — ask your tutor to check the parent phone saved on your child's profile.`
-      );
-    }
   };
 
   const handleLinkByCode = async (e: React.FormEvent) => {
@@ -93,7 +62,7 @@ export function UnlinkedParentConnectCard() {
         `Namaste! I signed in to BatchFlow Parent Portal for *${
           activeTuition?.name ?? 'your class'
         }* (${currentUser?.full_name ?? 'Parent'}, Mobile: ${
-          currentUser?.phone || sanitizePhoneInput(phone) || 'Not provided'
+          currentUser?.phone || 'Not provided'
         }). Please link my child's student profile.`
       )}`
     : null;
@@ -116,7 +85,7 @@ export function UnlinkedParentConnectCard() {
                   (Invite Code: <span className="font-mono-num font-semibold">{activeTuition.invite_code}</span>)
                 </>
               ) : null}
-              . To view attendance, homework, fees, and Student Portal login details, your parent account needs to match your child&apos;s record.
+              . For child privacy, parent mobile linking is verified by your tutor or via your child&apos;s Student ID &amp; 4-digit PIN.
             </p>
           </div>
 
@@ -146,7 +115,7 @@ export function UnlinkedParentConnectCard() {
       </div>
 
       <div className="grid gap-5 md:grid-cols-2">
-        {/* Option 1: Update Phone & Auto-Match */}
+        {/* Option 1: Tutor-Verified Mobile Linking */}
         <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-3">
           <div className="flex items-center gap-2">
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#F0F9FF] dark:bg-sky-950 text-[#1D4ED8]">
@@ -154,40 +123,25 @@ export function UnlinkedParentConnectCard() {
             </span>
             <div>
               <h2 className="text-sm sm:text-base font-bold text-[#09090B] dark:text-white">
-                1. Match by Registered Mobile
+                1. Tutor-Verified Phone Link
               </h2>
               <p className="text-xs text-[#52525B] dark:text-zinc-400">
-                Enter the exact 10-digit parent number saved by your tutor.
+                Ask your Coaching Tutor to verify and attach your mobile number.
               </p>
             </div>
           </div>
 
-          <form onSubmit={handleSavePhone} className="space-y-3 pt-1">
-            <div>
-              <label className="block text-xs font-semibold mb-1">
-                Parent Mobile Number (10 digits)
-              </label>
-              <input
-                type="tel"
-                inputMode="numeric"
-                maxLength={10}
-                required
-                value={phone}
-                onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
-                placeholder="10-digit mobile number"
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-mono-num outline-none focus:border-[#1D4ED8]"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={phoneSaving}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-2.5 text-xs sm:text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              {phoneSaving ? 'Checking & Saving...' : 'Save Phone & Auto-Link'}
-            </button>
-          </form>
+          <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-3 text-xs text-[#52525B] dark:text-zinc-300 space-y-2">
+            <p>
+              Registered Mobile:{' '}
+              <strong className="font-mono-num text-[#09090B] dark:text-white">
+                {currentUser?.phone || sanitizePhoneInput(currentUser?.phone ?? '') || 'Not provided'}
+              </strong>
+            </p>
+            <p>
+              For safety, self-service phone edits cannot attach student profiles automatically. Ask your tutor to link your account in <strong>Students / Parents</strong>, then tap <strong>Re-Check Now</strong>.
+            </p>
+          </div>
         </div>
 
         {/* Option 2: Instant Link with Student ID & 4-Digit PIN */}
@@ -253,7 +207,7 @@ export function UnlinkedParentConnectCard() {
           <p>
             If your tutor hasn&apos;t enrolled your child yet, message them with your registered mobile number (
             <span className="font-mono-num font-semibold text-[#09090B] dark:text-white">
-              {currentUser?.phone || sanitizePhoneInput(phone) || 'set above'}
+              {currentUser?.phone || sanitizePhoneInput(currentUser?.phone ?? '') || 'set above'}
             </span>
             ) — once they click <strong>+ Enroll Child</strong> or <strong>Link</strong> in their Students tab, refresh this page.
           </p>

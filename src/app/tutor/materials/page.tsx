@@ -26,6 +26,7 @@ import { SquashToggle } from '@/components/ui/SquashToggle';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useClassora } from '@/lib/data-provider';
 import { sendWhatsAppNotification } from '@/lib/whatsapp';
+import { sanitizeSafeUrl } from '@/lib/sanitize';
 import { StudyMaterial, StudyMaterialCategory } from '@/types/database';
 
 const MATERIAL_CATEGORIES: Array<{
@@ -41,7 +42,7 @@ const MATERIAL_CATEGORIES: Array<{
 ];
 
 function isPdfUrl(url: string): boolean {
-  return /^data:application\/pdf/i.test(url) || /\.pdf(\?|$)/i.test(url);
+  return /\.pdf(\?|$)/i.test(url);
 }
 
 export default function TutorMaterialsVaultPage() {
@@ -357,8 +358,17 @@ export default function TutorMaterialsVaultPage() {
             {filteredMaterials.map((mat) => {
               const catMeta =
                 MATERIAL_CATEGORIES.find((c) => c.value === mat.category) ?? MATERIAL_CATEGORIES[0];
-              const imageUrls = (mat.file_urls ?? []).filter((u) => !isPdfUrl(u));
-              const pdfUrls = (mat.file_urls ?? []).filter((u) => isPdfUrl(u));
+              const safeFiles = (mat.file_urls ?? [])
+                .map((u) => sanitizeSafeUrl(u, { allowDataImage: true, allowRelative: true }))
+                .filter(Boolean);
+              const imageUrls = safeFiles.filter((u) => !isPdfUrl(u));
+              const pdfUrls = safeFiles
+                .map((u) => sanitizeSafeUrl(u, { allowDataImage: false, allowRelative: true }))
+                .filter((u) => Boolean(u) && isPdfUrl(u));
+              const safeExtUrl = sanitizeSafeUrl(mat.external_url, {
+                allowDataImage: false,
+                allowRelative: false,
+              });
 
               return (
                 <div
@@ -431,7 +441,7 @@ export default function TutorMaterialsVaultPage() {
                     )}
 
                     {/* Attached PDFs & External Link */}
-                    {(pdfUrls.length > 0 || mat.external_url) && (
+                    {(pdfUrls.length > 0 || safeExtUrl) && (
                       <div className="flex flex-wrap gap-2 pt-1">
                         {pdfUrls.map((pdfUrl, idx) => (
                           <a
@@ -445,9 +455,9 @@ export default function TutorMaterialsVaultPage() {
                             <FileText className="h-3.5 w-3.5" /> Open PDF {pdfUrls.length > 1 ? `#${idx + 1}` : ''}
                           </a>
                         ))}
-                        {mat.external_url && (
+                        {safeExtUrl && (
                           <a
-                            href={mat.external_url}
+                            href={safeExtUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] bg-[#F0F9FF] dark:bg-sky-950/50 dark:border-sky-800 px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300"

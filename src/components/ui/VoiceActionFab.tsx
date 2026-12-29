@@ -29,7 +29,7 @@ interface SpeechRecognitionLike {
 
 export function VoiceActionFab() {
   const router = useRouter();
-  const { students, activeTuition, markAttendance } = useClassora();
+  const { students, activeTuition, markAttendance, canAccess } = useClassora();
   const [listening, setListening] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [commandText, setCommandText] = useState('');
@@ -38,18 +38,30 @@ export function VoiceActionFab() {
     const cmd = raw.toLowerCase().trim();
     if (!cmd) return;
 
-    // 1. Navigation intents
+    // 1. Navigation intents (strictly gated by staff permissions)
     if (cmd.includes('unpaid') || cmd.includes('fee') || cmd.includes('payment')) {
+      if (!canAccess('fees')) {
+        toast.error('You do not have Fee Ledger permission.');
+        return;
+      }
       toast.success(`Voice Intent: Opening Fee Ledger ("${raw}")`);
       router.push('/tutor/fees?filter=unpaid');
       return;
     }
     if (cmd.includes('homework') || cmd.includes('notes') || cmd.includes('assignment')) {
+      if (!canAccess('homework')) {
+        toast.error('You do not have Homework permission.');
+        return;
+      }
       toast.success(`Voice Intent: Opening Homework Manager ("${raw}")`);
       router.push('/tutor/homework');
       return;
     }
     if (cmd.includes('attendance') && !cmd.includes('absent') && !cmd.includes('present')) {
+      if (!canAccess('attendance')) {
+        toast.error('You do not have Attendance permission.');
+        return;
+      }
       toast.success(`Voice Intent: Opening Attendance ("${raw}")`);
       router.push('/tutor/attendance');
       return;
@@ -60,6 +72,10 @@ export function VoiceActionFab() {
       return;
     }
     if (cmd.includes('test') || cmd.includes('quiz')) {
+      if (!canAccess('tests')) {
+        toast.error('You do not have Tests & Quizzes permission.');
+        return;
+      }
       toast.success(`Voice Intent: Opening Tests & Quizzes ("${raw}")`);
       router.push('/tutor/tests');
       return;
@@ -75,6 +91,10 @@ export function VoiceActionFab() {
           : null;
 
     if (status) {
+      if (!canAccess('attendance')) {
+        toast.error('Attendance marking requires Attendance permission.');
+        return;
+      }
       const matchedStudent = students.find((s) => {
         const first = s.full_name.toLowerCase().split(' ')[0];
         return cmd.includes(s.full_name.toLowerCase()) || (first.length >= 3 && cmd.includes(first));

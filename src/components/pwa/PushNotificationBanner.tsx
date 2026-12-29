@@ -88,8 +88,25 @@ export function PushNotificationBanner() {
 
         const reg = await navigator.serviceWorker.register('/sw.js');
         const sub = await reg.pushManager.getSubscription();
-        if (active && sub) {
-          setSubscribed(true);
+        if (active && sub && currentUser?.id) {
+          const rawSub = sub.toJSON() as {
+            endpoint?: string;
+            keys?: { p256dh?: string; auth?: string };
+          };
+          if (rawSub.endpoint && rawSub.keys?.p256dh && rawSub.keys?.auth) {
+            const syncRes = await fetch('/api/push/subscribe', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                endpoint: rawSub.endpoint,
+                keys: rawSub.keys,
+                userAgent: navigator.userAgent,
+              }),
+            }).catch(() => null);
+            if (active && syncRes?.ok) {
+              setSubscribed(true);
+            }
+          }
         }
       } catch {
         if (active) setVapidConfigured(false);
@@ -100,7 +117,7 @@ export function PushNotificationBanner() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [currentUser?.id]);
 
   const handleEnablePush = async () => {
     if (!supported || !publicKey) return;

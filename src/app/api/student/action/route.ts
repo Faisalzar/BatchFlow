@@ -41,19 +41,11 @@ const StudentFinishQuizSchema = z.object({
   reason: z.enum(['completed', 'timed_out']).optional(),
 });
 
-const StudentSubmitQuizSchema = z.object({
-  action: z.literal('submit_quiz'),
-  quizId: z.string().uuid('Invalid quiz identifier.'),
-  score: z.number().int().min(0).max(200),
-  totalQuestions: z.number().int().min(1).max(200),
-});
-
 const StudentActionSchema = z.discriminatedUnion('action', [
   StudentSubmitHomeworkSchema,
   StudentStartQuizSchema,
   StudentAnswerQuizSchema,
   StudentFinishQuizSchema,
-  StudentSubmitQuizSchema,
 ]);
 
 function isMissingRpcError(err?: { code?: string; message?: string } | null): boolean {
@@ -130,6 +122,7 @@ export async function POST(req: NextRequest) {
 
     if (body.action === 'submit_homework') {
       const adminCheck = getSupabaseAdminClient();
+      const rpcClient = adminCheck ?? supabase;
       if (adminCheck) {
         const { data: existingHw } = await adminCheck
           .from('homework_status')
@@ -168,7 +161,7 @@ export async function POST(req: NextRequest) {
         body.studentNote !== undefined ? stripControlChars(body.studentNote) : null;
 
       let usedLegacyFallback = false;
-      let { data, error } = await supabase.rpc('submit_student_homework', {
+      let { data, error } = await rpcClient.rpc('submit_student_homework', {
         p_student_id: session.studentId,
         p_tuition_id: session.tuitionId,
         p_homework_id: body.homeworkId,
@@ -179,7 +172,7 @@ export async function POST(req: NextRequest) {
 
       if (error && isMissingRpcError(error)) {
         usedLegacyFallback = true;
-        const prev5 = await supabase.rpc('submit_student_homework', {
+        const prev5 = await rpcClient.rpc('submit_student_homework', {
           p_student_id: session.studentId,
           p_tuition_id: session.tuitionId,
           p_homework_id: body.homeworkId,
@@ -192,7 +185,7 @@ export async function POST(req: NextRequest) {
 
       if (error && isMissingRpcError(error)) {
         usedLegacyFallback = true;
-        const legacy = await supabase.rpc('submit_student_homework', {
+        const legacy = await rpcClient.rpc('submit_student_homework', {
           p_student_id: session.studentId,
           p_tuition_id: session.tuitionId,
           p_homework_id: body.homeworkId,
@@ -258,7 +251,8 @@ export async function POST(req: NextRequest) {
     }
 
     if (body.action === 'start_quiz') {
-      const { data, error } = await supabase.rpc('start_student_quiz_attempt', {
+      const rpcClient = getSupabaseAdminClient() ?? supabase;
+      const { data, error } = await rpcClient.rpc('start_student_quiz_attempt', {
         p_student_id: session.studentId,
         p_tuition_id: session.tuitionId,
         p_quiz_id: body.quizId,
@@ -282,7 +276,8 @@ export async function POST(req: NextRequest) {
     }
 
     if (body.action === 'answer_quiz_question') {
-      const { data, error } = await supabase.rpc('save_student_quiz_answer', {
+      const rpcClient = getSupabaseAdminClient() ?? supabase;
+      const { data, error } = await rpcClient.rpc('save_student_quiz_answer', {
         p_student_id: session.studentId,
         p_tuition_id: session.tuitionId,
         p_attempt_id: body.attemptId,
@@ -308,7 +303,8 @@ export async function POST(req: NextRequest) {
     }
 
     if (body.action === 'finish_quiz') {
-      const { data, error } = await supabase.rpc('finish_student_quiz_attempt', {
+      const rpcClient = getSupabaseAdminClient() ?? supabase;
+      const { data, error } = await rpcClient.rpc('finish_student_quiz_attempt', {
         p_student_id: session.studentId,
         p_tuition_id: session.tuitionId,
         p_attempt_id: body.attemptId,
@@ -323,24 +319,6 @@ export async function POST(req: NextRequest) {
           rl
         );
       }
-      if (error) {
-        return attachRateLimitHeaders(
-          NextResponse.json({ error: error.message }, { status: 400 }),
-          rl
-        );
-      }
-      return attachRateLimitHeaders(NextResponse.json({ ok: true, data }), rl);
-    }
-
-    if (body.action === 'submit_quiz') {
-      const boundedScore = Math.min(body.score, body.totalQuestions);
-      const { data, error } = await supabase.rpc('submit_student_quiz_attempt', {
-        p_student_id: session.studentId,
-        p_tuition_id: session.tuitionId,
-        p_quiz_id: body.quizId,
-        p_score: boundedScore,
-        p_total_questions: body.totalQuestions,
-      });
       if (error) {
         return attachRateLimitHeaders(
           NextResponse.json({ error: error.message }, { status: 400 }),

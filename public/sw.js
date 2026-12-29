@@ -32,6 +32,19 @@ self.addEventListener('push', (event) => {
     ? `! IMPORTANT · ${payload.title}`
     : payload.title;
 
+  const rawUrl = (payload && typeof payload.url === 'string' && payload.url) || '/';
+  let safeUrl = '/';
+  try {
+    if (rawUrl.startsWith('/') && !rawUrl.startsWith('//') && !rawUrl.includes('\\')) {
+      const parsed = new URL(rawUrl, self.location.origin);
+      if (parsed.origin === self.location.origin) {
+        safeUrl = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+      }
+    }
+  } catch {
+    safeUrl = '/';
+  }
+
   const options = {
     body: payload.body,
     icon: '/icon.svg',
@@ -41,7 +54,7 @@ self.addEventListener('push', (event) => {
     requireInteraction: Boolean(payload.isImportant),
     vibrate: payload.isImportant ? [220, 100, 220] : [120],
     data: {
-      url: payload.url || '/',
+      url: safeUrl,
     },
   };
 
@@ -51,7 +64,7 @@ self.addEventListener('push', (event) => {
       self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
         clients.forEach((client) => {
           try {
-            client.postMessage({ type: 'BATCHFLOW_PUSH_RECEIVED', url: payload.url || '/' });
+            client.postMessage({ type: 'BATCHFLOW_PUSH_RECEIVED', url: safeUrl });
           } catch {
             // Ignore client postMessage error
           }
@@ -63,7 +76,23 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+  const rawTarget = (event.notification.data && event.notification.data.url) || '/';
+  let targetUrl = '/';
+  try {
+    if (
+      typeof rawTarget === 'string' &&
+      rawTarget.startsWith('/') &&
+      !rawTarget.startsWith('//') &&
+      !rawTarget.includes('\\')
+    ) {
+      const resolved = new URL(rawTarget, self.location.origin);
+      if (resolved.origin === self.location.origin) {
+        targetUrl = resolved.href;
+      }
+    }
+  } catch {
+    targetUrl = '/';
+  }
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {

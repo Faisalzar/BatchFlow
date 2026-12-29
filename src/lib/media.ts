@@ -1,3 +1,4 @@
+import { sanitizeSafeUrl } from '@/lib/sanitize';
 import { getTodayISO } from '@/lib/upi';
 import { HomeworkStatusType } from '@/types/database';
 
@@ -241,7 +242,10 @@ export function normalizeMediaUrls(
 
   if (Array.isArray(urls)) {
     for (const raw of urls) {
-      const val = typeof raw === 'string' ? raw.trim() : '';
+      const val = sanitizeSafeUrl(typeof raw === 'string' ? raw.trim() : '', {
+        allowDataImage: true,
+        allowRelative: true,
+      });
       if (val && !seen.has(val)) {
         seen.add(val);
         out.push(val);
@@ -249,7 +253,10 @@ export function normalizeMediaUrls(
     }
   }
 
-  const single = typeof legacyUrl === 'string' ? legacyUrl.trim() : '';
+  const single = sanitizeSafeUrl(typeof legacyUrl === 'string' ? legacyUrl.trim() : '', {
+    allowDataImage: true,
+    allowRelative: true,
+  });
   if (single && !seen.has(single)) {
     seen.add(single);
     out.push(single);

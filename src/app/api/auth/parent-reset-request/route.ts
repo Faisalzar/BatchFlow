@@ -11,7 +11,7 @@ import {
   getClientIp,
   RATE_LIMIT_POLICIES,
 } from '@/lib/rate-limit';
-import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { isLocalDemoAllowed, isSupabaseConfigured } from '@/lib/supabase/config';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import type { Profile } from '@/types/database';
 
@@ -81,6 +81,15 @@ export async function POST(req: NextRequest) {
     const clean10 = normalizePhone10(sanitizePhoneInput(body.phone));
 
     if (!isSupabaseConfigured()) {
+      if (!isLocalDemoAllowed()) {
+        return attachRateLimitHeaders(
+          NextResponse.json(
+            { ok: false, error: 'Database authentication required in production.' },
+            { status: 503 }
+          ),
+          rl
+        );
+      }
       await recordSecurityAuditLog(
         {
           eventType: 'parent_forgot_passcode_request',
@@ -138,12 +147,11 @@ export async function POST(req: NextRequest) {
         req
       );
 
-      // Still return generic confirmation so unknown callers cannot enumerate phone numbers blindly
+      // Identical generic confirmation so callers cannot enumerate enrolled parent numbers
       return attachRateLimitHeaders(
         NextResponse.json({
           ok: true,
           mode: 'supabase',
-          matched: false,
           message:
             'If this 10-digit mobile number is enrolled with a BatchFlow coaching class, your Primary Tutor has been alerted to issue a temporary 24-hour passcode.',
         }),
@@ -207,9 +215,8 @@ export async function POST(req: NextRequest) {
       NextResponse.json({
         ok: true,
         mode: 'supabase',
-        matched: true,
         message:
-          'Reset request sent! Your Primary Tutor can now see your request on their Parents tab and share a new 24-hour temporary passcode via WhatsApp.',
+          'If this 10-digit mobile number is enrolled with a BatchFlow coaching class, your Primary Tutor has been alerted to issue a temporary 24-hour passcode.',
       }),
       rl
     );

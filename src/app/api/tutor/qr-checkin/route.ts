@@ -12,7 +12,7 @@ import {
 } from '@/lib/rate-limit';
 import { stripControlChars } from '@/lib/sanitize';
 import { hasStaffPermission } from '@/lib/staff-permissions';
-import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { isLocalDemoAllowed, isSupabaseConfigured } from '@/lib/supabase/config';
 import { getSupabaseAdminClient, getSupabaseServerClient } from '@/lib/supabase/server';
 import { getTodayISO } from '@/lib/upi';
 import type { Profile, Student, Tuition } from '@/types/database';
@@ -74,6 +74,15 @@ export async function POST(req: NextRequest) {
   const cleanSession = stripControlChars(parsed.data.session).trim() || 'Morning';
 
   if (!isSupabaseConfigured()) {
+    if (!isLocalDemoAllowed()) {
+      return attachRateLimitHeaders(
+        NextResponse.json(
+          { ok: false, error: 'Database authentication required in production.' },
+          { status: 503 }
+        ),
+        rl
+      );
+    }
     if (!parsed.data.tuitionId) {
       return attachRateLimitHeaders(
         NextResponse.json(

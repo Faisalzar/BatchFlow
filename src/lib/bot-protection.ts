@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { resolveServerSecret } from '@/lib/crypto';
+import { checkDistributedRateLimit } from '@/lib/rate-limit';
 
 const SCANNER_UA_RE =
   /(sqlmap|nikto|nessus|masscan|zgrab|gobuster|dirbuster|nuclei|acunetix|wpscan|havij|ffuf|feroxbuster|metasploit|hydra)/i;
@@ -15,40 +16,48 @@ export function isKnownScannerUserAgent(userAgent: string | null | undefined): b
 
 /**
  * Verifies same-origin for browser state-changing requests (CSRF defense).
- * Allows headless/API calls without an Origin header (e.g. non-browser API clients verified via Bearer/tests).
  */
 export function verifySameOriginRequest(req: NextRequest): { ok: true } | { ok: false; error: string } {
   const origin = req.headers.get('origin')?.trim();
+  const referer = req.headers.get('referer')?.trim();
   const secFetchSite = req.headers.get('sec-fetch-site')?.trim();
 
   if (secFetchSite && secFetchSite === 'cross-site') {
     return { ok: false, error: 'Cross-site state mutation blocked.' };
   }
 
-  if (!origin) {
+  const requestHost = (
+    req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
+    req.headers.get('host') ||
+    ''
+  ).toLowerCase();
+
+  const allowedHosts = new Set<string>();
+  if (requestHost) allowedHosts.add(requestHost);
+  const configuredSite = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configuredSite) {
+    try {
+      allowedHosts.add(new URL(configuredSite).host.toLowerCase());
+    } catch {
+      // Ignore invalid NEXT_PUBLIC_SITE_URL
+    }
+  }
+
+  const headerToValidate = origin || referer;
+  if (!headerToValidate) {
+    if (secFetchSite === 'same-origin') {
+      return { ok: true };
+    }
+    const isProd = process.env.VERCEL === '1' || process.env.NODE_ENV === 'production';
+    if (isProd) {
+      return { ok: false, error: 'Missing Origin header rejected by CSRF protection.' };
+    }
     return { ok: true };
   }
 
   try {
-    const originHost = new URL(origin).host.toLowerCase();
-    const requestHost = (
-      req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
-      req.headers.get('host') ||
-      ''
-    ).toLowerCase();
-
-    const allowedHosts = new Set<string>();
-    if (requestHost) allowedHosts.add(requestHost);
-    const configuredSite = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-    if (configuredSite) {
-      try {
-        allowedHosts.add(new URL(configuredSite).host.toLowerCase());
-      } catch {
-        // Ignore invalid NEXT_PUBLIC_SITE_URL
-      }
-    }
-
-    if (allowedHosts.size > 0 && !allowedHosts.has(originHost)) {
+    const sourceHost = new URL(headerToValidate).host.toLowerCase();
+    if (allowedHosts.size > 0 && !allowedHosts.has(sourceHost)) {
       return { ok: false, error: 'Origin mismatch rejected by CSRF protection.' };
     }
     return { ok: true };
@@ -73,7 +82,7 @@ export function issueBotChallengeToken(): string {
 export function verifyBotChallengeToken(
   token: string,
   minDelayMs = MIN_HUMAN_SUBMIT_MS
-): { ok: true } | { ok: false; error: string } {
+): { ok: true; nonce: string } | { ok: false; error: string } {
   if (!token || !token.includes('.')) {
     return { ok: false, error: 'Invalid bot verification token.' };
   }
@@ -94,6 +103,7 @@ export function verifyBotChallengeToken(
   try {
     const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
       iat?: number;
+      nonce?: string;
     };
     const ageMs = Date.now() - Number(parsed.iat ?? 0);
     if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs > BOT_TOKEN_TTL_MS) {
@@ -102,7 +112,8 @@ export function verifyBotChallengeToken(
     if (ageMs < minDelayMs) {
       return { ok: false, error: 'Submission rejected by automated bot speed check.' };
     }
-    return { ok: true };
+    const nonce = typeof parsed.nonce === 'string' && parsed.nonce.length >= 8 ? parsed.nonce : payload.slice(0, 16);
+    return { ok: true, nonce };
   } catch {
     return { ok: false, error: 'Invalid bot verification payload.' };
   }
@@ -113,8 +124,9 @@ export async function verifyBotAndCsrf(params: {
   honeypot?: string | null;
   botToken?: string | null;
   turnstileToken?: string | null;
+  requireBotToken?: boolean;
 }): Promise<{ ok: true } | { ok: false; status: number; code: string; error: string }> {
-  const { req, honeypot, botToken, turnstileToken } = params;
+  const { req, honeypot, botToken, turnstileToken, requireBotToken = true } = params;
 
   const ua = req.headers.get('user-agent');
   if (isKnownScannerUserAgent(ua)) {
@@ -145,6 +157,16 @@ export async function verifyBotAndCsrf(params: {
     };
   }
 
+  const isProd = process.env.VERCEL === '1' || process.env.NODE_ENV === 'production';
+  if (requireBotToken && isProd && !botToken?.trim()) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'BOT_TOKEN_REQUIRED',
+      error: 'Security check token missing. Please wait a second or refresh the page.',
+    };
+  }
+
   if (botToken) {
     const tokenRes = verifyBotChallengeToken(botToken);
     if (!tokenRes.ok) {
@@ -153,6 +175,20 @@ export async function verifyBotAndCsrf(params: {
         status: 403,
         code: 'BOT_CHALLENGE_FAILED',
         error: tokenRes.error,
+      };
+    }
+
+    const reuseDecision = await checkDistributedRateLimit(`api:bot_nonce:${tokenRes.nonce}`, {
+      name: 'bot_nonce',
+      maxRequests: 6,
+      windowSeconds: Math.floor(BOT_TOKEN_TTL_MS / 1000),
+    });
+    if (!reuseDecision.allowed) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'BOT_CHALLENGE_REPLAYED',
+        error: 'Security check expired. Please refresh the page and submit again.',
       };
     }
   }

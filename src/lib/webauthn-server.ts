@@ -129,21 +129,11 @@ function decodeCborValue(buf: Buffer, offset: number): { value: unknown; nextOff
 export function extractSpkiPublicKeyFromAttestation(options: {
   spkiPublicKeyB64Url?: string;
   attestationObjectB64Url: string;
-}): { spkiBase64: string; authData: Buffer; counter: number } {
-  if (options.spkiPublicKeyB64Url) {
-    const spkiBuf = fromBase64Url(options.spkiPublicKeyB64Url);
-    // Validate that Node crypto can parse this SPKI DER key cleanly
-    crypto.createPublicKey({ key: spkiBuf, format: 'der', type: 'spki' });
-    const attObj = decodeCborValue(fromBase64Url(options.attestationObjectB64Url), 0)
-      .value as Map<unknown, unknown>;
-    const authData = attObj.get('authData') as Buffer;
-    const counter = authData.readUInt32BE(33);
-    return { spkiBase64: spkiBuf.toString('base64'), authData, counter };
-  }
-
+  expectedCredentialIdB64Url?: string;
+}): { spkiBase64: string; authData: Buffer; counter: number; credentialIdBytes: Buffer } {
   const attObj = decodeCborValue(fromBase64Url(options.attestationObjectB64Url), 0)
     .value as Map<unknown, unknown>;
-  const authData = attObj.get('authData');
+  const authData = attObj?.get?.('authData');
   if (!Buffer.isBuffer(authData) || authData.length < 55) {
     throw new Error('Invalid WebAuthn attestation authData');
   }
@@ -153,26 +143,60 @@ export function extractSpkiPublicKeyFromAttestation(options: {
   if (!hasAttestedCred) {
     throw new Error('Attestation data missing public key');
   }
+
   const counter = authData.readUInt32BE(33);
   const credIdLen = authData.readUInt16BE(53);
   const coseStart = 55 + credIdLen;
+  if (authData.length < coseStart + 8) {
+    throw new Error('Malformed attested credential data length.');
+  }
+
+  const credentialIdBytes = authData.subarray(55, coseStart);
+  if (options.expectedCredentialIdB64Url) {
+    const expectedBytes = fromBase64Url(options.expectedCredentialIdB64Url);
+    if (
+      expectedBytes.length !== credentialIdBytes.length ||
+      !crypto.timingSafeEqual(expectedBytes, credentialIdBytes)
+    ) {
+      throw new Error('Attested credential ID does not match submitted credential ID.');
+    }
+  }
+
   const coseKey = decodeCborValue(authData, coseStart).value as Map<unknown, unknown>;
+  const kty = coseKey?.get?.(1);
+  const crv = coseKey?.get?.(-1);
+  const x = coseKey?.get?.(-2);
+  const y = coseKey?.get?.(-3);
 
-  const kty = coseKey.get(1);
-  const crv = coseKey.get(-1);
-  const x = coseKey.get(-2);
-  const y = coseKey.get(-3);
-
-  if (kty !== 2 || crv !== 1 || !Buffer.isBuffer(x) || !Buffer.isBuffer(y) || x.length !== 32 || y.length !== 32) {
+  if (
+    kty !== 2 ||
+    crv !== 1 ||
+    !Buffer.isBuffer(x) ||
+    !Buffer.isBuffer(y) ||
+    x.length !== 32 ||
+    y.length !== 32
+  ) {
     throw new Error('Unsupported WebAuthn key algorithm (expected EC2 P-256).');
   }
 
   const spkiDer = Buffer.concat([P256_SPKI_PREFIX, Buffer.from([0x04]), x, y]);
   crypto.createPublicKey({ key: spkiDer, format: 'der', type: 'spki' });
+
+  if (options.spkiPublicKeyB64Url) {
+    const clientSpki = fromBase64Url(options.spkiPublicKeyB64Url);
+    if (
+      clientSpki.length !== spkiDer.length ||
+      !crypto.timingSafeEqual(clientSpki, spkiDer)
+    ) {
+      throw new Error('Client SPKI public key does not match hardware attestation.');
+    }
+  }
+
   return {
     spkiBase64: spkiDer.toString('base64'),
     authData,
     counter,
+    credentialIdBytes,
   };
 }
 

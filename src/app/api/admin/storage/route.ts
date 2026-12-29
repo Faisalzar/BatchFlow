@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdminClient, getSupabaseServerClient } from '@/lib/supabase/server';
-import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { isLocalDemoAllowed, isSupabaseConfigured } from '@/lib/supabase/config';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,6 +58,12 @@ async function listBucketStatsFallback(
 
 export async function GET() {
   if (!isSupabaseConfigured()) {
+    if (!isLocalDemoAllowed()) {
+      return NextResponse.json(
+        { error: 'Database authentication required in production.' },
+        { status: 503 }
+      );
+    }
     return NextResponse.json({
       ok: true,
       mode: 'local',

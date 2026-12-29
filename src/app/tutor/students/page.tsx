@@ -105,6 +105,7 @@ export default function TutorStudentsPage() {
 
   const canViewFees = canAccess('fees');
   const canEditStudents = canAccess('students_edit');
+  const canManageParents = canAccess('parents');
   const isOwner = isPrimaryTuitionOwner(currentUser, activeTuition);
 
   const levels = activeTuition?.levels_offered ?? [];
@@ -2203,7 +2204,7 @@ export default function TutorStudentsPage() {
                       <Phone className="h-3 w-3" /> {drawerStudent.parent_phone || drawerStudent.student_phone || '-'}
                     </p>
                     <div className="pt-1 flex flex-wrap gap-1.5">
-                      {drawerStudent.parent_id ? (
+                      {drawerStudent.parent_id && (canEditStudents || canManageParents) ? (
                         <button
                           type="button"
                           onClick={async () => {
@@ -2216,7 +2217,7 @@ export default function TutorStudentsPage() {
                         >
                           <Unlink className="h-3 w-3" /> Unlink Parent
                         </button>
-                      ) : isOwner && (drawerStudent.parent_phone || drawerStudent.student_phone) ? (
+                      ) : !drawerStudent.parent_id && isOwner && (drawerStudent.parent_phone || drawerStudent.student_phone) ? (
                         <button
                           type="button"
                           disabled={issuingParentForId === drawerStudent.id}
@@ -2276,7 +2277,9 @@ export default function TutorStudentsPage() {
                     <p className="text-[#52525B] dark:text-zinc-400">
                       Student ID: <strong className="font-mono-num text-[#09090B] dark:text-white">{drawerStudent.student_code}</strong> · PIN:{' '}
                       <strong className="font-mono-num text-[#09090B] dark:text-white">
-                        {drawerStudent.student_portal_pin || drawerStudent.portal_pin_display || 'Not stored (click Share Login to set)'}
+                        {canEditStudents
+                          ? (drawerStudent.student_portal_pin || drawerStudent.portal_pin_display || 'Reset via Share Login')
+                          : 'Restricted'}
                       </strong>
                     </p>
                   </div>

@@ -29,12 +29,16 @@ const StaffPermissionsSchema = z
   .object({
     attendance: z.boolean().optional(),
     homework: z.boolean().optional(),
-    fees: z.boolean().optional(),
+    materials: z.boolean().optional(),
     tests: z.boolean().optional(),
-    students_edit: z.boolean().optional(),
-    messages: z.boolean().optional(),
-    study_materials: z.boolean().optional(),
     schedule: z.boolean().optional(),
+    holidays: z.boolean().optional(),
+    messages: z.boolean().optional(),
+    achievements: z.boolean().optional(),
+    students_edit: z.boolean().optional(),
+    parents: z.boolean().optional(),
+    fees: z.boolean().optional(),
+    expenses: z.boolean().optional(),
     settings: z.boolean().optional(),
   })
   .strict();

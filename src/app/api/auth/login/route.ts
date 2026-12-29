@@ -18,7 +18,7 @@ import {
   getClientIp,
   RATE_LIMIT_POLICIES,
 } from '@/lib/rate-limit';
-import { getSupabaseEnv, isSupabaseConfigured } from '@/lib/supabase/config';
+import { getSupabaseEnv, isLocalDemoAllowed, isSupabaseConfigured } from '@/lib/supabase/config';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
@@ -118,9 +118,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Per-email credential stuffing protection across distributed IPs (max 5 failed attempts / 10 mins)
+    // Protect each account against brute force without letting a single attacker IP lock out all users globally
     const acctLimit = await checkDistributedRateLimit(
-      `api:auth_login_acct:${cleanIdentifierKey}`,
+      `api:auth_login_acct:${ip}:${cleanIdentifierKey}`,
       RATE_LIMIT_POLICIES.auth_login_account
     );
     if (!acctLimit.allowed) {
@@ -130,7 +130,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const acctAggregateLimit = await checkDistributedRateLimit(
+      `api:auth_login_acct_global:${cleanIdentifierKey}`,
+      { name: 'auth_login_acct_global', maxRequests: 25, windowSeconds: 600 }
+    );
+    if (!acctAggregateLimit.allowed) {
+      return createRateLimitResponse(
+        acctAggregateLimit,
+        'Too many login attempts for this account across multiple sources. Wait a few minutes.'
+      );
+    }
+
     if (!isSupabaseConfigured()) {
+      if (!isLocalDemoAllowed()) {
+        return attachRateLimitHeaders(
+          NextResponse.json(
+            { ok: false, error: 'Database authentication required in production.' },
+            { status: 503 }
+          ),
+          ipLimit
+        );
+      }
       return attachRateLimitHeaders(
         NextResponse.json({
           ok: true,

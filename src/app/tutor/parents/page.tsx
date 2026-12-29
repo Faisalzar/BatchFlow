@@ -10,6 +10,7 @@ import {
   Copy,
   KeyRound,
   Link2,
+  Lock,
   MessageSquare,
   Phone,
   RefreshCw,
@@ -68,9 +69,13 @@ export default function TutorParentsDirectoryPage() {
     sendPortalMessage,
     removeParentFromClass,
     removeStudentsFromClass,
+    canAccess,
   } = useClassora();
 
   const isOwner = isPrimaryTuitionOwner(currentUser, activeTuition);
+  const canParents = canAccess('parents');
+  const canViewFees = canAccess('fees');
+  const canRemoveFamilies = isOwner || (canAccess('parents') && canAccess('students_edit'));
 
   const currMonth = getCurrentBillingMonth();
   const [searchQuery, setSearchQuery] = useState('');
@@ -113,6 +118,9 @@ export default function TutorParentsDirectoryPage() {
     const map = new Map<string, FamilyGroup>();
 
     const computeFeeStats = (childrenList: Student[]) => {
+      if (!canViewFees) {
+        return { totalDue: 0, totalPaid: 0, totalPending: 0, monthlyTotal: 0 };
+      }
       const childIds = new Set(childrenList.map((c) => c.id));
       const familyFees = fees.filter((f) => childIds.has(f.student_id));
       const totalDue = familyFees.reduce((s, f) => s + Number(f.amount_due || 0), 0);
@@ -172,7 +180,7 @@ export default function TutorParentsDirectoryPage() {
       if (a.totalPending !== b.totalPending) return b.totalPending - a.totalPending;
       return a.parentName.localeCompare(b.parentName);
     });
-  }, [tuitionParents, activeStudents, fees]);
+  }, [tuitionParents, activeStudents, fees, canViewFees]);
 
   const filteredFamilies = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -220,6 +228,20 @@ export default function TutorParentsDirectoryPage() {
     setMsgBody('');
     setMsgImportant(false);
   };
+
+  if (!canParents) {
+    return (
+      <DashboardShell role="tutor">
+        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
+          <Lock className="h-9 w-9 text-[#BE123C] mx-auto" />
+          <h1 className="text-xl font-bold text-[#09090B] dark:text-white">Parent Directory Restricted</h1>
+          <p className="text-sm text-[#52525B] dark:text-zinc-400">
+            Your Co-Teacher account does not have Parent Directory &amp; Linking permission.
+          </p>
+        </div>
+      </DashboardShell>
+    );
+  }
 
   return (
     <DashboardShell role="tutor" searchQuery={searchQuery} onSearchChange={setSearchQuery}>
@@ -517,22 +539,24 @@ export default function TutorParentsDirectoryPage() {
 
                   {/* Family Fee Summary Badge & Quick Actions */}
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs">
-                      <span className="text-[#52525B] dark:text-zinc-400">Family Fees: </span>
-                      {fam.totalPending > 0 ? (
-                        <strong className="font-mono-num text-[#BE123C] dark:text-rose-400">
-                          {formatINR(fam.totalPending)} Pending
-                        </strong>
-                      ) : fam.totalDue > 0 ? (
-                        <strong className="font-mono-num text-[#059669] dark:text-emerald-400 inline-flex items-center gap-1">
-                          <CheckCircle2 className="h-3 w-3" /> {formatINR(fam.totalPaid)} Paid
-                        </strong>
-                      ) : (
-                        <strong className="font-mono-num text-[#09090B] dark:text-white">
-                          {formatINR(fam.monthlyTotal)}/mo
-                        </strong>
-                      )}
-                    </div>
+                    {canViewFees && (
+                      <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs">
+                        <span className="text-[#52525B] dark:text-zinc-400">Family Fees: </span>
+                        {fam.totalPending > 0 ? (
+                          <strong className="font-mono-num text-[#BE123C] dark:text-rose-400">
+                            {formatINR(fam.totalPending)} Pending
+                          </strong>
+                        ) : fam.totalDue > 0 ? (
+                          <strong className="font-mono-num text-[#059669] dark:text-emerald-400 inline-flex items-center gap-1">
+                            <CheckCircle2 className="h-3 w-3" /> {formatINR(fam.totalPaid)} Paid
+                          </strong>
+                        ) : (
+                          <strong className="font-mono-num text-[#09090B] dark:text-white">
+                            {formatINR(fam.monthlyTotal)}/mo
+                          </strong>
+                        )}
+                      </div>
+                    )}
 
                     {fam.parentProfile && (
                       <button
@@ -616,7 +640,7 @@ export default function TutorParentsDirectoryPage() {
                       )
                     )}
 
-                    {(fam.parentPhone || fam.children[0]?.student_phone) && activeTuition && fam.totalPending > 0 && fam.children[0] && (
+                    {canViewFees && (fam.parentPhone || fam.children[0]?.student_phone) && activeTuition && fam.totalPending > 0 && fam.children[0] && (
                       <button
                         type="button"
                         onClick={() => {
@@ -641,7 +665,7 @@ export default function TutorParentsDirectoryPage() {
                       </button>
                     )}
 
-                    {(fam.parentProfile || fam.children.length > 0) && (
+                    {canRemoveFamilies && (fam.parentProfile || fam.children.length > 0) && (
                       <button
                         type="button"
                         onClick={() => {
@@ -681,20 +705,22 @@ export default function TutorParentsDirectoryPage() {
                           <span className="font-mono-num text-[11px] text-[#1D4ED8] dark:text-[#3B82F6]">
                             {child.student_code}
                           </span>
-                          <span
-                            className={`inline-flex items-center gap-1 text-[10px] font-mono-num font-semibold ${
-                              childPending > 0
-                                ? 'text-[#BE123C] dark:text-rose-400'
-                                : 'text-[#059669] dark:text-emerald-300'
-                            }`}
-                          >
+                          {canViewFees && (
                             <span
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                childPending > 0 ? 'bg-[#BE123C]' : 'bg-[#059669]'
+                              className={`inline-flex items-center gap-1 text-[10px] font-mono-num font-semibold ${
+                                childPending > 0
+                                  ? 'text-[#BE123C] dark:text-rose-400'
+                                  : 'text-[#059669] dark:text-emerald-300'
                               }`}
-                            />
-                            {childPending > 0 ? `${formatINR(childPending)} due` : 'Paid ✓'}
-                          </span>
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  childPending > 0 ? 'bg-[#BE123C]' : 'bg-[#059669]'
+                                }`}
+                              />
+                              {childPending > 0 ? `${formatINR(childPending)} due` : 'Paid ✓'}
+                            </span>
+                          )}
                         </Link>
                       );
                     })}

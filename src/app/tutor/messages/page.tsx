@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
+  Lock,
   Megaphone,
   MessageSquare,
   Send,
@@ -24,7 +25,9 @@ export default function TutorMessagesPage() {
     portalMessages,
     sendPortalMessage,
     markPortalMessagesRead,
+    canAccess,
   } = useClassora();
+  const canMessages = canAccess('messages');
 
   const [selectedThreadKey, setSelectedThreadKey] = useState<'system' | string>('system');
   const [replyTitle, setReplyTitle] = useState('');
@@ -182,6 +185,20 @@ export default function TutorMessagesPage() {
     setBroadcastImportant(false);
     if (targetIds[0]) setSelectedThreadKey(targetIds[0]);
   };
+
+  if (!canMessages) {
+    return (
+      <DashboardShell role="tutor">
+        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
+          <Lock className="h-9 w-9 text-[#BE123C] mx-auto" />
+          <h1 className="text-xl font-bold text-[#09090B] dark:text-white">Parent Inbox Restricted</h1>
+          <p className="text-sm text-[#52525B] dark:text-zinc-400">
+            Your Co-Teacher account does not have Parent Inbox &amp; Alerts permission.
+          </p>
+        </div>
+      </DashboardShell>
+    );
+  }
 
   return (
     <DashboardShell role="tutor">

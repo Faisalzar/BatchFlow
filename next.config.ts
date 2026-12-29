@@ -9,7 +9,7 @@ const cspDirectives = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://fcm.googleapis.com https://updates.push.services.mozilla.com https://*.push.services.mozilla.com https://api.resend.com https://api.web3forms.com",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://fcm.googleapis.com https://updates.push.services.mozilla.com https://*.push.services.mozilla.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   "media-src 'self' blob: data: https://d8j0ntlcm91z4.cloudfront.net",

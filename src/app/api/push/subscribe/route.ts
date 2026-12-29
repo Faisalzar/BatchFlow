@@ -9,10 +9,29 @@ import {
   RATE_LIMIT_POLICIES,
 } from '@/lib/rate-limit';
 import { stripControlChars } from '@/lib/sanitize';
-import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { isLocalDemoAllowed, isSupabaseConfigured } from '@/lib/supabase/config';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
+
+function isAllowedWebPushEndpoint(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === 'fcm.googleapis.com' ||
+      host === 'android.googleapis.com' ||
+      host === 'updates.push.services.mozilla.com' ||
+      host.endsWith('.push.services.mozilla.com') ||
+      host.endsWith('.notify.windows.com') ||
+      host.endsWith('.push.apple.com') ||
+      host.endsWith('.push.samsungosp.com')
+    );
+  } catch {
+    return false;
+  }
+}
 
 const PushSubscribeSchema = z.object({
   endpoint: z
@@ -20,7 +39,7 @@ const PushSubscribeSchema = z.object({
     .trim()
     .url('Invalid push endpoint URL.')
     .max(512)
-    .refine((u) => u.startsWith('https://'), 'Push endpoint must use HTTPS.'),
+    .refine(isAllowedWebPushEndpoint, 'Push endpoint must use an authorized Web Push service origin.'),
   keys: z.object({
     p256dh: z.string().trim().min(10).max(256),
     auth: z.string().trim().min(8).max(256),
@@ -58,6 +77,12 @@ export async function POST(req: NextRequest) {
   }
 
   if (!isSupabaseConfigured()) {
+    if (!isLocalDemoAllowed()) {
+      return attachRateLimitHeaders(
+        NextResponse.json({ ok: false, error: 'Database required in production.' }, { status: 503 }),
+        rl
+      );
+    }
     return attachRateLimitHeaders(
       NextResponse.json({ ok: true, configured: false, local: true }),
       rl

@@ -129,6 +129,7 @@ interface StoredVerifiedEmailState {
 function removeRegStorageKey(key: string) {
   if (typeof window === 'undefined') return;
   try {
+    window.sessionStorage.removeItem(key);
     window.localStorage.removeItem(key);
   } catch {
     // Ignore storage quota / private mode failures
@@ -138,7 +139,7 @@ function removeRegStorageKey(key: string) {
 function writeRegStorageJson(key: string, value: unknown) {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    window.sessionStorage.setItem(key, JSON.stringify(value));
   } catch {
     // Ignore storage failures
   }
@@ -147,7 +148,7 @@ function writeRegStorageJson(key: string, value: unknown) {
 function readRegStorageJson<T>(key: string): T | null {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(key);
+    const raw = window.sessionStorage.getItem(key);
     if (!raw) return null;
     return JSON.parse(raw) as T;
   } catch {

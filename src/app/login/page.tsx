@@ -431,6 +431,8 @@ function LoginHubContent() {
         email: forgotChannel === 'email' ? forgotIdentifier.trim() : undefined,
         resetToken: forgotResetToken || undefined,
         otp: code,
+        ...(honeypot ? { honeypot } : {}),
+        ...(botToken ? { botToken } : {}),
       }),
     });
     const data = (await res.json().catch(() => null)) as {
@@ -479,6 +481,8 @@ function LoginHubContent() {
           action: 'verify',
           verifiedResetToken: forgotVerifiedToken,
           newPassword: forgotNewPassword,
+          ...(honeypot ? { honeypot } : {}),
+          ...(botToken ? { botToken } : {}),
         }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };

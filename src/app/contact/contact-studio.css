@@ -237,3 +237,51 @@
     transform: none !important;
   }
 }
+
+/* Contact-only interactive polish (strictly scoped to .contact-ruby) */
+.contact-ruby .contact-focusable {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.contact-ruby .contact-focusable:focus-visible {
+  outline: 2px solid #be123c;
+  outline-offset: 2px;
+}
+
+.dark .contact-ruby .contact-focusable:focus-visible {
+  outline-color: #fda4af;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .contact-ruby .contact-press {
+    transition:
+      transform 150ms ease-out,
+      background-color 150ms ease-out,
+      border-color 150ms ease-out,
+      box-shadow 150ms ease-out,
+      color 150ms ease-out;
+  }
+
+  .contact-ruby .contact-press:not(:disabled):not([aria-disabled='true']):active {
+    transform: scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contact-ruby .contact-press {
+    transition:
+      background-color 150ms ease-out,
+      border-color 150ms ease-out !important;
+    transform: none !important;
+  }
+}
+
+.contact-ruby .contact-hit-ext {
+  position: relative;
+}
+
+.contact-ruby .contact-hit-ext::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}

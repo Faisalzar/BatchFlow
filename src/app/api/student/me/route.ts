@@ -60,7 +60,8 @@ export async function GET(req: NextRequest) {
         // Best-effort end-of-day sync; never blocks student portal load
       }
 
-      const { data, error } = await supabase.rpc('get_student_portal_bundle', {
+      const rpcClient = getSupabaseAdminClient() ?? supabase;
+      const { data, error } = await rpcClient.rpc('get_student_portal_bundle', {
         p_student_id: session.studentId,
         p_tuition_id: session.tuitionId,
       });
