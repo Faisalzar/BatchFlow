@@ -17,40 +17,40 @@ interface Stop {
 // Edge-normalized horizontal swing ratios (multiplied by dynamic viewport half-width)
 const STOPS_X_EDGE: Stop[] = [
   { p: 0.0, v: 0.0 },
-  { p: 0.25, v: -1.04 },
-  { p: 0.48, v: 1.04 },
-  { p: 0.72, v: -1.0 },
+  { p: 0.25, v: -1.1 },
+  { p: 0.48, v: 1.1 },
+  { p: 0.72, v: -1.06 },
   { p: 1.0, v: 0.0 },
 ];
 
 const STOPS_Y: Stop[] = [
-  { p: 0.0, v: -2.36 },
-  { p: 0.25, v: 0.42 },
-  { p: 0.48, v: -0.18 },
+  { p: 0.0, v: -2.08 },
+  { p: 0.25, v: 0.44 },
+  { p: 0.48, v: -0.16 },
   { p: 0.72, v: 0.24 },
-  { p: 1.0, v: 0.02 },
+  { p: 1.0, v: 0.04 },
 ];
 
 const STOPS_S: Stop[] = [
-  { p: 0.0, v: 1.36 },
+  { p: 0.0, v: 1.3 },
   { p: 0.25, v: 0.86 },
-  { p: 0.48, v: 0.90 },
+  { p: 0.48, v: 0.9 },
   { p: 0.72, v: 0.86 },
-  { p: 1.0, v: 0.86 },
+  { p: 1.0, v: 0.9 },
 ];
 
 const STOPS_OPEN: Stop[] = [
   { p: 0.0, v: 1.0 },
-  { p: 0.14, v: 0.95 },
+  { p: 0.14, v: 0.96 },
   { p: 0.34, v: 0.16 },
   { p: 0.45, v: 0.0 },
   { p: 0.78, v: 0.0 },
-  { p: 0.90, v: 0.76 },
+  { p: 0.9, v: 0.78 },
   { p: 1.0, v: 1.0 },
 ];
 
 const STOPS_ROT_X: Stop[] = [
-  { p: 0.0, v: -0.58 },
+  { p: 0.0, v: -0.52 },
   { p: 0.26, v: 0.16 },
   { p: 0.48, v: 0.26 },
   { p: 0.72, v: -0.22 },
@@ -71,6 +71,15 @@ const STOPS_ROT_Z: Stop[] = [
   { p: 0.48, v: -0.14 },
   { p: 0.72, v: 0.12 },
   { p: 1.0, v: 0.0 },
+];
+
+const STOPS_ALPHA: Stop[] = [
+  { p: 0.0, v: 1.0 },
+  { p: 0.12, v: 1.0 },
+  { p: 0.22, v: 0.12 },
+  { p: 0.76, v: 0.12 },
+  { p: 0.88, v: 1.0 },
+  { p: 1.0, v: 1.0 },
 ];
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -111,6 +120,7 @@ const FinalCompositeShader = {
     uFlameB: { value: hexVec('#FDA4AF') },
     uFlameAmt: { value: 0.16 },
     uIsDark: { value: 1.0 },
+    uBookOpacity: { value: 1.0 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -128,6 +138,7 @@ const FinalCompositeShader = {
     uniform vec3 uFlameB;
     uniform float uFlameAmt;
     uniform float uIsDark;
+    uniform float uBookOpacity;
     varying vec2 vUv;
 
     vec3 warp3d(vec3 pos, float t) {
@@ -160,8 +171,9 @@ const FinalCompositeShader = {
       vec3 bg = uBg * vignette;
 
       vec3 backdrop = bg + (uIsDark > 0.5 ? flame * uFlameAmt : -flame * (uFlameAmt * 0.32));
-      vec3 lit = backdrop * (1.0 - clamp(sceneCol.a, 0.0, 1.0)) + sceneCol.rgb;
-      gl_FragColor = vec4(lit + (uIsDark > 0.5 ? bloom * 0.24 : vec3(0.0)), 1.0);
+      float mask = clamp(sceneCol.a * uBookOpacity, 0.0, 1.0);
+      vec3 lit = backdrop * (1.0 - mask) + sceneCol.rgb * uBookOpacity;
+      gl_FragColor = vec4(lit + (uIsDark > 0.5 ? bloom * (0.24 * uBookOpacity) : vec3(0.0)), 1.0);
     }
   `,
 };
@@ -1001,6 +1013,15 @@ export function AscendBookCanvas({
       smoothPX += (pointerX - smoothPX) * pDamp;
       smoothPY += (pointerY - smoothPY) * pDamp;
 
+      // Subtle scroll-linked camera zoom, ambient mid-scroll fade & warm fill shimmer
+      finalPass.uniforms.uBookOpacity.value = sampleStops(STOPS_ALPHA, curP);
+      const camZ = 8 - Math.sin(curP * Math.PI) * 0.42;
+      if (Math.abs(camera.position.z - camZ) > 0.001) {
+        camera.position.z = camZ;
+      }
+      fillLight.position.x = 2.2 + smoothPX * 2.4;
+      fillLight.position.y = -1.6 - smoothPY * 1.4;
+
       const entryT = clamp(elapsed / ENTRY_DUR, 0, 1);
       const entryEase = 1 - Math.pow(1 - entryT, 3);
       const entryY = (1 - entryEase) * ENTRY_START_Y;
@@ -1012,8 +1033,8 @@ export function AscendBookCanvas({
       // Combine scroll rotation + gentle responsive mouse look
       const idleSwivel = prefersReduced ? 0 : Math.sin(elapsed * 0.65) * 0.045;
       bookTiltGroup.rotation.set(
-        curRotX - smoothPY * 0.11,
-        curRotY + smoothPX * 0.16 + idleSwivel,
+        curRotX - smoothPY * 0.13,
+        curRotY + smoothPX * 0.21 + idleSwivel,
         curRotZ
       );
 

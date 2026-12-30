@@ -486,7 +486,7 @@ export function HandwritingHeroTitle({ startNow = true }: { startNow?: boolean }
     <div ref={containerRef} className="relative mt-4 sm:mt-5 select-none">
       <h1
         aria-label="Smarter Coaching Management"
-        className="font-asc-hand text-[clamp(2.55rem,6.5vw,5.4rem)] font-bold leading-[0.98] tracking-[-0.015em] text-center"
+        className="font-asc-hand text-5xl sm:text-6xl lg:text-7xl font-semibold leading-none tracking-tight text-center text-balance"
       >
         {/* Line 1: Smarter Coaching (deep editorial ink) */}
         <span
