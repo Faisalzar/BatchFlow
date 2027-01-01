@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { TexturePass } from 'three/examples/jsm/postprocessing/TexturePass.js';
@@ -28,7 +28,7 @@ const STOPS_Y: Stop[] = [
   { p: 0.25, v: 0.44 },
   { p: 0.48, v: -0.16 },
   { p: 0.72, v: 0.24 },
-  { p: 1.0, v: 0.04 },
+  { p: 1.0, v: 0.72 },
 ];
 
 const STOPS_S: Stop[] = [
@@ -121,6 +121,8 @@ const FinalCompositeShader = {
     uFlameAmt: { value: 0.16 },
     uIsDark: { value: 1.0 },
     uBookOpacity: { value: 1.0 },
+    uBloomAmt: { value: 0.24 },
+    uSimpleBg: { value: 0.0 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -139,6 +141,8 @@ const FinalCompositeShader = {
     uniform float uFlameAmt;
     uniform float uIsDark;
     uniform float uBookOpacity;
+    uniform float uBloomAmt;
+    uniform float uSimpleBg;
     varying vec2 vUv;
 
     vec3 warp3d(vec3 pos, float t) {
@@ -157,23 +161,29 @@ const FinalCompositeShader = {
 
     void main() {
       vec2 uv = 2.0 * vUv - 1.0;
-      vec3 w = pow(warp3d(vec3(uv.x, sin(uv.y), uv.y), iTime * 1.1), vec3(1.5));
-      vec3 flame = 1.35 * uFlameA * w.x;
-      flame *= w.y;
-      flame += uFlameB * w.z;
-      flame *= smoothstep(0.28, 1.0, abs(uv.y));
-      float md = smoothstep(-0.7, 1.0, -uv.y * uv.x);
-      flame *= md * md;
-
       vec4 sceneCol = texture2D(tDiffuse, vUv);
-      vec3 bloom = texture2D(bloomTexture, vUv).rgb;
+      vec3 bloom = uBloomAmt > 0.001 ? texture2D(bloomTexture, vUv).rgb : vec3(0.0);
       float vignette = 1.0 - (uIsDark > 0.5 ? 0.36 : 0.08) * length(uv);
       vec3 bg = uBg * vignette;
 
-      vec3 backdrop = bg + (uIsDark > 0.5 ? flame * uFlameAmt : -flame * (uFlameAmt * 0.32));
+      vec3 backdrop = bg;
+      if (uSimpleBg < 0.5) {
+        vec3 w = pow(warp3d(vec3(uv.x, sin(uv.y), uv.y), iTime * 1.1), vec3(1.5));
+        vec3 flame = 1.35 * uFlameA * w.x;
+        flame *= w.y;
+        flame += uFlameB * w.z;
+        flame *= smoothstep(0.28, 1.0, abs(uv.y));
+        float md = smoothstep(-0.7, 1.0, -uv.y * uv.x);
+        flame *= md * md;
+        backdrop += (uIsDark > 0.5 ? flame * uFlameAmt : -flame * (uFlameAmt * 0.32));
+      } else {
+        float softGlow = (1.0 - smoothstep(0.0, 1.25, length(uv))) * 0.06;
+        backdrop += (uIsDark > 0.5 ? uFlameA * softGlow : vec3(0.0));
+      }
+
       float mask = clamp(sceneCol.a * uBookOpacity, 0.0, 1.0);
       vec3 lit = backdrop * (1.0 - mask) + sceneCol.rgb * uBookOpacity;
-      gl_FragColor = vec4(lit + (uIsDark > 0.5 ? bloom * (0.24 * uBookOpacity) : vec3(0.0)), 1.0);
+      gl_FragColor = vec4(lit + (uIsDark > 0.5 ? bloom * (uBloomAmt * uBookOpacity) : vec3(0.0)), 1.0);
     }
   `,
 };
@@ -219,8 +229,10 @@ function buildDeformablePage(
     }
   }
 
+  const topNorms = new Float32Array((nx + 1) * (ny + 1) * 3);
   const topGeo = new THREE.BufferGeometry();
   topGeo.setAttribute('position', new THREE.BufferAttribute(topVerts, 3));
+  topGeo.setAttribute('normal', new THREE.BufferAttribute(topNorms, 3));
   topGeo.setAttribute('uv', new THREE.BufferAttribute(topUVs, 2));
   topGeo.setIndex(topIndices);
 
@@ -266,10 +278,29 @@ function buildDeformablePage(
   offset += (tbSegs + 1) * 2;
   pushStrip(tbSegs, offset, side === 'right', 2); // Bottom Y edge
 
+  // Static analytical outward normals for fore/top/bottom walls (avoids computeVertexNormals per frame)
+  const skirtNorms = new Float32Array(skirtVertCount * 3);
+  let nCursor = 0;
+  const pushNorms = (vertsCount: number, nxv: number, nyv: number, nzv: number) => {
+    for (let i = 0; i < vertsCount; i++) {
+      skirtNorms[nCursor * 3] = nxv;
+      skirtNorms[nCursor * 3 + 1] = nyv;
+      skirtNorms[nCursor * 3 + 2] = nzv;
+      nCursor++;
+    }
+  };
+  pushNorms((foreSegs + 1) * 2, s, 0, 0);
+  pushNorms((tbSegs + 1) * 2, 0, 1, 0);
+  pushNorms((tbSegs + 1) * 2, 0, -1, 0);
+
   const skirtGeo = new THREE.BufferGeometry();
   skirtGeo.setAttribute('position', new THREE.BufferAttribute(skirtVerts, 3));
+  skirtGeo.setAttribute('normal', new THREE.BufferAttribute(skirtNorms, 3));
   skirtGeo.setAttribute('uv', new THREE.BufferAttribute(skirtUVs, 2));
   skirtGeo.setIndex(skirtIndices);
+
+  const colX = new Float32Array(nx + 1);
+  const colZ = new Float32Array(nx + 1);
 
   const update = (openAmt: number, wavePhase = 0) => {
     const zCurve = (u: number) => {
@@ -281,19 +312,37 @@ function buildDeformablePage(
     };
 
     const topAttr = topGeo.getAttribute('position') as THREE.BufferAttribute;
+    const topNormAttr = topGeo.getAttribute('normal') as THREE.BufferAttribute;
     const tArr = topAttr.array as Float32Array;
+    const nArr = topNormAttr.array as Float32Array;
+
     for (let ix = 0; ix <= nx; ix++) {
       const u = ix / nx;
-      const z = zCurve(u);
-      const xBend = s * (u * pageW - 0.055 * openAmt * Math.sin(u * Math.PI));
+      colZ[ix] = zCurve(u);
+      colX[ix] = s * (u * pageW - 0.055 * openAmt * Math.sin(u * Math.PI));
+    }
+
+    for (let ix = 0; ix <= nx; ix++) {
+      const leftIdx = side === 'right' ? Math.max(0, ix - 1) : Math.min(nx, ix + 1);
+      const rightIdx = side === 'right' ? Math.min(nx, ix + 1) : Math.max(0, ix - 1);
+      const dx = colX[rightIdx] - colX[leftIdx];
+      const dz = colZ[rightIdx] - colZ[leftIdx];
+      const len = Math.hypot(dx, dz) || 1;
+      const nxv = -dz / len;
+      const nzv = dx / len;
+      const xBend = colX[ix];
+      const zVal = colZ[ix];
       for (let iy = 0; iy <= ny; iy++) {
         const idx = (ix * (ny + 1) + iy) * 3;
         tArr[idx] = xBend;
-        tArr[idx + 2] = z;
+        tArr[idx + 2] = zVal;
+        nArr[idx] = nxv;
+        nArr[idx + 1] = 0;
+        nArr[idx + 2] = nzv;
       }
     }
     topAttr.needsUpdate = true;
-    topGeo.computeVertexNormals();
+    topNormAttr.needsUpdate = true;
 
     const sAttr = skirtGeo.getAttribute('position') as THREE.BufferAttribute;
     const sArr = sAttr.array as Float32Array;
@@ -306,32 +355,27 @@ function buildDeformablePage(
     };
 
     // 1. Fore-edge wall (u = 1)
-    const foreZTop = zCurve(1);
+    const foreZTop = colZ[nx];
     const foreX = s * pageW;
     for (let iy = 0; iy <= foreSegs; iy++) {
       const y = (iy / foreSegs - 0.5) * pageH;
       setV(cursor++, foreX, y, foreZTop);
-      setV(cursor++, foreX, y, 0.001);
+      setV(cursor++, foreX, y, 0.008);
     }
 
     // 2. Top edge (+Y = +pageH/2)
     for (let ix = 0; ix <= tbSegs; ix++) {
-      const u = ix / tbSegs;
-      const x = s * (u * pageW - 0.055 * openAmt * Math.sin(u * Math.PI));
-      setV(cursor++, x, pageH * 0.5, zCurve(u));
-      setV(cursor++, x, pageH * 0.5, 0.001);
+      setV(cursor++, colX[ix], pageH * 0.5, colZ[ix]);
+      setV(cursor++, colX[ix], pageH * 0.5, 0.008);
     }
 
     // 3. Bottom edge (-Y = -pageH/2)
     for (let ix = 0; ix <= tbSegs; ix++) {
-      const u = ix / tbSegs;
-      const x = s * (u * pageW - 0.055 * openAmt * Math.sin(u * Math.PI));
-      setV(cursor++, x, -pageH * 0.5, zCurve(u));
-      setV(cursor++, x, -pageH * 0.5, 0.001);
+      setV(cursor++, colX[ix], -pageH * 0.5, colZ[ix]);
+      setV(cursor++, colX[ix], -pageH * 0.5, 0.008);
     }
 
     sAttr.needsUpdate = true;
-    skirtGeo.computeVertexNormals();
   };
 
   update(1, 0);
@@ -344,6 +388,7 @@ function buildSingleLeaf(pageW: number, pageH: number, blockT: number, side: 'le
   const nx = 18;
   const ny = 10;
   const verts = new Float32Array((nx + 1) * (ny + 1) * 3);
+  const norms = new Float32Array((nx + 1) * (ny + 1) * 3);
   const uvs = new Float32Array((nx + 1) * (ny + 1) * 2);
   const indices: number[] = [];
 
@@ -372,33 +417,56 @@ function buildSingleLeaf(pageW: number, pageH: number, blockT: number, side: 'le
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(norms, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   geo.setIndex(indices);
 
+  const colX = new Float32Array(nx + 1);
+  const colZ = new Float32Array(nx + 1);
+
   const update = (openAmt: number, lift: number) => {
     const attr = geo.getAttribute('position') as THREE.BufferAttribute;
+    const normAttr = geo.getAttribute('normal') as THREE.BufferAttribute;
     const arr = attr.array as Float32Array;
+    const nArr = normAttr.array as Float32Array;
+
     for (let ix = 0; ix <= nx; ix++) {
       const u = ix / nx;
       const gutterDip = lerp(1.0, 0.24 + 0.76 * Math.min(1, u * 3.8), openAmt);
       const baseArch = Math.sin(Math.pow(u, 0.72) * Math.PI) * 0.22 * openAmt;
       const pageTopZ = blockT * gutterDip + baseArch;
-      const floatHeight = 0.014 * openAmt + Math.sin(u * Math.PI * 0.9) * (0.16 * lift);
-      const x = s * (u * (pageW - 0.03) - 0.055 * openAmt * Math.sin(u * Math.PI));
+      const floatHeight = 0.036 * openAmt + Math.sin(u * Math.PI * 0.9) * (0.14 * lift);
+      colX[ix] = s * (u * (pageW - 0.03) - 0.055 * openAmt * Math.sin(u * Math.PI));
+      colZ[ix] = pageTopZ + floatHeight;
+    }
+
+    for (let ix = 0; ix <= nx; ix++) {
+      const leftIdx = side === 'right' ? Math.max(0, ix - 1) : Math.min(nx, ix + 1);
+      const rightIdx = side === 'right' ? Math.min(nx, ix + 1) : Math.max(0, ix - 1);
+      const dx = colX[rightIdx] - colX[leftIdx];
+      const dz = colZ[rightIdx] - colZ[leftIdx];
+      const len = Math.hypot(dx, dz) || 1;
+      const nxv = -dz / len;
+      const nzv = dx / len;
+      const xVal = colX[ix];
+      const zVal = colZ[ix];
       for (let iy = 0; iy <= ny; iy++) {
         const idx = (ix * (ny + 1) + iy) * 3;
-        arr[idx] = x;
-        arr[idx + 2] = pageTopZ + floatHeight;
+        arr[idx] = xVal;
+        arr[idx + 2] = zVal;
+        nArr[idx] = nxv;
+        nArr[idx + 1] = 0;
+        nArr[idx + 2] = nzv;
       }
     }
     attr.needsUpdate = true;
-    geo.computeVertexNormals();
+    normAttr.needsUpdate = true;
   };
   update(1, 0);
   return { geo, update };
 }
 
-export function AscendBookCanvas({
+export const AscendBookCanvas = memo(function AscendBookCanvas({
   isDark,
   onReady,
 }: {
@@ -432,7 +500,7 @@ export function AscendBookCanvas({
       alpha: false,
       powerPreference: 'high-performance',
     });
-    const getDpr = () => Math.min(window.devicePixelRatio || 1, 1.5);
+    const getDpr = () => Math.min(window.devicePixelRatio || 1, isCoarsePointer ? 2.0 : 1.5);
     const dpr = getDpr();
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
@@ -444,7 +512,8 @@ export function AscendBookCanvas({
     const scene = new THREE.Scene();
     scene.background = null;
 
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 200);
+    // Tighter near/far frustum boosts mobile 16-bit depth precision by ~25x cleanly
+    const camera = new THREE.PerspectiveCamera(40, width / height, 2.5, 25);
     camera.position.set(0, 0, 8);
     scene.add(camera);
 
@@ -470,9 +539,11 @@ export function AscendBookCanvas({
     const halfW = Math.max(1, Math.floor(width * 0.5));
     const halfH = Math.max(1, Math.floor(height * 0.5));
 
-    const msaaSamples = renderer.capabilities.isWebGL2
-      ? Math.min(isCoarsePointer ? 2 : 4, renderer.capabilities.maxSamples || 4)
-      : 0;
+    // Avoid multisampled FBO resolve (samples > 0) & HalfFloatType EffectComposer on coarse mobile GPUs to stop scroll flicker
+    const msaaSamples =
+      !isCoarsePointer && renderer.capabilities.isWebGL2
+        ? Math.min(4, renderer.capabilities.maxSamples || 4)
+        : 0;
     const sceneRT = new THREE.WebGLRenderTarget(rtW, rtH, {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
@@ -481,31 +552,41 @@ export function AscendBookCanvas({
       samples: msaaSamples,
     });
 
-    const bloomRT = new THREE.WebGLRenderTarget(halfW, halfH, {
-      minFilter: THREE.LinearFilter,
-      magFilter: THREE.LinearFilter,
-      format: THREE.RGBAFormat,
-      depthBuffer: false,
+    let bloomRT: THREE.WebGLRenderTarget | null = null;
+    let bloomComposer: EffectComposer | null = null;
+    let bloomPass: UnrealBloomPass | null = null;
+    if (!isCoarsePointer) {
+      bloomRT = new THREE.WebGLRenderTarget(halfW, halfH, {
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        format: THREE.RGBAFormat,
+        depthBuffer: false,
+      });
+      bloomComposer = new EffectComposer(renderer, bloomRT);
+      bloomComposer.renderToScreen = false;
+      bloomComposer.setPixelRatio(1);
+      bloomComposer.setSize(halfW, halfH);
+      bloomComposer.addPass(new TexturePass(sceneRT.texture));
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(halfW, halfH), 0.12, 0.52, 0.97);
+      bloomComposer.addPass(bloomPass);
+      bloomComposer.addPass(new ShaderPass(GammaCorrectionShader));
+    }
+
+    const quadGeo = new THREE.PlaneGeometry(2, 2);
+    const quadMat = new THREE.ShaderMaterial({
+      uniforms: THREE.UniformsUtils.clone(FinalCompositeShader.uniforms),
+      vertexShader: FinalCompositeShader.vertexShader,
+      fragmentShader: FinalCompositeShader.fragmentShader,
+      depthTest: false,
+      depthWrite: false,
     });
-    const bloomComposer = new EffectComposer(renderer, bloomRT);
-    bloomComposer.renderToScreen = false;
-    bloomComposer.setPixelRatio(1);
-    bloomComposer.setSize(halfW, halfH);
-    const bloomTexPass = new TexturePass(sceneRT.texture);
-    bloomComposer.addPass(bloomTexPass);
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(halfW, halfH), 0.12, 0.52, 0.97);
-    bloomComposer.addPass(bloomPass);
-    bloomComposer.addPass(new ShaderPass(GammaCorrectionShader));
-
-    const finalComposer = new EffectComposer(renderer);
-    finalComposer.setPixelRatio(dpr);
-    finalComposer.setSize(width, height);
-    const finalTexPass = new TexturePass(sceneRT.texture);
-    finalComposer.addPass(finalTexPass);
-
-    const finalPass = new ShaderPass(FinalCompositeShader);
-    finalPass.uniforms.bloomTexture.value = bloomComposer.renderTarget1.texture;
-    finalComposer.addPass(finalPass);
+    quadMat.uniforms.tDiffuse.value = sceneRT.texture;
+    quadMat.uniforms.bloomTexture.value = bloomComposer ? bloomComposer.renderTarget1.texture : sceneRT.texture;
+    quadMat.uniforms.uBloomAmt.value = !isCoarsePointer ? 0.24 : 0.0;
+    quadMat.uniforms.uSimpleBg.value = isCoarsePointer ? 1.0 : 0.0;
+    const quadScene = new THREE.Scene();
+    const quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    quadScene.add(new THREE.Mesh(quadGeo, quadMat));
 
     // Textures & Real Wider Multi-Part Hardbound Book Hierarchy
     const textures = createBookTextures();
@@ -944,10 +1025,10 @@ export function AscendBookCanvas({
       renderer.setPixelRatio(nextDpr);
       renderer.setSize(viewW, viewH, false);
       sceneRT.setSize(nextRtW, nextRtH);
-      bloomComposer.setSize(nextHalfW, nextHalfH);
-      bloomPass.resolution.set(nextHalfW, nextHalfH);
-      finalComposer.setPixelRatio(nextDpr);
-      finalComposer.setSize(viewW, viewH);
+      if (bloomComposer && bloomPass) {
+        bloomComposer.setSize(nextHalfW, nextHalfH);
+        bloomPass.resolution.set(nextHalfW, nextHalfH);
+      }
       starMat.uniforms.uRes.value.set(viewW, viewH);
       moteMat.uniforms.uRes.value.set(viewW, viewH);
     };
@@ -989,11 +1070,12 @@ export function AscendBookCanvas({
         goldMat.color.set(dark ? '#E7B98E' : '#BA848E');
 
         if (dark) {
-          finalPass.uniforms.uBg.value.set(0.055, 0.012, 0.027); // #0E0307 deep oxblood void
-          finalPass.uniforms.uFlameA.value.set(0.62, 0.07, 0.22); // #9F1239 ruby flame
-          finalPass.uniforms.uFlameB.value.set(0.99, 0.64, 0.69); // #FDA4AF soft rose
-          finalPass.uniforms.uFlameAmt.value = 0.14;
-          finalPass.uniforms.uIsDark.value = 1.0;
+          quadMat.uniforms.uBg.value.set(0.055, 0.012, 0.027); // #0E0307 deep oxblood void
+          quadMat.uniforms.uFlameA.value.set(0.62, 0.07, 0.22); // #9F1239 ruby flame
+          quadMat.uniforms.uFlameB.value.set(0.99, 0.64, 0.69); // #FDA4AF soft rose
+          quadMat.uniforms.uFlameAmt.value = 0.14;
+          quadMat.uniforms.uIsDark.value = 1.0;
+          quadMat.uniforms.uBloomAmt.value = !isCoarsePointer ? 0.24 : 0.0;
           haloMat.uniforms.uGlow.value.set(0.62, 0.07, 0.22);
           haloMat.uniforms.uIntensity.value = 1.32;
           starMat.uniforms.uColor.value.set(1.0, 0.89, 0.91);
@@ -1008,16 +1090,19 @@ export function AscendBookCanvas({
           rightPageTopMat.color.set('#E2D4CC');
           leftLeafMat.color.set('#DFCFC6');
           rightLeafMat.color.set('#DFCFC6');
-          bloomPass.strength = 0.12;
-          bloomPass.radius = 0.52;
-          bloomPass.threshold = 0.97;
+          if (bloomPass) {
+            bloomPass.strength = 0.12;
+            bloomPass.radius = 0.52;
+            bloomPass.threshold = 0.97;
+          }
           stars.visible = true;
         } else {
-          finalPass.uniforms.uBg.value.set(0.922, 0.890, 0.886); // #EBE3E2 warm cream ground
-          finalPass.uniforms.uFlameA.value.set(0.75, 0.07, 0.24);
-          finalPass.uniforms.uFlameB.value.set(0.98, 0.88, 0.90);
-          finalPass.uniforms.uFlameAmt.value = 0.08;
-          finalPass.uniforms.uIsDark.value = 0.0;
+          quadMat.uniforms.uBg.value.set(0.922, 0.890, 0.886); // #EBE3E2 warm cream ground
+          quadMat.uniforms.uFlameA.value.set(0.75, 0.07, 0.24);
+          quadMat.uniforms.uFlameB.value.set(0.98, 0.88, 0.90);
+          quadMat.uniforms.uFlameAmt.value = 0.08;
+          quadMat.uniforms.uIsDark.value = 0.0;
+          quadMat.uniforms.uBloomAmt.value = 0.0;
           haloMat.uniforms.uGlow.value.set(0.96, 0.82, 0.86);
           haloMat.uniforms.uIntensity.value = 0.22;
           starMat.uniforms.uColor.value.set(0.75, 0.12, 0.28);
@@ -1032,13 +1117,15 @@ export function AscendBookCanvas({
           rightPageTopMat.color.set('#FFFFFF');
           leftLeafMat.color.set('#FFFFFF');
           rightLeafMat.color.set('#FFFFFF');
-          bloomPass.strength = 0.08;
-          bloomPass.radius = 0.4;
-          bloomPass.threshold = 0.96;
+          if (bloomPass) {
+            bloomPass.strength = 0.08;
+            bloomPass.radius = 0.4;
+            bloomPass.threshold = 0.96;
+          }
           stars.visible = false;
         }
       }
-      finalPass.uniforms.iTime.value = elapsed;
+      quadMat.uniforms.iTime.value = elapsed;
 
       // Compute normalized scroll progress using cached maxScroll (zero reflow)
       const targetP = clamp((window.scrollY || window.pageYOffset || 0) / cachedMaxScroll, 0, 1);
@@ -1051,14 +1138,27 @@ export function AscendBookCanvas({
       }
 
       const visibleHalfH = camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
-      const visibleHalfW = visibleHalfH * clamp(viewW / viewH, 0.45, 2.2);
+      const visibleHalfW = visibleHalfH * clamp(viewW / viewH, 0.42, 2.2);
+      const isPortraitMobile = viewW < 768 && viewH > viewW;
       const edgeMult = visibleHalfW * (viewW >= 768 ? 1.0 : 0.56);
-      const aspectScale = clamp(viewW / viewH / 0.96, 0.48, 1.0);
+      const aspectScale = isPortraitMobile
+        ? clamp(visibleHalfW / 2.44, 0.52, 0.76)
+        : clamp(viewW / viewH / 0.96, 0.52, 1.0);
+      const archBoost = Math.sin(clamp(curP, 0, 1) * Math.PI);
+      const endBoost = clamp((curP - 0.8) / 0.2, 0, 1);
+      const mobileScrollBoost = isPortraitMobile ? 1.0 + 0.26 * archBoost : 1.0;
       const damp = prefersReduced ? 1 : 1 - Math.exp(-11 * dt);
 
+      let targetY = sampleStops(STOPS_Y, curP) * lerp(0.84, 1.0, aspectScale);
+      if (isPortraitMobile) {
+        const heroLift = (1 - clamp(curP / 0.16, 0, 1)) * 0.34;
+        const endSmooth = endBoost * endBoost * (3 - 2 * endBoost);
+        targetY += heroLift + endSmooth * 1.06;
+      }
+
       curX = lerp(curX, sampleStops(STOPS_X_EDGE, curP) * edgeMult, damp);
-      curY = lerp(curY, sampleStops(STOPS_Y, curP) * lerp(0.84, 1.0, aspectScale), damp);
-      curS = lerp(curS, sampleStops(STOPS_S, curP) * aspectScale, damp);
+      curY = lerp(curY, targetY, damp);
+      curS = lerp(curS, sampleStops(STOPS_S, curP) * aspectScale * mobileScrollBoost, damp);
       curOpen = lerp(curOpen, sampleStops(STOPS_OPEN, curP), damp);
       curRotX = lerp(curRotX, sampleStops(STOPS_ROT_X, curP), damp);
       curRotY = lerp(curRotY, sampleStops(STOPS_ROT_Y, curP), damp);
@@ -1069,7 +1169,7 @@ export function AscendBookCanvas({
       smoothPY += (pointerY - smoothPY) * pDamp;
 
       // Subtle scroll-linked camera zoom, ambient mid-scroll fade & warm fill shimmer
-      finalPass.uniforms.uBookOpacity.value = sampleStops(STOPS_ALPHA, curP);
+      quadMat.uniforms.uBookOpacity.value = sampleStops(STOPS_ALPHA, curP);
       const camZ = 8 - Math.sin(curP * Math.PI) * 0.42;
       if (Math.abs(camera.position.z - camZ) > 0.001) {
         camera.position.z = camZ;
@@ -1134,14 +1234,16 @@ export function AscendBookCanvas({
       starMat.uniforms.uTime.value = elapsed;
       moteMat.uniforms.uTime.value = elapsed;
 
-      // Render 3D scene ONCE into sceneRT, then run half-res bloom & composite
+      // Render 3D scene ONCE into sceneRT, optional desktop bloom, then direct Fullscreen composite (no HalfFloat FBO thrash)
       renderer.setRenderTarget(sceneRT);
       renderer.clear();
       renderer.render(scene, camera);
-      if (dark) {
+      if (dark && bloomComposer) {
         bloomComposer.render();
       }
-      finalComposer.render();
+      renderer.setRenderTarget(null);
+      renderer.clear();
+      renderer.render(quadScene, quadCamera);
 
       rafId = window.requestAnimationFrame(animate);
     };
@@ -1155,7 +1257,9 @@ export function AscendBookCanvas({
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('resize', handleResize);
       sceneRT.dispose();
-      bloomRT.dispose();
+      bloomRT?.dispose();
+      quadGeo.dispose();
+      quadMat.dispose();
       boardGeo.dispose();
       leftPageData.topGeo.dispose();
       leftPageData.skirtGeo.dispose();
@@ -1185,8 +1289,7 @@ export function AscendBookCanvas({
       starMat.dispose();
       moteMat.dispose();
       textures.dispose();
-      bloomComposer.dispose();
-      finalComposer.dispose();
+      bloomComposer?.dispose();
       renderer.dispose();
     };
   }, [onReady]);
@@ -1198,4 +1301,4 @@ export function AscendBookCanvas({
       aria-hidden="true"
     />
   );
-}
+});

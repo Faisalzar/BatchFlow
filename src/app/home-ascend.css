@@ -257,13 +257,17 @@
     inset 0 1px 1px rgba(255, 255, 255, 0.1);
 }
 
-/* Avoid expensive per-frame backdrop blur over WebGL canvas on touch mobile GPUs */
+/* Avoid expensive live backdrop-blur tearing over fixed WebGL canvas on touch mobile GPUs */
 @media (pointer: coarse) {
+  .home-ascend header,
+  .home-ascend footer,
+  .home-ascend .backdrop-blur-md,
+  .home-ascend .backdrop-blur-xl,
   .ruby-liquid-glass,
   .dark .home-ascend .ruby-liquid-glass,
   .ruby-liquid-glass--dark {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 
   .ruby-liquid-glass {

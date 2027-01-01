@@ -230,6 +230,7 @@ export function HomeAscendClient() {
   const dashboardHref = isAuthenticatedUser ? getDashboardPathForRole(currentUser?.role) : '/tutor';
 
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [bootReady, setBootReady] = useState(false);
   const [currentYear, setCurrentYear] = useState(2026);
@@ -383,7 +384,7 @@ export function HomeAscendClient() {
       const y = window.scrollY;
       const maxScroll = Math.max(1, cachedDocHeight - cachedWinHeight);
       const scrollProgress = Math.max(0, Math.min(1, y / maxScroll));
-      rootRef.current?.style.setProperty('--scroll-progress', scrollProgress.toFixed(4));
+      progressBarRef.current?.style.setProperty('--scroll-progress', scrollProgress.toFixed(4));
 
       if (Date.now() < suppressSpyUntilRef.current) return;
       const atBottom = cachedWinHeight + y >= cachedDocHeight - 40;
@@ -592,7 +593,7 @@ export function HomeAscendClient() {
               </div>
             </div>
             {/* Scroll-linked progress hairline */}
-            <div className="asc-scroll-progress" aria-hidden="true" />
+            <div ref={progressBarRef} className="asc-scroll-progress" aria-hidden="true" />
           </header>
 
           <div className="h-[57px] sm:h-[61px] shrink-0" aria-hidden="true" />
@@ -1388,7 +1389,7 @@ export function HomeAscendClient() {
               </div>
 
               {/* Open-Air Visual Showcase Window so re-opened 3D Book gleams unobstructed above Footer */}
-              <div className="min-h-[220px] sm:min-h-[290px]" aria-hidden="true" />
+              <div className="min-h-[300px] sm:min-h-[350px]" aria-hidden="true" />
 
               <footer className="relative z-20 rounded-3xl border border-rose-950/15 dark:border-rose-200/15 bg-[#EBE3E2]/95 dark:bg-[#0E0307]/95 backdrop-blur-xl p-6 sm:p-9 shadow-sm">
                 <div className="flex flex-col md:flex-row items-start justify-between gap-8">
