@@ -92,7 +92,7 @@ export default function RootLayout({
     >
       <body
         suppressHydrationWarning
-        className={`${poppins.variable} ${jetbrainsMono.variable} ${anton.variable} ${caveatHand.variable} font-sans antialiased min-h-screen bg-[#F9F9FB] text-[#09090B] dark:bg-[#09090B] dark:text-zinc-50`}
+        className={`${poppins.variable} ${jetbrainsMono.variable} ${anton.variable} ${caveatHand.variable} font-sans antialiased min-h-screen bg-[#EBE3E2] text-[#1B0D11] dark:bg-[#0E0307] dark:text-[#FDF2F4]`}
       >
         <ThemeProvider>
           <DataProvider>

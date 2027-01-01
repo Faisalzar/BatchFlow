@@ -288,11 +288,11 @@ export default function ParentProgressPage() {
                 <BlurText
                   as="h1"
                   text={`${activeChild.full_name} — Progress & Report Card`}
-                  className="text-2xl font-bold text-[#09090B] dark:text-white"
+                  className="text-2xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]"
                 />
-                <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
+                <p className="text-xs sm:text-sm text-[#5E454C] dark:text-rose-200/75">
                   {activeChild.level} · {activeTuition.name} ·{' '}
-                  <strong className="text-[#1D4ED8] dark:text-[#3B82F6]">{periodLabel}</strong>
+                  <strong className="text-[#BE123C] dark:text-[#FDA4AF]">{periodLabel}</strong>
                 </p>
               </div>
               <Magnet>
@@ -324,7 +324,7 @@ export default function ParentProgressPage() {
                     });
                     toast.success(`Downloaded ${file} (${periodLabel})`);
                   }}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer"
                 >
                   <FileDown className="h-4 w-4" />
                   Download PDF Report ({normalizedFrom === normalizedTo ? formatBillingMonthLabel(normalizedFrom) : 'Range'})
@@ -333,10 +333,10 @@ export default function ParentProgressPage() {
             </div>
 
             {/* Month-Range Filter Controls */}
-            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 shadow-editorial space-y-3">
+            <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-4 shadow-editorial space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#09090B] dark:text-white">
-                  <Calendar className="h-4 w-4 text-[#1D4ED8]" />
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
+                  <Calendar className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
                   Report Month Filter
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -348,8 +348,8 @@ export default function ParentProgressPage() {
                     }}
                     className={`rounded-lg px-2.5 py-1 text-xs font-semibold border cursor-pointer ${
                       normalizedFrom === currMonth && normalizedTo === currMonth
-                        ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
-                        : 'border-[#E4E4E7] dark:border-white/10 text-[#52525B] dark:text-zinc-300'
+                        ? 'border-[#BE123C] bg-[#BE123C] dark:border-[#E11D48] dark:bg-[#E11D48] text-white'
+                        : 'border-rose-950/15 dark:border-rose-200/15 text-[#5E454C] dark:text-rose-200/80'
                     }`}
                   >
                     This Month
@@ -362,7 +362,7 @@ export default function ParentProgressPage() {
                       setFromMonth(threeBack < earliest ? earliest : threeBack);
                       setToMonth(currMonth);
                     }}
-                    className="rounded-lg border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1 text-xs font-semibold text-[#52525B] dark:text-zinc-300 hover:border-[#1D4ED8] cursor-pointer"
+                    className="rounded-lg border border-rose-950/15 dark:border-rose-200/15 px-2.5 py-1 text-xs font-semibold text-[#5E454C] dark:text-rose-200/80 hover:border-[#BE123C] cursor-pointer"
                   >
                     Last 3 Months
                   </button>
@@ -376,8 +376,8 @@ export default function ParentProgressPage() {
                       normalizedFrom === (availableMonths[0] ?? currMonth) &&
                       normalizedTo === currMonth &&
                       availableMonths.length > 1
-                        ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
-                        : 'border-[#E4E4E7] dark:border-white/10 text-[#52525B] dark:text-zinc-300'
+                        ? 'border-[#BE123C] bg-[#BE123C] dark:border-[#E11D48] dark:bg-[#E11D48] text-white'
+                        : 'border-rose-950/15 dark:border-rose-200/15 text-[#5E454C] dark:text-rose-200/80'
                     }`}
                   >
                     Since Joining
@@ -389,7 +389,7 @@ export default function ParentProgressPage() {
                 <div>
                   <label
                     htmlFor="progress-from-month"
-                    className="block text-[11px] font-semibold text-[#52525B] dark:text-zinc-400 mb-1"
+                    className="block text-[11px] font-semibold text-[#5E454C] dark:text-rose-200/75 mb-1"
                   >
                     From Month
                   </label>
@@ -401,7 +401,7 @@ export default function ParentProgressPage() {
                       setFromMonth(val);
                       if (val > normalizedTo) setToMonth(val);
                     }}
-                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-medium outline-none focus:border-[#1D4ED8]"
+                    className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm font-medium outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
                   >
                     {availableMonths.map((ym) => (
                       <option key={`from-${ym}`} value={ym}>
@@ -413,7 +413,7 @@ export default function ParentProgressPage() {
                 <div>
                   <label
                     htmlFor="progress-to-month"
-                    className="block text-[11px] font-semibold text-[#52525B] dark:text-zinc-400 mb-1"
+                    className="block text-[11px] font-semibold text-[#5E454C] dark:text-rose-200/75 mb-1"
                   >
                     To Month
                   </label>
@@ -425,7 +425,7 @@ export default function ParentProgressPage() {
                       setToMonth(val);
                       if (val < normalizedFrom) setFromMonth(val);
                     }}
-                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-medium outline-none focus:border-[#1D4ED8]"
+                    className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm font-medium outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
                   >
                     {availableMonths
                       .filter((ym) => ym >= normalizedFrom)
@@ -445,13 +445,13 @@ export default function ParentProgressPage() {
                 proximity={80}
                 ambient={true}
                 spotlightColor="rgba(5, 150, 105, 0.12)"
-                className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
+                className="!p-5 !rounded-2xl border border-rose-950/15 dark:border-rose-200/15"
               >
-                <div className="flex items-center justify-between text-xs font-medium text-[#52525B] dark:text-zinc-400">
+                <div className="flex items-center justify-between text-xs font-medium text-[#5E454C] dark:text-rose-200/75">
                   <span>Attendance ({normalizedFrom === normalizedTo ? 'Month' : 'Range'})</span>
                   <CalendarCheck2 className="h-4 w-4 text-[#059669]" />
                 </div>
-                <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white">
+                <div className="mt-2 font-mono-num text-3xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
                   <Counter
                     value={stats.attPct}
                     suffix="%"
@@ -461,7 +461,7 @@ export default function ParentProgressPage() {
                     fontWeight={700}
                   />
                 </div>
-                <p className="text-[11px] text-[#52525B] dark:text-zinc-400 mt-1 font-mono-num">
+                <p className="text-[11px] text-[#5E454C] dark:text-rose-200/75 mt-1 font-mono-num">
                   {stats.attTotal === 0
                     ? '0 sessions marked in this period'
                     : `${stats.attPresent} / ${stats.attTotal} sessions attended`}
@@ -473,16 +473,16 @@ export default function ParentProgressPage() {
                 proximity={80}
                 ambient={true}
                 spotlightColor="rgba(180, 83, 9, 0.12)"
-                className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
+                className="!p-5 !rounded-2xl border border-rose-950/15 dark:border-rose-200/15"
               >
-                <div className="flex items-center justify-between text-xs font-medium text-[#52525B] dark:text-zinc-400">
+                <div className="flex items-center justify-between text-xs font-medium text-[#5E454C] dark:text-rose-200/75">
                   <span>Homework Approved &amp; Streak</span>
                   <Flame className="h-4 w-4 text-[#B45309]" />
                 </div>
-                <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white">
+                <div className="mt-2 font-mono-num text-3xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
                   {stats.hwDoneCount} / {stats.hwTotalCount}
                 </div>
-                <p className="text-[11px] text-[#52525B] dark:text-zinc-400 mt-1 font-mono-num">
+                <p className="text-[11px] text-[#5E454C] dark:text-rose-200/75 mt-1 font-mono-num">
                   {activeChild.streak_days} Day{activeChild.streak_days === 1 ? '' : 's'} Streak ·{' '}
                   {stats.hwOverdueCount} Overdue
                 </p>
@@ -492,14 +492,14 @@ export default function ParentProgressPage() {
                 theme={theme === 'dark' ? 'dark' : 'light'}
                 proximity={80}
                 ambient={true}
-                spotlightColor="rgba(29, 78, 216, 0.12)"
-                className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
+                spotlightColor="rgba(190, 18, 60, 0.12)"
+                className="!p-5 !rounded-2xl border border-rose-950/15 dark:border-rose-200/15"
               >
-                <div className="flex items-center justify-between text-xs font-medium text-[#52525B] dark:text-zinc-400">
+                <div className="flex items-center justify-between text-xs font-medium text-[#5E454C] dark:text-rose-200/75">
                   <span>Stars &amp; XP Level</span>
-                  <Star className="h-4 w-4 text-[#1D4ED8]" />
+                  <Star className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
                 </div>
-                <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white flex items-baseline gap-2">
+                <div className="mt-2 font-mono-num text-3xl font-bold text-[#1B0D11] dark:text-[#FDF2F4] flex items-baseline gap-2">
                   <Counter
                     value={stats.xp.stars}
                     locale="en-IN"
@@ -507,13 +507,13 @@ export default function ParentProgressPage() {
                     fontSize={30}
                     fontWeight={700}
                   />
-                  <span className="text-sm font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">
+                  <span className="text-sm font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                     Lv {stats.xp.level} ({stats.xp.totalXp} XP)
                   </span>
                 </div>
-                <div className="mt-2 h-1.5 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                <div className="mt-2 h-1.5 w-full rounded-full bg-rose-950/10 dark:bg-rose-200/10 overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-[#1D4ED8] dark:bg-[#3B82F6] transition-all"
+                    className="h-full rounded-full bg-[#BE123C] dark:bg-[#E11D48] transition-all"
                     style={{ width: `${stats.xp.xpPercent}%` }}
                   />
                 </div>
@@ -521,14 +521,14 @@ export default function ParentProgressPage() {
             </div>
 
             {/* Monthly Breakdown Table */}
-            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-3">
+            <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 shadow-editorial space-y-3">
               <h2 className="text-base font-semibold flex items-center gap-2">
-                <BookOpen className="h-5 w-5 text-[#1D4ED8]" />
+                <BookOpen className="h-5 w-5 text-[#BE123C] dark:text-[#FDA4AF]" />
                 Monthly Report Breakdown ({periodLabel})
               </h2>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs sm:text-sm">
-                  <thead className="border-b border-[#E4E4E7] dark:border-white/10 text-[11px] uppercase text-[#52525B] dark:text-zinc-400">
+                  <thead className="border-b border-rose-950/15 dark:border-rose-200/15 text-[11px] uppercase text-[#5E454C] dark:text-rose-200/75">
                     <tr>
                       <th className="py-2 pr-4 font-semibold">Month</th>
                       <th className="py-2 pr-4 font-semibold">Attendance</th>
@@ -536,18 +536,18 @@ export default function ParentProgressPage() {
                       <th className="py-2 font-semibold">Test Average</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06] font-mono-num">
+                  <tbody className="divide-y divide-rose-950/10 dark:divide-rose-200/10 font-mono-num">
                     {stats.monthlyBreakdown.map((m) => (
                       <tr key={m.monthLabel}>
-                        <td className="py-2.5 pr-4 font-sans font-semibold text-[#09090B] dark:text-white">
+                        <td className="py-2.5 pr-4 font-sans font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                           {m.monthLabel}
                         </td>
-                        <td className="py-2.5 pr-4 text-[#52525B] dark:text-zinc-300">
+                        <td className="py-2.5 pr-4 text-[#5E454C] dark:text-rose-200/80">
                           {m.totalAttCount > 0
                             ? `${m.attendancePct}% (${m.presentCount}/${m.totalAttCount})`
                             : '0 marked'}
                         </td>
-                        <td className="py-2.5 pr-4 text-[#52525B] dark:text-zinc-300">
+                        <td className="py-2.5 pr-4 text-[#5E454C] dark:text-rose-200/80">
                           {m.hwTotalCount > 0 ? `${m.hwDoneCount} / ${m.hwTotalCount}` : 'None'}
                         </td>
                         <td className="py-2.5 text-[#059669] dark:text-emerald-400 font-semibold">
@@ -560,23 +560,23 @@ export default function ParentProgressPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial">
+            <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 shadow-editorial">
               <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
-                <Award className="h-5 w-5 text-[#1D4ED8]" /> Assessment Score Trend ({periodLabel})
+                <Award className="h-5 w-5 text-[#BE123C] dark:text-[#FDA4AF]" /> Assessment Score Trend ({periodLabel})
               </h2>
               {stats.chartData.length === 0 ? (
-                <p className="text-xs text-[#52525B] py-6">
+                <p className="text-xs text-[#5E454C] dark:text-rose-200/75 py-6">
                   No graded assessments recorded in {periodLabel}.
                 </p>
               ) : (
                 <div className="h-60">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={stats.chartData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.22)" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(190,18,60,0.16)" />
                       <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                       <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} />
                       <Tooltip />
-                      <Line type="monotone" dataKey="percent" stroke="#1D4ED8" strokeWidth={3} />
+                      <Line type="monotone" dataKey="percent" stroke="#BE123C" strokeWidth={3} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -589,15 +589,15 @@ export default function ParentProgressPage() {
                 {stats.chartData.map((row, idx) => (
                   <div
                     key={idx}
-                    className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 flex items-center justify-between shadow-editorial"
+                    className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-4 flex items-center justify-between shadow-editorial"
                   >
                     <div>
                       <p className="font-semibold text-sm">{row.title}</p>
-                      <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                      <p className="text-xs text-[#5E454C] dark:text-rose-200/75">
                         {row.name} · <span className="font-mono-num">{row.date}</span>
                       </p>
                       {row.remarks && (
-                        <p className="text-xs text-[#1D4ED8] dark:text-[#3B82F6] mt-1">{row.remarks}</p>
+                        <p className="text-xs text-[#BE123C] dark:text-[#FDA4AF] mt-1">{row.remarks}</p>
                       )}
                     </div>
                     <div className="text-right">

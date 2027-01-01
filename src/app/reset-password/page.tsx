@@ -79,7 +79,7 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <DotGrid className="min-h-screen flex flex-col justify-between p-4 sm:p-8 bg-[#F9F9FB] dark:bg-[#09090B]">
+    <DotGrid className="min-h-screen flex flex-col justify-between p-4 sm:p-8 bg-[#EBE3E2] dark:bg-[#0E0307]">
       <div className="mx-auto w-full max-w-6xl flex items-center justify-between">
         <Link href="/">
           <ClassoraLogo />
@@ -88,44 +88,44 @@ export default function ResetPasswordPage() {
       </div>
 
       <div className="mx-auto w-full max-w-md my-8">
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-6 sm:p-8 shadow-editorial space-y-5">
+        <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-6 sm:p-8 shadow-editorial space-y-5">
           {done ? (
             <div className="text-center space-y-4 py-4">
-              <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#ECFDF5] text-[#059669]">
+              <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#ECFDF5] dark:bg-emerald-950/50 text-[#059669]">
                 <CheckCircle2 className="h-6 w-6" />
               </div>
-              <h1 className="text-xl font-bold text-[#09090B] dark:text-white">
+              <h1 className="text-xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
                 Password Updated!
               </h1>
-              <p className="text-sm text-[#52525B] dark:text-zinc-400">
+              <p className="text-sm text-[#5E454C] dark:text-rose-200/75">
                 Your new strong password is active. Sign in to continue to your BatchFlow portal.
               </p>
               <button
                 type="button"
                 onClick={() => router.replace('/login')}
-                className="w-full rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-3 text-sm font-semibold text-white cursor-pointer"
+                className="w-full rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] py-3 text-sm font-semibold text-white cursor-pointer transition-colors"
               >
                 Go to Login
               </button>
             </div>
           ) : checking ? (
-            <div className="py-10 text-center text-sm text-[#52525B]">
+            <div className="py-10 text-center text-sm text-[#5E454C] dark:text-rose-200/75">
               Verifying secure recovery link...
             </div>
           ) : !sessionReady ? (
             <div className="text-center space-y-4 py-4">
-              <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#FFFBEB] text-[#B45309]">
+              <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#FFFBEB] dark:bg-amber-950/50 text-[#B45309]">
                 <KeyRound className="h-6 w-6" />
               </div>
-              <h1 className="text-xl font-bold text-[#09090B] dark:text-white">
+              <h1 className="text-xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
                 Recovery Link Expired or Invalid
               </h1>
-              <p className="text-sm text-[#52525B] dark:text-zinc-400">
+              <p className="text-sm text-[#5E454C] dark:text-rose-200/75">
                 Please request a fresh password reset OTP / link from the Login page.
               </p>
               <Link
                 href="/login"
-                className="block w-full rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-3 text-sm font-semibold text-white text-center"
+                className="block w-full rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] py-3 text-sm font-semibold text-white text-center transition-colors"
               >
                 Back to Login
               </Link>
@@ -133,10 +133,10 @@ export default function ResetPasswordPage() {
           ) : (
             <>
               <div>
-                <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
+                <h1 className="text-2xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
                   Set New Password
                 </h1>
-                <p className="text-sm text-[#52525B] dark:text-zinc-400 mt-1">
+                <p className="text-sm text-[#5E454C] dark:text-rose-200/75 mt-1">
                   Create a strong new password for your BatchFlow account.
                 </p>
               </div>
@@ -150,23 +150,23 @@ export default function ResetPasswordPage() {
                 />
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
+                  <label className="block text-xs font-semibold text-[#1B0D11] dark:text-rose-100 mb-1">
                     Confirm New Password *
                   </label>
-                  <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5">
-                    <Lock className="h-4 w-4 text-zinc-400 shrink-0" />
+                  <div className="flex items-center gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3.5 py-2.5 focus-within:border-[#BE123C]">
+                    <Lock className="h-4 w-4 text-[#8C6D75] shrink-0" />
                     <input
                       type={showConfirm ? 'text' : 'password'}
                       required
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Re-enter new password"
-                      className="w-full bg-transparent text-sm outline-none"
+                      className="w-full bg-transparent text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => setShowConfirm((v) => !v)}
-                      className="text-zinc-400 hover:text-zinc-600 cursor-pointer"
+                      className="text-[#8C6D75] hover:text-[#BE123C] dark:hover:text-[#FDA4AF] cursor-pointer"
                     >
                       {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
@@ -176,7 +176,7 @@ export default function ResetPasswordPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="w-full rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-3 text-sm font-semibold text-white shadow-sm disabled:opacity-60 cursor-pointer"
+                  className="w-full rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] py-3 text-sm font-semibold text-white shadow-sm disabled:opacity-60 cursor-pointer transition-colors"
                 >
                   {saving ? 'Updating Password...' : 'Save New Password'}
                 </button>

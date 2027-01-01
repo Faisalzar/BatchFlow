@@ -232,10 +232,10 @@ export default function TutorParentsDirectoryPage() {
   if (!canParents) {
     return (
       <DashboardShell role="tutor">
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
+        <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
           <Lock className="h-9 w-9 text-[#BE123C] mx-auto" />
-          <h1 className="text-xl font-bold text-[#09090B] dark:text-white">Parent Directory Restricted</h1>
-          <p className="text-sm text-[#52525B] dark:text-zinc-400">
+          <h1 className="text-xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">Parent Directory Restricted</h1>
+          <p className="text-sm text-[#5E454C] dark:text-rose-200/75">
             Your Co-Teacher account does not have Parent Directory &amp; Linking permission.
           </p>
         </div>
@@ -248,24 +248,24 @@ export default function TutorParentsDirectoryPage() {
       <div className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
+            <h1 className="text-2xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
               Parents &amp; Families ({filteredFamilies.length})
             </h1>
-            <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
+            <p className="text-xs sm:text-sm text-[#5E454C] dark:text-rose-200/75">
               See every parent, their enrolled children, combined family fees, and send direct messages.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/tutor/students?add=1"
-              className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-4 py-2.5 text-xs sm:text-sm font-semibold hover:border-[#1D4ED8] transition-colors"
+              className="inline-flex items-center gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-4 py-2.5 text-xs sm:text-sm font-semibold hover:border-[#BE123C] transition-colors"
             >
-              <UserPlus className="h-4 w-4 text-[#1D4ED8]" />
+              <UserPlus className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
               Enroll Student &amp; Parent
             </Link>
             <Link
               href="/tutor/messages"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm w-fit"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm w-fit"
             >
               <MessageSquare className="h-4 w-4" />
               Open Messages Inbox
@@ -299,12 +299,12 @@ export default function TutorParentsDirectoryPage() {
                 return (
                   <div
                     key={req.id}
-                    className="rounded-xl border border-[#FDE68A] dark:border-amber-800/60 bg-white dark:bg-[#121215] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                    className="rounded-xl border border-[#FDE68A] dark:border-amber-800/60 bg-white dark:bg-[#19050B] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
                   >
                     <div className="space-y-0.5">
-                      <p className="font-semibold text-sm text-[#09090B] dark:text-white">
+                      <p className="font-semibold text-sm text-[#1B0D11] dark:text-[#FDF2F4]">
                         {req.parent_name || matchedFam?.parentName || 'Parent Account'}{' '}
-                        <span className="font-mono-num text-xs text-[#52525B] dark:text-zinc-400">
+                        <span className="font-mono-num text-xs text-[#5E454C] dark:text-rose-200/75">
                           ({reqPhone10 || req.parent_phone})
                         </span>
                       </p>
@@ -379,7 +379,7 @@ export default function TutorParentsDirectoryPage() {
                           await dismissParentResetRequest(req.id);
                           toast.success('Passcode reset request dismissed.');
                         }}
-                        className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1.5 text-xs font-semibold text-[#52525B] dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                        className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-2.5 py-1.5 text-xs font-semibold text-[#5E454C] dark:text-rose-200/80 hover:bg-[#FFF1F2] dark:hover:bg-[#260912] cursor-pointer"
                       >
                         Dismiss
                       </button>
@@ -405,12 +405,12 @@ export default function TutorParentsDirectoryPage() {
               {parentUnlinkedAlerts.map((stu) => (
                 <div
                   key={stu.id}
-                  className="rounded-xl border border-[#FECDD3] dark:border-rose-800/70 bg-white dark:bg-[#121215] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                  className="rounded-xl border border-[#FECDD3] dark:border-rose-800/70 bg-white dark:bg-[#19050B] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
                 >
                   <div>
-                    <p className="font-semibold text-sm text-[#09090B] dark:text-white">
+                    <p className="font-semibold text-sm text-[#1B0D11] dark:text-[#FDF2F4]">
                       {stu.full_name}{' '}
-                      <span className="font-mono-num text-xs text-[#52525B]">({stu.student_code})</span>
+                      <span className="font-mono-num text-xs text-[#5E454C]">({stu.student_code})</span>
                     </p>
                     <p className="text-[#BE123C] dark:text-rose-300">
                       Unlinked by <strong>{stu.unlinked_by_parent_name || 'Parent'}</strong>
@@ -432,7 +432,7 @@ export default function TutorParentsDirectoryPage() {
         )}
 
         {/* Filters */}
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 flex flex-wrap items-center gap-3 shadow-editorial">
+        <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-4 flex flex-wrap items-center gap-3 shadow-editorial">
           <ExpandableSearch
             value={searchQuery}
             onChange={setSearchQuery}
@@ -454,8 +454,8 @@ export default function TutorParentsDirectoryPage() {
                 onClick={() => setFilter(tab.key)}
                 className={`rounded-lg px-3 py-1.5 font-semibold cursor-pointer ${
                   filter === tab.key
-                    ? 'bg-[#1D4ED8] dark:bg-[#3B82F6] text-white'
-                    : 'bg-zinc-100 dark:bg-zinc-800 text-[#52525B] dark:text-zinc-300'
+                    ? 'bg-[#BE123C] dark:bg-[#E11D48] text-white'
+                    : 'bg-[#FAF5F5] dark:bg-[#260912] text-[#5E454C] dark:text-rose-200/80'
                 }`}
               >
                 {tab.label}
@@ -466,17 +466,17 @@ export default function TutorParentsDirectoryPage() {
 
         {/* Family Cards List */}
         {filteredFamilies.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-12 text-center space-y-3">
-            <UserCheck className="h-10 w-10 text-[#1D4ED8] mx-auto" />
-            <h2 className="text-lg font-bold text-[#09090B] dark:text-white">
+          <div className="rounded-2xl border border-dashed border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-12 text-center space-y-3">
+            <UserCheck className="h-10 w-10 text-[#BE123C] dark:text-[#FDA4AF] mx-auto" />
+            <h2 className="text-lg font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
               No Families Found
             </h2>
-            <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400 max-w-md mx-auto">
+            <p className="text-xs sm:text-sm text-[#5E454C] dark:text-rose-200/75 max-w-md mx-auto">
               Enroll students with 10-digit parent mobile numbers to automatically create Parent Portal logins and link siblings here.
             </p>
             <Link
               href="/tutor/students?add=1"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-xs font-semibold text-white shadow-sm"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] px-4 py-2 text-xs font-semibold text-white shadow-sm"
             >
               <UserPlus className="h-3.5 w-3.5" /> Enroll First Student &amp; Parent
             </Link>
@@ -486,12 +486,12 @@ export default function TutorParentsDirectoryPage() {
             {filteredFamilies.map((fam) => (
               <div
                 key={fam.key}
-                className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 sm:p-5 shadow-editorial space-y-3"
+                className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-4 sm:p-5 shadow-editorial space-y-3"
               >
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-bold text-[#09090B] dark:text-white">
+                      <h3 className="text-base font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
                         {fam.parentName}
                       </h3>
                       <span
@@ -523,13 +523,13 @@ export default function TutorParentsDirectoryPage() {
                         </span>
                       )}
                       {fam.children.length > 1 && (
-                        <span className="text-[11px] font-semibold font-mono-num text-[#0369A1] dark:text-sky-300">
+                        <span className="text-[11px] font-semibold font-mono-num text-[#BE123C] dark:text-[#FDA4AF]">
                           · {fam.children.length} Siblings
                         </span>
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-[#52525B] dark:text-zinc-400">
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-[#5E454C] dark:text-rose-200/75">
                       <span className="inline-flex items-center gap-1 font-mono-num">
                         <Phone className="h-3 w-3" /> {fam.parentPhone || 'No mobile set'}
                       </span>
@@ -540,8 +540,8 @@ export default function TutorParentsDirectoryPage() {
                   {/* Family Fee Summary Badge & Quick Actions */}
                   <div className="flex flex-wrap items-center gap-2">
                     {canViewFees && (
-                      <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs">
-                        <span className="text-[#52525B] dark:text-zinc-400">Family Fees: </span>
+                      <div className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-1.5 text-xs">
+                        <span className="text-[#5E454C] dark:text-rose-200/75">Family Fees: </span>
                         {fam.totalPending > 0 ? (
                           <strong className="font-mono-num text-[#BE123C] dark:text-rose-400">
                             {formatINR(fam.totalPending)} Pending
@@ -551,7 +551,7 @@ export default function TutorParentsDirectoryPage() {
                             <CheckCircle2 className="h-3 w-3" /> {formatINR(fam.totalPaid)} Paid
                           </strong>
                         ) : (
-                          <strong className="font-mono-num text-[#09090B] dark:text-white">
+                          <strong className="font-mono-num text-[#1B0D11] dark:text-[#FDF2F4]">
                             {formatINR(fam.monthlyTotal)}/mo
                           </strong>
                         )}
@@ -567,7 +567,7 @@ export default function TutorParentsDirectoryPage() {
                           setMsgBody('');
                           setMsgImportant(false);
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
                       >
                         <MessageSquare className="h-3.5 w-3.5" /> Message
                       </button>
@@ -584,14 +584,14 @@ export default function TutorParentsDirectoryPage() {
                             setIssuedPasscode(null);
                             setCopiedParentCreds(false);
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 hover:border-[#1D4ED8] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#260912] hover:border-[#BE123C] px-3 py-1.5 text-xs font-semibold cursor-pointer"
                         >
-                          <KeyRound className="h-3.5 w-3.5 text-[#1D4ED8]" /> Passcode
+                          <KeyRound className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" /> Passcode
                         </button>
                       ) : (
                         <span
                           title="Only the Primary Coaching Owner can issue or reset parent passcodes."
-                          className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-zinc-50 dark:bg-zinc-900/60 px-2.5 py-1.5 text-[11px] font-medium text-[#71717A]"
+                          className="inline-flex items-center gap-1 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-2.5 py-1.5 text-[11px] font-medium text-[#765F66]"
                         >
                           <KeyRound className="h-3 w-3" /> Owner Only
                         </span>
@@ -682,7 +682,7 @@ export default function TutorParentsDirectoryPage() {
 
                 {/* Linked Children Row */}
                 {fam.children.length > 0 ? (
-                  <div className="flex flex-wrap gap-2 pt-1 border-t border-zinc-100 dark:border-white/[0.06]">
+                  <div className="flex flex-wrap gap-2 pt-1 border-t border-rose-950/10 dark:border-rose-200/10">
                     {fam.children.map((child) => {
                       const childPending = fees
                         .filter((f) => f.student_id === child.id)
@@ -694,15 +694,15 @@ export default function TutorParentsDirectoryPage() {
                         <Link
                           key={child.id}
                           href={`/tutor/students?search=${encodeURIComponent(child.student_code)}`}
-                          className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs hover:border-[#1D4ED8] transition-colors"
+                          className="inline-flex items-center gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-1.5 text-xs hover:border-[#BE123C] transition-colors"
                         >
-                          <span className="font-semibold text-[#09090B] dark:text-white">
+                          <span className="font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                             {child.full_name}
                           </span>
-                          <span className="text-[#52525B] dark:text-zinc-400">
+                          <span className="text-[#5E454C] dark:text-rose-200/75">
                             {child.level}
                           </span>
-                          <span className="font-mono-num text-[11px] text-[#1D4ED8] dark:text-[#3B82F6]">
+                          <span className="font-mono-num text-[11px] text-[#BE123C] dark:text-[#FDA4AF]">
                             {child.student_code}
                           </span>
                           {canViewFees && (
@@ -726,7 +726,7 @@ export default function TutorParentsDirectoryPage() {
                     })}
                   </div>
                 ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-100 dark:border-white/[0.06] text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-rose-950/10 dark:border-rose-200/10 text-xs">
                     <span className="text-[#B45309] dark:text-amber-300 font-medium inline-flex items-center gap-1.5">
                       <Link2 className="h-3.5 w-3.5" /> No child matched to this parent account yet.
                     </span>
@@ -744,7 +744,7 @@ export default function TutorParentsDirectoryPage() {
                               toast.error(r.error || 'Could not link student.');
                             }
                           }}
-                          className="rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-1 text-xs font-semibold outline-none"
+                          className="rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-2.5 py-1 text-xs font-semibold outline-none"
                         >
                           <option value="">Link existing student...</option>
                           {unlinkedStudents.map((st) => (
@@ -756,7 +756,7 @@ export default function TutorParentsDirectoryPage() {
                       )}
                       <Link
                         href="/tutor/students"
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#1D4ED8] px-2.5 py-1 text-xs font-semibold text-white"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#BE123C] dark:bg-[#E11D48] px-2.5 py-1 text-xs font-semibold text-white"
                       >
                         <UserPlus className="h-3 w-3" /> Enroll Child
                       </Link>
@@ -785,7 +785,7 @@ export default function TutorParentsDirectoryPage() {
               value={msgTitle}
               onChange={(e) => setMsgTitle(e.target.value)}
               placeholder="e.g., Fee Reminder, Test Tomorrow, Holiday Notice"
-              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-sm outline-none focus:border-[#1D4ED8]"
+              className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3.5 py-2 text-sm outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
             />
           </div>
 
@@ -797,7 +797,7 @@ export default function TutorParentsDirectoryPage() {
               value={msgBody}
               onChange={(e) => setMsgBody(e.target.value)}
               placeholder="Write your update for the parent..."
-              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-sm outline-none focus:border-[#1D4ED8]"
+              className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3.5 py-2 text-sm outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
             />
           </div>
 
@@ -806,7 +806,7 @@ export default function TutorParentsDirectoryPage() {
               <p className="text-xs font-bold text-[#BE123C] dark:text-rose-300">
                 Mark as ! Important
               </p>
-              <p className="text-[11px] text-[#52525B] dark:text-zinc-400">
+              <p className="text-[11px] text-[#5E454C] dark:text-rose-200/75">
                 Shows urgent <strong>! IMPORTANT</strong> badge on notification &amp; parent inbox (leave off for normal messages)
               </p>
             </div>
@@ -821,7 +821,7 @@ export default function TutorParentsDirectoryPage() {
           <button
             type="submit"
             disabled={msgSending}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
           >
             <Send className="h-4 w-4" />
             {msgSending ? 'Sending...' : 'Send Message'}
@@ -855,7 +855,7 @@ export default function TutorParentsDirectoryPage() {
             </div>
 
             {removeTargetFamily.children.length > 0 && (
-              <label className="flex items-start gap-2.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3 cursor-pointer">
+              <label className="flex items-start gap-2.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] p-3 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={alsoRemoveChildren}
@@ -863,13 +863,13 @@ export default function TutorParentsDirectoryPage() {
                   disabled={!removeTargetFamily.parentProfile}
                   className="mt-0.5 h-4 w-4 accent-[#BE123C]"
                 />
-                <span className="text-xs text-[#09090B] dark:text-zinc-200">
+                <span className="text-xs text-[#1B0D11] dark:text-rose-100">
                   <strong>
                     Also remove linked student
                     {removeTargetFamily.children.length > 1 ? 's' : ''} (
                     {removeTargetFamily.children.map((c) => c.full_name).join(', ')})
                   </strong>
-                  <span className="block text-[11px] text-[#52525B] dark:text-zinc-400 mt-0.5">
+                  <span className="block text-[11px] text-[#5E454C] dark:text-rose-200/75 mt-0.5">
                     {removeTargetFamily.parentProfile
                       ? 'Uncheck only if the student is still attending with another guardian.'
                       : 'Required for unlinked family entries.'}
@@ -883,7 +883,7 @@ export default function TutorParentsDirectoryPage() {
                 type="button"
                 disabled={removingFamily}
                 onClick={() => setRemoveTargetFamily(null)}
-                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold cursor-pointer"
+                className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-4 py-2 text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -947,17 +947,17 @@ export default function TutorParentsDirectoryPage() {
       >
         {passcodeFamily && passcodeFamily.parentProfile && activeTuition && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3.5 text-xs space-y-1.5">
+            <div className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] p-3.5 text-xs space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[#52525B] dark:text-zinc-400">Parent Mobile (Login ID)</span>
-                <span className="font-mono-num font-bold text-sm text-[#09090B] dark:text-white">
+                <span className="text-[#5E454C] dark:text-rose-200/75">Parent Mobile (Login ID)</span>
+                <span className="font-mono-num font-bold text-sm text-[#1B0D11] dark:text-[#FDF2F4]">
                   {passcodeFamily.parentPhone || passcodeFamily.parentProfile.phone}
                 </span>
               </div>
               {passcodeFamily.children.length > 0 && (
                 <div className="flex items-center justify-between">
-                  <span className="text-[#52525B] dark:text-zinc-400">Linked Children</span>
-                  <span className="font-semibold text-[#09090B] dark:text-white truncate max-w-[60%]">
+                  <span className="text-[#5E454C] dark:text-rose-200/75">Linked Children</span>
+                  <span className="font-semibold text-[#1B0D11] dark:text-[#FDF2F4] truncate max-w-[60%]">
                     {passcodeFamily.children.map((c) => c.full_name).join(', ')}
                   </span>
                 </div>
@@ -976,14 +976,14 @@ export default function TutorParentsDirectoryPage() {
                   value={passcodeDraft}
                   onChange={(e) => setPasscodeDraft(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="Enter 6-digit passcode"
-                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num tracking-widest outline-none focus:border-[#1D4ED8]"
+                  className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm font-mono-num tracking-widest outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
                 />
                 <button
                   type="button"
                   onClick={() => setPasscodeDraft(generateParentPasscode())}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-2 text-xs font-semibold hover:border-[#1D4ED8] shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-3 py-2 text-xs font-semibold hover:border-[#BE123C] shrink-0 cursor-pointer"
                 >
-                  <RefreshCw className="h-3.5 w-3.5 text-[#1D4ED8]" /> Generate
+                  <RefreshCw className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" /> Generate
                 </button>
               </div>
             </div>
@@ -1023,7 +1023,7 @@ export default function TutorParentsDirectoryPage() {
                         toast.info('Copy the credentials manually.');
                       }
                     }}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912] px-3 py-2 text-xs font-semibold cursor-pointer"
                   >
                     {copiedParentCreds ? (
                       <>
@@ -1071,7 +1071,7 @@ export default function TutorParentsDirectoryPage() {
               <button
                 type="button"
                 onClick={() => setPasscodeFamily(null)}
-                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold cursor-pointer"
+                className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-4 py-2 text-xs font-semibold cursor-pointer"
               >
                 Close
               </button>
@@ -1102,7 +1102,7 @@ export default function TutorParentsDirectoryPage() {
                   }
                   toast.success(`New 24-hour temporary Parent Passcode saved (${res.passcodeUsed})!`);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-xs font-semibold text-white disabled:opacity-60 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2 text-xs font-semibold text-white disabled:opacity-60 cursor-pointer"
               >
                 <KeyRound className="h-3.5 w-3.5" />
                 {passcodeSaving ? 'Saving...' : 'Issue 24h Temp Passcode'}

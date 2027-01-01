@@ -18,11 +18,11 @@ export function PaymentModeBadge({
     return (
       <span
         className={cn(
-          'inline-flex items-center gap-1.5 text-[11px] font-medium text-[#52525B] dark:text-zinc-300',
+          'inline-flex items-center gap-1.5 text-[11px] font-medium text-[#5E454C] dark:text-rose-200/75',
           className
         )}
       >
-        <span className="h-1.5 w-1.5 rounded-full bg-zinc-400 shrink-0" />
+        <span className="h-1.5 w-1.5 rounded-full bg-[#98737D] dark:bg-rose-300/60 shrink-0" />
         UPI / Cash
       </span>
     );
@@ -32,7 +32,7 @@ export function PaymentModeBadge({
     return (
       <span
         className={cn(
-          'inline-flex items-center gap-1.5 text-[11px] font-semibold font-mono-num text-[#0369A1] dark:text-sky-300',
+          'inline-flex items-center gap-1.5 text-[11px] font-semibold font-mono-num text-[#BE123C] dark:text-[#FDA4AF]',
           className
         )}
       >
@@ -79,8 +79,8 @@ export function FeeStatusBadge({
       );
     case 'partial':
       return (
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
-          <span className="h-1.5 w-1.5 rounded-full bg-sky-500 shrink-0" />
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B45309] dark:text-amber-300">
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" />
           Partial
         </span>
       );

@@ -34,11 +34,11 @@ const MATERIAL_CATEGORIES: Array<{
   label: string;
   badgeClass: string;
 }> = [
-  { value: 'notes', label: 'Chapter Notes', badgeClass: 'bg-[#F0F9FF] text-[#0369A1] border-[#BAE6FD]' },
-  { value: 'formula_sheet', label: 'Formula Sheet', badgeClass: 'bg-[#ECFDF5] text-[#059669] border-[#A7F3D0]' },
-  { value: 'pyq', label: 'Past Papers (PYQs)', badgeClass: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]' },
-  { value: 'worksheet', label: 'DPP / Worksheet', badgeClass: 'bg-zinc-100 text-[#09090B] border-[#E4E4E7]' },
-  { value: 'link', label: 'Video / Drive Link', badgeClass: 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]' },
+  { value: 'notes', label: 'Chapter Notes', badgeClass: 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3] dark:bg-[#BE123C]/20 dark:text-[#FDA4AF] dark:border-rose-300/20' },
+  { value: 'formula_sheet', label: 'Formula Sheet', badgeClass: 'bg-[#ECFDF5] text-[#059669] border-[#A7F3D0] dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800' },
+  { value: 'pyq', label: 'Past Papers (PYQs)', badgeClass: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A] dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800' },
+  { value: 'worksheet', label: 'DPP / Worksheet', badgeClass: 'bg-[#FAF5F5] text-[#1B0D11] border-rose-950/15 dark:bg-[#260912] dark:text-[#FDF2F4] dark:border-rose-200/15' },
+  { value: 'link', label: 'Video / Drive Link', badgeClass: 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3] dark:bg-[#BE123C]/20 dark:text-[#FDA4AF] dark:border-rose-300/20' },
 ];
 
 function isPdfUrl(url: string): boolean {
@@ -212,10 +212,10 @@ export default function TutorMaterialsVaultPage() {
   if (!canManageMaterials) {
     return (
       <DashboardShell role="tutor">
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
+        <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
           <Lock className="h-9 w-9 text-[#BE123C] mx-auto" />
-          <h1 className="text-xl font-bold text-[#09090B] dark:text-white">Notes Vault Restricted</h1>
-          <p className="text-sm text-[#52525B] dark:text-zinc-400">
+          <h1 className="text-xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">Notes Vault Restricted</h1>
+          <p className="text-sm text-[#5E454C] dark:text-rose-200/75">
             Your Co-Teacher account does not have Notes &amp; PYQ Vault permission.
           </p>
         </div>
@@ -228,17 +228,17 @@ export default function TutorMaterialsVaultPage() {
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
+            <h1 className="text-2xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
               Permanent Notes &amp; PYQ Vault
             </h1>
-            <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
+            <p className="text-xs sm:text-sm text-[#5E454C] dark:text-rose-200/75">
               Upload chapter notes, formula sheets, worksheets, and board PYQs once — every student in that level can access them anytime before exams.
             </p>
           </div>
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] px-4 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer w-fit"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer w-fit"
           >
             <Plus className="h-4 w-4" /> Add Study Material
           </button>
@@ -246,40 +246,40 @@ export default function TutorMaterialsVaultPage() {
 
         {/* Summary Strip */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4">
-            <p className="text-xs text-[#52525B] dark:text-zinc-400">Total Materials</p>
+          <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-4">
+            <p className="text-xs text-[#5E454C] dark:text-rose-200/75">Total Materials</p>
             <p className="font-mono-num text-2xl font-bold mt-1">{studyMaterials.length}</p>
           </div>
-          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4">
-            <p className="text-xs text-[#52525B] dark:text-zinc-400">Formula Sheets</p>
+          <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-4">
+            <p className="text-xs text-[#5E454C] dark:text-rose-200/75">Formula Sheets</p>
             <p className="font-mono-num text-2xl font-bold mt-1 text-[#059669]">
               {studyMaterials.filter((m) => m.category === 'formula_sheet').length}
             </p>
           </div>
-          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4">
-            <p className="text-xs text-[#52525B] dark:text-zinc-400">Past Papers (PYQs)</p>
+          <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-4">
+            <p className="text-xs text-[#5E454C] dark:text-rose-200/75">Past Papers (PYQs)</p>
             <p className="font-mono-num text-2xl font-bold mt-1 text-[#B45309]">
               {studyMaterials.filter((m) => m.category === 'pyq').length}
             </p>
           </div>
-          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4">
-            <p className="text-xs text-[#52525B] dark:text-zinc-400">Pinned Key Notes</p>
-            <p className="font-mono-num text-2xl font-bold mt-1 text-[#1D4ED8]">
+          <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-4">
+            <p className="text-xs text-[#5E454C] dark:text-rose-200/75">Pinned Key Notes</p>
+            <p className="font-mono-num text-2xl font-bold mt-1 text-[#BE123C] dark:text-[#FDA4AF]">
               {studyMaterials.filter((m) => m.is_pinned).length}
             </p>
           </div>
         </div>
 
         {/* Filters */}
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 space-y-3 shadow-editorial">
+        <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-4 space-y-3 shadow-editorial">
           <div className="flex flex-wrap gap-1.5">
             <button
               type="button"
               onClick={() => setCatFilter('all')}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
                 catFilter === 'all'
-                  ? 'bg-[#1D4ED8] text-white'
-                  : 'bg-[#F9F9FB] dark:bg-zinc-900 text-[#52525B] dark:text-zinc-300'
+                  ? 'bg-[#BE123C] dark:bg-[#E11D48] text-white'
+                  : 'bg-[#FAF5F5] dark:bg-[#140409] text-[#5E454C] dark:text-rose-200/80'
               }`}
             >
               All Categories
@@ -291,8 +291,8 @@ export default function TutorMaterialsVaultPage() {
                 onClick={() => setCatFilter(c.value)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
                   catFilter === c.value
-                    ? 'bg-[#1D4ED8] text-white'
-                    : 'bg-[#F9F9FB] dark:bg-zinc-900 text-[#52525B] dark:text-zinc-300'
+                    ? 'bg-[#BE123C] dark:bg-[#E11D48] text-white'
+                    : 'bg-[#FAF5F5] dark:bg-[#140409] text-[#5E454C] dark:text-rose-200/80'
                 }`}
               >
                 {c.label}
@@ -311,7 +311,7 @@ export default function TutorMaterialsVaultPage() {
             <select
               value={levelFilter}
               onChange={(e) => setLevelFilter(e.target.value)}
-              className="flex-1 min-w-[140px] rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none"
+              className="flex-1 min-w-[140px] rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs font-semibold outline-none focus:border-[#BE123C]"
             >
               <option value="All">All Batches &amp; Levels</option>
               {levelsList.map((lvl) => (
@@ -324,7 +324,7 @@ export default function TutorMaterialsVaultPage() {
             <select
               value={subjectFilter}
               onChange={(e) => setSubjectFilter(e.target.value)}
-              className="flex-1 min-w-[130px] rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none"
+              className="flex-1 min-w-[130px] rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs font-semibold outline-none focus:border-[#BE123C]"
             >
               {subjectsList.map((sub) => (
                 <option key={sub} value={sub}>
@@ -337,18 +337,18 @@ export default function TutorMaterialsVaultPage() {
 
         {/* Material Cards */}
         {filteredMaterials.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-12 text-center space-y-3">
-            <FolderOpen className="h-10 w-10 text-[#1D4ED8] mx-auto" />
-            <h2 className="text-lg font-bold text-[#09090B] dark:text-white">
+          <div className="rounded-2xl border border-dashed border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-12 text-center space-y-3">
+            <FolderOpen className="h-10 w-10 text-[#BE123C] dark:text-[#FDA4AF] mx-auto" />
+            <h2 className="text-lg font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
               Your Study Material Vault is Empty
             </h2>
-            <p className="text-sm text-[#52525B] dark:text-zinc-400 max-w-md mx-auto">
+            <p className="text-sm text-[#5E454C] dark:text-rose-200/75 max-w-md mx-auto">
               Upload revision formula sheets, board PYQ PDFs, handwritten note photos, or reference links so students can revise anytime.
             </p>
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] px-5 py-2.5 text-sm font-semibold text-white cursor-pointer"
             >
               <Plus className="h-4 w-4" /> Upload First Note
             </button>
@@ -373,7 +373,7 @@ export default function TutorMaterialsVaultPage() {
               return (
                 <div
                   key={mat.id}
-                  className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-3 shadow-editorial flex flex-col justify-between"
+                  className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 space-y-3 shadow-editorial flex flex-col justify-between"
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
@@ -383,11 +383,11 @@ export default function TutorMaterialsVaultPage() {
                         >
                           {catMeta.label}
                         </span>
-                        <span className="text-[11px] font-medium text-[#52525B] dark:text-zinc-400">
+                        <span className="text-[11px] font-medium text-[#5E454C] dark:text-rose-200/75">
                           {mat.level}
                         </span>
-                        <span className="text-zinc-300 dark:text-zinc-700">·</span>
-                        <span className="text-[11px] font-semibold text-[#0369A1] dark:text-sky-300">
+                        <span className="text-rose-950/25 dark:text-rose-200/25">·</span>
+                        <span className="text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                           {mat.subject}
                         </span>
                       </div>
@@ -398,18 +398,18 @@ export default function TutorMaterialsVaultPage() {
                         className={`rounded-lg p-1.5 cursor-pointer ${
                           mat.is_pinned
                             ? 'bg-[#FFFBEB] text-[#B45309]'
-                            : 'text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                            : 'text-[#765F66] hover:bg-[#FFF1F2] dark:hover:bg-[#260912]'
                         }`}
                       >
                         {mat.is_pinned ? <Pin className="h-4 w-4" /> : <PinOff className="h-4 w-4" />}
                       </button>
                     </div>
 
-                    <h3 className="font-bold text-base text-[#09090B] dark:text-white">
+                    <h3 className="font-bold text-base text-[#1B0D11] dark:text-[#FDF2F4]">
                       {mat.title}
                     </h3>
                     {mat.description && (
-                      <p className="text-xs text-[#52525B] dark:text-zinc-400 leading-relaxed">
+                      <p className="text-xs text-[#5E454C] dark:text-rose-200/75 leading-relaxed">
                         {mat.description}
                       </p>
                     )}
@@ -428,7 +428,7 @@ export default function TutorMaterialsVaultPage() {
                                 title: mat.title,
                               })
                             }
-                            className="group relative h-16 w-16 overflow-hidden rounded-xl border border-[#E4E4E7] dark:border-white/10 cursor-pointer"
+                            className="group relative h-16 w-16 overflow-hidden rounded-xl border border-rose-950/15 dark:border-rose-200/15 cursor-pointer"
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
@@ -460,7 +460,7 @@ export default function TutorMaterialsVaultPage() {
                             href={safeExtUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] bg-[#F0F9FF] dark:bg-sky-950/50 dark:border-sky-800 px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-950/15 bg-[#FAF5F5] dark:bg-[#260912] dark:border-rose-200/15 px-3 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF]"
                           >
                             <ExternalLink className="h-3.5 w-3.5" /> Open Link
                           </a>
@@ -469,8 +469,8 @@ export default function TutorMaterialsVaultPage() {
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-zinc-100 dark:border-white/[0.06]">
-                    <span className="text-[11px] font-mono-num text-[#52525B]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-rose-950/10 dark:border-rose-200/10">
+                    <span className="text-[11px] font-mono-num text-[#5E454C] dark:text-rose-200/70">
                       {mat.created_at.slice(0, 10)}
                     </span>
                     <div className="flex items-center gap-1.5">
@@ -503,7 +503,7 @@ export default function TutorMaterialsVaultPage() {
                       <button
                         type="button"
                         onClick={() => openEditModal(mat)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-950/15 dark:border-rose-200/15 px-2.5 py-1.5 text-xs font-semibold cursor-pointer hover:bg-[#FFF1F2] dark:hover:bg-[#260912]"
                       >
                         <Edit2 className="h-3 w-3" /> Edit
                       </button>
@@ -534,23 +534,23 @@ export default function TutorMaterialsVaultPage() {
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="text-xs font-semibold text-[#52525B]">Resource Title *</label>
+            <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Resource Title *</label>
             <input
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., 12th Physics Electrostatics Formula Sheet"
-              className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none focus:border-[#1D4ED8]"
+              className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">Category</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Category</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as StudyMaterialCategory)}
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none"
               >
                 {MATERIAL_CATEGORIES.map((c) => (
                   <option key={c.value} value={c.value}>
@@ -560,11 +560,11 @@ export default function TutorMaterialsVaultPage() {
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">Batch / Level</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Batch / Level</label>
               <select
                 value={level}
                 onChange={(e) => setLevel(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none"
               >
                 {levelsList.map((lvl) => (
                   <option key={lvl} value={lvl}>
@@ -574,30 +574,30 @@ export default function TutorMaterialsVaultPage() {
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">Subject *</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Subject *</label>
               <input
                 required
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder="Physics / Maths"
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none focus:border-[#BE123C]"
               />
             </div>
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-[#52525B]">Notes / Instructions</label>
+            <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Notes / Instructions</label>
             <textarea
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Important formulas for unit test & board revision..."
-              className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+              className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none focus:border-[#BE123C]"
             />
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-[#52525B] flex items-center gap-1">
+            <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75 flex items-center gap-1">
               <Link2 className="h-3.5 w-3.5" /> External Video / Drive Link (Optional)
             </label>
             <input
@@ -605,16 +605,16 @@ export default function TutorMaterialsVaultPage() {
               value={externalUrl}
               onChange={(e) => setExternalUrl(e.target.value)}
               placeholder="https://drive.google.com/... or https://youtu.be/..."
-              className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+              className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none focus:border-[#BE123C]"
             />
           </div>
 
-          <div className="rounded-xl border border-dashed border-[#E4E4E7] dark:border-white/15 p-3.5 space-y-2.5">
+          <div className="rounded-xl border border-dashed border-rose-950/20 dark:border-rose-200/20 p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[#52525B] flex items-center gap-1.5">
-                <BookOpen className="h-3.5 w-3.5 text-[#1D4ED8]" /> Upload PDFs or Page Photos (Multiple allowed)
+              <span className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75 flex items-center gap-1.5">
+                <BookOpen className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" /> Upload PDFs or Page Photos (Multiple allowed)
               </span>
-              <label className="inline-flex items-center gap-1.5 rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 rounded-lg bg-[#FFF1F2] dark:bg-[#BE123C]/20 border border-[#FECDD3] dark:border-rose-300/20 px-3 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF] cursor-pointer">
                 <Upload className="h-3.5 w-3.5" />
                 {uploading ? 'Uploading...' : 'Choose Files'}
                 <input
@@ -633,7 +633,7 @@ export default function TutorMaterialsVaultPage() {
                 {fileUrls.map((u, idx) => (
                   <div
                     key={`draft-file-${idx}`}
-                    className="relative flex items-center gap-1.5 rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
+                    className="relative flex items-center gap-1.5 rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912] px-2.5 py-1.5 text-xs"
                   >
                     <span className="font-mono-num">
                       {isPdfUrl(u) ? `PDF #${idx + 1}` : `Page #${idx + 1}`}
@@ -661,7 +661,7 @@ export default function TutorMaterialsVaultPage() {
           <button
             type="submit"
             disabled={saving || uploading}
-            className="w-full rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-2.5 text-sm font-semibold text-white shadow-sm disabled:opacity-50 cursor-pointer"
+            className="w-full rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] py-2.5 text-sm font-semibold text-white shadow-sm disabled:opacity-50 cursor-pointer"
           >
             {saving ? 'Saving...' : editingMat ? 'Update Study Material' : 'Publish to Notes Vault'}
           </button>

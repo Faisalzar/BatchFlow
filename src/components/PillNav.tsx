@@ -71,40 +71,40 @@ interface Engine {
 
 const THEMES: Record<string, Record<string, string>> = {
   dark: {
-    '--pn-surface': 'rgba(38, 35, 46, 0.66)',
-    '--pn-solid': '#26232e',
-    '--pn-edge': 'rgba(255, 255, 255, 0.08)',
-    '--pn-rim': 'rgba(255, 255, 255, 0.07)',
-    '--pn-shadow': '0 22px 44px -20px rgba(0, 0, 0, 0.8), 0 6px 16px -8px rgba(0, 0, 0, 0.5)',
-    '--pn-text': 'rgba(244, 244, 245, 0.64)',
-    '--pn-strong': '#f4f4f5',
-    '--pn-pill': 'linear-gradient(180deg, #ffffff 0%, #ebebf0 100%)',
-    '--pn-pill-ink': '#121016',
-    '--pn-pill-shadow': 'inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 16px -6px rgba(0, 0, 0, 0.6)',
-    '--pn-dot': '#f4f4f5',
-    '--pn-ring': 'rgba(244, 244, 245, 0.55)',
-    '--pn-row-hover': 'rgba(255, 255, 255, 0.06)',
-    '--pn-tile': 'linear-gradient(180deg, #3a3644 0%, #27242f 100%)',
+    '--pn-surface': 'rgba(25, 5, 11, 0.82)',
+    '--pn-solid': '#19050b',
+    '--pn-edge': 'rgba(253, 164, 175, 0.16)',
+    '--pn-rim': 'rgba(255, 255, 255, 0.06)',
+    '--pn-shadow': '0 22px 44px -20px rgba(10, 2, 5, 0.85), 0 6px 16px -8px rgba(10, 2, 5, 0.55)',
+    '--pn-text': 'rgba(253, 242, 244, 0.68)',
+    '--pn-strong': '#fdf2f4',
+    '--pn-pill': 'linear-gradient(180deg, #e11d48 0%, #be123c 100%)',
+    '--pn-pill-ink': '#ffffff',
+    '--pn-pill-shadow': 'inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 6px 16px -6px rgba(190, 18, 60, 0.65)',
+    '--pn-dot': '#fda4af',
+    '--pn-ring': 'rgba(225, 29, 72, 0.55)',
+    '--pn-row-hover': 'rgba(253, 164, 175, 0.08)',
+    '--pn-tile': 'linear-gradient(180deg, #350d1a 0%, #260912 100%)',
     '--pn-tile-rim':
-      'inset 0 0 0 1px rgba(255, 255, 255, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 10px -4px rgba(0, 0, 0, 0.7)'
+      'inset 0 0 0 1px rgba(253, 164, 175, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 4px 10px -4px rgba(10, 2, 5, 0.75)'
   },
   light: {
-    '--pn-surface': 'rgba(240, 240, 243, 0.8)',
-    '--pn-solid': '#f0f0f3',
-    '--pn-edge': 'rgba(24, 24, 27, 0.07)',
-    '--pn-rim': 'rgba(255, 255, 255, 0.95)',
-    '--pn-shadow': '0 22px 44px -22px rgba(24, 24, 27, 0.3), 0 6px 16px -10px rgba(24, 24, 27, 0.16)',
-    '--pn-text': 'rgba(24, 24, 27, 0.6)',
-    '--pn-strong': '#18181b',
-    '--pn-pill': 'linear-gradient(180deg, #2c2c31 0%, #18181b 100%)',
+    '--pn-surface': 'rgba(255, 255, 255, 0.88)',
+    '--pn-solid': '#ffffff',
+    '--pn-edge': 'rgba(136, 19, 55, 0.14)',
+    '--pn-rim': 'rgba(255, 255, 255, 0.98)',
+    '--pn-shadow': '0 22px 44px -22px rgba(136, 19, 55, 0.2), 0 6px 16px -10px rgba(27, 13, 17, 0.12)',
+    '--pn-text': 'rgba(94, 69, 76, 0.78)',
+    '--pn-strong': '#1b0d11',
+    '--pn-pill': 'linear-gradient(180deg, #be123c 0%, #9f1239 100%)',
     '--pn-pill-ink': '#ffffff',
-    '--pn-pill-shadow': 'inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 14px -6px rgba(24, 24, 27, 0.45)',
-    '--pn-dot': '#18181b',
-    '--pn-ring': 'rgba(24, 24, 27, 0.45)',
-    '--pn-row-hover': 'rgba(24, 24, 27, 0.05)',
-    '--pn-tile': 'linear-gradient(180deg, #ffffff 0%, #f6f6f8 100%)',
+    '--pn-pill-shadow': 'inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 14px -6px rgba(190, 18, 60, 0.45)',
+    '--pn-dot': '#be123c',
+    '--pn-ring': 'rgba(190, 18, 60, 0.45)',
+    '--pn-row-hover': 'rgba(190, 18, 60, 0.06)',
+    '--pn-tile': 'linear-gradient(180deg, #ffffff 0%, #fff1f2 100%)',
     '--pn-tile-rim':
-      'inset 0 0 0 1px rgba(24, 24, 27, 0.08), inset 0 1px 0 rgba(255, 255, 255, 1), 0 4px 10px -5px rgba(24, 24, 27, 0.25)'
+      'inset 0 0 0 1px rgba(136, 19, 55, 0.14), inset 0 1px 0 rgba(255, 255, 255, 1), 0 4px 10px -5px rgba(136, 19, 55, 0.2)'
   }
 };
 

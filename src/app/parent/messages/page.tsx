@@ -88,7 +88,7 @@ export default function ParentMessagesPage() {
 
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
+            <h1 className="text-2xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
               Messages from {activeTuition?.name ?? 'Your Tutor'}
             </h1>
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#059669] dark:text-emerald-300">
@@ -96,18 +96,18 @@ export default function ParentMessagesPage() {
               Live Sync
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
+          <p className="text-xs sm:text-sm text-[#5E454C] dark:text-rose-200/75">
             Receive reminders, urgent <strong>! Important</strong> notices, and reply live without refreshing.
           </p>
         </div>
 
         <PushNotificationBanner />
 
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 sm:p-5 shadow-editorial space-y-4">
+        <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-4 sm:p-5 shadow-editorial space-y-4">
           {myMessages.length === 0 ? (
-            <div className="py-10 text-center space-y-2 text-[#52525B]">
-              <MessageSquare className="h-8 w-8 text-[#1D4ED8] mx-auto" />
-              <p className="text-sm font-semibold text-[#09090B] dark:text-white">
+            <div className="py-10 text-center space-y-2 text-[#5E454C] dark:text-rose-200/75">
+              <MessageSquare className="h-8 w-8 text-[#BE123C] dark:text-[#FDA4AF] mx-auto" />
+              <p className="text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                 No Messages Yet
               </p>
               <p className="text-xs max-w-sm mx-auto">
@@ -131,13 +131,13 @@ export default function ParentMessagesPage() {
                       msg.is_important
                         ? 'border-2 border-[#FECDD3] dark:border-rose-800 bg-[#FFF1F2]/75 dark:bg-rose-950/40'
                         : isParentSender
-                          ? 'bg-[#F0F9FF] dark:bg-sky-950/50 border border-[#BAE6FD] dark:border-sky-800'
-                          : 'bg-[#F9F9FB] dark:bg-zinc-900 border border-[#E4E4E7] dark:border-white/10'
+                          ? 'bg-[#FFF1F2] dark:bg-[#BE123C]/20 border border-[#FECDD3] dark:border-rose-300/20'
+                          : 'bg-[#FAF5F5] dark:bg-[#140409] border border-rose-950/15 dark:border-rose-200/15'
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-[#09090B] dark:text-white text-xs">
+                        <span className="font-bold text-[#1B0D11] dark:text-[#FDF2F4] text-xs">
                           {isParentSender ? 'You' : `${msg.sender_name || activeTuition?.name || 'Tutor'}`}
                         </span>
                         {msg.is_important && (
@@ -147,16 +147,16 @@ export default function ParentMessagesPage() {
                           </span>
                         )}
                       </div>
-                      <span className="text-[10px] font-mono-num text-[#52525B]">
+                      <span className="text-[10px] font-mono-num text-[#5E454C] dark:text-rose-200/70">
                         {new Date(msg.created_at).toLocaleString()}
                       </span>
                     </div>
                     {msg.title && (
-                      <p className="font-semibold text-xs sm:text-sm text-[#09090B] dark:text-white">
+                      <p className="font-semibold text-xs sm:text-sm text-[#1B0D11] dark:text-[#FDF2F4]">
                         {msg.title}
                       </p>
                     )}
-                    <p className="text-xs sm:text-sm text-[#09090B] dark:text-zinc-200 whitespace-pre-wrap leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[#1B0D11] dark:text-rose-100 whitespace-pre-wrap leading-relaxed">
                       {msg.body}
                     </p>
                   </div>
@@ -167,7 +167,7 @@ export default function ParentMessagesPage() {
 
           <form
             onSubmit={handleSendReply}
-            className="pt-4 border-t border-zinc-100 dark:border-white/[0.06] space-y-3"
+            className="pt-4 border-t border-rose-950/10 dark:border-rose-200/10 space-y-3"
           >
             <div className="grid gap-2.5 sm:grid-cols-2">
               <input
@@ -175,13 +175,13 @@ export default function ParentMessagesPage() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Subject (Optional — e.g., Leave Today)"
-                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs outline-none focus:border-[#1D4ED8]"
+                className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
               <label
                 className={`inline-flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer ${
                   isImportant
-                    ? 'border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]'
-                    : 'border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 text-[#52525B] dark:text-zinc-300'
+                    ? 'border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C] dark:border-rose-400/30 dark:bg-[#BE123C]/20 dark:text-[#FDA4AF]'
+                    : 'border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] text-[#5E454C] dark:text-rose-200/80'
                 }`}
               >
                 <span>Mark as ! Important</span>
@@ -201,12 +201,12 @@ export default function ParentMessagesPage() {
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
                 placeholder={`Write a message to ${activeTuition?.name ?? 'your tutor'}...`}
-                className="flex-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-sm outline-none focus:border-[#1D4ED8]"
+                className="flex-1 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3.5 py-2 text-sm outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
               <button
                 type="submit"
                 disabled={sending}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-xs sm:text-sm font-semibold text-white shrink-0 disabled:opacity-60 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2 text-xs sm:text-sm font-semibold text-white shrink-0 disabled:opacity-60 cursor-pointer"
               >
                 <Send className="h-4 w-4" />
                 <span className="hidden sm:inline">{sending ? 'Sending...' : 'Send'}</span>

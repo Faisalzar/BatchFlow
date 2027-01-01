@@ -11,13 +11,19 @@ const config: Config = {
         mono: ['var(--font-mono)', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       colors: {
-        cobalt: {
-          DEFAULT: '#1D4ED8',
-          hover: '#1E40AF',
-          dark: '#3B82F6',
+        ruby: {
+          DEFAULT: '#BE123C',
+          hover: '#9F1239',
+          bright: '#E11D48',
+          rose: '#FDA4AF',
         },
-        obsidian: '#09090B',
-        porcelain: '#F9F9FB',
+        cobalt: {
+          DEFAULT: '#BE123C',
+          hover: '#9F1239',
+          dark: '#E11D48',
+        },
+        obsidian: '#0E0307',
+        porcelain: '#EBE3E2',
       },
     },
   },

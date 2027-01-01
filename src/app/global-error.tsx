@@ -42,10 +42,10 @@ export default function GlobalError({
 
   return (
     <html lang="en">
-      <body className="min-h-screen bg-[#F9F9FB] text-[#09090B] flex items-center justify-center p-6 font-sans">
-        <div className="max-w-md w-full rounded-2xl border border-[#E4E4E7] bg-white p-6 shadow-sm text-center space-y-4">
+      <body className="min-h-screen bg-[#EBE3E2] text-[#1B0D11] flex items-center justify-center p-6 font-sans">
+        <div className="max-w-md w-full rounded-2xl border border-rose-950/15 bg-white p-6 shadow-sm text-center space-y-4">
           <h1 className="text-lg font-bold">BatchFlow encountered a critical error</h1>
-          <p className="text-sm text-[#52525B]">
+          <p className="text-sm text-[#5E454C]">
             An instant alert has been sent to support. Click below to reload safely.
           </p>
           <button
@@ -57,7 +57,7 @@ export default function GlobalError({
                 reset();
               }
             }}
-            className="rounded-xl bg-[#1D4ED8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+            className="rounded-xl bg-[#BE123C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#9F1239] cursor-pointer transition-colors"
           >
             Reload Application
           </button>

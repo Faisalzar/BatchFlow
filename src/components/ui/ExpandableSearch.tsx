@@ -57,8 +57,8 @@ export function ExpandableSearch({
       layout
       transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
       className={cn(
-        'relative flex items-center h-9 rounded-[10px] border border-[#E4E4E7] dark:border-white/12 bg-white dark:bg-[#121215] shadow-2xs overflow-hidden transition-colors focus-within:border-[#1D4ED8] dark:focus-within:border-[#3B82F6]',
-        isExpanded ? expandedWidthClass : 'w-9 justify-center hover:border-zinc-300 dark:hover:border-white/25',
+        'relative flex items-center h-9 rounded-[10px] border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] shadow-2xs overflow-hidden transition-colors focus-within:border-[#BE123C] dark:focus-within:border-[#E11D48]',
+        isExpanded ? expandedWidthClass : 'w-9 justify-center hover:border-[#BE123C]/40 dark:hover:border-rose-300/30',
         className
       )}
     >
@@ -70,7 +70,7 @@ export function ExpandableSearch({
         aria-expanded={isExpanded}
         title={ariaLabel}
         className={cn(
-          'flex items-center justify-center shrink-0 text-zinc-500 dark:text-zinc-400 hover:text-[#09090B] dark:hover:text-white transition-colors cursor-pointer',
+          'flex items-center justify-center shrink-0 text-[#765F66] dark:text-rose-200/65 hover:text-[#BE123C] dark:hover:text-[#FDA4AF] transition-colors cursor-pointer',
           isExpanded ? 'h-9 w-9 pl-0.5' : 'h-9 w-9'
         )}
       >
@@ -105,7 +105,7 @@ export function ExpandableSearch({
               }}
               placeholder={placeholder}
               aria-label={ariaLabel}
-              className="w-full min-w-0 bg-transparent text-xs text-[#09090B] dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 outline-none"
+              className="w-full min-w-0 bg-transparent text-xs text-[#1B0D11] dark:text-[#FDF2F4] placeholder:text-[#765F66] dark:placeholder:text-rose-200/45 outline-none"
             />
             {value ? (
               <button
@@ -116,7 +116,7 @@ export function ExpandableSearch({
                   onChange('');
                   inputRef.current?.focus();
                 }}
-                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-zinc-400 hover:text-[#09090B] dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#765F66] hover:text-[#BE123C] dark:hover:text-white hover:bg-[#FFF1F2] dark:hover:bg-white/10 cursor-pointer transition-colors"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -126,7 +126,7 @@ export function ExpandableSearch({
                 aria-label="Collapse search"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setOpen(false)}
-                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-zinc-400 hover:text-[#09090B] dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#765F66] hover:text-[#BE123C] dark:hover:text-white hover:bg-[#FFF1F2] dark:hover:bg-white/10 cursor-pointer transition-colors"
               >
                 <X className="h-3 w-3" />
               </button>

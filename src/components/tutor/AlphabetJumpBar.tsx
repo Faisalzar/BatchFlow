@@ -34,7 +34,7 @@ export function AlphabetJumpBar({
 
   return (
     <div
-      className={`rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] px-3 py-2.5 shadow-editorial ${className}`}
+      className={`rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-3 py-2.5 shadow-editorial ${className}`}
       role="navigation"
       aria-label="Filter students by starting alphabet"
     >
@@ -44,8 +44,8 @@ export function AlphabetJumpBar({
           onClick={() => onSelectLetter('All')}
           className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold transition-all whitespace-nowrap ${
             selectedLetter === 'All'
-              ? 'bg-[#1D4ED8] text-white shadow-xs'
-              : 'bg-zinc-100 dark:bg-white/[0.06] text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-white/[0.1]'
+              ? 'bg-[#BE123C] dark:bg-[#E11D48] text-white shadow-xs'
+              : 'bg-[#FAF5F5] dark:bg-[#260912] text-[#5E454C] dark:text-rose-200/80 hover:bg-[#FFF1F2] dark:hover:bg-[#BE123C]/25 hover:text-[#BE123C]'
           }`}
         >
           All ({students.length})
@@ -64,10 +64,10 @@ export function AlphabetJumpBar({
               title={isAvailable ? `${count} student${count === 1 ? '' : 's'} starting with ${letter}` : `No students under ${letter}`}
               className={`min-w-[26px] h-7 px-1 rounded-lg text-[11px] font-mono font-semibold transition-all flex items-center justify-center ${
                 isSelected
-                  ? 'bg-[#1D4ED8] text-white shadow-xs ring-2 ring-[#1D4ED8]/20'
+                  ? 'bg-[#BE123C] dark:bg-[#E11D48] text-white shadow-xs ring-2 ring-[#BE123C]/25'
                   : isAvailable
-                  ? 'bg-zinc-50 dark:bg-white/[0.04] text-zinc-800 dark:text-zinc-200 border border-[#E4E4E7] dark:border-white/[0.08] hover:border-[#1D4ED8]/50 hover:text-[#1D4ED8] dark:hover:text-blue-400'
-                  : 'text-zinc-300 dark:text-zinc-700 cursor-not-allowed'
+                  ? 'bg-[#FAF5F5] dark:bg-[#260912]/75 text-[#1B0D11] dark:text-[#FDF2F4] border border-rose-950/15 dark:border-rose-200/15 hover:border-[#BE123C]/50 hover:text-[#BE123C] dark:hover:text-[#FDA4AF]'
+                  : 'text-rose-950/25 dark:text-rose-200/20 cursor-not-allowed'
               }`}
             >
               {letter}
@@ -98,11 +98,11 @@ export function AlphabetSectionHeader({
       className={`flex items-center gap-3 px-1 pt-2 pb-1 ${className}`}
       aria-label={`Section ${letter}`}
     >
-      <div className="h-8 w-8 rounded-xl bg-[#1D4ED8]/10 dark:bg-blue-500/15 border border-[#1D4ED8]/25 dark:border-blue-500/30 flex items-center justify-center text-sm font-mono font-bold text-[#1D4ED8] dark:text-blue-400 shrink-0 shadow-xs">
+      <div className="h-8 w-8 rounded-xl bg-[#FFF1F2] dark:bg-[#BE123C]/20 border border-[#BE123C]/25 dark:border-rose-400/30 flex items-center justify-center text-sm font-mono font-bold text-[#BE123C] dark:text-[#FDA4AF] shrink-0 shadow-xs">
         {letter}
       </div>
-      <div className="h-px flex-1 bg-gradient-to-r from-[#E4E4E7] dark:from-white/[0.1] to-transparent" />
-      <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 tabular-nums">
+      <div className="h-px flex-1 bg-gradient-to-r from-rose-950/15 dark:from-rose-200/15 to-transparent" />
+      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#765F66] dark:text-rose-200/60 tabular-nums">
         {count} {count === 1 ? 'student' : 'students'}
       </span>
     </div>

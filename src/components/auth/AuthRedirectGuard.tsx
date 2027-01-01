@@ -92,9 +92,9 @@ export function AuthRedirectGuard({
 
   if (isStaffOrParentAuthenticated || studentRedirecting) {
     return (
-      <div className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] flex flex-col items-center justify-center p-6 text-center space-y-4">
+      <div className="min-h-screen bg-[#EBE3E2] dark:bg-[#0E0307] flex flex-col items-center justify-center p-6 text-center space-y-4">
         <ClassoraLogo />
-        <p className="text-sm font-medium text-[#52525B] dark:text-zinc-400">
+        <p className="text-sm font-medium text-[#5E454C] dark:text-rose-200/75">
           You are already signed in — taking you to your dashboard...
         </p>
       </div>

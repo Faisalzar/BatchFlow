@@ -49,11 +49,9 @@ export function SquashToggle({
   const travelX = trackW - knobSize - pad * 2;
 
   const activeTrackClass =
-    tone === 'ruby'
-      ? 'bg-[#BE123C] dark:bg-[#E11D48] border-[#9F1239] dark:border-[#FB7185]/40'
-      : tone === 'emerald'
-        ? 'bg-[#059669] dark:bg-emerald-600 border-[#047857] dark:border-emerald-400/40'
-        : 'bg-[#1D4ED8] dark:bg-[#3B82F6] border-[#1E40AF] dark:border-blue-400/40';
+    tone === 'emerald'
+      ? 'bg-[#059669] dark:bg-emerald-600 border-[#047857] dark:border-emerald-400/40'
+      : 'bg-[#BE123C] dark:bg-[#E11D48] border-[#9F1239] dark:border-[#FB7185]/40';
 
   const switchControl = (
     <motion.button
@@ -69,10 +67,10 @@ export function SquashToggle({
       }}
       style={{ width: trackW, height: trackH }}
       className={cn(
-        'relative inline-flex shrink-0 items-center rounded-full border p-[3px] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
+        'relative inline-flex shrink-0 items-center rounded-full border p-[3px] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BE123C] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
         checked
           ? activeTrackClass
-          : 'border-zinc-300 dark:border-white/15 bg-zinc-200 dark:bg-zinc-800'
+          : 'border-rose-950/20 dark:border-rose-200/15 bg-rose-950/15 dark:bg-[#260912]'
       )}
     >
       <motion.span
@@ -111,13 +109,13 @@ export function SquashToggle({
             onClick={() => {
               if (!id && !disabled) onCheckedChange(!checked);
             }}
-            className="block text-xs font-medium text-[#09090B] dark:text-zinc-100 cursor-pointer select-none"
+            className="block text-xs font-medium text-[#1B0D11] dark:text-[#FDF2F4] cursor-pointer select-none"
           >
             {label}
           </label>
         )}
         {description && (
-          <p className="text-[11px] text-[#52525B] dark:text-zinc-400 leading-snug mt-0.5">
+          <p className="text-[11px] text-[#5E454C] dark:text-rose-200/75 leading-snug mt-0.5">
             {description}
           </p>
         )}

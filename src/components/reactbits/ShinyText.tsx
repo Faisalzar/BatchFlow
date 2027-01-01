@@ -10,7 +10,7 @@ interface ShinyTextProps {
 
 export function ShinyText({ text, className }: ShinyTextProps) {
   return (
-    <span className={cn('inline-block text-[#1D4ED8] dark:text-[#3B82F6] font-medium', className)}>
+    <span className={cn('inline-block text-[#BE123C] dark:text-[#FDA4AF] font-medium', className)}>
       {text}
     </span>
   );
@@ -23,7 +23,7 @@ interface GradientTextProps {
 
 export function GradientText({ children, className }: GradientTextProps) {
   return (
-    <span className={cn('text-[#1D4ED8] dark:text-[#3B82F6] font-semibold', className)}>
+    <span className={cn('text-[#BE123C] dark:text-[#FDA4AF] font-semibold', className)}>
       {children}
     </span>
   );

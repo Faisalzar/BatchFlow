@@ -839,10 +839,10 @@ export default function SuperAdminPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-3 text-xs font-medium">
-              <span className="inline-flex items-center gap-1.5 text-[#1D4ED8] dark:text-sky-300">
+              <span className="inline-flex items-center gap-1.5 text-[#BE123C] dark:text-[#FDA4AF]">
                 <Shield className="h-3.5 w-3.5" /> BatchFlow Founder Console
               </span>
-              <span className="text-zinc-300 dark:text-zinc-700">·</span>
+              <span className="text-rose-950/25 dark:text-rose-200/25">·</span>
               <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
                 <CheckCircle2 className="h-3.5 w-3.5" /> Authenticator Active
               </span>
@@ -850,13 +850,13 @@ export default function SuperAdminPage() {
             <PortalHandwritingWelcome
               greeting="Welcome,"
               name={currentUser?.full_name?.trim() || 'Founder'}
-              accentClassName="text-[#1D4ED8] dark:text-sky-400"
+              accentClassName="text-[#BE123C] dark:text-[#FB7185]"
               className="mt-2"
             />
-            <h2 className="text-lg sm:text-xl font-bold text-[#09090B] dark:text-white mt-1.5">
+            <h2 className="text-lg sm:text-xl font-bold text-[#1B0D11] dark:text-[#FDF2F4] mt-1.5">
               Multi-Tenant Platform Overview
             </h2>
-            <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
+            <p className="text-xs sm:text-sm text-[#5E454C] dark:text-rose-200/75">
               Monitor registered classes, SaaS MRR, seat quotas, UPI readiness, and enforce suspension policies safely.
             </p>
           </div>
@@ -944,7 +944,7 @@ export default function SuperAdminPage() {
                 });
                 toast.success(`Downloaded ${file}`);
               }}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
             >
               <FileDown className="h-4 w-4" />
               Platform PDF Report
@@ -953,9 +953,9 @@ export default function SuperAdminPage() {
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#09090B] dark:text-white hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800 shadow-xs cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FFF1F2] dark:hover:bg-[#260912] shadow-xs cursor-pointer"
             >
-              <Download className="h-4 w-4 text-[#1D4ED8]" />
+              <Download className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
               Export Tenants CSV
             </button>
           </div>
@@ -967,17 +967,17 @@ export default function SuperAdminPage() {
             theme={theme === 'dark' ? 'dark' : 'light'}
             proximity={80}
             ambient={true}
-            spotlightColor="rgba(29, 78, 216, 0.1)"
-            className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
+            spotlightColor="rgba(190, 18, 60, 0.12)"
+            className="!p-5 !rounded-2xl border border-rose-950/15 dark:border-rose-200/15"
           >
-            <div className="flex items-center justify-between text-xs font-medium text-[#52525B] dark:text-zinc-400">
+            <div className="flex items-center justify-between text-xs font-medium text-[#5E454C] dark:text-rose-200/75">
               <span>Registered Tuition Classes</span>
-              <Building2 className="h-4 w-4 text-[#1D4ED8]" />
+              <Building2 className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
             </div>
-            <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white">
+            <div className="mt-2 font-mono-num text-3xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
               <Counter value={allTuitions.length} locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
             </div>
-            <p className="mt-1 text-[11px] text-[#52525B] dark:text-zinc-400">
+            <p className="mt-1 text-[11px] text-[#5E454C] dark:text-rose-200/75">
               <span className="text-[#059669] font-semibold">{metrics.activeCount} Active</span> ·{' '}
               <span className="text-[#BE123C] font-semibold">{metrics.suspendedCount} Suspended</span>
             </p>
@@ -988,16 +988,16 @@ export default function SuperAdminPage() {
             proximity={80}
             ambient={true}
             spotlightColor="rgba(5, 150, 105, 0.1)"
-            className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
+            className="!p-5 !rounded-2xl border border-rose-950/15 dark:border-rose-200/15"
           >
-            <div className="flex items-center justify-between text-xs font-medium text-[#52525B] dark:text-zinc-400">
+            <div className="flex items-center justify-between text-xs font-medium text-[#5E454C] dark:text-rose-200/75">
               <span>Total Platform Students</span>
               <Users className="h-4 w-4 text-[#059669]" />
             </div>
-            <div className="mt-2 font-mono-num text-3xl font-bold text-[#09090B] dark:text-white">
+            <div className="mt-2 font-mono-num text-3xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
               <Counter value={metrics.totalStudents} locale="en-IN" motionBlur={true} fontSize={30} fontWeight={700} />
             </div>
-            <p className="mt-1 text-[11px] text-[#52525B] dark:text-zinc-400">
+            <p className="mt-1 text-[11px] text-[#5E454C] dark:text-rose-200/75">
               <span className="font-semibold text-[#B45309]">{metrics.nearLimitCount}</span> classes ≥80% full
             </p>
           </SpotlightCard>
@@ -1006,17 +1006,17 @@ export default function SuperAdminPage() {
             theme={theme === 'dark' ? 'dark' : 'light'}
             proximity={80}
             ambient={true}
-            spotlightColor="rgba(29, 78, 216, 0.1)"
-            className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
+            spotlightColor="rgba(190, 18, 60, 0.12)"
+            className="!p-5 !rounded-2xl border border-rose-950/15 dark:border-rose-200/15"
           >
-            <div className="flex items-center justify-between text-xs font-medium text-[#52525B] dark:text-zinc-400">
+            <div className="flex items-center justify-between text-xs font-medium text-[#5E454C] dark:text-rose-200/75">
               <span>Estimated Monthly MRR</span>
-              <IndianRupee className="h-4 w-4 text-[#1D4ED8]" />
+              <IndianRupee className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
             </div>
-            <div className="mt-2 font-mono-num text-2xl sm:text-3xl font-bold text-[#09090B] dark:text-white">
+            <div className="mt-2 font-mono-num text-2xl sm:text-3xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
               {formatINR(metrics.estimatedMrr)}
             </div>
-            <p className="mt-1 text-[11px] text-[#52525B] dark:text-zinc-400">
+            <p className="mt-1 text-[11px] text-[#5E454C] dark:text-rose-200/75">
               Pro ₹399/mo · Center ₹999/mo
             </p>
           </SpotlightCard>
@@ -1026,30 +1026,30 @@ export default function SuperAdminPage() {
             proximity={80}
             ambient={true}
             spotlightColor="rgba(5, 150, 105, 0.1)"
-            className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
+            className="!p-5 !rounded-2xl border border-rose-950/15 dark:border-rose-200/15"
           >
-            <div className="flex items-center justify-between text-xs font-medium text-[#52525B] dark:text-zinc-400">
+            <div className="flex items-center justify-between text-xs font-medium text-[#5E454C] dark:text-rose-200/75">
               <span>UPI Ready &amp; Fee Tracked</span>
-              <BarChart3 className="h-4 w-4 text-[#0369A1]" />
+              <BarChart3 className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
             </div>
-            <div className="mt-2 font-mono-num text-2xl sm:text-3xl font-bold text-[#09090B] dark:text-white">
+            <div className="mt-2 font-mono-num text-2xl sm:text-3xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
               {metrics.upiConfiguredCount}/{allTuitions.length}
             </div>
-            <p className="mt-1 text-[11px] text-[#52525B] dark:text-zinc-400 font-mono-num">
+            <p className="mt-1 text-[11px] text-[#5E454C] dark:text-rose-200/75 font-mono-num">
               Fees tracked: {formatINR(metrics.totalPlatformFeeVolume)}
             </p>
           </SpotlightCard>
         </div>
 
         {/* Cloud Storage & Infrastructure Monitor */}
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-3.5">
+        <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 shadow-editorial space-y-3.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold flex items-center gap-2 text-[#09090B] dark:text-white">
-                <Cloud className="h-4 w-4 text-[#1D4ED8]" />
+              <h2 className="text-sm font-semibold flex items-center gap-2 text-[#1B0D11] dark:text-[#FDF2F4]">
+                <Cloud className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
                 Cloud Hosting &amp; Storage Usage
               </h2>
-              <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5">
+              <p className="text-xs text-[#5E454C] dark:text-rose-200/75 mt-0.5">
                 App hosted on <strong>Vercel (Free Tier)</strong> · Database &amp; Images stored on{' '}
                 <strong>Supabase Free Plan</strong> (1 GB File Storage · 500 MB Database · 5 GB Egress)
               </p>
@@ -1058,7 +1058,7 @@ export default function SuperAdminPage() {
               type="button"
               disabled={loadingStorage}
               onClick={loadStorageStats}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer self-start sm:self-auto"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-3 py-1.5 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FFF1F2] dark:hover:bg-[#260912] cursor-pointer self-start sm:self-auto"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loadingStorage ? 'animate-spin' : ''}`} />
               {loadingStorage ? 'Checking...' : 'Refresh Storage'}
@@ -1078,28 +1078,28 @@ export default function SuperAdminPage() {
             return (
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#09090B] dark:text-white">
-                    <HardDrive className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
+                    <HardDrive className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" />
                     Used: {usedMB} MB / {quotaMB} MB (1 GB) — {pct}%
                   </span>
-                  <span className="text-[#52525B] dark:text-zinc-400">
+                  <span className="text-[#5E454C] dark:text-rose-200/75">
                     Remaining: <strong className="text-[#059669] dark:text-emerald-400">{remainingMB} MB</strong> ·{' '}
                     {storageStats?.totalFiles ?? 0} uploaded files
                   </span>
                 </div>
-                <div className="h-2.5 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                <div className="h-2.5 w-full rounded-full bg-rose-950/10 dark:bg-rose-200/10 overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${
                       isCritical
                         ? 'bg-[#BE123C]'
                         : isWarning
                           ? 'bg-[#F59E0B]'
-                          : 'bg-[#1D4ED8] dark:bg-[#3B82F6]'
+                          : 'bg-[#BE123C] dark:bg-[#E11D48]'
                     }`}
                     style={{ width: `${Math.max(usedBytes > 0 ? 2 : 0, pct)}%` }}
                   />
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#52525B] dark:text-zinc-400">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5E454C] dark:text-rose-200/75">
                   <div className="flex flex-wrap gap-3 font-mono-num">
                     {(storageStats?.buckets ?? []).map((b) => (
                       <span key={b.bucketId}>
@@ -1117,14 +1117,14 @@ export default function SuperAdminPage() {
         </div>
 
         {/* Real-Time System Health & Incident Alerts */}
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-3.5">
+        <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 shadow-editorial space-y-3.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold flex items-center gap-2 text-[#09090B] dark:text-white">
+              <h2 className="text-sm font-semibold flex items-center gap-2 text-[#1B0D11] dark:text-[#FDF2F4]">
                 <Activity className="h-4 w-4 text-[#BE123C]" />
                 Real-Time System Health &amp; Incident Alerts
               </h2>
-              <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5">
+              <p className="text-xs text-[#5E454C] dark:text-rose-200/75 mt-0.5">
                 Catches server crashes, browser errors, failed cron jobs &amp; DB timeouts automatically before users report them.
               </p>
             </div>
@@ -1133,7 +1133,7 @@ export default function SuperAdminPage() {
                 type="button"
                 disabled={sendingTestAlert}
                 onClick={handleSendTestAlert}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#09090B] dark:bg-[#3B82F6] text-white px-3 py-1.5 text-xs font-semibold hover:opacity-90 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 <BellRing className="h-3.5 w-3.5" />
                 {sendingTestAlert ? 'Sending...' : 'Send Test Alert'}
@@ -1142,7 +1142,7 @@ export default function SuperAdminPage() {
                 type="button"
                 disabled={loadingAlerts}
                 onClick={loadIncidentAlerts}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-3 py-1.5 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FFF1F2] dark:hover:bg-[#260912] cursor-pointer"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${loadingAlerts ? 'animate-spin' : ''}`} />
                 Refresh Alerts
@@ -1166,20 +1166,20 @@ export default function SuperAdminPage() {
                 className={`inline-flex items-center gap-1.5 font-medium ${
                   alertChannels.pushConfigured
                     ? 'text-[#059669] dark:text-emerald-300'
-                    : 'text-[#52525B] dark:text-zinc-400'
+                    : 'text-[#5E454C] dark:text-rose-200/70'
                 }`}
               >
-                <span className={`h-1.5 w-1.5 rounded-full ${alertChannels.pushConfigured ? 'bg-emerald-500' : 'bg-zinc-400'}`} />
+                <span className={`h-1.5 w-1.5 rounded-full ${alertChannels.pushConfigured ? 'bg-emerald-500' : 'bg-[#98737D]'}`} />
                 Web Push: {alertChannels.pushConfigured ? 'Active' : 'Disabled'}
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 font-medium ${
                   alertChannels.webhookConfigured
                     ? 'text-[#059669] dark:text-emerald-300'
-                    : 'text-[#52525B] dark:text-zinc-400'
+                    : 'text-[#5E454C] dark:text-rose-200/70'
                 }`}
               >
-                <span className={`h-1.5 w-1.5 rounded-full ${alertChannels.webhookConfigured ? 'bg-emerald-500' : 'bg-zinc-400'}`} />
+                <span className={`h-1.5 w-1.5 rounded-full ${alertChannels.webhookConfigured ? 'bg-emerald-500' : 'bg-[#98737D]'}`} />
                 Webhook: {alertChannels.webhookConfigured ? 'Connected' : 'Optional'}
               </span>
               <span
@@ -1196,7 +1196,7 @@ export default function SuperAdminPage() {
           )}
 
           {incidentAlerts.filter((a) => !a.resolved).length === 0 ? (
-            <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/50 p-3.5 text-xs text-[#059669] flex items-center gap-2 font-medium">
+            <div className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] p-3.5 text-xs text-[#059669] flex items-center gap-2 font-medium">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               All systems operational — zero unresolved breakage incidents right now.
             </div>
@@ -1207,7 +1207,7 @@ export default function SuperAdminPage() {
                   key={alert.id}
                   className={`rounded-xl border p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
                     alert.resolved
-                      ? 'border-[#E4E4E7] dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/30 opacity-65'
+                      ? 'border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5]/70 dark:bg-[#140409]/50 opacity-65'
                       : 'border-[#FECDD3] bg-[#FFF1F2]/60 dark:border-rose-500/30 dark:bg-rose-950/20'
                   }`}
                 >
@@ -1224,14 +1224,14 @@ export default function SuperAdminPage() {
                       >
                         {alert.severity}
                       </span>
-                      <span className="font-mono-num font-semibold text-[#09090B] dark:text-white">
+                      <span className="font-mono-num font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                         {alert.route || '/'}
                       </span>
-                      <span className="text-[11px] text-[#52525B] dark:text-zinc-400">
+                      <span className="text-[11px] text-[#5E454C] dark:text-rose-200/75">
                         {alert.source} · {alert.occurrences}x · {new Date(alert.last_seen_at).toLocaleString()}
                       </span>
                     </div>
-                    <p className="mt-1 font-medium text-[#09090B] dark:text-zinc-100 break-words">
+                    <p className="mt-1 font-medium text-[#1B0D11] dark:text-rose-100 break-words">
                       {alert.message}
                     </p>
                   </div>
@@ -1239,7 +1239,7 @@ export default function SuperAdminPage() {
                     <button
                       type="button"
                       onClick={() => handleResolveAlert(alert.id)}
-                      className="shrink-0 rounded-lg border border-[#E4E4E7] dark:border-white/15 bg-white dark:bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-[#09090B] dark:text-white hover:bg-zinc-100 cursor-pointer self-start sm:self-center"
+                      className="shrink-0 rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912] px-2.5 py-1 text-[11px] font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FFF1F2] dark:hover:bg-[#350D1A] cursor-pointer self-start sm:self-center"
                     >
                       Mark Resolved
                     </button>
@@ -1253,20 +1253,20 @@ export default function SuperAdminPage() {
         {/* Admin-Only Corrections & Homework Reopen Queue */}
         <div
           id="admin-correction-queue"
-          className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-4"
+          className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 shadow-editorial space-y-4"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-[#09090B] dark:text-white flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4] flex items-center gap-2">
                 <Lock className="h-4 w-4 text-[#B45309]" />
                 Admin Corrections &amp; Homework Reopen Queue
               </h2>
-              <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5">
+              <p className="text-xs text-[#5E454C] dark:text-rose-200/75 mt-0.5">
                 Tutors &amp; students cannot edit locked Attendance, Auto-Absent EOD, Homework, Marks, Paid Fees, or Certificates. Review and approve requests here.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex rounded-xl border border-[#E4E4E7] dark:border-white/10 p-0.5 text-xs">
+              <div className="flex rounded-xl border border-rose-950/15 dark:border-rose-200/15 p-0.5 text-xs">
                 {(['pending', 'all'] as const).map((k) => (
                   <button
                     key={k}
@@ -1275,7 +1275,7 @@ export default function SuperAdminPage() {
                     className={`rounded-lg px-2.5 py-1 font-semibold cursor-pointer ${
                       correctionFilter === k
                         ? 'bg-[#B45309] text-white'
-                        : 'text-[#52525B] dark:text-zinc-300'
+                        : 'text-[#5E454C] dark:text-rose-200/80'
                     }`}
                   >
                     {k === 'pending'
@@ -1288,7 +1288,7 @@ export default function SuperAdminPage() {
                 type="button"
                 disabled={loadingCorrections}
                 onClick={loadCorrectionQueue}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-3 py-1.5 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FFF1F2] dark:hover:bg-[#260912] cursor-pointer"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${loadingCorrections ? 'animate-spin' : ''}`} />
                 Refresh Queue
@@ -1302,7 +1302,7 @@ export default function SuperAdminPage() {
             );
             if (visibleReqs.length === 0) {
               return (
-                <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/50 p-4 text-xs text-[#059669] flex items-center gap-2 font-medium">
+                <div className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] p-4 text-xs text-[#059669] flex items-center gap-2 font-medium">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
                   No pending correction or reopen requests right now.
                 </div>
@@ -1314,14 +1314,14 @@ export default function SuperAdminPage() {
                 {visibleReqs.map((reqRow) => (
                   <div
                     key={reqRow.id}
-                    className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/60 p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs"
+                    className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs"
                   >
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded-md bg-[#FFFBEB] dark:bg-amber-950/60 px-2 py-0.5 text-[10px] font-bold uppercase text-[#B45309] dark:text-amber-300">
                           {reqRow.record_type.replace(/_/g, ' ')}
                         </span>
-                        <span className="font-semibold text-[#09090B] dark:text-white">
+                        <span className="font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                           {reqRow.summary_title}
                         </span>
                         <span
@@ -1329,10 +1329,10 @@ export default function SuperAdminPage() {
                             reqRow.status === 'approved'
                               ? 'bg-[#ECFDF5] text-[#059669]'
                               : reqRow.status === 'consumed'
-                                ? 'bg-zinc-200 text-zinc-700'
+                                ? 'bg-rose-950/10 text-[#5E454C] dark:bg-rose-200/10 dark:text-rose-200'
                                 : reqRow.status === 'rejected'
                                   ? 'bg-[#FFF1F2] text-[#BE123C]'
-                                  : 'bg-sky-100 text-[#0369A1]'
+                                  : 'bg-[#FFFBEB] text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300'
                           }`}
                         >
                           {reqRow.status === 'approved'
@@ -1342,7 +1342,7 @@ export default function SuperAdminPage() {
                               : reqRow.status}
                         </span>
                       </div>
-                      <p className="text-[#52525B] dark:text-zinc-300">
+                      <p className="text-[#5E454C] dark:text-rose-200/80">
                         Requested by <strong>{reqRow.requested_by_name}</strong> ({reqRow.requested_by_role})
                         {' · '}
                         {new Date(reqRow.created_at).toLocaleString('en-IN', {
@@ -1353,10 +1353,10 @@ export default function SuperAdminPage() {
                           minute: '2-digit',
                         })}
                       </p>
-                      <p className="text-[#09090B] dark:text-zinc-200 font-medium">
+                      <p className="text-[#1B0D11] dark:text-rose-100 font-medium">
                         Reason: &ldquo;{reqRow.reason}&rdquo;
                       </p>
-                      <p className="font-mono-num text-[11px] text-[#52525B] dark:text-zinc-400">
+                      <p className="font-mono-num text-[11px] text-[#5E454C] dark:text-rose-200/70">
                         Requested change: {JSON.stringify(reqRow.requested_value)}
                       </p>
                     </div>
@@ -1408,15 +1408,15 @@ export default function SuperAdminPage() {
         {/* Security & Auth Audit Logs (Super Admin Only — never exposed to tutors, parents, or students) */}
         <div
           id="security-audit-logs"
-          className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-4"
+          className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 shadow-editorial space-y-4"
         >
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-[#09090B] dark:text-white flex items-center gap-2">
-                <KeyRound className="h-4 w-4 text-[#1D4ED8]" />
+              <h2 className="text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4] flex items-center gap-2">
+                <KeyRound className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
                 Security &amp; Auth Audit Logs (Admin-Only)
               </h2>
-              <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5">
+              <p className="text-xs text-[#5E454C] dark:text-rose-200/75 mt-0.5">
                 Immutable log of every portal sign-in, failed attempt, 24h temporary passcode issue/expiry, biometric passkey change, and parent forgot-passcode request.
               </p>
             </div>
@@ -1425,7 +1425,7 @@ export default function SuperAdminPage() {
                 type="button"
                 onClick={handleExportAuditLogsCsv}
                 disabled={filteredAuditLogs.length === 0}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-3 py-1.5 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FFF1F2] dark:hover:bg-[#260912] disabled:opacity-50 cursor-pointer"
               >
                 <FileDown className="h-3.5 w-3.5 text-[#059669]" /> Export CSV
               </button>
@@ -1433,7 +1433,7 @@ export default function SuperAdminPage() {
                 type="button"
                 disabled={loadingAuditLogs}
                 onClick={loadAuditLogs}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-3 py-1.5 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FFF1F2] dark:hover:bg-[#260912] cursor-pointer"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${loadingAuditLogs ? 'animate-spin' : ''}`} />
                 Refresh Logs
@@ -1442,7 +1442,7 @@ export default function SuperAdminPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs font-mono-num">
-            <span className="font-semibold text-[#09090B] dark:text-zinc-200">
+            <span className="font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
               Total Logged: {auditSummary.total}
             </span>
             <span className="font-semibold text-[#B45309] dark:text-amber-300">
@@ -1471,8 +1471,8 @@ export default function SuperAdminPage() {
                   onClick={() => setAuditFilter(tab.key)}
                   className={`rounded-lg px-2.5 py-1 font-semibold cursor-pointer ${
                     auditFilter === tab.key
-                      ? 'bg-[#1D4ED8] text-white'
-                      : 'bg-zinc-100 dark:bg-zinc-800 text-[#52525B] dark:text-zinc-300'
+                      ? 'bg-[#BE123C] dark:bg-[#E11D48] text-white'
+                      : 'bg-[#FAF5F5] dark:bg-[#260912] text-[#5E454C] dark:text-rose-200/80'
                   }`}
                 >
                   {tab.label}
@@ -1489,15 +1489,15 @@ export default function SuperAdminPage() {
           </div>
 
           {filteredAuditLogs.length === 0 ? (
-            <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/50 p-4 text-xs text-[#52525B] dark:text-zinc-400">
+            <div className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] p-4 text-xs text-[#5E454C] dark:text-rose-200/75">
               {loadingAuditLogs
                 ? 'Loading admin security audit stream...'
                 : 'No matching authentication or passcode events recorded yet.'}
             </div>
           ) : (
-            <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl border border-[#E4E4E7] dark:border-white/10">
+            <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl border border-rose-950/15 dark:border-rose-200/15">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 bg-[#F9F9FB] dark:bg-zinc-900 border-b border-[#E4E4E7] dark:border-white/10 text-[11px] font-semibold text-[#52525B] dark:text-zinc-400">
+                <thead className="sticky top-0 bg-[#FAF5F5] dark:bg-[#140409] border-b border-rose-950/15 dark:border-rose-200/15 text-[11px] font-semibold text-[#5E454C] dark:text-rose-200/75">
                   <tr>
                     <th className="py-2.5 px-3">Time (IST)</th>
                     <th className="py-2.5 px-3">Event</th>
@@ -1506,7 +1506,7 @@ export default function SuperAdminPage() {
                     <th className="py-2.5 px-3">Details &amp; IP</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E4E4E7] dark:divide-white/5">
+                <tbody className="divide-y divide-rose-950/10 dark:divide-rose-200/10">
                   {filteredAuditLogs.map((entry) => {
                     const badgeClass =
                       entry.severity === 'alert'
@@ -1517,9 +1517,9 @@ export default function SuperAdminPage() {
                     return (
                       <tr
                         key={entry.id}
-                        className="hover:bg-zinc-50/80 dark:hover:bg-zinc-900/40 align-top"
+                        className="hover:bg-[#FFF1F2]/40 dark:hover:bg-[#260912]/60 align-top"
                       >
-                        <td className="py-2.5 px-3 whitespace-nowrap font-mono-num text-[11px] text-[#52525B] dark:text-zinc-400">
+                        <td className="py-2.5 px-3 whitespace-nowrap font-mono-num text-[11px] text-[#5E454C] dark:text-rose-200/75">
                           {new Date(entry.created_at).toLocaleString('en-IN', {
                             timeZone: 'Asia/Kolkata',
                             day: '2-digit',
@@ -1535,38 +1535,38 @@ export default function SuperAdminPage() {
                           </span>
                         </td>
                         <td className="py-2.5 px-3">
-                          <p className="font-semibold text-[#09090B] dark:text-white">
+                          <p className="font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                             {entry.actor_name || entry.actor_role || 'User'}
                             {entry.actor_role && (
-                              <span className="ml-1.5 rounded bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 text-[10px] font-medium text-[#52525B] dark:text-zinc-300">
+                              <span className="ml-1.5 rounded bg-rose-950/10 dark:bg-rose-200/10 px-1.5 py-0.5 text-[10px] font-medium text-[#5E454C] dark:text-rose-200">
                                 {entry.actor_role}
                               </span>
                             )}
                           </p>
                           {entry.actor_identifier && (
-                            <p className="font-mono-num text-[11px] text-[#52525B] dark:text-zinc-400 mt-0.5">
+                            <p className="font-mono-num text-[11px] text-[#5E454C] dark:text-rose-200/75 mt-0.5">
                               {entry.actor_identifier}
                             </p>
                           )}
                         </td>
                         <td className="py-2.5 px-3">
-                          <p className="font-medium text-[#09090B] dark:text-zinc-200">
+                          <p className="font-medium text-[#1B0D11] dark:text-[#FDF2F4]">
                             {entry.tuition_name || '—'}
                           </p>
                           {entry.portal && (
-                            <p className="text-[11px] text-[#52525B] dark:text-zinc-400">
+                            <p className="text-[11px] text-[#5E454C] dark:text-rose-200/75">
                               Portal: {entry.portal}
                             </p>
                           )}
                         </td>
                         <td className="py-2.5 px-3 max-w-xs">
-                          <p className="text-[#09090B] dark:text-zinc-200 break-words">
+                          <p className="text-[#1B0D11] dark:text-rose-100 break-words">
                             {entry.details || '—'}
                           </p>
                           {(entry.ip_address || entry.user_agent) && (
                             <p
                               title={entry.user_agent || undefined}
-                              className="font-mono-num text-[10px] text-[#71717A] mt-0.5 truncate"
+                              className="font-mono-num text-[10px] text-[#765F66] dark:text-rose-200/60 mt-0.5 truncate"
                             >
                               IP: {entry.ip_address || 'unknown'}
                               {entry.user_agent ? ` · ${entry.user_agent}` : ''}
@@ -1585,31 +1585,31 @@ export default function SuperAdminPage() {
         {/* Feature 2: Analytics Charts */}
         {allTuitions.length > 0 && (
           <div className="grid gap-4 lg:grid-cols-2">
-            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial">
-              <h2 className="text-sm font-semibold text-[#09090B] dark:text-white mb-3">
+            <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 shadow-editorial">
+              <h2 className="text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-3">
                 Tenants by Plan Tier
               </h2>
               <div className="h-44 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={metrics.planChartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#27272a' : '#e4e4e7'} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#3d1522' : '#ebd9dc'} />
                     <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                     <Tooltip />
-                    <Bar dataKey="count" name="Classes" fill="#1D4ED8" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="count" name="Classes" fill="#BE123C" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial">
-              <h2 className="text-sm font-semibold text-[#09090B] dark:text-white mb-3">
+            <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 shadow-editorial">
+              <h2 className="text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-3">
                 Active Institute Categories
               </h2>
               <div className="h-44 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={metrics.categoryChartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#27272a' : '#e4e4e7'} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#3d1522' : '#ebd9dc'} />
                     <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                     <Tooltip />
@@ -1622,9 +1622,9 @@ export default function SuperAdminPage() {
         )}
 
         {/* Feature 1: Search, Filters & Tenant Directory */}
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-4">
+        <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 shadow-editorial space-y-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-[#09090B] dark:text-white">
+            <h2 className="text-lg font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
               All Registered Tenants ({filteredTuitions.length})
             </h2>
 
@@ -1640,7 +1640,7 @@ export default function SuperAdminPage() {
                 value={planFilter}
                 onChange={(e) => setPlanFilter(e.target.value as 'all' | PlanTier)}
                 aria-label="Filter by plan tier"
-                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none"
+                className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C]"
               >
                 <option value="all">All Plans</option>
                 <option value="free">Free</option>
@@ -1652,7 +1652,7 @@ export default function SuperAdminPage() {
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'suspended')}
                 aria-label="Filter by status"
-                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none"
+                className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C]"
               >
                 <option value="all">All Status</option>
                 <option value="active">Active Only</option>
@@ -1663,7 +1663,7 @@ export default function SuperAdminPage() {
                 value={focusFilter}
                 onChange={(e) => setFocusFilter(e.target.value as 'all' | 'near_limit' | 'missing_upi')}
                 aria-label="Filter by onboarding or capacity"
-                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none"
+                className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C]"
               >
                 <option value="all">All Alerts</option>
                 <option value="near_limit">≥80% Student Cap</option>
@@ -1674,7 +1674,7 @@ export default function SuperAdminPage() {
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as 'newest' | 'most_students' | 'name')}
                 aria-label="Sort classes"
-                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none"
+                className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C]"
               >
                 <option value="newest">Newest First</option>
                 <option value="most_students">Most Students</option>
@@ -1684,7 +1684,7 @@ export default function SuperAdminPage() {
           </div>
 
           {filteredTuitions.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 p-8 text-center text-sm text-[#52525B]">
+            <div className="rounded-2xl border border-dashed border-rose-950/15 dark:border-rose-200/15 p-8 text-center text-sm text-[#5E454C] dark:text-rose-200/75">
               No tuition workspaces matched the active filters.
             </div>
           ) : (
@@ -1700,14 +1700,14 @@ export default function SuperAdminPage() {
                 return (
                   <div
                     key={t.id}
-                    className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-[#F9F9FB]/50 dark:bg-zinc-900/40"
+                    className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-[#FAF5F5]/65 dark:bg-[#140409]"
                   >
                     <div className="space-y-2 flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-base font-semibold text-[#09090B] dark:text-white">
+                        <h3 className="text-base font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                           {t.name}
                         </h3>
-                        <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-medium capitalize">
+                        <span className="rounded-lg bg-rose-950/10 dark:bg-rose-200/10 px-2 py-0.5 text-[11px] font-medium capitalize text-[#1B0D11] dark:text-[#FDF2F4]">
                           {t.category.replace(/_/g, ' ')}
                         </span>
                         <span
@@ -1727,7 +1727,7 @@ export default function SuperAdminPage() {
                         <span
                           className={`text-[11px] font-medium ${
                             t.upi_id?.trim()
-                              ? 'text-[#0369A1] dark:text-sky-300'
+                              ? 'text-[#059669] dark:text-emerald-300'
                               : 'text-[#B45309] dark:text-amber-300'
                           }`}
                         >
@@ -1736,8 +1736,8 @@ export default function SuperAdminPage() {
                       </div>
 
                       {/* Owner Contact Strip (Feature 3) */}
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#52525B] dark:text-zinc-400">
-                        <span className="font-medium text-[#09090B] dark:text-zinc-200">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5E454C] dark:text-rose-200/75">
+                        <span className="font-medium text-[#1B0D11] dark:text-[#FDF2F4]">
                           Owner: {owner?.full_name || 'Registered Tutor'}
                         </span>
                         {owner?.email && (
@@ -1752,7 +1752,7 @@ export default function SuperAdminPage() {
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#52525B] dark:text-zinc-400 font-mono-num">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5E454C] dark:text-rose-200/75 font-mono-num">
                         <span>/t/{t.slug}</span>
                         <span>Invite: {t.invite_code}</span>
                         <span>
@@ -1767,14 +1767,14 @@ export default function SuperAdminPage() {
                       </div>
 
                       {/* Capacity Progress Bar */}
-                      <div className="max-w-xs h-1.5 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                      <div className="max-w-xs h-1.5 w-full rounded-full bg-rose-950/10 dark:bg-rose-200/10 overflow-hidden">
                         <div
                           className={`h-full transition-all ${
                             capPct >= 95
                               ? 'bg-[#BE123C]'
                               : capPct >= 80
                                 ? 'bg-[#B45309]'
-                                : 'bg-[#1D4ED8]'
+                                : 'bg-[#BE123C] dark:bg-[#E11D48]'
                           }`}
                           style={{ width: `${capPct}%` }}
                         />
@@ -1801,7 +1801,7 @@ export default function SuperAdminPage() {
                           });
                           toast.success(`${t.name} updated to ${tier.toUpperCase()} tier (${maxStudents} seats)`);
                         }}
-                        className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold uppercase outline-none"
+                        className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912] px-3 py-1.5 text-xs font-semibold uppercase text-[#1B0D11] dark:text-[#FDF2F4] outline-none"
                       >
                         <option value="free">Free (20)</option>
                         <option value="pro">Pro (150)</option>
@@ -1811,9 +1811,9 @@ export default function SuperAdminPage() {
                       <button
                         type="button"
                         onClick={() => openInspector(t)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold hover:bg-[#F0F9FF] dark:hover:bg-zinc-800 cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912] px-3 py-1.5 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FFF1F2] dark:hover:bg-[#350D1A] cursor-pointer"
                       >
-                        <Eye className="h-3.5 w-3.5 text-[#1D4ED8]" /> Inspect
+                        <Eye className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" /> Inspect
                       </button>
 
                       {outreachUrl && (
@@ -1832,7 +1832,7 @@ export default function SuperAdminPage() {
                         <button
                           type="button"
                           onClick={() => openSuspendModal(t)}
-                          className="inline-flex items-center gap-1 rounded-xl border border-[#FECDD3] bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-[#BE123C] hover:bg-[#FFF1F2] cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-xl border border-[#FECDD3] dark:border-rose-300/20 bg-white dark:bg-[#260912] px-3 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:bg-[#FFF1F2] dark:hover:bg-[#350D1A] cursor-pointer"
                         >
                           <Lock className="h-3.5 w-3.5" /> Suspend
                         </button>
@@ -1851,7 +1851,7 @@ export default function SuperAdminPage() {
                           href={`/t/${t.slug}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                          className="inline-flex items-center gap-1 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912] px-3 py-1.5 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FFF1F2] dark:hover:bg-[#350D1A]"
                         >
                           <ExternalLink className="h-3.5 w-3.5" /> Mini-Site
                         </Link>
@@ -1865,7 +1865,7 @@ export default function SuperAdminPage() {
                         }}
                         title="Delete test workspace"
                         aria-label={`Delete ${t.name}`}
-                        className="inline-flex items-center justify-center rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 p-1.5 text-zinc-500 hover:border-[#FECDD3] hover:text-[#BE123C] hover:bg-[#FFF1F2] cursor-pointer"
+                        className="inline-flex items-center justify-center rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912] p-1.5 text-[#765F66] dark:text-rose-200/70 hover:border-[#FECDD3] hover:text-[#BE123C] hover:bg-[#FFF1F2] dark:hover:bg-[#350D1A] cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -1878,31 +1878,31 @@ export default function SuperAdminPage() {
         </div>
 
         {/* Contact Us Platform Inbox */}
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-4">
+        <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 shadow-editorial space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold flex items-center gap-2 text-[#09090B] dark:text-white">
-                <Inbox className="h-4 w-4 text-[#1D4ED8]" /> Contact Us Inquiries
+              <h2 className="text-base font-semibold flex items-center gap-2 text-[#1B0D11] dark:text-[#FDF2F4]">
+                <Inbox className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" /> Contact Us Inquiries
                 {contactMessages.filter((m) => m.status === 'new').length > 0 && (
-                  <span className="rounded-md bg-[#1D4ED8] px-1.5 py-0.5 text-[10px] font-bold font-mono-num text-white">
+                  <span className="rounded-md bg-[#BE123C] dark:bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold font-mono-num text-white">
                     {contactMessages.filter((m) => m.status === 'new').length} new
                   </span>
                 )}
               </h2>
-              <p className="text-xs text-[#52525B] dark:text-zinc-400">
+              <p className="text-xs text-[#5E454C] dark:text-rose-200/75">
                 Messages submitted from the public <code className="font-mono-num">/contact</code> page.
               </p>
             </div>
           </div>
 
           {mode !== 'supabase' ? (
-            <div className="rounded-xl border border-dashed border-[#E4E4E7] dark:border-white/10 p-5 text-center text-xs text-[#52525B]">
+            <div className="rounded-xl border border-dashed border-rose-950/15 dark:border-rose-200/15 p-5 text-center text-xs text-[#5E454C] dark:text-rose-200/75">
               Connect live Supabase in environment settings to view <code className="font-mono-num">/contact</code> visitor inquiries.
             </div>
           ) : loadingInbox ? (
-            <p className="text-xs text-[#52525B]">Loading contact messages...</p>
+            <p className="text-xs text-[#5E454C] dark:text-rose-200/75">Loading contact messages...</p>
           ) : contactMessages.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#E4E4E7] dark:border-white/10 p-5 text-center text-xs text-[#52525B]">
+            <div className="rounded-xl border border-dashed border-rose-950/15 dark:border-rose-200/15 p-5 text-center text-xs text-[#5E454C] dark:text-rose-200/75">
               No platform contact messages yet (ensure <code className="font-mono-num">003_contact_messages.sql</code> is executed in Supabase SQL Editor).
             </div>
           ) : (
@@ -1912,15 +1912,15 @@ export default function SuperAdminPage() {
                 return (
                   <div
                     key={m.id}
-                    className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/60 p-4 space-y-2.5"
+                    className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] p-4 space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-mono-num text-[11px] font-bold text-[#1D4ED8]">
+                          <span className="font-mono-num text-[11px] font-bold text-[#BE123C] dark:text-[#FDA4AF]">
                             {m.ticket_code}
                           </span>
-                          <span className="text-xs font-semibold text-[#09090B] dark:text-white">
+                          <span className="text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                             {m.name}
                           </span>
                           <span
@@ -1928,19 +1928,19 @@ export default function SuperAdminPage() {
                               m.status === 'resolved'
                                 ? 'text-[#059669]'
                                 : m.status === 'replied'
-                                  ? 'text-[#1D4ED8]'
+                                  ? 'text-[#BE123C] dark:text-[#FDA4AF]'
                                   : 'text-[#B45309]'
                             }`}
                           >
                             <span
                               className={`h-1.5 w-1.5 rounded-full ${
-                                m.status === 'resolved' ? 'bg-emerald-500' : m.status === 'replied' ? 'bg-[#1D4ED8]' : 'bg-amber-500'
+                                m.status === 'resolved' ? 'bg-emerald-500' : m.status === 'replied' ? 'bg-[#BE123C]' : 'bg-amber-500'
                               }`}
                             />
                             {m.status}
                           </span>
                         </div>
-                        <p className="text-[11px] text-[#52525B] dark:text-zinc-400">
+                        <p className="text-[11px] text-[#5E454C] dark:text-rose-200/75">
                           {m.topic}
                           {m.institute_name ? ` · ${m.institute_name}` : ''}
                         </p>
@@ -1949,14 +1949,14 @@ export default function SuperAdminPage() {
                         className={`text-[11px] font-medium ${
                           m.email_delivered
                             ? 'text-[#059669]'
-                            : 'text-[#52525B] dark:text-zinc-400'
+                            : 'text-[#5E454C] dark:text-rose-200/75'
                         }`}
                       >
                         {m.email_delivered ? 'Emailed' : 'Inbox Only'}
                       </span>
                     </div>
 
-                    <p className="text-xs text-[#09090B] dark:text-zinc-200 whitespace-pre-wrap leading-relaxed">
+                    <p className="text-xs text-[#1B0D11] dark:text-rose-100 whitespace-pre-wrap leading-relaxed">
                       {m.message}
                     </p>
 
@@ -1964,7 +1964,7 @@ export default function SuperAdminPage() {
                       <div className="flex flex-wrap items-center gap-3">
                         <a
                           href={`mailto:${m.email}?subject=${encodeURIComponent(`Re: [${m.ticket_code}] ${m.topic}`)}`}
-                          className="inline-flex items-center gap-1 font-semibold text-[#1D4ED8] hover:underline"
+                          className="inline-flex items-center gap-1 font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:underline"
                         >
                           <Mail className="h-3 w-3" /> {m.email}
                         </a>
@@ -1987,7 +1987,7 @@ export default function SuperAdminPage() {
                           <button
                             type="button"
                             onClick={() => handleUpdateContactStatus(m.id, 'replied')}
-                            className="rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-2 py-1 font-semibold hover:bg-zinc-50 cursor-pointer"
+                            className="rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912] px-2 py-1 font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FFF1F2] cursor-pointer"
                           >
                             Mark Replied
                           </button>
@@ -2025,7 +2025,7 @@ export default function SuperAdminPage() {
         {inspectTuition && (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-[#52525B] dark:text-zinc-400">
+              <p className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">
                 Download complete compliance, fee &amp; seat audit
               </p>
               <button
@@ -2046,52 +2046,52 @@ export default function SuperAdminPage() {
                   });
                   toast.success(`Downloaded ${file}`);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-3 py-1.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300 hover:bg-sky-100 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2] dark:bg-[#BE123C]/20 px-3 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:bg-rose-100 cursor-pointer"
               >
                 <FileDown className="h-3.5 w-3.5" />
                 Download Audit PDF
               </button>
             </div>
 
-            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/70 p-4 space-y-2 text-xs">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#52525B]">
+            <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] p-4 space-y-2 text-xs">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5E454C] dark:text-rose-200/75">
                 Owner &amp; Contact
               </p>
-              <p className="text-sm font-semibold text-[#09090B] dark:text-white">
+              <p className="text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                 {ownerByTuition[inspectTuition.id]?.full_name || 'Registered Tutor'}
               </p>
-              <p className="text-[#52525B] dark:text-zinc-400">
+              <p className="text-[#5E454C] dark:text-rose-200/75">
                 Email: {ownerByTuition[inspectTuition.id]?.email || '—'}
               </p>
-              <p className="text-[#52525B] dark:text-zinc-400 font-mono-num">
+              <p className="text-[#5E454C] dark:text-rose-200/75 font-mono-num">
                 Phone: {ownerByTuition[inspectTuition.id]?.phone || inspectTuition.phone || '—'}
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3">
-                <p className="text-[#52525B]">Students Enrolled</p>
-                <p className="font-mono-num text-lg font-bold mt-0.5">
+              <div className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 p-3">
+                <p className="text-[#5E454C] dark:text-rose-200/75">Students Enrolled</p>
+                <p className="font-mono-num text-lg font-bold mt-0.5 text-[#1B0D11] dark:text-[#FDF2F4]">
                   {allStudentsCountByTuition[inspectTuition.id] ?? 0} / {inspectTuition.max_students}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3">
-                <p className="text-[#52525B]">Admission Leads</p>
-                <p className="font-mono-num text-lg font-bold mt-0.5">
+              <div className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 p-3">
+                <p className="text-[#5E454C] dark:text-rose-200/75">Admission Leads</p>
+                <p className="font-mono-num text-lg font-bold mt-0.5 text-[#1B0D11] dark:text-[#FDF2F4]">
                   {allInquiriesCountByTuition[inspectTuition.id]?.total ?? 0}{' '}
                   <span className="text-xs font-normal text-[#059669]">
                     ({allInquiriesCountByTuition[inspectTuition.id]?.enrolledCount ?? 0} enrolled)
                   </span>
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3">
-                <p className="text-[#52525B]">UPI Collected</p>
-                <p className="font-mono-num text-base font-bold text-[#0369A1] mt-0.5">
+              <div className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 p-3">
+                <p className="text-[#5E454C] dark:text-rose-200/75">UPI Collected</p>
+                <p className="font-mono-num text-base font-bold text-[#BE123C] dark:text-[#FDA4AF] mt-0.5">
                   {formatINR(allFeesSummaryByTuition[inspectTuition.id]?.collectedUpi ?? 0)}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3">
-                <p className="text-[#52525B]">Cash Collected</p>
+              <div className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 p-3">
+                <p className="text-[#5E454C] dark:text-rose-200/75">Cash Collected</p>
                 <p className="font-mono-num text-base font-bold text-[#B45309] mt-0.5">
                   {formatINR(allFeesSummaryByTuition[inspectTuition.id]?.collectedCash ?? 0)}
                 </p>
@@ -2100,10 +2100,10 @@ export default function SuperAdminPage() {
 
             <form
               onSubmit={handleSaveCustomQuota}
-              className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 p-4 space-y-3"
+              className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 p-4 space-y-3"
             >
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#52525B] flex items-center gap-1.5">
-                <SlidersHorizontal className="h-3.5 w-3.5 text-[#1D4ED8]" /> Plan &amp; Custom Seat Quota
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#5E454C] dark:text-rose-200/75 flex items-center gap-1.5">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" /> Plan &amp; Custom Seat Quota
               </h3>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -2111,7 +2111,7 @@ export default function SuperAdminPage() {
                   <select
                     value={customTierInput}
                     onChange={(e) => setCustomTierInput(e.target.value as PlanTier)}
-                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold uppercase outline-none"
+                    className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs font-semibold uppercase outline-none"
                   >
                     <option value="free">Free</option>
                     <option value="pro">Pro</option>
@@ -2126,31 +2126,31 @@ export default function SuperAdminPage() {
                     max={10000}
                     value={customLimitInput}
                     onChange={(e) => setCustomLimitInput(e.target.value)}
-                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-mono-num font-bold outline-none"
+                    className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs font-mono-num font-bold outline-none"
                   />
                 </div>
               </div>
               <button
                 type="submit"
-                className="w-full rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-2.5 text-xs font-semibold text-white cursor-pointer"
+                className="w-full rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] py-2.5 text-xs font-semibold text-white cursor-pointer"
               >
                 Save Plan &amp; Custom Seat Limit
               </button>
             </form>
 
-            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 p-4 space-y-2 text-xs">
+            <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 p-4 space-y-2 text-xs">
               <p className="font-semibold">Levels Offered ({inspectTuition.levels_offered.length})</p>
               <div className="flex flex-wrap gap-1.5">
                 {inspectTuition.levels_offered.map((lvl) => (
                   <span
                     key={lvl}
-                    className="rounded-md bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-2 py-0.5 text-[11px] font-medium text-[#0369A1] dark:text-sky-300"
+                    className="rounded-md bg-[#FFF1F2] dark:bg-[#BE123C]/20 border border-[#FECDD3] dark:border-rose-300/20 px-2 py-0.5 text-[11px] font-medium text-[#BE123C] dark:text-[#FDA4AF]"
                   >
                     {lvl}
                   </span>
                 ))}
               </div>
-              <p className="pt-2 text-[#52525B] font-mono-num">
+              <p className="pt-2 text-[#5E454C] dark:text-rose-200/75 font-mono-num">
                 UPI ID: {inspectTuition.upi_id?.trim() || 'Not configured'}
               </p>
             </div>
@@ -2177,8 +2177,8 @@ export default function SuperAdminPage() {
                     onClick={() => setSuspendReason(preset)}
                     className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium cursor-pointer ${
                       suspendReason === preset
-                        ? 'border-[#1D4ED8] bg-[#F0F9FF] text-[#1D4ED8]'
-                        : 'border-[#E4E4E7] dark:border-white/10 text-[#52525B]'
+                        ? 'border-[#BE123C] bg-[#FFF1F2] text-[#BE123C] dark:border-[#E11D48] dark:bg-[#BE123C]/20 dark:text-[#FDA4AF]'
+                        : 'border-rose-950/15 dark:border-rose-200/15 text-[#5E454C] dark:text-rose-200/75'
                     }`}
                   >
                     {preset}
@@ -2191,7 +2191,7 @@ export default function SuperAdminPage() {
                 value={suspendReason}
                 onChange={(e) => setSuspendReason(e.target.value)}
                 placeholder="Reason shown on the Tutor’s lock screen"
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-xs outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3.5 py-2 text-xs outline-none focus:border-[#BE123C]"
               />
             </div>
 
@@ -2200,8 +2200,8 @@ export default function SuperAdminPage() {
               <label
                 className={`flex items-start gap-2.5 rounded-xl border p-3 text-xs cursor-pointer ${
                   !suspendStrict
-                    ? 'border-[#1D4ED8] bg-[#F0F9FF] dark:bg-sky-950/40'
-                    : 'border-[#E4E4E7] dark:border-white/10'
+                    ? 'border-[#BE123C] bg-[#FFF1F2] dark:border-[#E11D48] dark:bg-[#BE123C]/20'
+                    : 'border-rose-950/15 dark:border-rose-200/15'
                 }`}
               >
                 <input
@@ -2209,13 +2209,13 @@ export default function SuperAdminPage() {
                   name="suspendMode"
                   checked={!suspendStrict}
                   onChange={() => setSuspendStrict(false)}
-                  className="mt-0.5"
+                  className="mt-0.5 accent-[#BE123C]"
                 />
                 <div>
-                  <p className="font-semibold text-[#09090B] dark:text-white">
+                  <p className="font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                     Standard Pause — Parent Receipt-Safe (Recommended)
                   </p>
-                  <p className="text-[#52525B] dark:text-zinc-400 mt-0.5">
+                  <p className="text-[#5E454C] dark:text-rose-200/75 mt-0.5">
                     Locks Tutor dashboard, pauses Mini-Site, blocks new `/join` signups, locks Student Portal, and freezes Parent UPI/homework — while allowing existing Parents to download historical PDF Fee Receipts.
                   </p>
                 </div>
@@ -2225,7 +2225,7 @@ export default function SuperAdminPage() {
                 className={`flex items-start gap-2.5 rounded-xl border p-3 text-xs cursor-pointer ${
                   suspendStrict
                     ? 'border-[#BE123C] bg-[#FFF1F2] dark:bg-rose-950/40'
-                    : 'border-[#E4E4E7] dark:border-white/10'
+                    : 'border-rose-950/15 dark:border-rose-200/15'
                 }`}
               >
                 <input
@@ -2233,13 +2233,13 @@ export default function SuperAdminPage() {
                   name="suspendMode"
                   checked={suspendStrict}
                   onChange={() => setSuspendStrict(true)}
-                  className="mt-0.5"
+                  className="mt-0.5 accent-[#BE123C]"
                 />
                 <div>
                   <p className="font-semibold text-[#BE123C] dark:text-rose-300">
                     Strict Lock (Fraud / Spam / Policy Takedown)
                   </p>
-                  <p className="text-[#52525B] dark:text-zinc-400 mt-0.5">
+                  <p className="text-[#5E454C] dark:text-rose-200/75 mt-0.5">
                     Locks Tutor, Parents, Students, and Public Mini-Site completely with zero dashboard access.
                   </p>
                 </div>
@@ -2250,7 +2250,7 @@ export default function SuperAdminPage() {
               <button
                 type="button"
                 onClick={() => setSuspendTarget(null)}
-                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold cursor-pointer"
+                className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-4 py-2 text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -2283,13 +2283,13 @@ export default function SuperAdminPage() {
               value={deleteSlugConfirm}
               onChange={(e) => setDeleteSlugConfirm(e.target.value)}
               placeholder={deleteTarget.slug}
-              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm font-mono-num outline-none"
+              className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3.5 py-2.5 text-sm font-mono-num outline-none focus:border-[#BE123C]"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold cursor-pointer"
+                className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-4 py-2 text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -2333,13 +2333,13 @@ export default function SuperAdminPage() {
               value={rejectNote}
               onChange={(e) => setRejectNote(e.target.value)}
               placeholder="Explain why this correction request was rejected..."
-              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs outline-none focus:border-[#BE123C]"
+              className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs outline-none focus:border-[#BE123C]"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setRejectTarget(null)}
-                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold cursor-pointer"
+                className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-4 py-2 text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>

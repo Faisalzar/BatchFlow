@@ -124,26 +124,26 @@ export async function POST(req: NextRequest) {
       .join('\n');
 
     const htmlBody = `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E4E4E7; border-radius: 14px; overflow: hidden; color: #09090B;">
-        <div style="background: #09090B; color: #FFFFFF; padding: 18px 24px;">
-          <div style="font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #93C5FD; font-weight: 700;">BatchFlow Contact Inquiry</div>
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #ECE0E3; border-radius: 14px; overflow: hidden; color: #1B0D11;">
+        <div style="background: #19050B; color: #FDF2F4; padding: 18px 24px;">
+          <div style="font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #FDA4AF; font-weight: 700;">BatchFlow Contact Inquiry</div>
           <div style="font-size: 18px; font-weight: 700; margin-top: 4px;">${escapeHtml(topic)}</div>
-          <div style="font-size: 12px; color: #D4D4D8; margin-top: 2px;">Ticket ${escapeHtml(ticketId)}</div>
+          <div style="font-size: 12px; color: #FECDD3; margin-top: 2px;">Ticket ${escapeHtml(ticketId)}</div>
         </div>
         <div style="padding: 20px 24px; background: #FFFFFF;">
           <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
-            <tr><td style="padding: 6px 0; color: #52525B; width: 140px;"><strong>Sender</strong></td><td style="padding: 6px 0;">${escapeHtml(name)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #52525B;"><strong>WhatsApp / Mobile</strong></td><td style="padding: 6px 0;"><a href="https://wa.me/91${cleanPhone}" style="color: #16A34A; font-weight: 600; text-decoration: none;">+91 ${cleanPhone}</a></td></tr>
-            <tr><td style="padding: 6px 0; color: #52525B;"><strong>Email</strong></td><td style="padding: 6px 0;"><a href="mailto:${escapeHtml(email)}" style="color: #1D4ED8; text-decoration: none;">${escapeHtml(email)}</a></td></tr>
+            <tr><td style="padding: 6px 0; color: #5E454C; width: 140px;"><strong>Sender</strong></td><td style="padding: 6px 0;">${escapeHtml(name)}</td></tr>
+            <tr><td style="padding: 6px 0; color: #5E454C;"><strong>WhatsApp / Mobile</strong></td><td style="padding: 6px 0;"><a href="https://wa.me/91${cleanPhone}" style="color: #16A34A; font-weight: 600; text-decoration: none;">+91 ${cleanPhone}</a></td></tr>
+            <tr><td style="padding: 6px 0; color: #5E454C;"><strong>Email</strong></td><td style="padding: 6px 0;"><a href="mailto:${escapeHtml(email)}" style="color: #BE123C; text-decoration: none;">${escapeHtml(email)}</a></td></tr>
             ${
               instituteName
-                ? `<tr><td style="padding: 6px 0; color: #52525B;"><strong>Class / Institute</strong></td><td style="padding: 6px 0;">${escapeHtml(instituteName)}</td></tr>`
+                ? `<tr><td style="padding: 6px 0; color: #5E454C;"><strong>Class / Institute</strong></td><td style="padding: 6px 0;">${escapeHtml(instituteName)}</td></tr>`
                 : ''
             }
           </table>
-          <div style="margin-top: 16px; padding: 14px 16px; background: #F9F9FB; border: 1px solid #E4E4E7; border-radius: 10px; font-size: 13px; line-height: 1.55; white-space: pre-wrap;">${escapeHtml(message)}</div>
+          <div style="margin-top: 16px; padding: 14px 16px; background: #FAF5F5; border: 1px solid #ECE0E3; border-radius: 10px; font-size: 13px; line-height: 1.55; white-space: pre-wrap;">${escapeHtml(message)}</div>
         </div>
-        <div style="padding: 12px 24px; background: #F9F9FB; border-top: 1px solid #E4E4E7; font-size: 11px; color: #52525B;">
+        <div style="padding: 12px 24px; background: #FAF5F5; border-top: 1px solid #ECE0E3; font-size: 11px; color: #5E454C;">
           Hit Reply to email ${escapeHtml(name)} directly, or message +91 ${cleanPhone} on WhatsApp.
         </div>
       </div>

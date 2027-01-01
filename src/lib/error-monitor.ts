@@ -269,25 +269,25 @@ export async function reportSystemError(input: ReportErrorInput): Promise<Report
       .join('\n');
 
     const htmlBody = `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 620px; margin: 0 auto; border: 1px solid #FECDD3; border-radius: 14px; overflow: hidden; color: #09090B;">
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 620px; margin: 0 auto; border: 1px solid #FECDD3; border-radius: 14px; overflow: hidden; color: #1B0D11;">
         <div style="background: ${severity === 'critical' ? '#BE123C' : '#B45309'}; color: #FFFFFF; padding: 18px 24px;">
           <div style="font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">BatchFlow Real-Time Incident Alert · ${escapeHtml(sevBadge)}</div>
           <div style="font-size: 17px; font-weight: 700; margin-top: 4px;">${escapeHtml(route)} (${escapeHtml(source)})</div>
         </div>
         <div style="padding: 20px 24px; background: #FFFFFF;">
-          <p style="font-size: 14px; font-weight: 600; color: #09090B; margin: 0 0 12px;">${escapeHtml(message)}</p>
-          <table style="width: 100%; border-collapse: collapse; font-size: 12px; color: #52525B;">
+          <p style="font-size: 14px; font-weight: 600; color: #1B0D11; margin: 0 0 12px;">${escapeHtml(message)}</p>
+          <table style="width: 100%; border-collapse: collapse; font-size: 12px; color: #5E454C;">
             <tr><td style="padding: 4px 0; width: 130px;"><strong>Occurrences</strong></td><td>${occurrences}</td></tr>
             <tr><td style="padding: 4px 0;"><strong>Fingerprint</strong></td><td style="font-family: monospace;">${escapeHtml(fingerprint)}</td></tr>
             <tr><td style="padding: 4px 0;"><strong>Timestamp</strong></td><td>${escapeHtml(timestamp)}</td></tr>
           </table>
           ${
             stack
-              ? `<pre style="margin-top: 14px; padding: 12px; background: #F4F4F5; border-radius: 8px; font-size: 11px; overflow-x: auto; white-space: pre-wrap;">${escapeHtml(stack.slice(0, 1500))}</pre>`
+              ? `<pre style="margin-top: 14px; padding: 12px; background: #FAF5F5; border: 1px solid #ECE0E3; border-radius: 8px; font-size: 11px; overflow-x: auto; white-space: pre-wrap; color: #1B0D11;">${escapeHtml(stack.slice(0, 1500))}</pre>`
               : ''
           }
           <div style="margin-top: 18px;">
-            <a href="${escapeHtml(siteUrl)}/admin" style="display: inline-block; background: #1D4ED8; color: #FFFFFF; padding: 10px 16px; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600;">Open BatchFlow Admin Console</a>
+            <a href="${escapeHtml(siteUrl)}/admin" style="display: inline-block; background: #BE123C; color: #FFFFFF; padding: 10px 16px; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600;">Open BatchFlow Admin Console</a>
           </div>
         </div>
       </div>

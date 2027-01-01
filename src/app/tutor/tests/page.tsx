@@ -371,10 +371,10 @@ export default function TutorTestsPage() {
   if (!canTests) {
     return (
       <DashboardShell role="tutor">
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
-          <Lock className="h-9 w-9 text-[#BE123C] mx-auto" />
-          <h1 className="text-xl font-bold text-[#09090B] dark:text-white">Tests &amp; Quizzes Restricted</h1>
-          <p className="text-sm text-[#52525B] dark:text-zinc-400">
+        <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
+          <Lock className="h-9 w-9 text-[#BE123C] dark:text-[#FDA4AF] mx-auto" />
+          <h1 className="text-xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">Tests &amp; Quizzes Restricted</h1>
+          <p className="text-sm text-[#5E454C] dark:text-rose-200/75">
             Your Co-Teacher account does not have Tests, Marks &amp; Exit Quizzes permission.
           </p>
         </div>
@@ -387,10 +387,10 @@ export default function TutorTestsPage() {
       <div className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
+            <h1 className="text-2xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
               Tests, Report Cards &amp; Exit Quizzes
             </h1>
-            <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
+            <p className="text-xs sm:text-sm text-[#5E454C] dark:text-rose-200/75">
               Edit assessments anytime, run timed MCQ drills with attempt limits, and inspect per-question student answers.
             </p>
           </div>
@@ -405,14 +405,14 @@ export default function TutorTestsPage() {
             <button
               type="button"
               onClick={openCreateTestModal}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
             >
               <Plus className="h-4 w-4" /> New Test
             </button>
             <button
               type="button"
               onClick={openCreateQuizModal}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#09090B] hover:bg-zinc-800 dark:bg-zinc-800 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B0D11] hover:bg-[#350D1A] dark:bg-[#260912] dark:hover:bg-[#350D1A] border border-transparent dark:border-rose-200/15 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
             >
               <Sparkles className="h-4 w-4" /> New Exit Quiz
             </button>
@@ -420,7 +420,7 @@ export default function TutorTestsPage() {
         </div>
 
         {/* Spring Mode Switcher */}
-        <div className="inline-flex rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-1">
+        <div className="inline-flex rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-1">
           {(
             [
               { id: 'tests', label: `Tests & Marks Entry (${tests.length})` },
@@ -434,14 +434,14 @@ export default function TutorTestsPage() {
                 type="button"
                 onClick={() => setActiveTab(t.id)}
                 className={`relative rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-                  active ? 'text-white' : 'text-[#52525B] dark:text-zinc-400'
+                  active ? 'text-white' : 'text-[#5E454C] dark:text-rose-200/75'
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId="testsTabPill"
                     transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                    className="absolute inset-0 rounded-lg bg-[#1D4ED8] dark:bg-[#3B82F6]"
+                    className="absolute inset-0 rounded-lg bg-[#BE123C] dark:bg-[#E11D48]"
                   />
                 )}
                 <span className="relative z-10">{t.label}</span>
@@ -452,10 +452,10 @@ export default function TutorTestsPage() {
 
         {activeTab === 'tests' ? (
           tests.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-2">
-              <Award className="h-9 w-9 text-[#1D4ED8] mx-auto" />
-              <p className="font-bold">No Tests Created Yet</p>
-              <p className="text-xs text-[#52525B] dark:text-zinc-400">
+            <div className="rounded-2xl border border-dashed border-rose-950/20 dark:border-rose-200/20 bg-white dark:bg-[#19050B] p-10 text-center space-y-2">
+              <Award className="h-9 w-9 text-[#BE123C] dark:text-[#FDA4AF] mx-auto" />
+              <p className="font-bold text-[#1B0D11] dark:text-[#FDF2F4]">No Tests Created Yet</p>
+              <p className="text-xs text-[#5E454C] dark:text-rose-200/75">
                 Create a test to rapidly log marks &amp; export PDF report cards.
               </p>
             </div>
@@ -476,12 +476,12 @@ export default function TutorTestsPage() {
                     }}
                     className={`w-full text-left rounded-2xl border p-4 transition-all cursor-pointer ${
                       activeTest?.id === t.id
-                        ? 'border-[#1D4ED8] dark:border-[#3B82F6] bg-[#F0F9FF]/70 dark:bg-sky-950/30 shadow-editorial'
-                        : 'border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] hover:border-zinc-300'
+                        ? 'border-[#BE123C] dark:border-[#E11D48] bg-[#FFF1F2]/75 dark:bg-[#BE123C]/15 shadow-editorial'
+                        : 'border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] hover:border-[#FECDD3] dark:hover:border-rose-300/25'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2 text-xs text-[#52525B] dark:text-zinc-400">
-                      <span className="font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">{t.level}</span>
+                    <div className="flex items-center justify-between gap-2 text-xs text-[#5E454C] dark:text-rose-200/75">
+                      <span className="font-semibold text-[#BE123C] dark:text-[#FDA4AF]">{t.level}</span>
                       <div className="flex items-center gap-2">
                         <span className="font-mono-num">{t.test_date}</span>
                         <button
@@ -491,29 +491,29 @@ export default function TutorTestsPage() {
                             e.stopPropagation();
                             openEditTestModal(t);
                           }}
-                          className="rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 p-1.5 text-[#52525B] dark:text-zinc-300 hover:border-[#1D4ED8] hover:text-[#1D4ED8] cursor-pointer"
+                          className="rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912] p-1.5 text-[#5E454C] dark:text-rose-200/80 hover:border-[#BE123C] hover:text-[#BE123C] cursor-pointer"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>
-                    <h3 className="text-sm font-semibold text-[#09090B] dark:text-white mt-1">
+                    <h3 className="text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mt-1">
                       {t.title}
                     </h3>
-                    <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5">
+                    <p className="text-xs text-[#5E454C] dark:text-rose-200/75 mt-0.5">
                       {t.subject} · Max {t.max_marks} Marks
                     </p>
                   </div>
                 ))}
               </div>
 
-              <div className="lg:col-span-8 rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-4">
+              <div className="lg:col-span-8 rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 shadow-editorial space-y-4">
                 {activeTest && activeTuition && (
                   <>
-                    <div className="border-b border-zinc-100 dark:border-white/[0.06] pb-3 flex flex-wrap items-start justify-between gap-3">
+                    <div className="border-b border-rose-950/10 dark:border-rose-200/10 pb-3 flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <h2 className="text-lg font-bold">{activeTest.title}</h2>
-                        <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                        <h2 className="text-lg font-bold text-[#1B0D11] dark:text-[#FDF2F4]">{activeTest.title}</h2>
+                        <p className="text-xs text-[#5E454C] dark:text-rose-200/75">
                           {activeTest.level} · {activeTest.subject} · Out of {activeTest.max_marks} ·{' '}
                           <span className="font-mono-num">{activeTest.test_date}</span>
                         </p>
@@ -541,14 +541,14 @@ export default function TutorTestsPage() {
                             });
                             toast.success(`Downloaded ${fileName}`);
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-3 py-1.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300 hover:bg-sky-100 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2] dark:bg-[#BE123C]/20 px-3 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:bg-[#FFE4E6] dark:hover:bg-[#BE123C]/30 cursor-pointer"
                         >
                           <FileDown className="h-3.5 w-3.5" /> Marksheet PDF
                         </button>
                         <button
                           type="button"
                           onClick={() => openEditTestModal(activeTest)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-[#09090B] dark:text-zinc-200 hover:border-[#1D4ED8] hover:text-[#1D4ED8] cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#260912] px-3 py-1.5 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:border-[#BE123C] hover:text-[#BE123C] cursor-pointer"
                         >
                           <Pencil className="h-3.5 w-3.5" /> Edit Test
                         </button>
@@ -556,12 +556,12 @@ export default function TutorTestsPage() {
                     </div>
 
                     {testTargetStudents.length === 0 ? (
-                      <p className="text-xs text-[#52525B] py-4">
+                      <p className="text-xs text-[#5E454C] dark:text-rose-200/75 py-4">
                         No active students found in {activeTest.level}. If you selected the wrong level, click{' '}
                         <button
                           type="button"
                           onClick={() => openEditTestModal(activeTest)}
-                          className="font-semibold text-[#1D4ED8] underline cursor-pointer"
+                          className="font-semibold text-[#BE123C] dark:text-[#FDA4AF] underline cursor-pointer"
                         >
                           Edit Test
                         </button>{' '}
@@ -582,12 +582,12 @@ export default function TutorTestsPage() {
                           return (
                             <div
                               key={stu.id}
-                              className="rounded-xl border border-[#E4E4E7] dark:border-white/[0.08] p-3 space-y-2.5"
+                              className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 p-3 space-y-2.5"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div>
-                                  <p className="text-sm font-semibold">{stu.full_name}</p>
-                                  <p className="text-[11px] font-mono-num text-[#52525B]">
+                                  <p className="text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">{stu.full_name}</p>
+                                  <p className="text-[11px] font-mono-num text-[#5E454C] dark:text-rose-200/75">
                                     {stu.student_code}
                                   </p>
                                 </div>
@@ -616,7 +616,7 @@ export default function TutorTestsPage() {
                                       });
                                       toast.success(`Report card PDF downloaded for ${stu.full_name}`);
                                     }}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-2.5 py-1.5 text-[11px] font-semibold text-[#0369A1] dark:text-sky-300 cursor-pointer"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2] dark:bg-[#BE123C]/20 px-2.5 py-1.5 text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF] cursor-pointer"
                                   >
                                     <FileDown className="h-3 w-3" /> Report PDF
                                   </button>
@@ -684,7 +684,7 @@ export default function TutorTestsPage() {
                                           setDraftMarks((prev) => ({ ...prev, [stu.id]: e.target.value }))
                                         }
                                         placeholder={`/${activeTest.max_marks}`}
-                                        className="w-24 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-sm font-mono-num font-bold outline-none disabled:opacity-70"
+                                        className="w-24 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-1.5 text-sm font-mono-num font-bold text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48] disabled:opacity-70"
                                       />
                                       <input
                                         type="text"
@@ -697,7 +697,7 @@ export default function TutorTestsPage() {
                                           }))
                                         }
                                         placeholder="Tutor remarks..."
-                                        className="flex-1 min-w-[140px] rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs outline-none disabled:opacity-70"
+                                        className="flex-1 min-w-[140px] rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-1.5 text-xs text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48] disabled:opacity-70"
                                       />
                                       {scoreUnlock ? (
                                         <button
@@ -731,7 +731,7 @@ export default function TutorTestsPage() {
                                         </button>
                                       ) : existing ? (
                                         pendingScoreReq ? (
-                                          <span className="inline-flex items-center gap-1 rounded-xl border border-[#BAE6FD] bg-[#F0F9FF] px-3 py-1.5 text-xs font-semibold text-[#0369A1] shrink-0">
+                                          <span className="inline-flex items-center gap-1 rounded-xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2] dark:bg-[#BE123C]/20 px-3 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF] shrink-0">
                                             Pending Admin Approval
                                           </span>
                                         ) : (
@@ -781,9 +781,9 @@ export default function TutorTestsPage() {
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {quizzes.length === 0 ? (
-              <div className="md:col-span-2 rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center">
-                <p className="font-bold">No Exit Quizzes Yet</p>
-                <p className="text-xs text-[#52525B] mt-1">
+              <div className="md:col-span-2 rounded-2xl border border-dashed border-rose-950/20 dark:border-rose-200/20 bg-white dark:bg-[#19050B] p-10 text-center">
+                <p className="font-bold text-[#1B0D11] dark:text-[#FDF2F4]">No Exit Quizzes Yet</p>
+                <p className="text-xs text-[#5E454C] dark:text-rose-200/75 mt-1">
                   Create timed MCQ exit drills with configurable attempt limits so students earn stars and you spot weak concepts.
                 </p>
               </div>
@@ -805,27 +805,27 @@ export default function TutorTestsPage() {
                 return (
                   <div
                     key={qz.id}
-                    className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-3.5 shadow-editorial flex flex-col justify-between"
+                    className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 space-y-3.5 shadow-editorial flex flex-col justify-between"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800/60 px-2.5 py-0.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
+                          <span className="rounded-lg bg-[#FFF1F2] dark:bg-[#BE123C]/20 border border-[#FECDD3] dark:border-rose-300/20 px-2.5 py-0.5 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                             {qz.level} · {qz.subject}
                           </span>
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-[#52525B] dark:text-zinc-300">
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-[#FAF5F5] dark:bg-[#260912] px-2 py-0.5 text-[11px] font-medium text-[#5E454C] dark:text-rose-200/80">
                             <Repeat className="h-3 w-3" />
                             {maxAtt} {maxAtt === 1 ? 'Attempt' : 'Attempts'}
                           </span>
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-[#52525B] dark:text-zinc-300">
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-[#FAF5F5] dark:bg-[#260912] px-2 py-0.5 text-[11px] font-medium text-[#5E454C] dark:text-rose-200/80">
                             <Clock className="h-3 w-3" />
                             {qz.time_limit_minutes ? `${qz.time_limit_minutes} min` : 'Untimed'}
                           </span>
                         </div>
-                        <h3 className="text-base font-semibold text-[#09090B] dark:text-white pt-0.5">
+                        <h3 className="text-base font-semibold text-[#1B0D11] dark:text-[#FDF2F4] pt-0.5">
                           {qz.title}
                         </h3>
-                        <p className="text-xs text-[#52525B] dark:text-zinc-400 font-mono-num">
+                        <p className="text-xs text-[#5E454C] dark:text-rose-200/75 font-mono-num">
                           {qz.questions_json.length} MCQs · {submitted.length} submitted
                           {avgPct !== null ? ` · Avg ${avgPct}%` : ''}
                         </p>
@@ -836,21 +836,21 @@ export default function TutorTestsPage() {
                         className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold shrink-0 cursor-pointer ${
                           qz.is_active
                             ? 'bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-800 text-[#059669] dark:text-emerald-300'
-                            : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
+                            : 'bg-[#FAF5F5] dark:bg-[#260912] border border-rose-950/15 dark:border-rose-200/15 text-[#5E454C] dark:text-rose-200/80'
                         }`}
                       >
                         <span
-                          className={`h-1.5 w-1.5 rounded-full ${qz.is_active ? 'bg-[#059669]' : 'bg-zinc-400'}`}
+                          className={`h-1.5 w-1.5 rounded-full ${qz.is_active ? 'bg-[#059669]' : 'bg-rose-400/60'}`}
                         />
                         {qz.is_active ? 'Active' : 'Paused'}
                       </button>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-100 dark:border-white/[0.06]">
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-rose-950/10 dark:border-rose-200/10">
                       <button
                         type="button"
                         onClick={() => openQuizResults(qz)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#F0F9FF] hover:bg-sky-100 dark:bg-sky-950/60 dark:hover:bg-sky-950 border border-[#BAE6FD] dark:border-sky-800 px-3 py-1.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFF1F2] hover:bg-[#FFE4E6] dark:bg-[#BE123C]/20 dark:hover:bg-[#BE123C]/30 border border-[#FECDD3] dark:border-rose-300/20 px-3 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF] cursor-pointer"
                       >
                         <BarChart3 className="h-3.5 w-3.5" />
                         Results &amp; Answers ({allAttempts.length})
@@ -858,7 +858,7 @@ export default function TutorTestsPage() {
                       <button
                         type="button"
                         onClick={() => openEditQuizModal(qz)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-[#09090B] dark:text-zinc-200 hover:border-[#1D4ED8] hover:text-[#1D4ED8] cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#260912] px-3 py-1.5 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:border-[#BE123C] hover:text-[#BE123C] cursor-pointer"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                         Edit Quiz
@@ -881,23 +881,23 @@ export default function TutorTestsPage() {
       >
         <form onSubmit={handleSaveTest} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold mb-1">Test Title *</label>
+            <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Test Title *</label>
             <input
               type="text"
               required
               value={testTitle}
               onChange={(e) => setTestTitle(e.target.value)}
               placeholder="e.g., Unit Test #3 — Trigonometry"
-              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none"
+              className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3.5 py-2.5 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold mb-1">Level / Batch</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Level / Batch</label>
               <select
                 value={testLevel}
                 onChange={(e) => setTestLevel(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               >
                 {levelChoicesForTest.map((l) => (
                   <option key={l} value={l}>
@@ -907,11 +907,11 @@ export default function TutorTestsPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Subject</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Subject</label>
               <select
                 value={testSubject}
                 onChange={(e) => setTestSubject(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               >
                 {Array.from(new Set([...subjects, ...(testSubject ? [testSubject] : []), 'General'])).map(
                   (s) => (
@@ -925,29 +925,29 @@ export default function TutorTestsPage() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold mb-1">Max Marks</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Max Marks</label>
               <input
                 type="number"
                 min={1}
                 value={testMaxMarks}
                 onChange={(e) => setTestMaxMarks(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm font-mono-num text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Test Date</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Test Date</label>
               <input
                 type="date"
                 value={testDate}
                 onChange={(e) => setTestDate(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
             </div>
           </div>
           <button
             type="submit"
             disabled={savingTest}
-            className="w-full rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 py-2.5 text-sm font-semibold text-white cursor-pointer"
+            className="w-full rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] disabled:opacity-60 py-2.5 text-sm font-semibold text-white cursor-pointer"
           >
             {savingTest
               ? 'Saving...'
@@ -968,24 +968,24 @@ export default function TutorTestsPage() {
       >
         <form onSubmit={handleSaveQuiz} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold mb-1">Quiz Title *</label>
+            <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Quiz Title *</label>
             <input
               type="text"
               required
               value={quizTitle}
               onChange={(e) => setQuizTitle(e.target.value)}
               placeholder="e.g., Chapter 4 Quick Exit Check"
-              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-sm outline-none"
+              className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3.5 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold mb-1">Target Level</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Target Level</label>
               <select
                 value={quizLevel}
                 onChange={(e) => setQuizLevel(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               >
                 {levelChoicesForQuiz.map((l) => (
                   <option key={l} value={l}>
@@ -995,11 +995,11 @@ export default function TutorTestsPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Subject</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Subject</label>
               <select
                 value={quizSubject}
                 onChange={(e) => setQuizSubject(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               >
                 {Array.from(new Set([...subjects, ...(quizSubject ? [quizSubject] : []), 'General'])).map(
                   (s) => (
@@ -1012,9 +1012,9 @@ export default function TutorTestsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/50 p-3">
+          <div className="grid grid-cols-2 gap-3 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] p-3">
             <div>
-              <label className="block text-xs font-semibold mb-1">
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">
                 Attempts Allowed Per Student *
               </label>
               <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
@@ -1025,8 +1025,8 @@ export default function TutorTestsPage() {
                     onClick={() => setQuizMaxAttempts(val)}
                     className={`rounded-lg px-2 py-1 text-[11px] font-semibold cursor-pointer ${
                       quizMaxAttempts === val
-                        ? 'bg-[#1D4ED8] text-white'
-                        : 'bg-white dark:bg-zinc-800 border border-[#E4E4E7] dark:border-white/10 text-[#52525B] dark:text-zinc-300'
+                        ? 'bg-[#BE123C] dark:bg-[#E11D48] text-white'
+                        : 'bg-white dark:bg-[#260912] border border-rose-950/15 dark:border-rose-200/15 text-[#5E454C] dark:text-rose-200/80'
                     }`}
                   >
                     {val}x
@@ -1039,12 +1039,12 @@ export default function TutorTestsPage() {
                 max={50}
                 value={quizMaxAttempts}
                 onChange={(e) => setQuizMaxAttempts(e.target.value)}
-                className="w-full rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-mono-num outline-none"
+                className="w-full rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-2.5 py-1.5 text-xs font-mono-num text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1">
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">
                 Time Limit (Minutes · Optional)
               </label>
               <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
@@ -1060,8 +1060,8 @@ export default function TutorTestsPage() {
                     onClick={() => setQuizTimeLimit(opt.val)}
                     className={`rounded-lg px-2 py-1 text-[11px] font-semibold cursor-pointer ${
                       quizTimeLimit === opt.val
-                        ? 'bg-[#1D4ED8] text-white'
-                        : 'bg-white dark:bg-zinc-800 border border-[#E4E4E7] dark:border-white/10 text-[#52525B] dark:text-zinc-300'
+                        ? 'bg-[#BE123C] dark:bg-[#E11D48] text-white'
+                        : 'bg-white dark:bg-[#260912] border border-rose-950/15 dark:border-rose-200/15 text-[#5E454C] dark:text-rose-200/80'
                     }`}
                   >
                     {opt.label}
@@ -1075,7 +1075,7 @@ export default function TutorTestsPage() {
                 value={quizTimeLimit}
                 onChange={(e) => setQuizTimeLimit(e.target.value)}
                 placeholder="Blank = Untimed"
-                className="w-full rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-mono-num outline-none"
+                className="w-full rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-2.5 py-1.5 text-xs font-mono-num text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
             </div>
           </div>
@@ -1084,10 +1084,10 @@ export default function TutorTestsPage() {
             {questions.map((q, qIdx) => (
               <div
                 key={qIdx}
-                className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 p-3.5 space-y-2.5"
+                className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 p-3.5 space-y-2.5"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#1D4ED8]">Question {qIdx + 1}</span>
+                  <span className="text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF]">Question {qIdx + 1}</span>
                   {questions.length > 1 && (
                     <DeleteHoldButton
                       size="xs"
@@ -1107,7 +1107,7 @@ export default function TutorTestsPage() {
                     setQuestions(copy);
                   }}
                   placeholder="Enter question..."
-                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs outline-none"
+                  className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
                 />
                 <div className="grid grid-cols-2 gap-2">
                   {q.options.map((opt, optIdx) => (
@@ -1121,6 +1121,7 @@ export default function TutorTestsPage() {
                           copy[qIdx] = { ...copy[qIdx], correctIndex: optIdx };
                           setQuestions(copy);
                         }}
+                        className="accent-[#BE123C] dark:accent-[#E11D48]"
                       />
                       <input
                         type="text"
@@ -1139,7 +1140,7 @@ export default function TutorTestsPage() {
                           setQuestions(copy);
                         }}
                         placeholder={`Option ${optIdx + 1}`}
-                        className="w-full rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-1.5 text-xs outline-none"
+                        className="w-full rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-2.5 py-1.5 text-xs text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
                       />
                     </div>
                   ))}
@@ -1153,7 +1154,7 @@ export default function TutorTestsPage() {
                     setQuestions(copy);
                   }}
                   placeholder="Short explanation shown after answer..."
-                  className="w-full rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-1.5 text-xs outline-none"
+                  className="w-full rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-2.5 py-1.5 text-xs text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
                 />
               </div>
             ))}
@@ -1162,7 +1163,7 @@ export default function TutorTestsPage() {
           <button
             type="button"
             onClick={() => setQuestions([...questions, emptyQuestion()])}
-            className="text-xs font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
+            className="text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:underline cursor-pointer"
           >
             + Add Another Question
           </button>
@@ -1170,7 +1171,7 @@ export default function TutorTestsPage() {
           <button
             type="submit"
             disabled={savingQuiz}
-            className="w-full rounded-xl bg-[#09090B] hover:bg-zinc-800 dark:bg-[#3B82F6] disabled:opacity-60 py-2.5 text-sm font-semibold text-white cursor-pointer"
+            className="w-full rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] disabled:opacity-60 py-2.5 text-sm font-semibold text-white cursor-pointer"
           >
             {savingQuiz
               ? 'Saving...'
@@ -1196,37 +1197,37 @@ export default function TutorTestsPage() {
         {resultsQuiz && resultsSummary && (
           <div className="space-y-5">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3">
-                <p className="text-[11px] font-medium text-[#52525B] dark:text-zinc-400">
+              <div className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] p-3">
+                <p className="text-[11px] font-medium text-[#5E454C] dark:text-rose-200/75">
                   Submissions
                 </p>
-                <p className="text-lg font-bold font-mono-num mt-0.5">
+                <p className="text-lg font-bold font-mono-num text-[#1B0D11] dark:text-[#FDF2F4] mt-0.5">
                   {resultsSummary.finalizedCount}
                   {resultsSummary.inProgressCount > 0 && (
-                    <span className="ml-1 text-[11px] font-normal text-[#0369A1]">
+                    <span className="ml-1 text-[11px] font-normal text-[#BE123C] dark:text-[#FDA4AF]">
                       (+{resultsSummary.inProgressCount} live)
                     </span>
                   )}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3">
-                <p className="text-[11px] font-medium text-[#52525B] dark:text-zinc-400">
+              <div className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] p-3">
+                <p className="text-[11px] font-medium text-[#5E454C] dark:text-rose-200/75">
                   Students
                 </p>
-                <p className="text-lg font-bold font-mono-num mt-0.5">
+                <p className="text-lg font-bold font-mono-num text-[#1B0D11] dark:text-[#FDF2F4] mt-0.5">
                   {resultsSummary.uniqueStudents}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3">
-                <p className="text-[11px] font-medium text-[#52525B] dark:text-zinc-400">
+              <div className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] p-3">
+                <p className="text-[11px] font-medium text-[#5E454C] dark:text-rose-200/75">
                   Average Score
                 </p>
                 <p className="text-lg font-bold font-mono-num mt-0.5 text-[#059669]">
                   {resultsSummary.avgPct !== null ? `${resultsSummary.avgPct}%` : '—'}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3">
-                <p className="text-[11px] font-medium text-[#52525B] dark:text-zinc-400">
+              <div className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] p-3">
+                <p className="text-[11px] font-medium text-[#5E454C] dark:text-rose-200/75">
                   Time Expired
                 </p>
                 <p className="text-lg font-bold font-mono-num mt-0.5 text-[#B45309]">
@@ -1237,14 +1238,14 @@ export default function TutorTestsPage() {
 
             {resultsSummary.finalizedCount > 0 && (
               <div className="space-y-2">
-                <p className="text-xs font-semibold text-[#09090B] dark:text-white">
+                <p className="text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                   Per-Question Accuracy Overview
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {resultsSummary.perQuestionStats.map((qs) => {
                     const pillCls =
                       qs.pct === null
-                        ? 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                        ? 'bg-[#FAF5F5] text-[#5E454C] dark:bg-[#260912] dark:text-rose-200/80'
                         : qs.pct >= 70
                           ? 'bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]'
                           : qs.pct >= 40
@@ -1269,7 +1270,7 @@ export default function TutorTestsPage() {
 
             <div className="space-y-2.5 max-h-[52vh] overflow-y-auto pr-1">
               {resultsAttempts.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[#E4E4E7] dark:border-white/10 p-6 text-center text-xs text-[#52525B]">
+                <div className="rounded-xl border border-dashed border-rose-950/20 dark:border-rose-200/20 p-6 text-center text-xs text-[#5E454C] dark:text-rose-200/75">
                   No students have attempted this quiz yet.
                 </div>
               ) : (
@@ -1285,34 +1286,34 @@ export default function TutorTestsPage() {
                         : 'Completed';
                   const statusClass =
                     att.status === 'in_progress'
-                      ? 'bg-[#F0F9FF] text-[#0369A1]'
+                      ? 'bg-[#FFF1F2] text-[#BE123C] dark:bg-[#BE123C]/20 dark:text-[#FDA4AF]'
                       : att.status === 'timed_out'
-                        ? 'bg-[#FFFBEB] text-[#B45309]'
-                        : 'bg-[#ECFDF5] text-[#059669]';
+                        ? 'bg-[#FFFBEB] text-[#B45309] dark:bg-amber-950/50 dark:text-amber-300'
+                        : 'bg-[#ECFDF5] text-[#059669] dark:bg-emerald-950/50 dark:text-emerald-300';
                   const tsLabel = att.completed_at ?? att.started_at;
                   const answers = att.answers_json ?? [];
 
                   return (
                     <div
                       key={att.id}
-                      className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900/40 overflow-hidden"
+                      className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] overflow-hidden"
                     >
                       <button
                         type="button"
                         onClick={() => setExpandedAttemptId(expanded ? null : att.id)}
-                        className="w-full p-3.5 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-[#F9F9FB] dark:hover:bg-zinc-900 cursor-pointer"
+                        className="w-full p-3.5 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-[#FAF5F5] dark:hover:bg-[#260912] cursor-pointer"
                       >
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-semibold">
+                            <span className="text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                               {stu?.full_name ?? 'Student'}
                             </span>
                             {stu?.student_code && (
-                              <span className="text-[11px] font-mono-num text-[#52525B]">
+                              <span className="text-[11px] font-mono-num text-[#5E454C] dark:text-rose-200/75">
                                 {stu.student_code}
                               </span>
                             )}
-                            <span className="rounded-md bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[10px] font-semibold text-[#52525B] dark:text-zinc-300">
+                            <span className="rounded-md bg-[#FAF5F5] dark:bg-[#260912] px-2 py-0.5 text-[10px] font-semibold text-[#5E454C] dark:text-rose-200/80">
                               Attempt #{att.attempt_number ?? 1}
                             </span>
                             <span
@@ -1322,7 +1323,7 @@ export default function TutorTestsPage() {
                             </span>
                           </div>
                           {tsLabel && (
-                            <p className="text-[11px] text-[#52525B] dark:text-zinc-400 mt-0.5">
+                            <p className="text-[11px] text-[#5E454C] dark:text-rose-200/75 mt-0.5">
                               {new Date(tsLabel).toLocaleString('en-IN', {
                                 day: 'numeric',
                                 month: 'short',
@@ -1334,24 +1335,24 @@ export default function TutorTestsPage() {
                         </div>
 
                         <div className="flex items-center gap-3">
-                          <span className="font-mono-num text-sm font-bold text-[#09090B] dark:text-white">
+                          <span className="font-mono-num text-sm font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
                             {att.score}/{att.total_questions}{' '}
-                            <span className="text-xs font-medium text-[#52525B]">
+                            <span className="text-xs font-medium text-[#5E454C] dark:text-rose-200/75">
                               ({pct}%)
                             </span>
                           </span>
                           {expanded ? (
-                            <ChevronUp className="h-4 w-4 text-zinc-400" />
+                            <ChevronUp className="h-4 w-4 text-[#765F66] dark:text-rose-200/60" />
                           ) : (
-                            <ChevronDown className="h-4 w-4 text-zinc-400" />
+                            <ChevronDown className="h-4 w-4 text-[#765F66] dark:text-rose-200/60" />
                           )}
                         </div>
                       </button>
 
                       {expanded && (
-                        <div className="border-t border-zinc-100 dark:border-white/[0.06] bg-[#F9F9FB] dark:bg-zinc-950/40 p-3.5 space-y-2.5">
+                        <div className="border-t border-rose-950/10 dark:border-rose-200/10 bg-[#FAF5F5] dark:bg-[#140409] p-3.5 space-y-2.5">
                           {answers.length === 0 ? (
-                            <p className="text-xs text-[#52525B] italic">
+                            <p className="text-xs text-[#5E454C] dark:text-rose-200/75 italic">
                               {att.status === 'in_progress'
                                 ? 'Student has started this attempt but has not answered a question yet.'
                                 : `Per-question answer breakdown was not recorded for this earlier attempt (${att.score}/${att.total_questions} scored).`}
@@ -1369,10 +1370,10 @@ export default function TutorTestsPage() {
                               return (
                                 <div
                                   key={qIdx}
-                                  className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-3 text-xs space-y-1.5"
+                                  className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-3 text-xs space-y-1.5"
                                 >
                                   <div className="flex items-start justify-between gap-2">
-                                    <p className="font-semibold text-[#09090B] dark:text-white">
+                                    <p className="font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                                       Q{qIdx + 1}. {q.question}
                                     </p>
                                     {picked ? (
@@ -1386,7 +1387,7 @@ export default function TutorTestsPage() {
                                         </span>
                                       )
                                     ) : (
-                                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-500 shrink-0">
+                                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#765F66] dark:text-rose-200/60 shrink-0">
                                         <HelpCircle className="h-3.5 w-3.5" /> Unattempted
                                       </span>
                                     )}
@@ -1403,7 +1404,7 @@ export default function TutorTestsPage() {
                                       Student chose: {chosenText}
                                     </p>
                                   ) : (
-                                    <p className="text-[#52525B] italic">
+                                    <p className="text-[#5E454C] dark:text-rose-200/75 italic">
                                       Skipped / not reached before submission
                                     </p>
                                   )}
@@ -1479,7 +1480,7 @@ export default function TutorTestsPage() {
         {scoreCorrectionTarget && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold mb-1">
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">
                 Requested Marks (out of {scoreCorrectionTarget.maxMarks}) *
               </label>
               <input
@@ -1489,17 +1490,17 @@ export default function TutorTestsPage() {
                 max={scoreCorrectionTarget.maxMarks}
                 value={reqMarksInput}
                 onChange={(e) => setReqMarksInput(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-mono-num font-bold outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs font-mono-num font-bold text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Updated Remarks</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Updated Remarks</label>
               <input
                 type="text"
                 value={reqRemarksInput}
                 onChange={(e) => setReqRemarksInput(e.target.value)}
                 placeholder="Optional remark"
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
             </div>
           </div>

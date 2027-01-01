@@ -229,12 +229,12 @@ export default function TutorScheduleAndHolidaysPage() {
   if (!canSchedule && !canHolidays) {
     return (
       <DashboardShell role="tutor">
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
+        <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
           <Lock className="h-9 w-9 text-[#BE123C] mx-auto" />
-          <h1 className="text-xl font-bold text-[#09090B] dark:text-white">
+          <h1 className="text-xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
             Schedule &amp; Holiday Access Restricted
           </h1>
-          <p className="text-sm text-[#52525B] dark:text-zinc-400">
+          <p className="text-sm text-[#5E454C] dark:text-rose-200/75">
             Ask your Primary Tuition Owner to enable Schedule or Holiday permissions for your account.
           </p>
         </div>
@@ -247,10 +247,10 @@ export default function TutorScheduleAndHolidaysPage() {
       <div className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
+            <h1 className="text-2xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
               Timetable, Extra Classes &amp; Holiday Calendar
             </h1>
-            <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
+            <p className="text-xs sm:text-sm text-[#5E454C] dark:text-rose-200/75">
               Manage batch schedules, post instant extra class / reschedule alerts, and mark Weekly Offs or Holidays so EOD Auto-Absent never fires on closed days.
             </p>
           </div>
@@ -258,7 +258,7 @@ export default function TutorScheduleAndHolidaysPage() {
             <button
               type="button"
               onClick={() => setSlotModalOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer w-fit"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer w-fit"
             >
               <Plus className="h-4 w-4" /> Add Class Slot
             </button>
@@ -267,7 +267,7 @@ export default function TutorScheduleAndHolidaysPage() {
             <button
               type="button"
               onClick={() => setUpdModalOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer w-fit"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer w-fit"
             >
               <BellRing className="h-4 w-4" /> Post Extra Class / Change
             </button>
@@ -276,20 +276,20 @@ export default function TutorScheduleAndHolidaysPage() {
 
         {/* Sub-Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex flex-wrap gap-1 rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-1.5 shadow-editorial">
+          <div className="inline-flex flex-wrap gap-1 rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-1.5 shadow-editorial">
             {canSchedule && (
               <button
                 type="button"
                 onClick={() => setActiveTab('timetable')}
                 className={`relative rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer ${
-                  activeTab === 'timetable' ? 'text-white' : 'text-[#52525B] dark:text-zinc-300'
+                  activeTab === 'timetable' ? 'text-white' : 'text-[#5E454C] dark:text-rose-200/80'
                 }`}
               >
                 {activeTab === 'timetable' && (
                   <motion.span
                     layoutId="scheduleTabPill"
                     transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                    className="absolute inset-0 rounded-xl bg-[#1D4ED8]"
+                    className="absolute inset-0 rounded-xl bg-[#BE123C] dark:bg-[#E11D48]"
                   />
                 )}
                 <span className="relative z-10 inline-flex items-center gap-1.5">
@@ -302,14 +302,14 @@ export default function TutorScheduleAndHolidaysPage() {
                 type="button"
                 onClick={() => setActiveTab('updates')}
                 className={`relative rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer ${
-                  activeTab === 'updates' ? 'text-white' : 'text-[#52525B] dark:text-zinc-300'
+                  activeTab === 'updates' ? 'text-white' : 'text-[#5E454C] dark:text-rose-200/80'
                 }`}
               >
                 {activeTab === 'updates' && (
                   <motion.span
                     layoutId="scheduleTabPill"
                     transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                    className="absolute inset-0 rounded-xl bg-[#1D4ED8]"
+                    className="absolute inset-0 rounded-xl bg-[#BE123C] dark:bg-[#E11D48]"
                   />
                 )}
                 <span className="relative z-10 inline-flex items-center gap-1.5">
@@ -322,14 +322,14 @@ export default function TutorScheduleAndHolidaysPage() {
                 type="button"
                 onClick={() => setActiveTab('holidays')}
                 className={`relative rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer ${
-                  activeTab === 'holidays' ? 'text-white' : 'text-[#52525B] dark:text-zinc-300'
+                  activeTab === 'holidays' ? 'text-white' : 'text-[#5E454C] dark:text-rose-200/80'
                 }`}
               >
                 {activeTab === 'holidays' && (
                   <motion.span
                     layoutId="scheduleTabPill"
                     transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                    className="absolute inset-0 rounded-xl bg-[#1D4ED8]"
+                    className="absolute inset-0 rounded-xl bg-[#BE123C] dark:bg-[#E11D48]"
                   />
                 )}
                 <span className="relative z-10 inline-flex items-center gap-1.5">
@@ -343,7 +343,7 @@ export default function TutorScheduleAndHolidaysPage() {
             <select
               value={levelFilter}
               onChange={(e) => setLevelFilter(e.target.value)}
-              className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold outline-none"
+              className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-3 py-2 text-xs font-semibold outline-none focus:border-[#BE123C]"
             >
               <option value="All">All Batches &amp; Levels</option>
               {levelsList.map((lvl) => (
@@ -364,16 +364,16 @@ export default function TutorScheduleAndHolidaysPage() {
               return (
                 <div
                   key={day.dow}
-                  className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 space-y-3 shadow-editorial"
+                  className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-4 space-y-3 shadow-editorial"
                 >
-                  <div className="flex items-center justify-between border-b border-zinc-100 dark:border-white/[0.06] pb-2">
+                  <div className="flex items-center justify-between border-b border-rose-950/10 dark:border-rose-200/10 pb-2">
                     <div className="flex items-center gap-2">
-                      <h2 className="font-bold text-sm text-[#09090B] dark:text-white">
+                      <h2 className="font-bold text-sm text-[#1B0D11] dark:text-[#FDF2F4]">
                         {day.label}
                       </h2>
                       {isWeeklyOff && (
-                        <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#0369A1] dark:text-sky-300">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#0369A1]" />
+                        <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#BE123C] dark:bg-[#E11D48]" />
                           Weekly Off
                         </span>
                       )}
@@ -384,14 +384,14 @@ export default function TutorScheduleAndHolidaysPage() {
                         setSlotDay(day.dow);
                         setSlotModalOpen(true);
                       }}
-                      className="text-xs font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:underline cursor-pointer"
                     >
                       + Add
                     </button>
                   </div>
 
                   {daySlots.length === 0 ? (
-                    <p className="text-xs text-[#52525B] dark:text-zinc-500 py-4 text-center">
+                    <p className="text-xs text-[#5E454C] dark:text-rose-200/60 py-4 text-center">
                       {isWeeklyOff ? 'Class weekly off' : 'No classes scheduled'}
                     </p>
                   ) : (
@@ -399,17 +399,17 @@ export default function TutorScheduleAndHolidaysPage() {
                       {daySlots.map((slot) => (
                         <div
                           key={slot.id}
-                          className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/60 p-3 flex items-start justify-between gap-2 text-xs"
+                          className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] p-3 flex items-start justify-between gap-2 text-xs"
                         >
                           <div className="space-y-0.5 min-w-0">
-                            <p className="font-semibold text-[#09090B] dark:text-white truncate">
-                              {slot.subject} · <span className="text-[#1D4ED8]">{slot.level}</span>
+                            <p className="font-semibold text-[#1B0D11] dark:text-[#FDF2F4] truncate">
+                              {slot.subject} · <span className="text-[#BE123C] dark:text-[#FDA4AF]">{slot.level}</span>
                             </p>
-                            <p className="font-mono-num text-[#52525B] dark:text-zinc-400 flex items-center gap-1">
+                            <p className="font-mono-num text-[#5E454C] dark:text-rose-200/75 flex items-center gap-1">
                               <Clock className="h-3 w-3" /> {slot.start_time} – {slot.end_time} ({slot.session_label})
                             </p>
                             {(slot.teacher_name || slot.room_or_mode) && (
-                              <p className="text-[11px] text-[#52525B]">
+                              <p className="text-[11px] text-[#5E454C] dark:text-rose-200/75">
                                 {[slot.teacher_name, slot.room_or_mode].filter(Boolean).join(' · ')}
                               </p>
                             )}
@@ -435,10 +435,10 @@ export default function TutorScheduleAndHolidaysPage() {
         {activeTab === 'updates' && canSchedule && (
           <div className="space-y-3">
             {filteredUpdates.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-12 text-center space-y-3">
-                <BellRing className="h-9 w-9 text-[#1D4ED8] mx-auto" />
+              <div className="rounded-2xl border border-dashed border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-12 text-center space-y-3">
+                <BellRing className="h-9 w-9 text-[#BE123C] dark:text-[#FDA4AF] mx-auto" />
                 <p className="text-sm font-semibold">No Extra Classes or Time Changes Posted</p>
-                <p className="text-xs text-[#52525B] max-w-md mx-auto">
+                <p className="text-xs text-[#5E454C] dark:text-rose-200/75 max-w-md mx-auto">
                   Need a Sunday doubt lecture or shifting Evening 5 PM to 6 PM? Post it here to alert parents via Push, Portal Inbox &amp; WhatsApp.
                 </p>
               </div>
@@ -460,24 +460,24 @@ export default function TutorScheduleAndHolidaysPage() {
                 return (
                   <div
                     key={upd.id}
-                    className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-editorial"
+                    className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-editorial"
                   >
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${badgeCls}`}>
                           {typeLabel}
                         </span>
-                        <span className="text-[11px] font-semibold text-[#0369A1] dark:text-sky-300">
+                        <span className="text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                           · {upd.level}
                         </span>
-                        <span className="font-mono-num text-xs font-semibold text-[#09090B] dark:text-white">
+                        <span className="font-mono-num text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                           {upd.event_date}
                           {upd.start_time ? ` · ${upd.start_time}${upd.end_time ? `–${upd.end_time}` : ''}` : ''}
                         </span>
                       </div>
-                      <p className="font-bold text-sm text-[#09090B] dark:text-white">{upd.title}</p>
+                      <p className="font-bold text-sm text-[#1B0D11] dark:text-[#FDF2F4]">{upd.title}</p>
                       {(upd.original_time || upd.notes) && (
-                        <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                        <p className="text-xs text-[#5E454C] dark:text-rose-200/75">
                           {upd.original_time ? `Earlier: ${upd.original_time} · ` : ''}
                           {upd.notes}
                         </p>
@@ -530,14 +530,14 @@ export default function TutorScheduleAndHolidaysPage() {
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="lg:col-span-5 space-y-5">
               {/* Weekly Off Selector */}
-              <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-3 shadow-editorial">
+              <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 space-y-3 shadow-editorial">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="h-5 w-5 text-[#059669]" />
-                  <h2 className="font-bold text-base text-[#09090B] dark:text-white">
+                  <h2 className="font-bold text-base text-[#1B0D11] dark:text-[#FDF2F4]">
                     Weekly Off Days (Auto-Skip Absent)
                   </h2>
                 </div>
-                <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                <p className="text-xs text-[#5E454C] dark:text-rose-200/75">
                   Toggle your regular weekly off day(s). Midnight EOD Auto-Absent automatically skips these days so students aren&apos;t marked Absent on Sundays or holidays.
                 </p>
                 <div className="flex flex-wrap gap-2 pt-1">
@@ -551,7 +551,7 @@ export default function TutorScheduleAndHolidaysPage() {
                         className={`rounded-xl px-3.5 py-2 text-xs font-semibold border transition-colors cursor-pointer ${
                           active
                             ? 'bg-[#059669] border-[#059669] text-white shadow-sm'
-                            : 'bg-[#F9F9FB] dark:bg-zinc-900 border-[#E4E4E7] dark:border-white/10 text-[#52525B] dark:text-zinc-300'
+                            : 'bg-[#FAF5F5] dark:bg-[#140409] border-rose-950/15 dark:border-rose-200/15 text-[#5E454C] dark:text-rose-200/80'
                         }`}
                       >
                         {day.short} {active ? '✓' : ''}
@@ -564,29 +564,29 @@ export default function TutorScheduleAndHolidaysPage() {
               {/* Declare Specific Holiday */}
               <form
                 onSubmit={handleCreateHoliday}
-                className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-4 shadow-editorial"
+                className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 space-y-4 shadow-editorial"
               >
-                <h2 className="font-bold text-base text-[#09090B] dark:text-white flex items-center gap-2">
-                  <CalendarOff className="h-4 w-4 text-[#1D4ED8]" /> Declare Tuition Holiday
+                <h2 className="font-bold text-base text-[#1B0D11] dark:text-[#FDF2F4] flex items-center gap-2">
+                  <CalendarOff className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" /> Declare Tuition Holiday
                 </h2>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-semibold text-[#52525B]">Holiday Date *</label>
+                    <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Holiday Date *</label>
                     <input
                       type="date"
                       required
                       value={holDate}
                       onChange={(e) => setHolDate(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                      className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none focus:border-[#BE123C]"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-[#52525B]">Applies To</label>
+                    <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Applies To</label>
                     <select
                       value={holScope}
                       onChange={(e) => setHolScope(e.target.value as 'all' | 'specific')}
-                      className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                      className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none"
                     >
                       <option value="all">All Batches (Full Class Off)</option>
                       <option value="specific">Specific Levels Only</option>
@@ -595,13 +595,13 @@ export default function TutorScheduleAndHolidaysPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-[#52525B]">Holiday Reason / Title *</label>
+                  <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Holiday Reason / Title *</label>
                   <input
                     required
                     value={holTitle}
                     onChange={(e) => setHolTitle(e.target.value)}
                     placeholder="e.g., Diwali Vacation / Republic Day"
-                    className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                    className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none focus:border-[#BE123C]"
                   />
                 </div>
 
@@ -620,8 +620,8 @@ export default function TutorScheduleAndHolidaysPage() {
                           }
                           className={`rounded-lg px-2.5 py-1 text-xs font-semibold border cursor-pointer ${
                             picked
-                              ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
-                              : 'bg-[#F9F9FB] dark:bg-zinc-900 border-[#E4E4E7] dark:border-white/10'
+                              ? 'bg-[#BE123C] border-[#BE123C] dark:bg-[#E11D48] dark:border-[#E11D48] text-white'
+                              : 'bg-[#FAF5F5] dark:bg-[#140409] border-rose-950/15 dark:border-rose-200/15'
                           }`}
                         >
                           {lvl}
@@ -636,7 +636,7 @@ export default function TutorScheduleAndHolidaysPage() {
                     type="checkbox"
                     checked={holNotify}
                     onChange={(e) => setHolNotify(e.target.checked)}
-                    className="rounded accent-[#1D4ED8]"
+                    className="rounded accent-[#BE123C]"
                   />
                   Send instant ! Important Holiday Notice to Parents&apos; Portals
                 </label>
@@ -644,7 +644,7 @@ export default function TutorScheduleAndHolidaysPage() {
                 <button
                   type="submit"
                   disabled={savingHol}
-                  className="w-full rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-2.5 text-sm font-semibold text-white shadow-sm disabled:opacity-50 cursor-pointer"
+                  className="w-full rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] py-2.5 text-sm font-semibold text-white shadow-sm disabled:opacity-50 cursor-pointer"
                 >
                   {savingHol ? 'Saving Holiday...' : 'Save Holiday & Auto-Skip Absent'}
                 </button>
@@ -652,12 +652,12 @@ export default function TutorScheduleAndHolidaysPage() {
             </div>
 
             {/* Holidays List */}
-            <div className="lg:col-span-7 rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-4 shadow-editorial">
-              <h2 className="font-bold text-base text-[#09090B] dark:text-white">
+            <div className="lg:col-span-7 rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 space-y-4 shadow-editorial">
+              <h2 className="font-bold text-base text-[#1B0D11] dark:text-[#FDF2F4]">
                 Declared Holiday Dates ({holidays.length})
               </h2>
               {holidays.length === 0 ? (
-                <p className="text-xs text-[#52525B] py-10 text-center">
+                <p className="text-xs text-[#5E454C] dark:text-rose-200/75 py-10 text-center">
                   No specific holiday dates declared yet. Weekly off days toggled on the left also skip Auto-Absent automatically.
                 </p>
               ) : (
@@ -665,13 +665,13 @@ export default function TutorScheduleAndHolidaysPage() {
                   {holidays.map((h) => (
                     <div
                       key={h.id}
-                      className="rounded-xl border border-[#BAE6FD] dark:border-sky-800/70 bg-[#F0F9FF]/50 dark:bg-sky-950/30 p-3.5 flex flex-wrap items-center justify-between gap-3"
+                      className="rounded-xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2]/75 dark:bg-[#BE123C]/15 p-3.5 flex flex-wrap items-center justify-between gap-3"
                     >
                       <div>
-                        <p className="font-bold text-sm text-[#09090B] dark:text-white">
+                        <p className="font-bold text-sm text-[#1B0D11] dark:text-[#FDF2F4]">
                           {h.title}
                         </p>
-                        <p className="text-xs text-[#0369A1] dark:text-sky-300 font-mono-num">
+                        <p className="text-xs text-[#BE123C] dark:text-[#FDA4AF] font-mono-num">
                           {h.holiday_date} ·{' '}
                           {h.levels.length === 0 ? 'All Batches' : h.levels.join(', ')}
                         </p>
@@ -723,11 +723,11 @@ export default function TutorScheduleAndHolidaysPage() {
         <form onSubmit={handleCreateSlot} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">Day of Week *</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Day of Week *</label>
               <select
                 value={slotDay}
                 onChange={(e) => setSlotDay(Number(e.target.value))}
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none"
               >
                 {WEEKDAYS_ORDERED.map((d) => (
                   <option key={d.dow} value={d.dow}>
@@ -737,11 +737,11 @@ export default function TutorScheduleAndHolidaysPage() {
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">Session *</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Session *</label>
               <select
                 value={slotSession}
                 onChange={(e) => setSlotSession(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none"
               >
                 {(activeTuition?.sessions_offered ?? ['Morning', 'Evening']).map((s) => (
                   <option key={s} value={s}>
@@ -754,11 +754,11 @@ export default function TutorScheduleAndHolidaysPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">Level / Batch *</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Level / Batch *</label>
               <select
                 value={slotLevel}
                 onChange={(e) => setSlotLevel(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none"
               >
                 {levelsList.map((lvl) => (
                   <option key={lvl} value={lvl}>
@@ -768,64 +768,64 @@ export default function TutorScheduleAndHolidaysPage() {
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">Subject *</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Subject *</label>
               <input
                 required
                 value={slotSubject}
                 onChange={(e) => setSlotSubject(e.target.value)}
                 placeholder="Mathematics / Physics"
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none focus:border-[#BE123C]"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">Start Time *</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Start Time *</label>
               <input
                 required
                 type="time"
                 value={slotStart}
                 onChange={(e) => setSlotStart(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none"
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">End Time *</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">End Time *</label>
               <input
                 required
                 type="time"
                 value={slotEnd}
                 onChange={(e) => setSlotEnd(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">Teacher (Optional)</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Teacher (Optional)</label>
               <input
                 value={slotTeacher}
                 onChange={(e) => setSlotTeacher(e.target.value)}
                 placeholder="Prof. Zariwala"
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none"
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">Room / Mode</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Room / Mode</label>
               <input
                 value={slotRoom}
                 onChange={(e) => setSlotRoom(e.target.value)}
                 placeholder="Hall A / Online"
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none"
               />
             </div>
           </div>
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-2.5 text-sm font-semibold text-white cursor-pointer"
+            className="w-full rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] py-2.5 text-sm font-semibold text-white cursor-pointer"
           >
             Save Timetable Slot
           </button>
@@ -842,11 +842,11 @@ export default function TutorScheduleAndHolidaysPage() {
         <form onSubmit={handleCreateScheduleUpdate} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">Update Type</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Update Type</label>
               <select
                 value={updType}
                 onChange={(e) => setUpdType(e.target.value as ScheduleUpdateType)}
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none"
               >
                 <option value="extra_class">Extra Class</option>
                 <option value="rescheduled">Time Rescheduled</option>
@@ -854,11 +854,11 @@ export default function TutorScheduleAndHolidaysPage() {
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">Batch / Level</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Batch / Level</label>
               <select
                 value={updLevel}
                 onChange={(e) => setUpdLevel(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none"
               >
                 {levelsList.map((lvl) => (
                   <option key={lvl} value={lvl}>
@@ -870,76 +870,76 @@ export default function TutorScheduleAndHolidaysPage() {
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-[#52525B]">Title / Topic *</label>
+            <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Title / Topic *</label>
             <input
               required
               value={updTitle}
               onChange={(e) => setUpdTitle(e.target.value)}
               placeholder="e.g., Sunday Maths Board Doubt Lecture"
-              className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+              className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none focus:border-[#BE123C]"
             />
           </div>
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">Date *</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Date *</label>
               <input
                 type="date"
                 required
                 value={updDate}
                 onChange={(e) => setUpdDate(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none"
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">New Start</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">New Start</label>
               <input
                 type="time"
                 value={updStart}
                 onChange={(e) => setUpdStart(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none"
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">End Time</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">End Time</label>
               <input
                 type="time"
                 value={updEnd}
                 onChange={(e) => setUpdEnd(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none"
               />
             </div>
           </div>
 
           {updType === 'rescheduled' && (
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">Original Timing (Optional)</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Original Timing (Optional)</label>
               <input
                 value={updOrigTime}
                 onChange={(e) => setUpdOrigTime(e.target.value)}
                 placeholder="e.g., 5:00 PM – 6:00 PM"
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none"
               />
             </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">Subject (Optional)</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Subject (Optional)</label>
               <input
                 value={updSubject}
                 onChange={(e) => setUpdSubject(e.target.value)}
                 placeholder="Physics / Maths"
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none"
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">Notes</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Notes</label>
               <input
                 value={updNotes}
                 onChange={(e) => setUpdNotes(e.target.value)}
                 placeholder="Bring NCERT textbook"
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none"
               />
             </div>
           </div>
@@ -949,14 +949,14 @@ export default function TutorScheduleAndHolidaysPage() {
               type="checkbox"
               checked={updNotify}
               onChange={(e) => setUpdNotify(e.target.checked)}
-              className="rounded accent-[#1D4ED8]"
+              className="rounded accent-[#BE123C]"
             />
             Send instant ! Important Notification to Parents&apos; Portals
           </label>
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-2.5 text-sm font-semibold text-white cursor-pointer"
+            className="w-full rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] py-2.5 text-sm font-semibold text-white cursor-pointer"
           >
             Publish Update
           </button>

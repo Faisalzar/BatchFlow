@@ -161,7 +161,6 @@ export function useTheme() {
  */
 export function ThemeToggle({
   className,
-  variant = 'default',
 }: {
   className?: string;
   variant?: 'default' | 'ruby';
@@ -169,7 +168,6 @@ export function ThemeToggle({
   const { theme, toggleTheme } = useTheme();
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const isDark = theme === 'dark';
-  const isRuby = variant === 'ruby';
   const [squashKey, setSquashKey] = useState(0);
   const prevDarkRef = useRef(isDark);
 
@@ -199,13 +197,9 @@ export function ThemeToggle({
       title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       className={cn(
         'relative inline-flex h-9 w-[68px] shrink-0 items-center justify-between rounded-full border p-1 transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2',
-        isRuby
-          ? isDark
-            ? 'border-rose-200/20 bg-[#260912] shadow-inner focus-visible:outline-[#FDA4AF]'
-            : 'border-rose-950/15 bg-white/90 shadow-inner focus-visible:outline-[#BE123C]'
-          : isDark
-            ? 'border-white/12 bg-[#14161D] shadow-inner focus-visible:outline-[#1D4ED8]'
-            : 'border-[#E4E4E7] bg-[#F4F4F5] shadow-inner focus-visible:outline-[#1D4ED8]',
+        isDark
+          ? 'border-rose-200/20 bg-[#260912] shadow-inner focus-visible:outline-[#FDA4AF]'
+          : 'border-rose-950/15 bg-white/90 shadow-inner focus-visible:outline-[#BE123C]',
         className
       )}
     >
@@ -227,10 +221,8 @@ export function ThemeToggle({
         className={cn(
           'absolute top-1 left-1 h-[26px] w-[26px] rounded-full shadow-sm transition-colors duration-200',
           isDark
-            ? isRuby
-              ? 'bg-[#E11D48] ring-1 ring-[#FDA4AF]/60'
-              : 'bg-[#1D4ED8] ring-1 ring-[#60A5FA]/50'
-            : 'bg-white ring-1 ring-black/5'
+            ? 'bg-[#E11D48] ring-1 ring-[#FDA4AF]/60'
+            : 'bg-white ring-1 ring-rose-950/10'
         )}
       />
 
@@ -238,7 +230,7 @@ export function ThemeToggle({
       <span
         className={cn(
           'relative z-10 flex h-[26px] w-[26px] items-center justify-center transition-colors duration-200',
-          !isDark ? 'text-amber-600' : 'text-zinc-400 hover:text-white'
+          !isDark ? 'text-amber-600' : 'text-rose-200/55 hover:text-white'
         )}
       >
         <motion.span
@@ -254,7 +246,7 @@ export function ThemeToggle({
       <span
         className={cn(
           'relative z-10 flex h-[26px] w-[26px] items-center justify-center transition-colors duration-200',
-          isDark ? 'text-white' : 'text-zinc-400 hover:text-[#BE123C]'
+          isDark ? 'text-white' : 'text-[#8C6D75] hover:text-[#BE123C]'
         )}
       >
         <motion.span

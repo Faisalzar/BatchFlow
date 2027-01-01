@@ -165,16 +165,16 @@ export function VoiceActionFab() {
             setCommandText('');
             setManualOpen(false);
           }}
-          className="w-72 rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-3 shadow-editorial space-y-2"
+          className="w-72 rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-3 shadow-editorial space-y-2"
         >
-          <div className="flex items-center justify-between text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
             <span className="inline-flex items-center gap-1">
               <Sparkles className="h-3.5 w-3.5" /> Voice / Quick Command
             </span>
             <button
               type="button"
               onClick={() => setManualOpen(false)}
-              className="text-zinc-400 hover:text-zinc-600 cursor-pointer"
+              className="text-[#765F66] hover:text-[#BE123C] dark:text-rose-200/60 dark:hover:text-white cursor-pointer"
             >
               ✕
             </button>
@@ -184,7 +184,7 @@ export function VoiceActionFab() {
             value={commandText}
             onChange={(e) => setCommandText(e.target.value)}
             placeholder='e.g. "Show unpaid fees"'
-            className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs outline-none"
+            className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C]"
           />
           <div className="flex flex-wrap gap-1">
             {['Show unpaid fees', 'Open homework', 'Mark Aarav absent'].map((sample) => (
@@ -195,7 +195,7 @@ export function VoiceActionFab() {
                   executeVoiceCommand(sample);
                   setManualOpen(false);
                 }}
-                className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-1 text-[10px] font-medium hover:bg-[#F0F9FF] dark:hover:bg-sky-950/60 cursor-pointer"
+                className="rounded-lg bg-[#FFF1F2]/70 dark:bg-[#260912] px-2 py-1 text-[10px] font-medium text-[#5E454C] dark:text-rose-200/85 hover:bg-[#FFE4E6] dark:hover:bg-[#BE123C]/30 cursor-pointer"
               >
                 {sample}
               </button>
@@ -209,9 +209,9 @@ export function VoiceActionFab() {
           type="button"
           onClick={() => setManualOpen((v) => !v)}
           title="Type quick voice command"
-          className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold shadow-editorial hover:bg-[#F0F9FF]/60 cursor-pointer"
+          className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-3 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] shadow-editorial hover:bg-[#FFF1F2] dark:hover:bg-[#260912] cursor-pointer"
         >
-          <Sparkles className="h-3.5 w-3.5 text-[#1D4ED8] dark:text-[#3B82F6]" />
+          <Sparkles className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" />
           Voice Command
         </button>
         <button
@@ -221,8 +221,8 @@ export function VoiceActionFab() {
           title='Speak command: "Mark Aarav absent", "Show unpaid fees", "Open homework"'
           className={`inline-flex h-12 w-12 items-center justify-center rounded-full text-white shadow-lg transition-transform hover:scale-105 cursor-pointer ${
             listening
-              ? 'bg-[#BE123C] animate-pulse'
-              : 'bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] shadow-sm'
+              ? 'bg-[#9F1239] ring-4 ring-[#FDA4AF]/40 animate-pulse'
+              : 'bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] shadow-sm'
           }`}
         >
           {listening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}

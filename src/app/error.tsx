@@ -44,25 +44,25 @@ export default function AppErrorBoundary({
   }, [error, chunkMismatch]);
 
   return (
-    <div className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] flex items-center justify-center p-6">
-      <div className="w-full max-w-md rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-6 shadow-editorial text-center space-y-4">
+    <div className="min-h-screen bg-[#EBE3E2] dark:bg-[#0E0307] flex items-center justify-center p-6">
+      <div className="w-full max-w-md rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-6 shadow-editorial text-center space-y-4">
         <div className="flex justify-center">
           <ClassoraLogo />
         </div>
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF1F2] text-[#BE123C]">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF1F2] dark:bg-[#BE123C]/20 text-[#BE123C] dark:text-[#FDA4AF]">
           <AlertTriangle className="h-6 w-6" />
         </div>
         <div>
-          <h1 className="text-lg font-bold text-[#09090B] dark:text-white">
+          <h1 className="text-lg font-bold text-[#1B0D11] dark:text-white">
             {chunkMismatch ? 'New BatchFlow update ready' : 'Something hit an unexpected snag'}
           </h1>
-          <p className="mt-1.5 text-sm text-[#52525B] dark:text-zinc-400">
+          <p className="mt-1.5 text-sm text-[#5E454C] dark:text-rose-200/75">
             {chunkMismatch
               ? 'A newer version of BatchFlow was just deployed. Reload to load the latest screen.'
               : 'Our monitoring team has been alerted automatically. You can retry loading this screen or return home.'}
           </p>
           {error.digest && (
-            <p className="mt-2 font-mono-num text-[11px] text-[#71717A]">
+            <p className="mt-2 font-mono-num text-[11px] text-[#765F66] dark:text-rose-200/60">
               Incident Ref: {error.digest}
             </p>
           )}
@@ -77,14 +77,14 @@ export default function AppErrorBoundary({
                 reset();
               }
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE123C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] cursor-pointer transition-colors"
           >
             <RotateCcw className="h-4 w-4" />
             Try Again
           </button>
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-sm font-semibold text-[#09090B] dark:text-white hover:bg-zinc-50 dark:hover:bg-zinc-800"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-4 py-2 text-sm font-semibold text-[#1B0D11] dark:text-white hover:bg-[#FFF1F2] dark:hover:bg-[#260912] transition-colors"
           >
             <Home className="h-4 w-4" />
             Home

@@ -329,12 +329,12 @@ function TutorFeesContent() {
   if (!canFees && !canExpenses) {
     return (
       <DashboardShell role="tutor">
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
-          <Lock className="h-9 w-9 text-[#BE123C] mx-auto" />
-          <h1 className="text-xl font-bold text-[#09090B] dark:text-white">
+        <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
+          <Lock className="h-9 w-9 text-[#BE123C] dark:text-[#FDA4AF] mx-auto" />
+          <h1 className="text-xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
             Fee Ledger &amp; Financials Restricted
           </h1>
-          <p className="text-sm text-[#52525B] dark:text-zinc-400">
+          <p className="text-sm text-[#5E454C] dark:text-rose-200/75">
             Your Co-Teacher / Assistant account does not have permission to view tuition fees, installments, or expense totals.
           </p>
         </div>
@@ -351,23 +351,23 @@ function TutorFeesContent() {
       <div className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
+            <h1 className="text-2xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
               Fee Ledger, Installments &amp; Expense Book
             </h1>
-            <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
+            <p className="text-xs sm:text-sm text-[#5E454C] dark:text-rose-200/75">
               Track monthly UPI/Cash fees, custom package installments, and monthly expenses &amp; net profit cleanly.
             </p>
           </div>
 
           {ledgerTab === 'monthly' && canFees && (
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2">
-                <Calendar className="h-4 w-4 text-[#1D4ED8] dark:text-[#3B82F6]" />
+              <div className="inline-flex items-center gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-3 py-2">
+                <Calendar className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
                 <input
                   type="month"
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="bg-transparent text-xs sm:text-sm font-semibold outline-none"
+                  className="bg-transparent text-xs sm:text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4] outline-none"
                 />
               </div>
 
@@ -420,7 +420,7 @@ function TutorFeesContent() {
                   });
                   toast.success(`Downloaded ${file}`);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/50 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[#1D4ED8] dark:text-sky-300 hover:bg-sky-100 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2] dark:bg-[#BE123C]/20 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:bg-[#FFE4E6] dark:hover:bg-[#BE123C]/30 cursor-pointer"
               >
                 <FileDown className="h-4 w-4" />
                 Statement PDF
@@ -443,7 +443,7 @@ function TutorFeesContent() {
               <button
                 type="button"
                 onClick={handleGenerateMonth}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 Generate Monthly Fees
@@ -453,15 +453,15 @@ function TutorFeesContent() {
         </div>
 
         {/* Workspace Section Switcher */}
-        <div className="inline-flex flex-wrap gap-1 rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-1.5 shadow-editorial">
+        <div className="inline-flex flex-wrap gap-1 rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-1.5 shadow-editorial">
           {canFees && (
             <button
               type="button"
               onClick={() => setLedgerTab('monthly')}
               className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                 ledgerTab === 'monthly'
-                  ? 'bg-[#1D4ED8] text-white shadow-sm'
-                  : 'text-[#52525B] dark:text-zinc-300'
+                  ? 'bg-[#BE123C] dark:bg-[#E11D48] text-white shadow-sm'
+                  : 'text-[#5E454C] dark:text-rose-200/80 hover:bg-[#FFF1F2] dark:hover:bg-[#260912]'
               }`}
             >
               <IndianRupee className="h-4 w-4" /> Monthly Fee Ledger
@@ -473,8 +473,8 @@ function TutorFeesContent() {
               onClick={() => setLedgerTab('installments')}
               className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                 ledgerTab === 'installments'
-                  ? 'bg-[#1D4ED8] text-white shadow-sm'
-                  : 'text-[#52525B] dark:text-zinc-300'
+                  ? 'bg-[#BE123C] dark:bg-[#E11D48] text-white shadow-sm'
+                  : 'text-[#5E454C] dark:text-rose-200/80 hover:bg-[#FFF1F2] dark:hover:bg-[#260912]'
               }`}
             >
               <Layers className="h-4 w-4" /> Installments &amp; Packages
@@ -486,8 +486,8 @@ function TutorFeesContent() {
               onClick={() => setLedgerTab('expenses')}
               className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                 ledgerTab === 'expenses'
-                  ? 'bg-[#1D4ED8] text-white shadow-sm'
-                  : 'text-[#52525B] dark:text-zinc-300'
+                  ? 'bg-[#BE123C] dark:bg-[#E11D48] text-white shadow-sm'
+                  : 'text-[#5E454C] dark:text-rose-200/80 hover:bg-[#FFF1F2] dark:hover:bg-[#260912]'
               }`}
             >
               <Receipt className="h-4 w-4" /> Expenses &amp; Net Profit
@@ -508,13 +508,13 @@ function TutorFeesContent() {
             theme={theme === 'dark' ? 'dark' : 'light'}
             proximity={80}
             ambient={true}
-            spotlightColor={theme === 'dark' ? 'rgba(59, 130, 246, 0.2)' : 'rgba(29, 78, 216, 0.1)'}
-            className="!p-4 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
+            spotlightColor={theme === 'dark' ? 'rgba(225, 29, 72, 0.2)' : 'rgba(190, 18, 60, 0.1)'}
+            className="!p-4 !rounded-2xl border border-rose-950/15 dark:border-rose-200/15"
           >
-            <p className="text-xs font-medium text-[#52525B] dark:text-zinc-400">
+            <p className="text-xs font-medium text-[#5E454C] dark:text-rose-200/75">
               Total Expected ({formatBillingMonthLabel(selectedMonth)})
             </p>
-            <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#09090B] dark:text-white">
+            <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
               <Counter value={summary.expected} prefix="₹" locale="en-IN" motionBlur={true} fontSize={24} fontWeight={700} />
             </div>
           </SpotlightCard>
@@ -523,14 +523,14 @@ function TutorFeesContent() {
             theme={theme === 'dark' ? 'dark' : 'light'}
             proximity={80}
             ambient={true}
-            spotlightColor="rgba(3, 105, 161, 0.12)"
-            className="!p-4 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
+            spotlightColor="rgba(190, 18, 60, 0.12)"
+            className="!p-4 !rounded-2xl border border-rose-950/15 dark:border-rose-200/15"
           >
             <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-[#0369A1] dark:text-sky-400">Collected via UPI</p>
-              <Smartphone className="h-4 w-4 text-[#0369A1] dark:text-sky-400" />
+              <p className="text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF]">Collected via UPI</p>
+              <Smartphone className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
             </div>
-            <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#0369A1] dark:text-sky-300">
+            <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#BE123C] dark:text-[#FDA4AF]">
               <Counter value={summary.collectedUpi} prefix="₹" locale="en-IN" motionBlur={true} fontSize={24} fontWeight={700} />
             </div>
           </SpotlightCard>
@@ -540,7 +540,7 @@ function TutorFeesContent() {
             proximity={80}
             ambient={true}
             spotlightColor="rgba(180, 83, 9, 0.12)"
-            className="!p-4 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
+            className="!p-4 !rounded-2xl border border-rose-950/15 dark:border-rose-200/15"
           >
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold text-[#B45309] dark:text-amber-400">Collected via Cash</p>
@@ -555,8 +555,8 @@ function TutorFeesContent() {
             theme={theme === 'dark' ? 'dark' : 'light'}
             proximity={80}
             ambient={true}
-            spotlightColor="rgba(190, 18, 60, 0.1)"
-            className="!p-4 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08]"
+            spotlightColor="rgba(190, 18, 60, 0.12)"
+            className="!p-4 !rounded-2xl border border-rose-950/15 dark:border-rose-200/15"
           >
             <p className="text-xs font-semibold text-[#BE123C] dark:text-rose-400">Total Pending (incl. Arrears)</p>
             <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#BE123C] dark:text-rose-400">
@@ -571,7 +571,7 @@ function TutorFeesContent() {
         </div>
 
         {/* Dual Shared-Element Spring Filters */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-3.5 shadow-editorial">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-3.5 shadow-editorial">
           <div className="flex flex-wrap gap-1.5">
             {(
               [
@@ -593,14 +593,14 @@ function TutorFeesContent() {
                   type="button"
                   onClick={() => setStatusFilter(tab.id)}
                   className={`relative inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                    active ? 'text-white' : 'text-[#52525B] dark:text-zinc-300 hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800'
+                    active ? 'text-white' : 'text-[#5E454C] dark:text-rose-200/80 hover:bg-[#FFF1F2] dark:hover:bg-[#260912]'
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="feeStatusPill"
                       transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                      className="absolute inset-0 rounded-xl bg-[#1D4ED8] dark:bg-[#3B82F6]"
+                      className="absolute inset-0 rounded-xl bg-[#BE123C] dark:bg-[#E11D48]"
                     />
                   )}
                   <span className="relative z-10">{tab.label}</span>
@@ -615,7 +615,7 @@ function TutorFeesContent() {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-semibold text-[#52525B] dark:text-zinc-400 mr-1">Mode:</span>
+            <span className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75 mr-1">Mode:</span>
             {(
               [
                 { id: 'all', label: 'All Modes' },
@@ -632,7 +632,7 @@ function TutorFeesContent() {
                   className={`relative rounded-xl px-3 py-1.5 text-xs font-semibold border transition-colors cursor-pointer ${
                     active
                       ? 'text-white border-transparent'
-                      : 'border-[#E4E4E7] dark:border-white/10 text-[#52525B] dark:text-zinc-300'
+                      : 'border-rose-950/15 dark:border-rose-200/15 text-[#5E454C] dark:text-rose-200/80 hover:bg-[#FFF1F2] dark:hover:bg-[#260912]'
                   }`}
                 >
                   {active && (
@@ -643,8 +643,8 @@ function TutorFeesContent() {
                         m.id === 'cash'
                           ? 'bg-[#B45309]'
                           : m.id === 'upi'
-                            ? 'bg-[#0369A1]'
-                            : 'bg-[#1D4ED8] dark:bg-[#3B82F6]'
+                            ? 'bg-[#E11D48] dark:bg-[#BE123C]'
+                            : 'bg-[#9F1239] dark:bg-[#E11D48]'
                       }`}
                     />
                   )}
@@ -657,16 +657,16 @@ function TutorFeesContent() {
 
         {/* Fee Rows */}
         {filteredFees.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-3">
-            <IndianRupee className="h-9 w-9 text-[#1D4ED8] mx-auto" />
-            <p className="text-base font-semibold">
+          <div className="rounded-2xl border border-dashed border-rose-950/20 dark:border-rose-200/20 bg-white dark:bg-[#19050B] p-10 text-center space-y-3">
+            <IndianRupee className="h-9 w-9 text-[#BE123C] dark:text-[#FDA4AF] mx-auto" />
+            <p className="text-base font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
               No fee entries for {formatBillingMonthLabel(selectedMonth)} matching these filters.
             </p>
             {monthFees.length === 0 && students.length > 0 && (
               <button
                 type="button"
                 onClick={handleGenerateMonth}
-                className="rounded-xl bg-[#1D4ED8] dark:bg-[#3B82F6] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+                className="rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
               >
                 Generate Monthly Fees Now
               </button>
@@ -683,14 +683,14 @@ function TutorFeesContent() {
               return (
                 <div
                   key={fee.id}
-                  className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-editorial"
+                  className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-editorial"
                 >
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-base font-semibold text-[#09090B] dark:text-white">
+                      <span className="text-base font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                         {stu.full_name}
                       </span>
-                      <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800/60 px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8] dark:text-sky-300">
+                      <span className="rounded-lg bg-[#FFF1F2] dark:bg-[#BE123C]/20 border border-[#FECDD3] dark:border-rose-300/20 px-2 py-0.5 text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                         {stu.level}
                       </span>
                       <span
@@ -699,7 +699,7 @@ function TutorFeesContent() {
                             ? 'bg-[#ECFDF5] dark:bg-emerald-950/50 border-[#A7F3D0] dark:border-emerald-800 text-[#059669] dark:text-emerald-300'
                             : fee.status === 'verification_pending'
                               ? 'bg-[#FFFBEB] dark:bg-amber-950/50 border-[#FDE68A] dark:border-amber-800 text-[#B45309] dark:text-amber-300'
-                              : 'bg-zinc-100 dark:bg-zinc-800/80 border-[#E4E4E7] dark:border-white/10 text-zinc-700 dark:text-zinc-200'
+                              : 'bg-[#FAF5F5] dark:bg-[#260912] border-rose-950/15 dark:border-rose-200/15 text-[#5E454C] dark:text-rose-200/80'
                         }`}
                       >
                         {fee.status === 'paid'
@@ -722,13 +722,13 @@ function TutorFeesContent() {
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#52525B] dark:text-zinc-400">
-                      <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5E454C] dark:text-rose-200/75">
+                      <span className="text-[11px] font-medium text-[#765F66] dark:text-rose-200/60">
                         Joined: {formatJoinDateShort(stu.joined_at)}
                       </span>
                       <span className="font-mono-num">
                         Current:{' '}
-                        <strong className="text-[#09090B] dark:text-zinc-200">
+                        <strong className="text-[#1B0D11] dark:text-[#FDF2F4]">
                           {formatINR(fee.amount_due)}
                         </strong>
                       </span>
@@ -793,7 +793,7 @@ function TutorFeesContent() {
                       }
                       if (feePending) {
                         return (
-                          <span className="inline-flex items-center gap-1 rounded-xl border border-[#BAE6FD] bg-[#F0F9FF] px-2.5 py-2 text-xs font-semibold text-[#0369A1]">
+                          <span className="inline-flex items-center gap-1 rounded-xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2] dark:bg-[#BE123C]/20 px-2.5 py-2 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                             Pending Admin Approval
                           </span>
                         );
@@ -827,7 +827,7 @@ function TutorFeesContent() {
                           });
                           toast.success(`Downloaded ${fileName}`);
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/50 px-3 py-2 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300 hover:bg-sky-100 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2] dark:bg-[#BE123C]/20 px-3 py-2 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:bg-[#FFE4E6] dark:hover:bg-[#BE123C]/30 cursor-pointer"
                       >
                         <FileDown className="h-3.5 w-3.5" />
                         PDF Receipt
@@ -919,7 +919,7 @@ function TutorFeesContent() {
                 value={paymentModalFee.id}
                 disabled={savingPayment}
                 onChange={(e) => handleModalMonthChange(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs sm:text-sm font-semibold outline-none focus:border-[#1D4ED8] disabled:opacity-60"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs sm:text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48] disabled:opacity-60"
               >
                 {modalStudentFees.map((f) => {
                   const bal = Math.max(0, Number(f.amount_due) - Number(f.amount_paid));
@@ -938,21 +938,21 @@ function TutorFeesContent() {
                   );
                 })}
               </select>
-              <p className="mt-1 text-[11px] text-[#52525B] dark:text-zinc-400">
+              <p className="mt-1 text-[11px] text-[#5E454C] dark:text-rose-200/75">
                 Select which billing month&apos;s fee this payment settles.
               </p>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-2">Select Payment Mode *</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-2">Select Payment Mode *</label>
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
                   onClick={() => setModalMode('upi')}
                   className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 p-4 transition-all cursor-pointer ${
                     modalMode === 'upi'
-                      ? 'border-[#0369A1] bg-[#F0F9FF] dark:bg-sky-950/60 text-[#0369A1] dark:text-sky-200 shadow-sm'
-                      : 'border-[#E4E4E7] dark:border-white/10 opacity-70 hover:opacity-100'
+                      ? 'border-[#BE123C] dark:border-[#E11D48] bg-[#FFF1F2] dark:bg-[#BE123C]/20 text-[#BE123C] dark:text-[#FDA4AF] shadow-sm'
+                      : 'border-rose-950/15 dark:border-rose-200/15 opacity-70 hover:opacity-100'
                   }`}
                 >
                   <Smartphone className="h-6 w-6" />
@@ -966,7 +966,7 @@ function TutorFeesContent() {
                   className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 p-4 transition-all cursor-pointer ${
                     modalMode === 'cash'
                       ? 'border-[#B45309] bg-[#FFFBEB] dark:bg-amber-950/50 text-[#B45309] dark:text-amber-200 shadow-sm'
-                      : 'border-[#E4E4E7] dark:border-white/10 opacity-70 hover:opacity-100'
+                      : 'border-rose-950/15 dark:border-rose-200/15 opacity-70 hover:opacity-100'
                   }`}
                 >
                   <Banknote className="h-6 w-6" />
@@ -978,23 +978,23 @@ function TutorFeesContent() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold mb-1">Amount Received (₹) *</label>
+                <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Amount Received (₹) *</label>
                 <input
                   type="number"
                   required
                   min={1}
                   value={modalAmount}
                   onChange={(e) => setModalAmount(e.target.value)}
-                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num font-bold outline-none"
+                  className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm font-mono-num font-bold text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">Payment Date</label>
+                <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Payment Date</label>
                 <input
                   type="date"
                   value={modalDate}
                   onChange={(e) => setModalDate(e.target.value)}
-                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                  className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
                 />
               </div>
             </div>
@@ -1002,14 +1002,14 @@ function TutorFeesContent() {
             {modalMode === 'upi' ? (
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-semibold mb-1">UTR Last 4 Digits (Optional)</label>
+                  <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">UTR Last 4 Digits (Optional)</label>
                   <input
                     type="text"
                     maxLength={8}
                     value={modalUtr}
                     onChange={(e) => setModalUtr(e.target.value)}
                     placeholder="e.g., 8842"
-                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
+                    className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm font-mono-num text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
                   />
                 </div>
                 {(() => {
@@ -1019,13 +1019,13 @@ function TutorFeesContent() {
                   });
                   return safeProof ? (
                   <div>
-                    <p className="text-xs font-semibold mb-1">Parent Payment Screenshot:</p>
+                    <p className="text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Parent Payment Screenshot:</p>
                     <img
                       src={safeProof}
                       alt="UPI proof"
                       loading="lazy"
                       decoding="async"
-                      className="h-32 rounded-xl border border-[#E4E4E7] object-cover"
+                      className="h-32 rounded-xl border border-rose-950/15 dark:border-rose-200/15 object-cover"
                     />
                   </div>
                   ) : null;
@@ -1034,7 +1034,7 @@ function TutorFeesContent() {
             ) : null}
 
             <div>
-              <label className="block text-xs font-semibold mb-1">
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">
                 {modalMode === 'cash' ? 'Cash Receipt Note (Optional)' : 'Payment Note (Optional)'}
               </label>
               <input
@@ -1046,7 +1046,7 @@ function TutorFeesContent() {
                     ? 'e.g., Received cash from mother at evening pickup'
                     : 'e.g., GPay from father phone'
                 }
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
             </div>
 
@@ -1055,7 +1055,7 @@ function TutorFeesContent() {
                 type="button"
                 disabled={savingPayment}
                 onClick={() => setPaymentModalFee(null)}
-                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-sm font-semibold cursor-pointer disabled:opacity-60"
+                className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-4 py-2 text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FFF1F2] dark:hover:bg-[#260912] cursor-pointer disabled:opacity-60"
               >
                 Cancel
               </button>
@@ -1088,9 +1088,9 @@ function TutorFeesContent() {
       >
         <div className="space-y-3">
           {reminderQueueItems.length === 0 ? (
-            <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 p-6 text-center space-y-2">
+            <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 p-6 text-center space-y-2">
               <CheckCircle2 className="h-8 w-8 text-[#059669] mx-auto" />
-              <p className="text-sm font-semibold text-[#09090B] dark:text-white">
+              <p className="text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                 All students have cleared dues for {formatBillingMonthLabel(selectedMonth)}!
               </p>
             </div>
@@ -1100,14 +1100,14 @@ function TutorFeesContent() {
               return (
                 <div
                   key={fee.id}
-                  className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-[#09090B] dark:text-white">
+                      <span className="text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                         {stu.full_name}
                       </span>
-                      <span className="rounded-md bg-[#F0F9FF] dark:bg-sky-950/60 px-2 py-0.5 text-[10px] font-semibold text-[#1D4ED8] dark:text-sky-300">
+                      <span className="rounded-md bg-[#FFF1F2] dark:bg-[#BE123C]/20 border border-[#FECDD3] dark:border-rose-300/20 px-2 py-0.5 text-[10px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                         {stu.level}
                       </span>
                       {reminded && (
@@ -1117,7 +1117,7 @@ function TutorFeesContent() {
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-[#52525B] dark:text-zinc-400 font-mono-num">
+                    <p className="text-xs text-[#5E454C] dark:text-rose-200/75 font-mono-num">
                       {breakdown.unpaidItems.length > 0
                         ? formatUnpaidMonthsFormula(breakdown.unpaidItems)
                         : `Total Due: ${formatINR(breakdown.totalDueWithArrears)}`}
@@ -1205,31 +1205,31 @@ function TutorFeesContent() {
       >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div>
-            <label className="block text-[11px] font-semibold mb-1">Requested Paid (₹)</label>
+            <label className="block text-[11px] font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Requested Paid (₹)</label>
             <input
               type="number"
               min={0}
               value={reqFeePaid}
               onChange={(e) => setReqFeePaid(e.target.value)}
-              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-2 text-xs font-mono-num font-bold outline-none"
+              className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-2.5 py-2 text-xs font-mono-num font-bold text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold mb-1">Requested Due (₹)</label>
+            <label className="block text-[11px] font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Requested Due (₹)</label>
             <input
               type="number"
               min={0}
               value={reqFeeDue}
               onChange={(e) => setReqFeeDue(e.target.value)}
-              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-2 text-xs font-mono-num font-bold outline-none"
+              className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-2.5 py-2 text-xs font-mono-num font-bold text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold mb-1">Mode</label>
+            <label className="block text-[11px] font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Mode</label>
             <select
               value={reqFeeMode}
               onChange={(e) => setReqFeeMode(e.target.value as PaymentMode)}
-              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-2 text-xs font-semibold outline-none"
+              className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-2.5 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
             >
               <option value="upi">UPI</option>
               <option value="cash">Cash</option>
@@ -1277,31 +1277,31 @@ function TutorFeesContent() {
           >
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
-                <label className="block text-[11px] font-semibold mb-1">Amount Paid (₹)</label>
+                <label className="block text-[11px] font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Amount Paid (₹)</label>
                 <input
                   type="number"
                   min={0}
                   value={editFeePaid}
                   onChange={(e) => setEditFeePaid(e.target.value)}
-                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-2 text-xs font-mono-num font-bold outline-none"
+                  className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-2.5 py-2 text-xs font-mono-num font-bold text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold mb-1">Amount Due (₹)</label>
+                <label className="block text-[11px] font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Amount Due (₹)</label>
                 <input
                   type="number"
                   min={0}
                   value={editFeeDue}
                   onChange={(e) => setEditFeeDue(e.target.value)}
-                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-2 text-xs font-mono-num font-bold outline-none"
+                  className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-2.5 py-2 text-xs font-mono-num font-bold text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold mb-1">Payment Mode</label>
+                <label className="block text-[11px] font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Payment Mode</label>
                 <select
                   value={editFeeMode}
                   onChange={(e) => setEditFeeMode(e.target.value as PaymentMode)}
-                  className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-2 text-xs font-semibold outline-none"
+                  className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-2.5 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
                 >
                   <option value="upi">UPI</option>
                   <option value="cash">Cash</option>
@@ -1313,7 +1313,7 @@ function TutorFeesContent() {
                 type="button"
                 disabled={savingUnlockedFee}
                 onClick={() => setUnlockedFeeEditTarget(null)}
-                className="rounded-xl border border-[#E4E4E7] px-4 py-2 text-xs font-semibold cursor-pointer"
+                className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-4 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FFF1F2] dark:hover:bg-[#260912] cursor-pointer"
               >
                 Cancel
               </button>

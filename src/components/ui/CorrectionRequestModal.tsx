@@ -70,7 +70,7 @@ export function CorrectionRequestModal({
         {children}
 
         <div>
-          <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
+          <label className="block text-xs font-semibold text-[#1B0D11] dark:text-rose-100 mb-1">
             Reason for Admin Review *
           </label>
           <textarea
@@ -79,7 +79,7 @@ export function CorrectionRequestModal({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="Explain clearly why this locked record needs an Admin edit or reopen..."
-            className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs outline-none focus:border-[#1D4ED8]"
+            className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
           />
         </div>
 
@@ -88,7 +88,7 @@ export function CorrectionRequestModal({
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold cursor-pointer"
+            className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-4 py-2 text-xs font-semibold text-[#1B0D11] dark:text-rose-100 hover:bg-[#FFF1F2] dark:hover:bg-[#260912] cursor-pointer"
           >
             Cancel
           </button>

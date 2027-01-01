@@ -274,7 +274,7 @@ export function ParentPasscodeSecurityCard() {
       className={`rounded-2xl border p-4 sm:p-5 space-y-4 transition-colors ${
         mustChange
           ? 'border-[#F59E0B] bg-[#FFFBEB]/85 dark:border-amber-700 dark:bg-amber-950/35 shadow-sm'
-          : 'border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] shadow-editorial'
+          : 'border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] shadow-editorial'
       }`}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -298,17 +298,17 @@ export function ParentPasscodeSecurityCard() {
               )}
             </span>
             {passkeys.length > 0 && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0369A1] dark:text-sky-300">
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                 <Fingerprint className="h-3.5 w-3.5" /> Biometric Active ({passkeys.length})
               </span>
             )}
           </div>
-          <h2 className="text-sm sm:text-base font-bold text-[#09090B] dark:text-white">
+          <h2 className="text-sm sm:text-base font-bold text-[#1B0D11] dark:text-white">
             {mustChange
               ? 'Change Your Temporary Passcode Within 24 Hours'
               : 'Parent PIN & Phone Fingerprint Security'}
           </h2>
-          <p className="text-xs text-[#52525B] dark:text-zinc-400">
+          <p className="text-xs text-[#5E454C] dark:text-rose-200/75">
             {mustChange
               ? 'Your tutor issued a temporary passcode. Set your own private 6-digit PIN within 24 hours—otherwise your session logs out automatically.'
               : 'Manage your private 6-digit login PIN or unlock instantly with your phone fingerprint / Face ID.'}
@@ -320,9 +320,9 @@ export function ParentPasscodeSecurityCard() {
             <button
               type="button"
               onClick={() => setExpanded((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold hover:border-[#1D4ED8] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#260912] px-3 py-2 text-xs font-semibold hover:border-[#BE123C] cursor-pointer transition-colors"
             >
-              <KeyRound className="h-3.5 w-3.5 text-[#1D4ED8]" />
+              <KeyRound className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" />
               {expanded ? 'Hide Security Options' : 'Change PIN / Biometric'}
             </button>
           )}
@@ -331,7 +331,7 @@ export function ParentPasscodeSecurityCard() {
               type="button"
               disabled={registeringPasskey}
               onClick={handleEnableFingerprint}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#09090B] dark:bg-[#3B82F6] hover:opacity-90 px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-60 cursor-pointer transition-colors"
             >
               <Fingerprint className="h-3.5 w-3.5" />
               {registeringPasskey ? 'Scanning...' : 'Add Phone Fingerprint'}
@@ -341,13 +341,13 @@ export function ParentPasscodeSecurityCard() {
       </div>
 
       {expanded && (
-        <div className="pt-2 border-t border-black/10 dark:border-white/10 space-y-4">
+        <div className="pt-2 border-t border-rose-950/10 dark:border-rose-200/10 space-y-4">
           <form onSubmit={handleSavePin} className="grid gap-3 sm:grid-cols-4 items-end">
             {!mustChange && (
               <div>
                 <label className="block text-[11px] font-semibold mb-1">Current PIN *</label>
-                <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-2">
-                  <Lock className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                <div className="flex items-center gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 focus-within:border-[#BE123C]">
+                  <Lock className="h-3.5 w-3.5 text-[#8C6D75] shrink-0" />
                   <input
                     type={showPins ? 'text' : 'password'}
                     inputMode="numeric"
@@ -366,8 +366,8 @@ export function ParentPasscodeSecurityCard() {
               <label className="block text-[11px] font-semibold mb-1">
                 New Custom 6-Digit PIN *
               </label>
-              <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-2">
-                <KeyRound className="h-3.5 w-3.5 text-[#1D4ED8] shrink-0" />
+              <div className="flex items-center gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 focus-within:border-[#BE123C]">
+                <KeyRound className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF] shrink-0" />
                 <input
                   type={showPins ? 'text' : 'password'}
                   inputMode="numeric"
@@ -383,7 +383,7 @@ export function ParentPasscodeSecurityCard() {
 
             <div>
               <label className="block text-[11px] font-semibold mb-1">Confirm 6-Digit PIN *</label>
-              <div className="flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-2">
+              <div className="flex items-center gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 focus-within:border-[#BE123C]">
                 <Check className="h-3.5 w-3.5 text-[#059669] shrink-0" />
                 <input
                   type={showPins ? 'text' : 'password'}
@@ -399,7 +399,7 @@ export function ParentPasscodeSecurityCard() {
                   type="button"
                   onClick={() => setShowPins((v) => !v)}
                   aria-label={showPins ? 'Hide PIN' : 'Show PIN'}
-                  className="text-zinc-400 hover:text-zinc-700 cursor-pointer"
+                  className="text-[#8C6D75] hover:text-[#BE123C] dark:hover:text-[#FDA4AF] cursor-pointer"
                 >
                   {showPins ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                 </button>
@@ -409,8 +409,8 @@ export function ParentPasscodeSecurityCard() {
             <button
               type="submit"
               disabled={savingPin}
-              className={`rounded-xl px-4 py-2.5 text-xs font-semibold text-white shadow-xs disabled:opacity-60 cursor-pointer ${
-                mustChange ? 'bg-[#B45309] hover:bg-amber-800 sm:col-span-2' : 'bg-[#1D4ED8] hover:bg-[#1E40AF]'
+              className={`rounded-xl px-4 py-2.5 text-xs font-semibold text-white shadow-xs disabled:opacity-60 cursor-pointer transition-colors ${
+                mustChange ? 'bg-[#B45309] hover:bg-amber-800 sm:col-span-2' : 'bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C]'
               }`}
             >
               {savingPin ? 'Saving PIN...' : 'Save Private 6-Digit PIN'}
@@ -419,16 +419,16 @@ export function ParentPasscodeSecurityCard() {
 
           {passkeys.length > 0 && (
             <div className="space-y-1.5">
-              <p className="text-[11px] font-semibold text-[#52525B] dark:text-zinc-400 uppercase tracking-wider">
+              <p className="text-[11px] font-semibold text-[#5E454C] dark:text-rose-200/75 uppercase tracking-wider">
                 Registered Biometric Devices
               </p>
               <div className="flex flex-wrap gap-2">
                 {passkeys.map((pk) => (
                   <div
                     key={pk.id}
-                    className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs"
+                    className="inline-flex items-center gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-1.5 text-xs"
                   >
-                    <Fingerprint className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                    <Fingerprint className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" />
                     <span className="font-semibold">{pk.device_label}</span>
                     <DeleteHoldButton
                       size="xs"

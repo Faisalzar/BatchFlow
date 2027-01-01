@@ -36,13 +36,13 @@ export function PeopleSubNav({ active }: { active: 'students' | 'parents' }) {
   }, [students, tuitionParents]);
 
   return (
-    <div className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-1 shadow-xs">
+    <div className="inline-flex items-center gap-1 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-1 shadow-xs">
       <Link
         href="/tutor/students"
         className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors ${
           active === 'students'
-            ? 'bg-[#1D4ED8] dark:bg-[#3B82F6] text-white shadow-xs'
-            : 'text-[#52525B] dark:text-zinc-400 hover:text-[#09090B] dark:hover:text-white'
+            ? 'bg-[#BE123C] dark:bg-[#E11D48] text-white shadow-xs'
+            : 'text-[#5E454C] dark:text-rose-200/75 hover:text-[#1B0D11] dark:hover:text-white'
         }`}
       >
         <Users className="h-3.5 w-3.5" />
@@ -53,8 +53,8 @@ export function PeopleSubNav({ active }: { active: 'students' | 'parents' }) {
         href="/tutor/parents"
         className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors ${
           active === 'parents'
-            ? 'bg-[#1D4ED8] dark:bg-[#3B82F6] text-white shadow-xs'
-            : 'text-[#52525B] dark:text-zinc-400 hover:text-[#09090B] dark:hover:text-white'
+            ? 'bg-[#BE123C] dark:bg-[#E11D48] text-white shadow-xs'
+            : 'text-[#5E454C] dark:text-rose-200/75 hover:text-[#1B0D11] dark:hover:text-white'
         }`}
       >
         <UserCheck className="h-3.5 w-3.5" />

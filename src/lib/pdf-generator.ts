@@ -2322,14 +2322,14 @@ export async function downloadStudentQrIdCardsPDF(params: {
     doc.setTextColor(...PDF_COLORS.white);
     doc.text(safePdfText(tuition.name).toUpperCase(), x + 12, y + 19, { maxWidth: cardW - 72 });
     doc.setFontSize(7);
-    doc.setTextColor(147, 197, 253);
+    doc.setTextColor(253, 164, 175);
     doc.text('DOOR PASS', x + cardW - 12, y + 19, { align: 'right' });
 
     const qrToken = buildDoorQrToken(tuition.id, stu.student_code);
     const qrDataUrl = await QRCode.toDataURL(qrToken, {
       margin: 1,
       width: 240,
-      color: { dark: '#09090B', light: '#FFFFFF' },
+      color: { dark: '#1B0D11', light: '#FFFFFF' },
     });
 
     const qrSize = 78;
@@ -2360,7 +2360,7 @@ export async function downloadStudentQrIdCardsPDF(params: {
 
     // Student ID pill
     doc.setFillColor(...PDF_COLORS.cobaltTint);
-    doc.setDrawColor(191, 219, 254);
+    doc.setDrawColor(254, 205, 211);
     doc.roundedRect(x + 12, y + cardH - 36, textMaxW, 22, 6, 6, 'FD');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9.5);

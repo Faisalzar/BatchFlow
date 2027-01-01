@@ -302,10 +302,10 @@ export default function TutorHomeworkPage() {
   if (!canHomework) {
     return (
       <DashboardShell role="tutor">
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
-          <Lock className="h-9 w-9 text-[#BE123C] mx-auto" />
-          <h1 className="text-xl font-bold text-[#09090B] dark:text-white">Homework Manager Restricted</h1>
-          <p className="text-sm text-[#52525B] dark:text-zinc-400">
+        <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
+          <Lock className="h-9 w-9 text-[#BE123C] dark:text-[#FDA4AF] mx-auto" />
+          <h1 className="text-xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">Homework Manager Restricted</h1>
+          <p className="text-sm text-[#5E454C] dark:text-rose-200/75">
             Your Co-Teacher account does not have Homework &amp; Notebook Review permission.
           </p>
         </div>
@@ -318,17 +318,17 @@ export default function TutorHomeworkPage() {
       <div className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
+            <h1 className="text-2xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
               Notebook &amp; Assignment Manager
             </h1>
-            <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
+            <p className="text-xs sm:text-sm text-[#5E454C] dark:text-rose-200/75">
               Assign level-wide work or personalized student tasks, upload board photos, and check notebook submissions.
             </p>
           </div>
           <button
             type="button"
             onClick={openCreateDrawer}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             Assign Homework / Notes
@@ -404,8 +404,8 @@ NOTIFY pgrst, 'reload schema';`;
                 onClick={() => setHwFilter(f.id)}
                 className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold border transition-colors cursor-pointer ${
                   hwFilter === f.id
-                    ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white dark:border-[#3B82F6] dark:bg-[#3B82F6]'
-                    : 'border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] text-[#52525B] dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
+                    ? 'border-[#BE123C] bg-[#BE123C] text-white dark:border-[#E11D48] dark:bg-[#E11D48]'
+                    : 'border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] text-[#5E454C] dark:text-rose-200/80 hover:bg-[#FFF1F2] dark:hover:bg-[#260912]'
                 }`}
               >
                 {f.label}
@@ -415,16 +415,16 @@ NOTIFY pgrst, 'reload schema';`;
         )}
 
         {filteredHomework.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-3">
-            <BookOpen className="h-9 w-9 text-[#1D4ED8] mx-auto" />
-            <p className="text-lg font-bold">
+          <div className="rounded-2xl border border-dashed border-rose-950/20 dark:border-rose-200/20 bg-white dark:bg-[#19050B] p-10 text-center space-y-3">
+            <BookOpen className="h-9 w-9 text-[#BE123C] dark:text-[#FDA4AF] mx-auto" />
+            <p className="text-lg font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
               {sortedHomework.length === 0
                 ? 'No Homework Assigned Yet'
                 : hwFilter === 'done'
                   ? 'No Completed Homework Yet'
                   : 'All Homework Approved & Done!'}
             </p>
-            <p className="text-xs text-[#52525B] dark:text-zinc-400">
+            <p className="text-xs text-[#5E454C] dark:text-rose-200/75">
               {sortedHomework.length === 0
                 ? 'Tap “Assign Homework / Notes” to post daily notebook practice or worksheets.'
                 : 'Switch filter above to view all homework assignments.'}
@@ -439,7 +439,7 @@ NOTIFY pgrst, 'reload schema';`;
             showGradients={false}
             selectOnHover={false}
             enableArrowNavigation={false}
-            accentColor="#1D4ED8"
+            accentColor="#BE123C"
             gap={12}
             itemClassName="!p-0 !bg-transparent !shadow-none !cursor-default"
             items={filteredHomework.map((h) => ({ id: h.id, title: h.title }))}
@@ -473,21 +473,21 @@ NOTIFY pgrst, 'reload schema';`;
                       ? 'border-[#6EE7B7] bg-[#ECFDF5]/85 dark:border-emerald-700/70 dark:bg-emerald-950/30'
                       : isOverdueCard
                         ? 'border-[#FDA4AF] bg-[#FFF1F2]/85 dark:border-rose-800/80 dark:bg-rose-950/30'
-                        : 'border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215]'
+                        : 'border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B]'
                   }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                     <div className="space-y-1.5 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800/60 px-2.5 py-0.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
+                        <span className="rounded-lg bg-[#FFF1F2] dark:bg-[#BE123C]/20 border border-[#FECDD3] dark:border-rose-300/20 px-2.5 py-0.5 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                           {hw.subject}
                         </span>
-                        <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2.5 py-0.5 text-xs font-semibold text-[#09090B] dark:text-zinc-200">
+                        <span className="rounded-lg bg-[#FAF5F5] dark:bg-[#260912] border border-rose-950/15 dark:border-rose-200/15 px-2.5 py-0.5 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                           {hw.target_type === 'level'
                             ? `Batch: ${hw.target_level}`
                             : `Specific: ${targets.map((t) => t.full_name.split(' ')[0]).join(', ')}`}
                         </span>
-                        <span className="text-xs font-mono-num text-[#52525B] dark:text-zinc-400">
+                        <span className="text-xs font-mono-num text-[#5E454C] dark:text-rose-200/75">
                           Due: {hw.due_date}
                         </span>
                         {isAllDone && (
@@ -501,7 +501,7 @@ NOTIFY pgrst, 'reload schema';`;
                           </span>
                         )}
                         {submittedPendingReview > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-[#E0F2FE]/80 dark:bg-sky-900/40 px-2 py-0.5 text-[11px] font-semibold text-[#0369A1] dark:text-sky-300">
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[#FFF1F2] dark:bg-[#BE123C]/20 border border-[#FECDD3] dark:border-rose-300/20 px-2 py-0.5 text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                             {submittedPendingReview} For Review
                           </span>
                         )}
@@ -511,11 +511,11 @@ NOTIFY pgrst, 'reload schema';`;
                           </span>
                         )}
                       </div>
-                      <h3 className="text-lg font-semibold text-[#09090B] dark:text-white">
+                      <h3 className="text-lg font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                         {hw.title}
                       </h3>
                       {hw.description && (
-                        <p className="text-sm text-[#52525B] dark:text-zinc-300">{hw.description}</p>
+                        <p className="text-sm text-[#5E454C] dark:text-rose-200/80">{hw.description}</p>
                       )}
                       {hwImages.length > 0 && (
                         <div className="pt-2 flex flex-wrap gap-2">
@@ -531,7 +531,7 @@ NOTIFY pgrst, 'reload schema';`;
                                 })
                               }
                               title="Click to enlarge attachment"
-                              className="group relative h-24 w-24 sm:h-28 sm:w-28 overflow-hidden rounded-xl border border-[#E4E4E7] dark:border-white/15 bg-zinc-100 dark:bg-zinc-900 cursor-zoom-in"
+                              className="group relative h-24 w-24 sm:h-28 sm:w-28 overflow-hidden rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] cursor-zoom-in"
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
@@ -559,9 +559,9 @@ NOTIFY pgrst, 'reload schema';`;
                       <button
                         type="button"
                         onClick={() => openEditDrawer(hw)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912] px-3 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FFF1F2] dark:hover:bg-[#350D1A] cursor-pointer"
                       >
-                        <Edit2 className="h-3.5 w-3.5 text-[#1D4ED8]" /> Edit
+                        <Edit2 className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" /> Edit
                       </button>
                       <button
                         type="button"
@@ -569,7 +569,7 @@ NOTIFY pgrst, 'reload schema';`;
                           setInspectHwId(hw.id);
                           void refreshWorkspace();
                         }}
-                        className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3.5 py-2 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+                        className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#260912] px-3.5 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FFF1F2] dark:hover:bg-[#350D1A] cursor-pointer"
                       >
                         Submissions ({submittedOrCheckedCount}/{targets.length})
                       </button>
@@ -600,24 +600,24 @@ NOTIFY pgrst, 'reload schema';`;
       >
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold mb-1">Assignment / Notebook Task *</label>
+            <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Assignment / Notebook Task *</label>
             <input
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder='e.g., "Maths Ex 3.2 Q1–Q4 in notebook"'
-              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2.5 text-sm outline-none"
+              className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3.5 py-2.5 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
             />
           </div>
 
           <div className="grid gap-3 grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold mb-1">Subject</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Subject</label>
               <select
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               >
                 {Array.from(new Set([...subjects, 'General'])).map((s) => (
                   <option key={s} value={s}>
@@ -627,26 +627,26 @@ NOTIFY pgrst, 'reload schema';`;
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Due Date</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Due Date</label>
               <input
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold mb-1.5">Assign To</label>
+            <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1.5">Assign To</label>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setTargetType('level')}
                 className={`rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer ${
                   targetType === 'level'
-                    ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
-                    : 'border-[#E4E4E7] dark:border-white/10'
+                    ? 'border-[#BE123C] bg-[#BE123C] dark:border-[#E11D48] dark:bg-[#E11D48] text-white'
+                    : 'border-rose-950/15 dark:border-rose-200/15 text-[#5E454C] dark:text-rose-200/80 hover:bg-[#FFF1F2] dark:hover:bg-[#260912]'
                 }`}
               >
                 By Level / Course
@@ -656,8 +656,8 @@ NOTIFY pgrst, 'reload schema';`;
                 onClick={() => setTargetType('specific_students')}
                 className={`rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer ${
                   targetType === 'specific_students'
-                    ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
-                    : 'border-[#E4E4E7] dark:border-white/10'
+                    ? 'border-[#BE123C] bg-[#BE123C] dark:border-[#E11D48] dark:bg-[#E11D48] text-white'
+                    : 'border-rose-950/15 dark:border-rose-200/15 text-[#5E454C] dark:text-rose-200/80 hover:bg-[#FFF1F2] dark:hover:bg-[#260912]'
                 }`}
               >
                 Specific Students
@@ -667,11 +667,11 @@ NOTIFY pgrst, 'reload schema';`;
 
           {targetType === 'level' ? (
             <div>
-              <label className="block text-xs font-semibold mb-1">Target Level / Course</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Target Level / Course</label>
               <select
                 value={targetLevel}
                 onChange={(e) => setTargetLevel(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2.5 text-sm outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2.5 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               >
                 {levels.map((lvl) => (
                   <option key={lvl} value={lvl}>
@@ -682,16 +682,16 @@ NOTIFY pgrst, 'reload schema';`;
             </div>
           ) : (
             <div>
-              <label className="block text-xs font-semibold mb-1.5">
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1.5">
                 Select Students ({targetStudentIds.length} selected)
               </label>
-              <div className="max-h-44 overflow-y-auto space-y-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 p-2.5">
+              <div className="max-h-44 overflow-y-auto space-y-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 p-2.5">
                 {activeStudents.map((stu) => {
                   const checked = targetStudentIds.includes(stu.id);
                   return (
                     <label
                       key={stu.id}
-                      className="flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs cursor-pointer"
+                      className="flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-[#FFF1F2] dark:hover:bg-[#260912] text-xs cursor-pointer"
                     >
                       <span>
                         <strong>{stu.full_name}</strong> ({stu.level})
@@ -704,7 +704,7 @@ NOTIFY pgrst, 'reload schema';`;
                             checked ? prev.filter((id) => id !== stu.id) : [...prev, stu.id]
                           )
                         }
-                        className="accent-[#1D4ED8]"
+                        className="accent-[#BE123C] dark:accent-[#E11D48]"
                       />
                     </label>
                   );
@@ -714,19 +714,19 @@ NOTIFY pgrst, 'reload schema';`;
           )}
 
           <div>
-            <label className="block text-xs font-semibold mb-1">Instructions / Notes</label>
+            <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Instructions / Notes</label>
             <textarea
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Write instructions, page numbers, or practice tips..."
-              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-sm outline-none"
+              className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3.5 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
             />
           </div>
 
           <div className="space-y-2.5">
-            <label className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-xs font-semibold cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800">
-              <Upload className="h-4 w-4 text-[#1D4ED8]" />
+            <label className="inline-flex items-center gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3.5 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] cursor-pointer hover:bg-[#FFF1F2] dark:hover:bg-[#260912]">
+              <Upload className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
               <span>
                 {uploadingFiles
                   ? 'Uploading pages...'
@@ -748,7 +748,7 @@ NOTIFY pgrst, 'reload schema';`;
                 {attachmentUrls.map((src, i) => (
                   <div
                     key={`draft-att-${i}`}
-                    className="relative h-20 w-20 rounded-xl border border-[#E4E4E7] dark:border-white/10 overflow-hidden bg-zinc-100 dark:bg-zinc-900"
+                    className="relative h-20 w-20 rounded-xl border border-rose-950/15 dark:border-rose-200/15 overflow-hidden bg-[#FAF5F5] dark:bg-[#140409]"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -771,7 +771,7 @@ NOTIFY pgrst, 'reload schema';`;
                         setAttachmentUrls((prev) => prev.filter((_, idx) => idx !== i))
                       }
                       aria-label={`Remove page ${i + 1}`}
-                      className="absolute top-1 right-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/75 text-white hover:bg-rose-600 cursor-pointer"
+                      className="absolute top-1 right-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/75 text-white hover:bg-[#BE123C] cursor-pointer"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -787,7 +787,7 @@ NOTIFY pgrst, 'reload schema';`;
           <button
             type="submit"
             disabled={uploadingFiles || savingHw}
-            className="w-full rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-3 text-sm font-semibold text-white shadow cursor-pointer disabled:opacity-60"
+            className="w-full rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] py-3 text-sm font-semibold text-white shadow cursor-pointer disabled:opacity-60"
           >
             {savingHw
               ? 'Saving...'
@@ -831,14 +831,14 @@ NOTIFY pgrst, 'reload schema';`;
                         : isOverdue
                           ? 'border-[#FDA4AF] bg-[#FFF1F2]/85 dark:border-rose-800 dark:bg-rose-950/30'
                           : statusVal === 'submitted'
-                            ? 'border-[#BAE6FD] bg-[#F0F9FF]/60 dark:border-sky-800 dark:bg-sky-950/25'
-                            : 'border-[#E4E4E7] dark:border-white/10'
+                            ? 'border-[#FECDD3] bg-[#FFF1F2]/70 dark:border-rose-300/20 dark:bg-[#BE123C]/15'
+                            : 'border-rose-950/15 dark:border-rose-200/15'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <p className="text-sm font-semibold">{stu.full_name}</p>
-                      <p className="text-xs text-[#52525B] dark:text-zinc-400">{stu.level}</p>
+                      <p className="text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">{stu.full_name}</p>
+                      <p className="text-xs text-[#5E454C] dark:text-rose-200/75">{stu.level}</p>
                     </div>
                     <span
                       className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-semibold ${
@@ -849,8 +849,8 @@ NOTIFY pgrst, 'reload schema';`;
                             : isOverdue
                               ? 'bg-[#FFE4E6]/80 text-[#BE123C] dark:bg-rose-900/40 dark:text-rose-300'
                               : statusVal === 'submitted'
-                                ? 'bg-[#E0F2FE]/80 text-[#0369A1] dark:bg-sky-900/40 dark:text-sky-300'
-                                : 'bg-zinc-100 text-[#52525B] dark:bg-zinc-800 dark:text-zinc-300'
+                                ? 'bg-[#FFF1F2] text-[#BE123C] border border-[#FECDD3] dark:bg-[#BE123C]/25 dark:border-rose-300/20 dark:text-[#FDA4AF]'
+                                : 'bg-[#FAF5F5] text-[#5E454C] dark:bg-[#260912] dark:text-rose-200/75'
                       }`}
                     >
                       {statusVal === 'checked'
@@ -866,10 +866,10 @@ NOTIFY pgrst, 'reload schema';`;
                   </div>
 
                   {st?.student_note && (
-                    <div className="rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-white dark:bg-zinc-900 px-3.5 py-2.5 text-xs text-[#09090B] dark:text-zinc-100 flex items-start gap-2 shadow-xs">
-                      <MessageSquare className="h-3.5 w-3.5 text-[#1D4ED8] dark:text-[#3B82F6] shrink-0 mt-0.5" />
+                    <div className="rounded-xl border border-[#FECDD3] dark:border-rose-300/20 bg-white dark:bg-[#19050B] px-3.5 py-2.5 text-xs text-[#1B0D11] dark:text-[#FDF2F4] flex items-start gap-2 shadow-xs">
+                      <MessageSquare className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF] shrink-0 mt-0.5" />
                       <div className="min-w-0">
-                        <span className="font-semibold text-[#1D4ED8] dark:text-[#3B82F6] block text-[11px] uppercase tracking-wider">
+                        <span className="font-semibold text-[#BE123C] dark:text-[#FDA4AF] block text-[11px] uppercase tracking-wider">
                           Student Note
                         </span>
                         <p className="whitespace-pre-wrap break-words mt-0.5 text-xs">
@@ -893,7 +893,7 @@ NOTIFY pgrst, 'reload schema';`;
                             })
                           }
                           title="Click to inspect submission page"
-                          className="group relative h-24 w-24 overflow-hidden rounded-xl border border-[#E4E4E7] dark:border-white/15 bg-zinc-100 dark:bg-zinc-900 cursor-zoom-in"
+                          className="group relative h-24 w-24 overflow-hidden rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] cursor-zoom-in"
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
@@ -945,7 +945,7 @@ NOTIFY pgrst, 'reload schema';`;
                               setFeedbackDraft((prev) => ({ ...prev, [draftKey]: e.target.value }))
                             }
                             placeholder="Updated remark / feedback..."
-                            className="w-full min-w-0 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-2 text-xs outline-none focus:border-[#059669]"
+                            className="w-full min-w-0 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#140409] px-3 py-2 text-xs text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#059669]"
                           />
                           <div className="flex flex-wrap items-center justify-end gap-2">
                             <button
@@ -1003,13 +1003,13 @@ NOTIFY pgrst, 'reload schema';`;
 
                     if (statusVal === 'checked' || statusVal === 'needs_revision') {
                       return (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white/80 dark:bg-zinc-900/70 px-3 py-2 text-xs">
-                          <span className="inline-flex items-center gap-1.5 font-semibold text-[#52525B] dark:text-zinc-300">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white/80 dark:bg-[#140409] px-3 py-2 text-xs">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-[#5E454C] dark:text-rose-200/80">
                             <Lock className="h-3.5 w-3.5 text-[#059669]" />
                             Review Locked ({statusVal === 'checked' ? 'Approved ✓' : 'Marked Wrong'})
                           </span>
                           {pendingHwReq ? (
-                            <span className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-2.5 py-1 text-[11px] font-semibold text-[#0369A1]">
+                            <span className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2] dark:bg-[#BE123C]/20 px-2.5 py-1 text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                               Pending Admin Approval
                             </span>
                           ) : (
@@ -1046,7 +1046,7 @@ NOTIFY pgrst, 'reload schema';`;
                             setFeedbackDraft((prev) => ({ ...prev, [draftKey]: e.target.value }))
                           }
                           placeholder="Remark / feedback (required if marking Wrong)"
-                          className="w-full min-w-0 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-2 text-xs outline-none focus:border-[#1D4ED8]"
+                          className="w-full min-w-0 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#140409] px-3 py-2 text-xs text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
                         />
                         <div className="flex flex-wrap items-center justify-end gap-2">
                           <button
@@ -1157,13 +1157,13 @@ NOTIFY pgrst, 'reload schema';`;
       >
         <div className="space-y-3">
           <div>
-            <label className="block text-xs font-semibold mb-1">Requested Action *</label>
+            <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Requested Action *</label>
             <select
               value={hwCorrectionKind}
               onChange={(e) =>
                 setHwCorrectionKind(e.target.value as 'homework_reopen' | 'homework_review')
               }
-              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none focus:border-[#1D4ED8]"
+              className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
             >
               <option value="homework_reopen">Reopen Submission (Let Student Upload Again)</option>
               <option value="homework_review">Update Review Status / Feedback</option>
@@ -1176,7 +1176,7 @@ NOTIFY pgrst, 'reload schema';`;
                 onChange={(e) =>
                   setHwCorrectionStatus(e.target.value as 'checked' | 'needs_revision')
                 }
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               >
                 <option value="checked">Approved (Checked ⭐)</option>
                 <option value="needs_revision">Marked Wrong</option>
@@ -1186,7 +1186,7 @@ NOTIFY pgrst, 'reload schema';`;
                 value={hwCorrectionFeedback}
                 onChange={(e) => setHwCorrectionFeedback(e.target.value)}
                 placeholder="Updated tutor feedback remark..."
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
             </div>
           )}

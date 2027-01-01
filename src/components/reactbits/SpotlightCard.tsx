@@ -10,7 +10,7 @@ interface SpotlightCardProps extends React.HTMLAttributes<HTMLDivElement> {
 export function SpotlightCard({
   children,
   className,
-  spotlightColor = 'rgba(29, 78, 216, 0.08)',
+  spotlightColor = 'rgba(190, 18, 60, 0.08)',
   ...props
 }: SpotlightCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -30,7 +30,7 @@ export function SpotlightCard({
       onMouseEnter={() => setOpacity(1)}
       onMouseLeave={() => setOpacity(0)}
       className={cn(
-        'relative overflow-hidden rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] shadow-editorial transition-colors duration-200 hover:border-zinc-300 dark:hover:border-white/20',
+        'relative overflow-hidden rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] shadow-editorial transition-colors duration-200 hover:border-rose-950/25 dark:hover:border-rose-200/25',
         className
       )}
       {...props}
@@ -48,7 +48,7 @@ export function SpotlightCard({
         className="pointer-events-none absolute inset-0 rounded-2xl transition-opacity duration-300"
         style={{
           opacity,
-          boxShadow: 'inset 0 0 0 1px rgba(29, 78, 216, 0.16)',
+          boxShadow: 'inset 0 0 0 1px rgba(190, 18, 60, 0.16)',
         }}
       />
       <div className="relative z-10 h-full">{children}</div>

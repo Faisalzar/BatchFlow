@@ -266,8 +266,8 @@ export function PortalHandwritingWelcome({
   greeting = 'Welcome,',
   name,
   as = 'h1',
-  accentClassName = 'text-[#1D4ED8] dark:text-[#60A5FA]',
-  inkTipClassName = 'from-[#93C5FD] via-[#2563EB] to-transparent',
+  accentClassName = 'text-[#BE123C] dark:text-[#FB7185]',
+  inkTipClassName = 'from-[#FDA4AF] via-[#E11D48] to-transparent',
   align = 'left',
   className,
 }: PortalHandwritingWelcomeProps) {
@@ -568,7 +568,7 @@ export function PortalHandwritingWelcome({
         <span
           ref={clip1Ref}
           className={cn(
-            'block text-[clamp(1.6rem,3vw,2.35rem)] text-[#09090B] dark:text-white',
+            'block text-[clamp(1.6rem,3vw,2.35rem)] text-[#1B0D11] dark:text-[#FDF2F4]',
             isPending && 'hw-ink-pending'
           )}
         >

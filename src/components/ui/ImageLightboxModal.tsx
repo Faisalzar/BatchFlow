@@ -70,7 +70,7 @@ export function ImageLightboxModal({
       >
         <div className="min-w-0">
           <p className="text-sm font-semibold truncate">{title || 'Attached Image'}</p>
-          <p className="text-xs text-zinc-400 font-mono-num">
+          <p className="text-xs text-rose-200/75 font-mono-num">
             Page {safeIdx + 1} of {safeImages.length}
           </p>
         </div>
@@ -174,7 +174,7 @@ export function ImageLightboxModal({
               }}
               className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border-2 transition cursor-pointer ${
                 i === safeIdx
-                  ? 'border-[#3B82F6] ring-2 ring-[#3B82F6]/40 scale-105'
+                  ? 'border-[#E11D48] ring-2 ring-[#E11D48]/40 scale-105'
                   : 'border-white/20 opacity-65 hover:opacity-100'
               }`}
             >

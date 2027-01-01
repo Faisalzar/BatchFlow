@@ -3,25 +3,25 @@ import jsPDF from 'jspdf';
 export type RgbColor = readonly [number, number, number];
 
 export const PDF_COLORS = {
-  obsidian: [9, 9, 11] as RgbColor,
-  slate900: [15, 23, 42] as RgbColor,
-  slate600: [82, 82, 91] as RgbColor,
-  slate500: [113, 113, 122] as RgbColor,
-  cobalt: [29, 78, 216] as RgbColor,
-  cobaltDark: [30, 64, 175] as RgbColor,
-  cobaltTint: [239, 246, 255] as RgbColor,
-  cobaltBorder: [191, 219, 254] as RgbColor,
-  skyAccent: [96, 165, 250] as RgbColor,
-  paper: [249, 249, 251] as RgbColor,
+  obsidian: [25, 5, 11] as RgbColor,
+  slate900: [27, 13, 17] as RgbColor,
+  slate600: [94, 69, 76] as RgbColor,
+  slate500: [118, 95, 102] as RgbColor,
+  cobalt: [190, 18, 60] as RgbColor,
+  cobaltDark: [159, 18, 57] as RgbColor,
+  cobaltTint: [255, 241, 242] as RgbColor,
+  cobaltBorder: [254, 205, 211] as RgbColor,
+  skyAccent: [251, 113, 133] as RgbColor,
+  paper: [250, 245, 245] as RgbColor,
   white: [255, 255, 255] as RgbColor,
-  border: [228, 228, 231] as RgbColor,
-  borderStrong: [212, 212, 216] as RgbColor,
+  border: [236, 224, 227] as RgbColor,
+  borderStrong: [224, 204, 210] as RgbColor,
   emeraldInk: [4, 120, 87] as RgbColor,
   emeraldBg: [236, 253, 245] as RgbColor,
   emeraldBorder: [167, 243, 208] as RgbColor,
-  skyInk: [3, 105, 161] as RgbColor,
-  skyBg: [240, 249, 255] as RgbColor,
-  skyBorder: [186, 230, 253] as RgbColor,
+  skyInk: [159, 18, 57] as RgbColor,
+  skyBg: [255, 241, 242] as RgbColor,
+  skyBorder: [254, 205, 211] as RgbColor,
   amberInk: [180, 83, 9] as RgbColor,
   amberBg: [255, 251, 235] as RgbColor,
   amberBorder: [253, 230, 138] as RgbColor,
@@ -200,7 +200,7 @@ export function drawBatchFlowEmblem(
   doc.line(x + 32 * s, y + 42 * s, x + 48 * s, y + 33 * s);
 
   // Bottom chevron
-  doc.setDrawColor(...(variant === 'dark' ? ([203, 213, 225] as RgbColor) : PDF_COLORS.cobalt));
+  doc.setDrawColor(...(variant === 'dark' ? ([253, 164, 175] as RgbColor) : PDF_COLORS.cobalt));
   doc.line(x + 16 * s, y + 42.5 * s, x + 32 * s, y + 51.5 * s);
   doc.line(x + 32 * s, y + 51.5 * s, x + 48 * s, y + 42.5 * s);
 }

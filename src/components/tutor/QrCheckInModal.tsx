@@ -268,7 +268,7 @@ export function QrCheckInModal({
       <div className="grid gap-5 md:grid-cols-12">
         {/* Left Camera Scanner */}
         <div className="md:col-span-7 space-y-3">
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-[#09090B] flex items-center justify-center">
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-[#0E0307] flex items-center justify-center">
             <video
               ref={videoRef}
               playsInline
@@ -279,7 +279,7 @@ export function QrCheckInModal({
 
             {cameraState === 'active' && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="h-44 w-44 rounded-2xl border-2 border-[#3B82F6] shadow-[0_0_0_9999px_rgba(9,9,11,0.42)] relative">
+                <div className="h-44 w-44 rounded-2xl border-2 border-[#E11D48] shadow-[0_0_0_9999px_rgba(14,3,7,0.48)] relative">
                   <span className="absolute -bottom-6 inset-x-0 text-center text-[11px] font-medium text-white">
                     Point Student QR Badge Here
                   </span>
@@ -289,13 +289,13 @@ export function QrCheckInModal({
 
             {cameraState === 'starting' && (
               <div className="absolute inset-0 flex flex-col items-center justify-center text-white text-xs gap-2 p-4 text-center">
-                <Loader2 className="h-7 w-7 text-[#3B82F6] animate-spin" />
+                <Loader2 className="h-7 w-7 text-[#FDA4AF] animate-spin" />
                 <span>Starting classroom door camera...</span>
               </div>
             )}
 
             {cameraState === 'error' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-zinc-200 text-xs gap-2.5 p-6 text-center">
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-rose-100 text-xs gap-2.5 p-6 text-center">
                 <QrCode className="h-8 w-8 text-amber-400" />
                 <p className="max-w-xs leading-relaxed">{cameraError}</p>
               </div>
@@ -329,7 +329,7 @@ export function QrCheckInModal({
                 banner.tone === 'emerald'
                   ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46] dark:bg-emerald-950/50 dark:border-emerald-800 dark:text-emerald-200'
                   : banner.tone === 'sky'
-                    ? 'border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] dark:bg-sky-950/50 dark:border-sky-800 dark:text-sky-200'
+                    ? 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E] dark:bg-amber-950/50 dark:border-amber-800 dark:text-amber-200'
                     : 'border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C] dark:bg-rose-950/50 dark:border-rose-800 dark:text-rose-200'
               }`}
             >
@@ -347,7 +347,7 @@ export function QrCheckInModal({
 
           {/* Optional Hardware USB QR Scanner Input */}
           <div className="space-y-1.5">
-            <p className="text-[11px] font-medium text-[#52525B] dark:text-zinc-400">
+            <p className="text-[11px] font-medium text-[#5E454C] dark:text-rose-200/75">
               Hardware USB QR Scanner (optional — phone/laptop camera scans automatically above)
             </p>
             <form onSubmit={handleManualSubmit} className="flex gap-2">
@@ -355,11 +355,11 @@ export function QrCheckInModal({
                 value={manualInput}
                 onChange={(e) => setManualInput(e.target.value)}
                 placeholder="Click here only if using a handheld USB QR scanner..."
-                className="flex-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-mono-num outline-none focus:border-[#1D4ED8]"
+                className="flex-1 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs font-mono-num text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C]"
               />
               <button
                 type="submit"
-                className="rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+                className="rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2 text-xs font-semibold text-white cursor-pointer transition-colors"
               >
                 Check In
               </button>
@@ -368,10 +368,10 @@ export function QrCheckInModal({
         </div>
 
         {/* Right Live Check-In Feed */}
-        <div className="md:col-span-5 rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/50 p-4 flex flex-col justify-between space-y-3">
+        <div className="md:col-span-5 rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] p-4 flex flex-col justify-between space-y-3">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#5E454C] dark:text-rose-200/75">
                 Live Door Log
               </p>
               <span className="inline-flex items-center gap-1.5 text-[11px] font-bold font-mono-num text-[#059669]">
@@ -382,8 +382,8 @@ export function QrCheckInModal({
 
             {scanLogs.length === 0 ? (
               <div className="py-12 text-center space-y-2">
-                <QrCode className="h-7 w-7 mx-auto text-zinc-400" />
-                <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                <QrCode className="h-7 w-7 mx-auto text-[#8C6D75] dark:text-rose-200/45" />
+                <p className="text-xs text-[#5E454C] dark:text-rose-200/75">
                   Students open their live 20-second QR Pass inside the Student Portal to mark Present once (+1 Daily Star).
                 </p>
               </div>
@@ -392,26 +392,26 @@ export function QrCheckInModal({
                 {scanLogs.map((log) => (
                   <div
                     key={log.id}
-                    className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                    className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-3 py-2 flex items-center justify-between gap-2 text-xs"
                   >
                     <div className="min-w-0">
-                      <p className="font-semibold truncate text-[#09090B] dark:text-white">
+                      <p className="font-semibold truncate text-[#1B0D11] dark:text-[#FDF2F4]">
                         {log.name}
                       </p>
-                      <p className="text-[11px] text-[#52525B] font-mono-num">
+                      <p className="text-[11px] text-[#5E454C] dark:text-rose-200/70 font-mono-num">
                         {log.code} · {log.level}
                       </p>
                     </div>
                     <span
                       className={`shrink-0 inline-flex items-center gap-1 text-[10px] font-semibold ${
                         log.alreadyPresent
-                          ? 'text-[#0369A1]'
+                          ? 'text-[#B45309] dark:text-amber-300'
                           : 'text-[#059669]'
                       }`}
                     >
                       <span
                         className={`h-1.5 w-1.5 rounded-full ${
-                          log.alreadyPresent ? 'bg-[#0369A1]' : 'bg-[#059669]'
+                          log.alreadyPresent ? 'bg-[#B45309]' : 'bg-[#059669]'
                         }`}
                       />
                       {log.alreadyPresent ? 'Already In' : 'Present'}
@@ -422,7 +422,7 @@ export function QrCheckInModal({
             )}
           </div>
 
-          <p className="text-[11px] text-[#52525B] dark:text-zinc-400 border-t border-[#E4E4E7] dark:border-white/10 pt-2">
+          <p className="text-[11px] text-[#5E454C] dark:text-rose-200/75 border-t border-rose-950/10 dark:border-rose-200/10 pt-2">
             Door QR Passes refresh every 20 seconds exclusively inside the Student Portal — screenshots &amp; printed QRs are rejected.
           </p>
         </div>

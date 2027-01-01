@@ -250,10 +250,10 @@ export default function TutorAchievementsPage() {
   if (!canAchievements) {
     return (
       <DashboardShell role="tutor">
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
+        <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
           <Lock className="h-9 w-9 text-[#BE123C] mx-auto" />
-          <h1 className="text-xl font-bold text-[#09090B] dark:text-white">Achievements Restricted</h1>
-          <p className="text-sm text-[#52525B] dark:text-zinc-400">
+          <h1 className="text-xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">Achievements Restricted</h1>
+          <p className="text-sm text-[#5E454C] dark:text-rose-200/75">
             Your Co-Teacher account does not have Awards &amp; Certificates permission.
           </p>
         </div>
@@ -267,11 +267,11 @@ export default function TutorAchievementsPage() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#09090B] dark:text-white flex items-center gap-2">
+            <h1 className="text-2xl font-bold text-[#1B0D11] dark:text-[#FDF2F4] flex items-center gap-2">
               <Trophy className="h-6 w-6 text-[#D97706]" />
               Achievements, Certificates &amp; Memories
             </h1>
-            <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
+            <p className="text-xs sm:text-sm text-[#5E454C] dark:text-rose-200/75">
               Record class certificates with ceremony photos for students &amp; parents, and monitor progressive Star ranks.
             </p>
           </div>
@@ -280,16 +280,16 @@ export default function TutorAchievementsPage() {
             <button
               type="button"
               onClick={() => setShowRules((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[#09090B] dark:text-white hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FFF1F2] dark:hover:bg-[#260912] cursor-pointer"
             >
-              <Info className="h-4 w-4 text-[#1D4ED8]" />
+              <Info className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
               {showRules ? 'Hide Star Rules' : 'Star & Level Rules'}
             </button>
             <button
               type="button"
               disabled={activeStudents.length === 0}
               onClick={() => openAwardModal()}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] disabled:opacity-50 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] disabled:opacity-50 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               Award Certificate &amp; Photo
@@ -299,13 +299,13 @@ export default function TutorAchievementsPage() {
 
         {/* Progressive Star & Level Guide */}
         {showRules && (
-          <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF]/80 dark:bg-sky-950/30 p-5 space-y-3">
+          <div className="rounded-2xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2]/80 dark:bg-[#BE123C]/15 p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-[#09090B] dark:text-white flex items-center gap-1.5">
-                <Trophy className="h-4 w-4 text-[#1D4ED8]" />
+              <h2 className="text-sm font-bold text-[#1B0D11] dark:text-[#FDF2F4] flex items-center gap-1.5">
+                <Trophy className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
                 Star &amp; Progressive Level System (1 Star = 10 XP)
               </h2>
-              <span className="text-[11px] font-semibold text-[#0369A1] dark:text-sky-300 font-mono-num">
+              <span className="text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF] font-mono-num">
                 Lv 1→2: 10 ⭐ · Lv 2→3: 20 ⭐ · Lv 3→4: 30 ⭐ · Lv L→L+1: 10×L ⭐
               </span>
             </div>
@@ -313,13 +313,13 @@ export default function TutorAchievementsPage() {
               {STAR_RULES_GUIDE.map((rule) => (
                 <div
                   key={rule.activity}
-                  className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-3.5 space-y-1"
+                  className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-3.5 space-y-1"
                 >
-                  <p className="text-xs font-bold text-[#09090B] dark:text-white">{rule.activity}</p>
-                  <p className="text-xs font-semibold text-[#1D4ED8] dark:text-[#3B82F6] font-mono-num">
+                  <p className="text-xs font-bold text-[#1B0D11] dark:text-[#FDF2F4]">{rule.activity}</p>
+                  <p className="text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF] font-mono-num">
                     {rule.stars}
                   </p>
-                  <p className="text-[11px] text-[#52525B] dark:text-zinc-400 leading-relaxed">
+                  <p className="text-[11px] text-[#5E454C] dark:text-rose-200/75 leading-relaxed">
                     {rule.detail}
                   </p>
                 </div>
@@ -330,13 +330,13 @@ export default function TutorAchievementsPage() {
 
         {/* Top Star Achievers Leaderboard */}
         {topLeaderboard.length > 0 && (
-          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 shadow-editorial space-y-3">
+          <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 shadow-editorial space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold flex items-center gap-2 text-[#09090B] dark:text-white">
+              <h2 className="text-base font-semibold flex items-center gap-2 text-[#1B0D11] dark:text-[#FDF2F4]">
                 <Star className="h-4 w-4 text-amber-500" />
                 Top Star Achievers Leaderboard
               </h2>
-              <span className="text-xs text-[#52525B] dark:text-zinc-400">
+              <span className="text-xs text-[#5E454C] dark:text-rose-200/75">
                 Progressive levels · Updated live from attendance, homework, quizzes &amp; tests
               </span>
             </div>
@@ -351,32 +351,32 @@ export default function TutorAchievementsPage() {
                     proximity={70}
                     ambient={false}
                     spotlightColor="rgba(217, 119, 6, 0.14)"
-                    className="!p-3.5 !rounded-xl border border-[#E4E4E7] dark:border-white/[0.08] space-y-2"
+                    className="!p-3.5 !rounded-xl border border-rose-950/15 dark:border-rose-200/15 space-y-2"
                   >
                     <div className="flex items-center justify-between text-[11px] font-mono-num">
                       <span className="font-bold text-[#B45309] dark:text-amber-300">
                         #{idx + 1} · Lv {xp.level} {xp.rankTitle}
                       </span>
-                      <span className="font-bold text-[#09090B] dark:text-white">
+                      <span className="font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
                         {xp.stars} ⭐
                       </span>
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-[#09090B] dark:text-white truncate">
+                      <p className="text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4] truncate">
                         {stu.full_name}
                       </p>
-                      <p className="text-[11px] text-[#52525B] dark:text-zinc-400 truncate">
+                      <p className="text-[11px] text-[#5E454C] dark:text-rose-200/75 truncate">
                         {stu.level} · {stuCertCount} cert{stuCertCount === 1 ? '' : 's'}
                       </p>
                     </div>
                     <div className="space-y-1">
-                      <div className="h-1.5 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                      <div className="h-1.5 w-full rounded-full bg-rose-950/10 dark:bg-rose-200/10 overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-[#1D4ED8] dark:bg-[#3B82F6]"
+                          className="h-full rounded-full bg-[#BE123C] dark:bg-[#E11D48]"
                           style={{ width: `${xp.xpPercent}%` }}
                         />
                       </div>
-                      <div className="flex items-center justify-between text-[10px] font-mono-num text-[#52525B] dark:text-zinc-400">
+                      <div className="flex items-center justify-between text-[10px] font-mono-num text-[#5E454C] dark:text-rose-200/75">
                         <span>
                           {xp.starsInLevel}/{xp.starsPerLevel} to Lv {xp.level + 1}
                         </span>
@@ -389,7 +389,7 @@ export default function TutorAchievementsPage() {
                     <button
                       type="button"
                       onClick={() => openAwardModal(stu.id)}
-                      className="w-full rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 py-1.5 text-[11px] font-semibold text-[#1D4ED8] dark:text-[#3B82F6] hover:border-[#1D4ED8] cursor-pointer"
+                      className="w-full rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#260912] py-1.5 text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:border-[#BE123C] cursor-pointer"
                     >
                       + Award Certificate
                     </button>
@@ -405,7 +405,7 @@ export default function TutorAchievementsPage() {
           <select
             value={studentFilter}
             onChange={(e) => setStudentFilter(e.target.value)}
-            className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs sm:text-sm font-medium outline-none focus:border-[#1D4ED8]"
+            className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-3 py-2 text-xs sm:text-sm font-medium outline-none focus:border-[#BE123C]"
           >
             <option value="all">All Students ({activeStudents.length})</option>
             {activeStudents.map((s) => (
@@ -418,7 +418,7 @@ export default function TutorAchievementsPage() {
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs sm:text-sm font-medium outline-none focus:border-[#1D4ED8]"
+            className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-3 py-2 text-xs sm:text-sm font-medium outline-none focus:border-[#BE123C]"
           >
             <option value="all">All Categories</option>
             {CERTIFICATE_CATEGORIES.map((cat) => (
@@ -431,19 +431,19 @@ export default function TutorAchievementsPage() {
 
         {/* Certificates & Memories Gallery */}
         {filteredCertificates.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-12 text-center space-y-3">
+          <div className="rounded-2xl border border-dashed border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-12 text-center space-y-3">
             <Trophy className="h-10 w-10 text-[#D97706] mx-auto" />
-            <h2 className="text-base font-semibold text-[#09090B] dark:text-white">
+            <h2 className="text-base font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
               No Certificates Recorded Yet
             </h2>
-            <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400 max-w-md mx-auto">
+            <p className="text-xs sm:text-sm text-[#5E454C] dark:text-rose-200/75 max-w-md mx-auto">
               Whenever a student wins a prize, tops a test, or receives a certificate in class, record the details and upload their proud celebration photo here!
             </p>
             {activeStudents.length > 0 && (
               <button
                 type="button"
                 onClick={() => openAwardModal()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" /> Record First Certificate
               </button>
@@ -458,7 +458,7 @@ export default function TutorAchievementsPage() {
               return (
                 <div
                   key={cert.id}
-                  className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] overflow-hidden shadow-editorial flex flex-col justify-between"
+                  className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] overflow-hidden shadow-editorial flex flex-col justify-between"
                 >
                   <div>
                     {photos.length > 0 ? (
@@ -471,7 +471,7 @@ export default function TutorAchievementsPage() {
                             title: `${stu?.full_name ?? 'Student'} — ${cert.title}`,
                           })
                         }
-                        className="group relative block w-full h-48 overflow-hidden bg-zinc-100 dark:bg-zinc-900 cursor-pointer"
+                        className="group relative block w-full h-48 overflow-hidden bg-[#FAF5F5] dark:bg-[#140409] cursor-pointer"
                       >
                         <img
                           src={photos[0]}
@@ -484,13 +484,13 @@ export default function TutorAchievementsPage() {
                           <ZoomIn className="h-3 w-3" />
                           {photos.length > 1 ? `${photos.length} Photos` : 'View Memory'}
                         </span>
-                        <span className="absolute top-2.5 left-2.5 rounded-md bg-white/95 dark:bg-zinc-900/95 border border-[#E4E4E7] dark:border-white/15 px-2 py-0.5 text-[10px] font-bold text-[#B45309] dark:text-amber-300">
+                        <span className="absolute top-2.5 left-2.5 rounded-md bg-white/95 dark:bg-[#19050B]/95 border border-rose-950/15 dark:border-rose-200/15 px-2 py-0.5 text-[10px] font-bold text-[#B45309] dark:text-amber-300">
                           {cert.category}
                         </span>
                       </button>
                     ) : (
-                      <div className="h-28 bg-gradient-to-br from-[#F0F9FF] to-[#FFFBEB] dark:from-sky-950/50 dark:to-amber-950/30 border-b border-[#E4E4E7] dark:border-white/[0.06] px-4 flex items-center justify-between">
-                        <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#1D4ED8] text-white shadow-sm">
+                      <div className="h-28 bg-gradient-to-br from-[#FFF1F2] to-[#FFFBEB] dark:from-[#BE123C]/20 dark:to-amber-950/30 border-b border-rose-950/15 dark:border-rose-200/10 px-4 flex items-center justify-between">
+                        <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#BE123C] dark:bg-[#E11D48] text-white shadow-sm">
                           <Award className="h-6 w-6" />
                         </div>
                         <span className="text-[11px] font-bold text-[#B45309] dark:text-amber-300">
@@ -500,24 +500,24 @@ export default function TutorAchievementsPage() {
                     )}
 
                     <div className="p-4 space-y-2">
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-[#52525B] dark:text-zinc-400">
-                        <span className="font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-[#5E454C] dark:text-rose-200/75">
+                        <span className="font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                           {stu?.full_name ?? 'Student'} {stu ? `(${stu.level})` : ''}
                         </span>
                         <span className="font-mono-num">{cert.issued_date}</span>
                       </div>
-                      <h3 className="text-base font-bold text-[#09090B] dark:text-white leading-snug">
+                      <h3 className="text-base font-bold text-[#1B0D11] dark:text-[#FDF2F4] leading-snug">
                         {cert.title}
                       </h3>
                       {cert.description && (
-                        <p className="text-xs text-[#52525B] dark:text-zinc-400 whitespace-pre-wrap leading-relaxed">
+                        <p className="text-xs text-[#5E454C] dark:text-rose-200/75 whitespace-pre-wrap leading-relaxed">
                           {cert.description}
                         </p>
                       )}
                     </div>
                   </div>
 
-                  <div className="border-t border-zinc-100 dark:border-white/[0.06] px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-[#F9F9FB]/60 dark:bg-zinc-900/40">
+                  <div className="border-t border-rose-950/10 dark:border-rose-200/10 px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-[#FAF5F5] dark:bg-[#140409]">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {activeTuition && stu && (
                         <button
@@ -530,7 +530,7 @@ export default function TutorAchievementsPage() {
                             });
                             toast.success(`Downloaded ${file}`);
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-2.5 py-1.5 text-[11px] font-semibold text-[#0369A1] dark:text-sky-300 hover:bg-sky-100 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2] dark:bg-[#BE123C]/20 px-2.5 py-1.5 text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:bg-rose-100 cursor-pointer"
                         >
                           <FileDown className="h-3 w-3" /> Certificate PDF
                         </button>
@@ -609,7 +609,7 @@ export default function TutorAchievementsPage() {
                         }
                         if (certPending) {
                           return (
-                            <span className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-2.5 py-1 text-[11px] font-semibold text-[#0369A1]">
+                            <span className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] bg-[#FFF1F2] dark:bg-[#BE123C]/20 dark:border-rose-300/20 px-2.5 py-1 text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                               Pending Admin Approval
                             </span>
                           );
@@ -652,7 +652,7 @@ export default function TutorAchievementsPage() {
               required
               value={formStudentId}
               onChange={(e) => setFormStudentId(e.target.value)}
-              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none focus:border-[#1D4ED8]"
+              className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none focus:border-[#BE123C]"
             >
               {activeStudents.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -670,7 +670,7 @@ export default function TutorAchievementsPage() {
               value={formTitle}
               onChange={(e) => setFormTitle(e.target.value)}
               placeholder="e.g. 1st Rank — Mathematics Pre-Board"
-              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none focus:border-[#1D4ED8]"
+              className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none focus:border-[#BE123C]"
             />
             <div className="flex flex-wrap gap-1.5 mt-2">
               {TITLE_SUGGESTIONS.map((sugg) => (
@@ -678,7 +678,7 @@ export default function TutorAchievementsPage() {
                   key={sugg}
                   type="button"
                   onClick={() => setFormTitle(sugg)}
-                  className="rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-[#52525B] dark:text-zinc-300 hover:border-[#1D4ED8] hover:text-[#1D4ED8] cursor-pointer"
+                  className="rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#260912] px-2 py-0.5 text-[11px] font-medium text-[#5E454C] dark:text-rose-200/80 hover:border-[#BE123C] hover:text-[#BE123C] cursor-pointer"
                 >
                   + {sugg}
                 </button>
@@ -692,7 +692,7 @@ export default function TutorAchievementsPage() {
               <select
                 value={formCategory}
                 onChange={(e) => setFormCategory(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none focus:border-[#1D4ED8]"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none focus:border-[#BE123C]"
               >
                 {CERTIFICATE_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -708,7 +708,7 @@ export default function TutorAchievementsPage() {
                 required
                 value={formDate}
                 onChange={(e) => setFormDate(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none focus:border-[#1D4ED8]"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm font-mono-num outline-none focus:border-[#BE123C]"
               />
             </div>
           </div>
@@ -722,7 +722,7 @@ export default function TutorAchievementsPage() {
               value={formDescription}
               onChange={(e) => setFormDescription(e.target.value)}
               placeholder="Write why the student received this certificate or a proud class memory..."
-              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none focus:border-[#1D4ED8]"
+              className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm outline-none focus:border-[#BE123C]"
             />
           </div>
 
@@ -730,7 +730,7 @@ export default function TutorAchievementsPage() {
             <label className="block text-xs font-semibold">
               Ceremony / Student Photo(s) (Optional — makes a lasting memory!)
             </label>
-            <label className="inline-flex items-center gap-2 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/50 px-3.5 py-2 text-xs font-semibold text-[#0369A1] dark:text-sky-300 cursor-pointer hover:bg-sky-100">
+            <label className="inline-flex items-center gap-2 rounded-xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2] dark:bg-[#BE123C]/20 px-3.5 py-2 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF] cursor-pointer hover:bg-rose-100">
               {uploadingPhotos ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin" /> Uploading compressed photo...
@@ -755,7 +755,7 @@ export default function TutorAchievementsPage() {
                 {formPhotos.map((src, idx) => (
                   <div
                     key={`${src}-${idx}`}
-                    className="relative h-20 w-24 rounded-xl overflow-hidden border border-[#E4E4E7] dark:border-white/10"
+                    className="relative h-20 w-24 rounded-xl overflow-hidden border border-rose-950/15 dark:border-rose-200/15"
                   >
                     <img src={src} alt={`Ceremony ${idx + 1}`} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     <button
@@ -775,7 +775,7 @@ export default function TutorAchievementsPage() {
           <button
             type="submit"
             disabled={saving || uploadingPhotos}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-2.5 text-sm font-semibold text-white shadow-sm disabled:opacity-60 cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] py-2.5 text-sm font-semibold text-white shadow-sm disabled:opacity-60 cursor-pointer"
           >
             <CheckCircle2 className="h-4 w-4" />
             {saving
@@ -837,7 +837,7 @@ export default function TutorAchievementsPage() {
             <select
               value={certCorrectionOp}
               onChange={(e) => setCertCorrectionOp(e.target.value as 'delete' | 'update')}
-              className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none"
+              className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs font-semibold outline-none"
             >
               <option value="delete">Remove Erroneous Certificate</option>
               <option value="update">Rename Certificate Title</option>
@@ -850,7 +850,7 @@ export default function TutorAchievementsPage() {
                 type="text"
                 value={certNewTitle}
                 onChange={(e) => setCertNewTitle(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs outline-none"
               />
             </div>
           )}

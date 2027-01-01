@@ -260,10 +260,10 @@ export default function TutorAttendancePage() {
   if (!canManageAttendance) {
     return (
       <DashboardShell role="tutor">
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
+        <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
           <Lock className="h-9 w-9 text-[#BE123C] mx-auto" />
-          <h1 className="text-xl font-bold text-[#09090B] dark:text-white">Attendance Access Restricted</h1>
-          <p className="text-sm text-[#52525B] dark:text-zinc-400">
+          <h1 className="text-xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">Attendance Access Restricted</h1>
+          <p className="text-sm text-[#5E454C] dark:text-rose-200/75">
             Your Co-Teacher role does not include Attendance &amp; QR Check-In permissions.
           </p>
         </div>
@@ -280,17 +280,17 @@ export default function TutorAttendancePage() {
       <div className="space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
+            <h1 className="text-2xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
               Flexible Session Attendance
             </h1>
-            <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
+            <p className="text-xs sm:text-sm text-[#5E454C] dark:text-rose-200/75">
               Handles Morning, Evening, drop-in batches &amp; 1-second QR check-in. Unmarked students auto-mark Absent at midnight unless a Holiday / Weekly Off applies.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2">
-              <Calendar className="h-4 w-4 text-[#1D4ED8] dark:text-[#3B82F6]" />
+            <div className="inline-flex items-center gap-2 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-3 py-2">
+              <Calendar className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
               <input
                 type="date"
                 value={selectedDate}
@@ -308,7 +308,7 @@ export default function TutorAttendancePage() {
                   ? 'Live 20s QR check-in works for Today only'
                   : 'Scan Live 20s Student QR Pass'
               }
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm disabled:opacity-50 cursor-pointer"
             >
               <QrCode className="h-4 w-4" />
               Live QR Check-In
@@ -339,7 +339,7 @@ export default function TutorAttendancePage() {
         )}
 
         {selectedOffStatus.isOff && (
-          <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/40 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#0369A1] dark:text-sky-200">
+          <div className="rounded-2xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2] dark:bg-[#BE123C]/15 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#BE123C] dark:text-[#FDA4AF]">
             <div className="flex items-center gap-2">
               <CalendarOff className="h-4 w-4 shrink-0" />
               <span>
@@ -353,9 +353,9 @@ export default function TutorAttendancePage() {
         )}
 
         {/* Shared-Element Spring Session Toggle + Summary */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-3.5 shadow-editorial">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-3.5 shadow-editorial">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-semibold text-[#52525B] dark:text-zinc-400 mr-1.5">
+            <span className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75 mr-1.5">
               Active Session:
             </span>
             {sessions.map((slot) => {
@@ -368,14 +368,14 @@ export default function TutorAttendancePage() {
                   className={`relative rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                     isSelected
                       ? 'text-white'
-                      : 'text-[#52525B] dark:text-zinc-300 hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800'
+                      : 'text-[#5E454C] dark:text-rose-200/80 hover:bg-[#FFF1F2] dark:hover:bg-[#260912]'
                   }`}
                 >
                   {isSelected && (
                     <motion.span
                       layoutId="attendanceSessionPill"
                       transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                      className="absolute inset-0 rounded-xl bg-[#1D4ED8] dark:bg-[#3B82F6]"
+                      className="absolute inset-0 rounded-xl bg-[#BE123C] dark:bg-[#E11D48]"
                     />
                   )}
                   <span className="relative z-10">{slot}</span>
@@ -408,8 +408,8 @@ export default function TutorAttendancePage() {
                 onClick={() => setLevelFilter(lvl)}
                 className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold border transition-colors cursor-pointer ${
                   levelFilter === lvl
-                    ? 'border-[#1D4ED8] bg-[#1D4ED8] dark:bg-[#3B82F6] text-white'
-                    : 'border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] text-[#52525B] dark:text-zinc-300 hover:bg-[#F0F9FF]/60'
+                    ? 'border-[#BE123C] bg-[#BE123C] dark:border-[#E11D48] dark:bg-[#E11D48] text-white'
+                    : 'border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] text-[#5E454C] dark:text-rose-200/80 hover:bg-[#FFF1F2] dark:hover:bg-[#260912]'
                 }`}
               >
                 {lvl}
@@ -420,7 +420,7 @@ export default function TutorAttendancePage() {
 
         {/* Students List */}
         {hiddenFutureJoinCount > 0 && (
-          <div className="rounded-xl border border-[#BAE6FD] dark:border-sky-800/60 bg-[#F0F9FF]/70 dark:bg-sky-950/30 px-3.5 py-2 text-xs text-[#0369A1] dark:text-sky-300">
+          <div className="rounded-xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2]/70 dark:bg-[#BE123C]/15 px-3.5 py-2 text-xs text-[#BE123C] dark:text-[#FDA4AF]">
             {hiddenFutureJoinCount} student{hiddenFutureJoinCount === 1 ? '' : 's'} joined after{' '}
             <strong>{formatJoinDateShort(selectedDate)}</strong> and{' '}
             {hiddenFutureJoinCount === 1 ? 'is' : 'are'} excluded for this date.
@@ -436,8 +436,8 @@ export default function TutorAttendancePage() {
         )}
 
         {activeStudents.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 p-10 text-center space-y-3 bg-white dark:bg-[#121215]">
-            <p className="text-sm font-semibold text-[#09090B] dark:text-zinc-200">
+          <div className="rounded-2xl border border-dashed border-rose-950/15 dark:border-rose-200/15 p-10 text-center space-y-3 bg-white dark:bg-[#19050B]">
+            <p className="text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
               {allActiveStudents.length > 0
                 ? `No enrolled students had joined on or before ${formatJoinDateShort(selectedDate)}.`
                 : 'No students enrolled yet.'}
@@ -445,20 +445,20 @@ export default function TutorAttendancePage() {
             {allActiveStudents.length === 0 && (
               <Link
                 href="/tutor/students"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] dark:bg-[#3B82F6] px-4 py-2 text-xs font-semibold text-white"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE123C] dark:bg-[#E11D48] px-4 py-2 text-xs font-semibold text-white"
               >
                 <UserPlus className="h-4 w-4" /> Add Your First Student
               </Link>
             )}
           </div>
         ) : sortedAndFiltered.length === 0 ? (
-          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-8 text-center text-sm text-[#52525B] space-y-2.5">
+          <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-8 text-center text-sm text-[#5E454C] dark:text-rose-200/75 space-y-2.5">
             <p>No students match this filter.</p>
             {selectedLetter !== 'All' && (
               <button
                 type="button"
                 onClick={() => setSelectedLetter('All')}
-                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3.5 py-1.5 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-3.5 py-1.5 text-xs font-semibold hover:bg-[#FFF1F2] dark:hover:bg-[#260912] cursor-pointer"
               >
                 Show All Letters
               </button>
@@ -483,18 +483,18 @@ export default function TutorAttendancePage() {
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.2, delay: Math.min(idx * 0.025, 0.2) }}
-                      className="w-full rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-editorial"
+                      className="w-full rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-editorial"
                     >
                       <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-base font-semibold text-[#09090B] dark:text-white">
+                          <span className="text-base font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                             {stu.full_name}
                           </span>
-                          <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800/60 px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8] dark:text-sky-300">
+                          <span className="rounded-lg bg-[#FFF1F2] dark:bg-[#BE123C]/20 border border-[#FECDD3] dark:border-rose-300/20 px-2 py-0.5 text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                             {stu.level}
                           </span>
                           {!isRegular && (
-                            <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-[#52525B] dark:text-zinc-300">
+                            <span className="rounded-lg bg-[#FAF5F5] dark:bg-[#260912] px-2 py-0.5 text-[11px] font-medium text-[#5E454C] dark:text-rose-200/80">
                               Drop-In ({stu.usual_slot})
                             </span>
                           )}
@@ -524,8 +524,8 @@ export default function TutorAttendancePage() {
                             key={slot}
                             className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium border ${
                               slot === effectiveSession
-                                ? 'border-[#BAE6FD] dark:border-sky-700 bg-[#F0F9FF] dark:bg-sky-950/40 text-[#1D4ED8] dark:text-sky-200'
-                                : 'border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 text-[#52525B] dark:text-zinc-400'
+                                ? 'border-[#FECDD3] dark:border-rose-300/25 bg-[#FFF1F2] dark:bg-[#BE123C]/20 text-[#BE123C] dark:text-[#FDA4AF]'
+                                : 'border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] text-[#5E454C] dark:text-rose-200/75'
                             }`}
                           >
                             {slot} {badgeEmoji}
@@ -589,7 +589,7 @@ export default function TutorAttendancePage() {
                                 className={`rounded-lg px-2.5 py-1 text-xs font-semibold capitalize cursor-pointer ${
                                   currentStatus === stOpt
                                     ? 'bg-[#059669] text-white'
-                                    : 'bg-white dark:bg-zinc-900 border border-[#E4E4E7] dark:border-white/10 hover:border-[#059669]'
+                                    : 'bg-white dark:bg-[#260912] border border-rose-950/15 dark:border-rose-200/15 hover:border-[#059669]'
                                 }`}
                               >
                                 {stOpt}
@@ -599,7 +599,7 @@ export default function TutorAttendancePage() {
                               <button
                                 type="button"
                                 onClick={() => void handleUnlockedAtt('clear')}
-                                className="rounded-lg bg-white dark:bg-zinc-900 border border-[#FECDD3] px-2.5 py-1 text-xs font-semibold text-[#BE123C] cursor-pointer"
+                                className="rounded-lg bg-white dark:bg-[#260912] border border-[#FECDD3] px-2.5 py-1 text-xs font-semibold text-[#BE123C] cursor-pointer"
                               >
                                 Clear
                               </button>
@@ -620,7 +620,7 @@ export default function TutorAttendancePage() {
                                     ? 'bg-[#D97706] text-white'
                                     : currentStatus === 'absent'
                                       ? 'bg-[#BE123C] text-white'
-                                      : 'border border-[#E4E4E7] dark:border-white/10 bg-zinc-100 dark:bg-zinc-900 text-[#52525B] dark:text-zinc-300'
+                                      : 'border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] text-[#5E454C] dark:text-rose-200/75'
                               }`}
                             >
                               <Lock className="h-3.5 w-3.5" />
@@ -629,7 +629,7 @@ export default function TutorAttendancePage() {
                                 : 'Past Date · Locked'}
                             </span>
                             {pendingReq ? (
-                              <span className="inline-flex items-center gap-1 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/30 px-3 py-2 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
+                              <span className="inline-flex items-center gap-1 rounded-xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2] dark:bg-[#BE123C]/20 px-3 py-2 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                                 Pending Admin Approval
                               </span>
                             ) : (
@@ -660,7 +660,7 @@ export default function TutorAttendancePage() {
                               whileTap={{ scale: 0.94 }}
                               type="button"
                               onClick={() => handleMark(stu.id, 'present')}
-                              className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-[#09090B] dark:text-zinc-200 hover:bg-[#ECFDF5] hover:text-[#059669] transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3.5 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#ECFDF5] hover:text-[#059669] transition-colors cursor-pointer"
                             >
                               <AnimatedCheckIcon active={false} />
                               Present
@@ -671,7 +671,7 @@ export default function TutorAttendancePage() {
                             whileTap={{ scale: 0.94 }}
                             type="button"
                             onClick={() => handleMark(stu.id, 'late')}
-                            className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold text-[#09090B] dark:text-zinc-200 hover:bg-[#FFFBEB] hover:text-[#B45309] transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FFFBEB] hover:text-[#B45309] transition-colors cursor-pointer"
                           >
                             <Clock className="h-3.5 w-3.5" />
                             Late
@@ -681,7 +681,7 @@ export default function TutorAttendancePage() {
                             whileTap={{ scale: 0.94 }}
                             type="button"
                             onClick={() => handleMark(stu.id, 'absent')}
-                            className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold text-[#09090B] dark:text-zinc-200 hover:bg-[#FFF1F2] hover:text-[#BE123C] transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FFF1F2] hover:text-[#BE123C] transition-colors cursor-pointer"
                           >
                             <X className="h-3.5 w-3.5" />
                             Absent
@@ -780,13 +780,13 @@ export default function TutorAttendancePage() {
         }}
       >
         <div>
-          <label className="block text-xs font-semibold text-[#09090B] dark:text-zinc-200 mb-1">
+          <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">
             Requested New Attendance Status *
           </label>
           <select
             value={reqAttStatus}
             onChange={(e) => setReqAttStatus(e.target.value as AttendanceStatus | 'clear')}
-            className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs font-semibold outline-none focus:border-[#1D4ED8]"
+            className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs font-semibold outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
           >
             <option value="present">Present</option>
             <option value="late">Late</option>

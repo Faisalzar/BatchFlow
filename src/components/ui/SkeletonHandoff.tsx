@@ -9,7 +9,7 @@ export function ShimmerBar({ className }: { className?: string }) {
     <div
       aria-hidden="true"
       className={cn(
-        'relative overflow-hidden rounded-lg bg-zinc-200/75 dark:bg-white/[0.06]',
+        'relative overflow-hidden rounded-lg bg-rose-950/10 dark:bg-rose-200/10',
         className
       )}
     >
@@ -29,9 +29,9 @@ export function PortalWorkspaceSkeleton() {
       role="status"
       aria-live="polite"
       aria-label="Loading workspace content"
-      className="min-h-screen bg-[#F9F9FB] dark:bg-[#09090B] flex"
+      className="min-h-screen bg-[#EBE3E2] dark:bg-[#0E0307] flex"
     >
-      <aside className="hidden md:flex w-64 shrink-0 flex-col border-r border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 gap-5">
+      <aside className="hidden md:flex w-64 shrink-0 flex-col border-r border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-4 gap-5">
         <div className="flex items-center gap-2.5">
           <ShimmerBar className="h-9 w-9 rounded-xl" />
           <div className="space-y-1.5 flex-1">
@@ -47,7 +47,7 @@ export function PortalWorkspaceSkeleton() {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 border-b border-[#E4E4E7] dark:border-white/[0.08] bg-white/85 dark:bg-[#09090B]/85 px-4 sm:px-6 flex items-center justify-between gap-4">
+        <header className="h-14 border-b border-rose-950/15 dark:border-rose-200/15 bg-[#EBE3E2]/90 dark:bg-[#0E0307]/90 px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="space-y-1.5">
             <ShimmerBar className="h-3 w-36" />
             <ShimmerBar className="h-2.5 w-24" />
@@ -74,7 +74,7 @@ export function PortalWorkspaceSkeleton() {
             {Array.from({ length: 4 }).map((_, i) => (
               <div
                 key={i}
-                className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-3"
+                className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 space-y-3"
               >
                 <ShimmerBar className="h-3 w-24" />
                 <ShimmerBar className="h-7 w-28" />
@@ -84,11 +84,11 @@ export function PortalWorkspaceSkeleton() {
           </div>
 
           <div className="grid lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-7 rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-4">
+            <div className="lg:col-span-7 rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 space-y-4">
               <ShimmerBar className="h-4 w-40" />
               <ShimmerBar className="h-48 w-full rounded-xl" />
             </div>
-            <div className="lg:col-span-5 rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-5 space-y-3">
+            <div className="lg:col-span-5 rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-5 space-y-3">
               <ShimmerBar className="h-4 w-32" />
               {Array.from({ length: 4 }).map((_, i) => (
                 <ShimmerBar key={i} className="h-11 w-full rounded-xl" />

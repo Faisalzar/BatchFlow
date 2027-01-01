@@ -36,9 +36,7 @@ export function ClassoraLogo({
         transition={{ type: 'spring', stiffness: 400, damping: 24 }}
         className={cn(
           'relative flex items-center justify-center rounded-xl border shadow-sm overflow-hidden shrink-0',
-          isRuby
-            ? 'bg-[#260912] dark:bg-[#BE123C] border-rose-500/35 dark:border-rose-400/50'
-            : 'bg-[#09090B] dark:bg-[#1D4ED8] border-zinc-800 dark:border-blue-500/40',
+          'bg-[#260912] dark:bg-[#BE123C] border-rose-500/35 dark:border-rose-400/50',
           iconDims
         )}
       >
@@ -62,7 +60,7 @@ export function ClassoraLogo({
           />
           <motion.path
             d="M16 33L32 42L48 33"
-            stroke={isRuby ? '#FB7185' : '#60A5FA'}
+            stroke="#FB7185"
             strokeWidth="3.2"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -91,9 +89,7 @@ export function ClassoraLogo({
               'font-semibold tracking-[-0.03em]',
               onDark
                 ? 'text-white'
-                : isRuby
-                  ? 'text-[#1B0D11] dark:text-white'
-                  : 'text-[#09090B] dark:text-white',
+                : 'text-[#1B0D11] dark:text-white',
               textDims
             )}
           >
@@ -101,12 +97,8 @@ export function ClassoraLogo({
             <span
               className={
                 onDark
-                  ? isRuby
-                    ? 'text-[#FB7185]'
-                    : 'text-[#60A5FA]'
-                  : isRuby
-                    ? 'text-[#BE123C] dark:text-[#FB7185]'
-                    : 'text-[#1D4ED8] dark:text-[#3B82F6]'
+                  ? 'text-[#FB7185]'
+                  : 'text-[#BE123C] dark:text-[#FB7185]'
               }
             >
               Flow
@@ -116,7 +108,7 @@ export function ClassoraLogo({
             <span
               className={cn(
                 'text-[11px] font-medium mt-0.5 truncate max-w-[165px]',
-                onDark ? 'text-rose-200/75' : 'text-[#52525B] dark:text-zinc-400',
+                onDark ? 'text-rose-200/75' : 'text-[#5E454C] dark:text-rose-200/70',
                 hideSubtitleOnMobile && 'hidden sm:block'
               )}
             >

@@ -151,13 +151,13 @@ export function StaffManagementCard() {
   };
 
   return (
-    <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-6 space-y-5 shadow-editorial">
+    <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-6 space-y-5 shadow-editorial">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-[#09090B] dark:text-white flex items-center gap-2">
-            <Users className="h-5 w-5 text-[#1D4ED8]" /> Co-Teachers &amp; Assistant Accounts
+          <h2 className="text-lg font-bold text-[#1B0D11] dark:text-white flex items-center gap-2">
+            <Users className="h-5 w-5 text-[#BE123C] dark:text-[#FDA4AF]" /> Co-Teachers &amp; Assistant Accounts
           </h2>
-          <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-0.5">
+          <p className="text-xs text-[#5E454C] dark:text-rose-200/75 mt-0.5">
             Delegate Attendance, QR Door Check-In, Homework &amp; Notes Vault to faculty — while keeping Fee Income, Installments &amp; Profit hidden by default.
           </p>
         </div>
@@ -165,7 +165,7 @@ export function StaffManagementCard() {
         <button
           type="button"
           onClick={() => setAddOpen(true)}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer shrink-0 w-fit"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer shrink-0 w-fit transition-colors"
         >
           <UserPlus className="h-4 w-4" /> Add Co-Teacher / Assistant
         </button>
@@ -173,12 +173,12 @@ export function StaffManagementCard() {
 
       {/* Staff Roster */}
       {staffMembers.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[#E4E4E7] dark:border-white/10 p-6 text-center space-y-1.5">
+        <div className="rounded-xl border border-dashed border-rose-950/20 dark:border-rose-200/15 p-6 text-center space-y-1.5">
           <ShieldCheck className="h-7 w-7 text-[#059669] mx-auto" />
-          <p className="text-sm font-semibold text-[#09090B] dark:text-white">
+          <p className="text-sm font-semibold text-[#1B0D11] dark:text-white">
             No Co-Teachers Added Yet
           </p>
-          <p className="text-xs text-[#52525B] dark:text-zinc-400">
+          <p className="text-xs text-[#5E454C] dark:text-rose-200/75">
             Create an assistant account with custom tab permissions so they can take attendance without seeing monthly revenue.
           </p>
         </div>
@@ -192,14 +192,14 @@ export function StaffManagementCard() {
             return (
               <div
                 key={staff.id}
-                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900/50 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
+                className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
               >
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-sm text-[#09090B] dark:text-white">
+                    <span className="font-bold text-sm text-[#1B0D11] dark:text-white">
                       {staff.full_name}
                     </span>
-                    <span className="rounded-md bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-2 py-0.5 text-[10px] font-semibold text-[#0369A1] dark:text-sky-300">
+                    <span className="rounded-md bg-[#FFF1F2] dark:bg-[#BE123C]/20 border border-[#FECDD3] dark:border-rose-300/20 px-2 py-0.5 text-[10px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                       {staff.staff_title || 'Co-Teacher'}
                     </span>
                     <span
@@ -217,12 +217,12 @@ export function StaffManagementCard() {
                       {active ? 'Active' : 'Paused'}
                     </span>
                     {!staff.staff_permissions?.fees && !staff.staff_permissions?.expenses && (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-white dark:bg-zinc-800 border border-[#E4E4E7] dark:border-white/10 px-2 py-0.5 text-[10px] font-semibold text-[#52525B] dark:text-zinc-300">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-white dark:bg-[#260912] border border-rose-950/15 dark:border-rose-200/15 px-2 py-0.5 text-[10px] font-semibold text-[#5E454C] dark:text-rose-200/80">
                         <Lock className="h-2.5 w-2.5 text-[#059669]" /> Fees Hidden
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                  <p className="text-xs text-[#5E454C] dark:text-rose-200/75">
                     {staff.email} {staff.phone ? `· ${staff.phone}` : ''}
                   </p>
                   <div className="flex flex-wrap gap-1">
@@ -232,7 +232,7 @@ export function StaffManagementCard() {
                         className={`rounded-md px-2 py-0.5 text-[10px] font-medium border ${
                           perm.sensitive
                             ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#B45309]'
-                            : 'bg-white dark:bg-[#121215] border-[#E4E4E7] dark:border-white/10 text-[#52525B]'
+                            : 'bg-white dark:bg-[#19050B] border-rose-950/12 dark:border-rose-200/15 text-[#5E454C] dark:text-rose-200/80'
                         }`}
                       >
                         {perm.label}
@@ -245,7 +245,7 @@ export function StaffManagementCard() {
                   <button
                     type="button"
                     onClick={() => openEditStaff(staff)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-2.5 py-1.5 text-xs font-semibold hover:border-[#BE123C] cursor-pointer"
                   >
                     <Edit2 className="h-3 w-3" /> Permissions
                   </button>
@@ -286,8 +286,8 @@ export function StaffManagementCard() {
 
       {/* Pending Invite Links */}
       {staffInvites.filter((inv) => !inv.accepted_at).length > 0 && (
-        <div className="space-y-2 pt-2 border-t border-zinc-100 dark:border-white/[0.06]">
-          <p className="text-xs font-semibold text-[#52525B]">Pending Staff Invite Links</p>
+        <div className="space-y-2 pt-2 border-t border-rose-950/10 dark:border-rose-200/10">
+          <p className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/75">Pending Staff Invite Links</p>
           {staffInvites
             .filter((inv) => !inv.accepted_at)
             .map((inv) => {
@@ -298,13 +298,13 @@ export function StaffManagementCard() {
               return (
                 <div
                   key={inv.id}
-                  className="rounded-xl border border-[#BAE6FD] bg-[#F0F9FF]/50 dark:bg-sky-950/30 p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  className="rounded-xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2]/70 dark:bg-[#260912]/70 p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
                 >
                   <div>
-                    <p className="font-semibold text-[#09090B] dark:text-white">
+                    <p className="font-semibold text-[#1B0D11] dark:text-white">
                       {inv.full_name || 'Open Invite'} ({inv.staff_title})
                     </p>
-                    <p className="font-mono-num text-[11px] text-[#0369A1]">
+                    <p className="font-mono-num text-[11px] text-[#BE123C] dark:text-[#FDA4AF]">
                       {inv.email || 'Any invited email'} · Token: {inv.invite_token}
                     </p>
                   </div>
@@ -315,7 +315,7 @@ export function StaffManagementCard() {
                         await navigator.clipboard?.writeText(url);
                         toast.success('Copied staff invite link!');
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#1D4ED8] px-2.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] px-2.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
                     >
                       <Copy className="h-3 w-3" /> Copy Link
                     </button>
@@ -341,14 +341,14 @@ export function StaffManagementCard() {
         maxWidthClass="max-w-xl"
       >
         <form onSubmit={handleAddStaff} className="space-y-4">
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#F4F4F5] dark:bg-zinc-900 p-1">
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#FAF5F5] dark:bg-[#140409] border border-rose-950/10 dark:border-rose-200/10 p-1">
             <button
               type="button"
               onClick={() => setCreateMode('direct_account')}
-              className={`rounded-lg py-2 text-xs font-semibold cursor-pointer ${
+              className={`rounded-lg py-2 text-xs font-semibold cursor-pointer transition-colors ${
                 createMode === 'direct_account'
-                  ? 'bg-white dark:bg-[#121215] text-[#09090B] dark:text-white shadow-sm'
-                  : 'text-[#52525B]'
+                  ? 'bg-white dark:bg-[#260912] text-[#BE123C] dark:text-[#FDA4AF] shadow-sm'
+                  : 'text-[#5E454C] dark:text-rose-200/70'
               }`}
             >
               Create Login Now
@@ -356,10 +356,10 @@ export function StaffManagementCard() {
             <button
               type="button"
               onClick={() => setCreateMode('invite_link')}
-              className={`rounded-lg py-2 text-xs font-semibold cursor-pointer ${
+              className={`rounded-lg py-2 text-xs font-semibold cursor-pointer transition-colors ${
                 createMode === 'invite_link'
-                  ? 'bg-white dark:bg-[#121215] text-[#09090B] dark:text-white shadow-sm'
-                  : 'text-[#52525B]'
+                  ? 'bg-white dark:bg-[#260912] text-[#BE123C] dark:text-[#FDA4AF] shadow-sm'
+                  : 'text-[#5E454C] dark:text-rose-200/70'
               }`}
             >
               Generate Invite Link
@@ -368,7 +368,7 @@ export function StaffManagementCard() {
 
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/80">
                 Co-Teacher Name {createMode === 'direct_account' ? '*' : '(Optional)'}
               </label>
               <input
@@ -376,24 +376,24 @@ export function StaffManagementCard() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Prof. Neha Kulkarni"
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C]"
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">Role Title *</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/80">Role Title *</label>
               <input
                 required
                 value={staffTitle}
                 onChange={(e) => setStaffTitle(e.target.value)}
                 placeholder="Subject Co-Teacher"
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C]"
               />
             </div>
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/80">
                 Email {createMode === 'direct_account' ? '*' : '(Optional lock)'}
               </label>
               <input
@@ -402,18 +402,18 @@ export function StaffManagementCard() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="teacher@example.com"
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C]"
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">Mobile (Optional)</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/80">Mobile (Optional)</label>
               <input
                 type="tel"
                 maxLength={10}
                 value={phone}
                 onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                 placeholder="9876543210"
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm font-mono-num text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C]"
               />
             </div>
           </div>
@@ -428,14 +428,14 @@ export function StaffManagementCard() {
 
           {/* Presets */}
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold text-[#52525B]">Quick Role Presets:</p>
+            <p className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/80">Quick Role Presets:</p>
             <div className="flex flex-wrap gap-1.5">
               {(Object.keys(STAFF_ROLE_PRESETS) as Array<keyof typeof STAFF_ROLE_PRESETS>).map((k) => (
                 <button
                   key={k}
                   type="button"
                   onClick={() => applyPreset(k)}
-                  className="rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold hover:border-[#1D4ED8] cursor-pointer"
+                  className="rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#260912] px-2.5 py-1 text-[11px] font-semibold hover:border-[#BE123C] cursor-pointer"
                 >
                   {STAFF_ROLE_PRESETS[k].label}
                 </button>
@@ -454,24 +454,24 @@ export function StaffManagementCard() {
                     checked
                       ? p.sensitive
                         ? 'border-[#FDE68A] bg-[#FFFBEB]/60 dark:bg-amber-950/30'
-                        : 'border-[#BAE6FD] bg-[#F0F9FF]/60 dark:bg-sky-950/30'
-                      : 'border-[#E4E4E7] dark:border-white/10'
+                        : 'border-[#FECDD3] bg-[#FFF1F2]/75 dark:border-rose-300/20 dark:bg-[#BE123C]/15'
+                      : 'border-rose-950/15 dark:border-rose-200/15'
                   }`}
                 >
                   <input
                     type="checkbox"
                     checked={checked}
                     onChange={() => togglePermission(setPermissions, p.key)}
-                    className="mt-0.5 accent-[#1D4ED8]"
+                    className="mt-0.5 accent-[#BE123C]"
                   />
                   <div>
-                    <p className="font-semibold text-[#09090B] dark:text-white">
+                    <p className="font-semibold text-[#1B0D11] dark:text-white">
                       {p.label}{' '}
                       {p.sensitive && (
                         <span className="text-[10px] font-semibold text-[#B45309]">(Sensitive Financial/Owner)</span>
                       )}
                     </p>
-                    <p className="text-[#52525B] dark:text-zinc-400">{p.description}</p>
+                    <p className="text-[#5E454C] dark:text-rose-200/75">{p.description}</p>
                   </div>
                 </label>
               );
@@ -481,7 +481,7 @@ export function StaffManagementCard() {
           <button
             type="submit"
             disabled={saving}
-            className="w-full rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-50"
+            className="w-full rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-50 transition-colors"
           >
             {saving
               ? 'Processing...'
@@ -503,11 +503,11 @@ export function StaffManagementCard() {
         {editingStaff && (
           <form onSubmit={handleSaveStaffEdit} className="space-y-4">
             <div>
-              <label className="text-xs font-semibold text-[#52525B]">Role Title</label>
+              <label className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/80">Role Title</label>
               <input
                 value={editTitle}
                 onChange={(e) => setEditTitle(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="mt-1 w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C]"
               />
             </div>
 
@@ -517,17 +517,17 @@ export function StaffManagementCard() {
                 return (
                   <label
                     key={p.key}
-                    className="flex items-start gap-2.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 p-2.5 text-xs cursor-pointer"
+                    className="flex items-start gap-2.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 p-2.5 text-xs cursor-pointer"
                   >
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => togglePermission(setEditPerms, p.key)}
-                      className="mt-0.5 accent-[#1D4ED8]"
+                      className="mt-0.5 accent-[#BE123C]"
                     />
                     <div>
-                      <p className="font-semibold text-[#09090B] dark:text-white">{p.label}</p>
-                      <p className="text-[#52525B] dark:text-zinc-400">{p.description}</p>
+                      <p className="font-semibold text-[#1B0D11] dark:text-white">{p.label}</p>
+                      <p className="text-[#5E454C] dark:text-rose-200/75">{p.description}</p>
                     </div>
                   </label>
                 );

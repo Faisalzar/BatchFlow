@@ -24,7 +24,7 @@ export function Dock({ items, className }: DockProps) {
     <nav
       aria-label="Mobile quick navigation"
       className={cn(
-        'fixed bottom-3 left-1/2 -translate-x-1/2 z-40 flex items-end gap-1.5 rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-white/92 dark:bg-[#121215]/92 backdrop-blur-xl px-2.5 py-2 shadow-editorial',
+        'fixed bottom-3 left-1/2 -translate-x-1/2 z-40 flex items-end gap-1.5 rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white/92 dark:bg-[#19050B]/92 backdrop-blur-xl px-2.5 py-2 shadow-editorial',
         className
       )}
     >
@@ -37,15 +37,15 @@ export function Dock({ items, className }: DockProps) {
             className={cn(
               'relative flex flex-col items-center justify-center rounded-xl px-3 py-1.5 text-[11px] font-medium transition-colors',
               item.active
-                ? 'bg-[#1D4ED8] dark:bg-[#3B82F6] text-white shadow-sm'
-                : 'text-[#52525B] dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                ? 'bg-[#BE123C] dark:bg-[#E11D48] text-white shadow-sm'
+                : 'text-[#5E454C] dark:text-rose-200/75 hover:bg-[#FFF1F2] dark:hover:bg-[#260912]'
             )}
           >
             <div className="relative flex items-center justify-center">
               {item.icon}
             </div>
             {item.badge !== undefined && item.badge > 0 && (
-              <span className="absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#BE123C] px-1 text-[9px] font-bold text-white shadow-sm ring-2 ring-white dark:ring-[#121215]">
+              <span className="absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#BE123C] px-1 text-[9px] font-bold text-white shadow-sm ring-2 ring-white dark:ring-[#19050B]">
                 {item.badge}
               </span>
             )}

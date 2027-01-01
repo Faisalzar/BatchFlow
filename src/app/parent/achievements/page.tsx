@@ -114,11 +114,11 @@ export default function ParentAchievementsPage() {
                 <BlurText
                   as="h1"
                   text={`${activeChild.full_name} — Awards & Certificates`}
-                  className="text-2xl font-bold text-[#09090B] dark:text-white"
+                  className="text-2xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]"
                 />
-                <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
+                <p className="text-xs sm:text-sm text-[#5E454C] dark:text-rose-200/75">
                   {activeChild.level} · {activeTuition.name} · Level {summary.xp.level}{' '}
-                  <strong className="text-[#1D4ED8] dark:text-[#3B82F6]">
+                  <strong className="text-[#BE123C] dark:text-[#FDA4AF]">
                     {summary.xp.rankTitle}
                   </strong>
                 </p>
@@ -126,30 +126,30 @@ export default function ParentAchievementsPage() {
               <button
                 type="button"
                 onClick={() => setShowRules((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3.5 py-2 text-xs font-semibold hover:bg-[#F0F9FF]/60 dark:hover:bg-zinc-800 cursor-pointer self-start sm:self-auto"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-3.5 py-2 text-xs font-semibold hover:bg-[#FFF1F2] dark:hover:bg-[#260912] cursor-pointer self-start sm:self-auto"
               >
-                <Info className="h-4 w-4 text-[#1D4ED8]" />
+                <Info className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
                 {showRules ? 'Hide Star Rules' : 'How Stars & Levels Work'}
               </button>
             </div>
 
             {showRules && (
-              <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF]/80 dark:bg-sky-950/30 p-4 space-y-3">
-                <p className="text-xs font-bold text-[#09090B] dark:text-white flex items-center gap-1.5">
-                  <Sparkles className="h-4 w-4 text-[#1D4ED8]" />
+              <div className="rounded-2xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2]/80 dark:bg-[#BE123C]/15 p-4 space-y-3">
+                <p className="text-xs font-bold text-[#1B0D11] dark:text-[#FDF2F4] flex items-center gap-1.5">
+                  <Sparkles className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
                   Star &amp; Progressive Level Rules (1 Star = 10 XP · Each level scales by 10×Level)
                 </p>
                 <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
                   {STAR_RULES_GUIDE.map((r) => (
                     <div
                       key={r.activity}
-                      className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-3 space-y-1"
+                      className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-3 space-y-1"
                     >
                       <p className="text-xs font-bold">{r.activity}</p>
-                      <p className="text-[11px] font-semibold text-[#1D4ED8] font-mono-num">
+                      <p className="text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF] font-mono-num">
                         {r.stars}
                       </p>
-                      <p className="text-[11px] text-[#52525B] dark:text-zinc-400">{r.detail}</p>
+                      <p className="text-[11px] text-[#5E454C] dark:text-rose-200/75">{r.detail}</p>
                     </div>
                   ))}
                 </div>
@@ -161,19 +161,19 @@ export default function ParentAchievementsPage() {
               theme={theme === 'dark' ? 'dark' : 'light'}
               proximity={80}
               ambient={true}
-              spotlightColor="rgba(29, 78, 216, 0.14)"
-              className="!p-5 !rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] space-y-4"
+              spotlightColor="rgba(190, 18, 60, 0.14)"
+              className="!p-5 !rounded-2xl border border-rose-950/15 dark:border-rose-200/15 space-y-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                     <Star className="h-3.5 w-3.5" /> Level {summary.xp.level} ·{' '}
                     {summary.xp.rankTitle}
                   </span>
-                  <h2 className="text-lg font-bold text-[#09090B] dark:text-white mt-2 font-mono-num">
+                  <h2 className="text-lg font-bold text-[#1B0D11] dark:text-[#FDF2F4] mt-2 font-mono-num">
                     {summary.xp.stars} Stars ({summary.xp.totalXp} XP)
                   </h2>
-                  <p className="text-xs text-[#52525B] dark:text-zinc-400">
+                  <p className="text-xs text-[#5E454C] dark:text-rose-200/75">
                     Earn <strong className="font-mono-num">{summary.xp.starsToNextLevel}</strong> more
                     Star{summary.xp.starsToNextLevel === 1 ? '' : 's'} to unlock Level{' '}
                     {summary.xp.level + 1} ({summary.xp.starsPerLevel} Stars for this tier).
@@ -192,16 +192,16 @@ export default function ParentAchievementsPage() {
               </div>
 
               <div>
-                <div className="flex justify-between text-[11px] font-mono-num text-[#52525B] dark:text-zinc-400 mb-1.5">
+                <div className="flex justify-between text-[11px] font-mono-num text-[#5E454C] dark:text-rose-200/75 mb-1.5">
                   <span>Level {summary.xp.level} Progress</span>
                   <span>
                     {summary.xp.starsInLevel} / {summary.xp.starsPerLevel} Stars (
                     {summary.xp.xpPercent}%)
                   </span>
                 </div>
-                <div className="h-2.5 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                <div className="h-2.5 w-full rounded-full bg-rose-950/10 dark:bg-rose-200/10 overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-[#1D4ED8] dark:bg-[#3B82F6] transition-all duration-500"
+                    className="h-full rounded-full bg-[#BE123C] dark:bg-[#E11D48] transition-all duration-500"
                     style={{ width: `${summary.xp.xpPercent}%` }}
                   />
                 </div>
@@ -210,8 +210,8 @@ export default function ParentAchievementsPage() {
 
             {/* Milestone Badges Grid */}
             <div className="space-y-3">
-              <h2 className="text-base font-semibold text-[#09090B] dark:text-white flex items-center gap-2">
-                <Award className="h-4 w-4 text-[#1D4ED8]" />
+              <h2 className="text-base font-semibold text-[#1B0D11] dark:text-[#FDF2F4] flex items-center gap-2">
+                <Award className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" />
                 Milestone Badges ({summary.badges.filter((b) => b.unlocked).length}/
                 {summary.badges.length} Unlocked)
               </h2>
@@ -224,8 +224,8 @@ export default function ParentAchievementsPage() {
                     borderRadius="16px"
                     className={`border ${
                       badge.unlocked
-                        ? 'border-[#BAE6FD] dark:border-sky-800 bg-white dark:bg-[#121215]'
-                        : 'border-[#E4E4E7] dark:border-white/[0.06] bg-zinc-50/70 dark:bg-zinc-900/40 opacity-65'
+                        ? 'border-[#FECDD3] dark:border-rose-300/25 bg-white dark:bg-[#19050B]'
+                        : 'border-rose-950/10 dark:border-rose-200/10 bg-[#FAF5F5]/70 dark:bg-[#140409]/50 opacity-65'
                     }`}
                   >
                     <div className="p-3.5 space-y-1.5">
@@ -233,27 +233,27 @@ export default function ParentAchievementsPage() {
                         {badge.unlocked ? (
                           <CheckCircle2 className="h-4 w-4 text-[#059669]" />
                         ) : (
-                          <Lock className="h-4 w-4 text-zinc-400" />
+                          <Lock className="h-4 w-4 text-[#98737D]" />
                         )}
                         <span
                           className={`inline-flex items-center gap-1 text-[10px] font-semibold ${
                             badge.unlocked
                               ? 'text-[#059669] dark:text-emerald-400'
-                              : 'text-zinc-500'
+                              : 'text-[#765F66] dark:text-rose-200/60'
                           }`}
                         >
                           <span
                             className={`h-1.5 w-1.5 rounded-full ${
-                              badge.unlocked ? 'bg-[#059669]' : 'bg-zinc-400'
+                              badge.unlocked ? 'bg-[#059669]' : 'bg-[#98737D]'
                             }`}
                           />
                           {badge.unlocked ? 'Unlocked' : 'Locked'}
                         </span>
                       </div>
-                      <p className="text-xs font-bold text-[#09090B] dark:text-white">
+                      <p className="text-xs font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
                         {badge.title}
                       </p>
-                      <p className="text-[11px] text-[#52525B] dark:text-zinc-400 leading-snug">
+                      <p className="text-[11px] text-[#5E454C] dark:text-rose-200/75 leading-snug">
                         {badge.subtitle}
                       </p>
                     </div>
@@ -264,18 +264,18 @@ export default function ParentAchievementsPage() {
 
             {/* Certificates & Celebration Memories Gallery */}
             <div className="space-y-3">
-              <h2 className="text-base font-semibold text-[#09090B] dark:text-white flex items-center gap-2">
+              <h2 className="text-base font-semibold text-[#1B0D11] dark:text-[#FDF2F4] flex items-center gap-2">
                 <Trophy className="h-4 w-4 text-[#D97706]" />
                 Certificates &amp; Class Memories ({summary.childCerts.length})
               </h2>
 
               {summary.childCerts.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-10 text-center space-y-2">
+                <div className="rounded-2xl border border-dashed border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-10 text-center space-y-2">
                   <Trophy className="h-9 w-9 text-amber-500 mx-auto" />
-                  <p className="font-semibold text-sm text-[#09090B] dark:text-white">
+                  <p className="font-semibold text-sm text-[#1B0D11] dark:text-[#FDF2F4]">
                     No Certificates Awarded Yet
                   </p>
-                  <p className="text-xs text-[#52525B] dark:text-zinc-400 max-w-md mx-auto">
+                  <p className="text-xs text-[#5E454C] dark:text-rose-200/75 max-w-md mx-auto">
                     Whenever {activeChild.full_name} earns a certificate or class award, your tutor will upload their ceremony photo &amp; printable PDF certificate right here!
                   </p>
                 </div>
@@ -286,7 +286,7 @@ export default function ParentAchievementsPage() {
                     return (
                       <div
                         key={cert.id}
-                        className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] overflow-hidden shadow-editorial flex flex-col justify-between"
+                        className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] overflow-hidden shadow-editorial flex flex-col justify-between"
                       >
                         <div>
                           {photos.length > 0 ? (
@@ -299,7 +299,7 @@ export default function ParentAchievementsPage() {
                                   title: `${activeChild.full_name} — ${cert.title}`,
                                 })
                               }
-                              className="group relative block w-full h-52 overflow-hidden bg-zinc-100 dark:bg-zinc-900 cursor-pointer"
+                              className="group relative block w-full h-52 overflow-hidden bg-[#FAF5F5] dark:bg-[#140409] cursor-pointer"
                             >
                               <img
                                 src={photos[0]}
@@ -317,8 +317,8 @@ export default function ParentAchievementsPage() {
                               </span>
                             </button>
                           ) : (
-                            <div className="h-24 bg-gradient-to-br from-[#F0F9FF] to-[#FFFBEB] dark:from-sky-950/50 dark:to-amber-950/30 border-b border-[#E4E4E7] dark:border-white/[0.06] px-4 flex items-center justify-between">
-                              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1D4ED8] text-white">
+                            <div className="h-24 bg-gradient-to-br from-[#FFF1F2] to-[#FFFBEB] dark:from-[#BE123C]/20 dark:to-amber-950/30 border-b border-rose-950/15 dark:border-rose-200/10 px-4 flex items-center justify-between">
+                              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#BE123C] dark:bg-[#E11D48] text-white">
                                 <Award className="h-5 w-5" />
                               </span>
                               <span className="rounded-md bg-[#FFFBEB] dark:bg-amber-950/70 border border-[#FDE68A] dark:border-amber-800 px-2 py-0.5 text-[10px] font-bold text-[#B45309] dark:text-amber-300">
@@ -328,25 +328,25 @@ export default function ParentAchievementsPage() {
                           )}
 
                           <div className="p-4 space-y-1.5">
-                            <div className="flex items-center justify-between text-[11px] text-[#52525B] dark:text-zinc-400">
-                              <span className="font-semibold text-[#1D4ED8] dark:text-[#3B82F6]">
+                            <div className="flex items-center justify-between text-[11px] text-[#5E454C] dark:text-rose-200/75">
+                              <span className="font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                                 {activeTuition.name}
                               </span>
                               <span className="font-mono-num">{cert.issued_date}</span>
                             </div>
-                            <h3 className="text-base font-bold text-[#09090B] dark:text-white">
+                            <h3 className="text-base font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
                               {cert.title}
                             </h3>
                             {cert.description && (
-                              <p className="text-xs text-[#52525B] dark:text-zinc-400 whitespace-pre-wrap leading-relaxed">
+                              <p className="text-xs text-[#5E454C] dark:text-rose-200/75 whitespace-pre-wrap leading-relaxed">
                                 {cert.description}
                               </p>
                             )}
                           </div>
                         </div>
 
-                        <div className="border-t border-zinc-100 dark:border-white/[0.06] px-4 py-3 bg-[#F9F9FB]/60 dark:bg-zinc-900/40 flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-[#52525B] dark:text-zinc-400">
+                        <div className="border-t border-rose-950/10 dark:border-rose-200/10 px-4 py-3 bg-[#FAF5F5] dark:bg-[#140409] flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-[#5E454C] dark:text-rose-200/75">
                             Official Keepsake Certificate
                           </span>
                           <button
@@ -359,7 +359,7 @@ export default function ParentAchievementsPage() {
                               });
                               toast.success(`Downloaded ${file}`);
                             }}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
                           >
                             <FileDown className="h-3.5 w-3.5" />
                             Certificate PDF

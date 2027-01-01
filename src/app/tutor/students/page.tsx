@@ -722,10 +722,10 @@ export default function TutorStudentsPage() {
       <div className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#09090B] dark:text-white">
+            <h1 className="text-2xl font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
               Students Directory ({filteredStudents.length})
             </h1>
-            <p className="text-xs sm:text-sm text-[#52525B] dark:text-zinc-400">
+            <p className="text-xs sm:text-sm text-[#5E454C] dark:text-rose-200/75">
               Manage enrollments across all levels, sibling discounts, payment preferences &amp; Student Portal PINs.
             </p>
           </div>
@@ -734,7 +734,7 @@ export default function TutorStudentsPage() {
               <button
                 type="button"
                 onClick={openAddModal}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] px-4 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2.5 text-sm font-semibold text-white shadow-sm cursor-pointer"
               >
                 <UserPlus className="h-4 w-4" />
                 Add Student
@@ -764,12 +764,12 @@ export default function TutorStudentsPage() {
               {unlinkedParents.map((par) => (
                 <div
                   key={par.id}
-                  className="rounded-xl border border-[#FDE68A]/80 dark:border-amber-800/60 bg-white dark:bg-[#121215] p-3 flex flex-col md:flex-row md:items-center justify-between gap-2.5"
+                  className="rounded-xl border border-[#FDE68A]/80 dark:border-amber-800/60 bg-white dark:bg-[#19050B] p-3 flex flex-col md:flex-row md:items-center justify-between gap-2.5"
                 >
                   <div className="text-xs space-y-0.5">
-                    <p className="font-semibold text-sm text-[#09090B] dark:text-white">{par.full_name}</p>
-                    <p className="text-[#52525B] dark:text-zinc-400">
-                      Mobile: <span className="font-mono-num font-semibold text-[#09090B] dark:text-zinc-200">{par.phone || 'Not set'}</span> · {par.email}
+                    <p className="font-semibold text-sm text-[#1B0D11] dark:text-[#FDF2F4]">{par.full_name}</p>
+                    <p className="text-[#5E454C] dark:text-rose-200/75">
+                      Mobile: <span className="font-mono-num font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">{par.phone || 'Not set'}</span> · {par.email}
                     </p>
                   </div>
 
@@ -787,7 +787,7 @@ export default function TutorStudentsPage() {
                             toast.error(r.error || 'Could not link parent.');
                           }
                         }}
-                        className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold outline-none"
+                        className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-1.5 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
                       >
                         <option value="">Link to existing student...</option>
                         {unlinkedStudents.map((st) => (
@@ -801,7 +801,7 @@ export default function TutorStudentsPage() {
                     <button
                       type="button"
                       onClick={() => openAddModalForParent(par)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
                     >
                       <UserPlus className="h-3.5 w-3.5" /> + Enroll Child
                     </button>
@@ -813,7 +813,7 @@ export default function TutorStudentsPage() {
         )}
 
         {/* Filters */}
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 space-y-3 shadow-editorial">
+        <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-4 space-y-3 shadow-editorial">
           <div className="flex flex-wrap items-center gap-3">
             <ExpandableSearch
               value={searchQuery}
@@ -825,7 +825,7 @@ export default function TutorStudentsPage() {
             <select
               value={levelFilter}
               onChange={(e) => setLevelFilter(e.target.value)}
-              className="flex-1 min-w-[130px] rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs sm:text-sm outline-none"
+              className="flex-1 min-w-[130px] rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs sm:text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
             >
               <option value="All">All Levels ({levels.length})</option>
               {levels.map((lvl) => (
@@ -838,7 +838,7 @@ export default function TutorStudentsPage() {
             <select
               value={slotFilter}
               onChange={(e) => setSlotFilter(e.target.value)}
-              className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs sm:text-sm outline-none"
+              className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs sm:text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
             >
               <option value="All">All Sessions</option>
               {[...sessions, 'Both'].map((sl) => (
@@ -851,7 +851,7 @@ export default function TutorStudentsPage() {
             <select
               value={payPrefFilter}
               onChange={(e) => setPayPrefFilter(e.target.value as 'all' | PaymentPref)}
-              className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs sm:text-sm outline-none"
+              className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs sm:text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
             >
               <option value="all">All Payment Modes</option>
               <option value="upi">Prefers UPI</option>
@@ -862,7 +862,7 @@ export default function TutorStudentsPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[#52525B] dark:text-zinc-400 font-medium">Student Portal:</span>
+              <span className="text-[#5E454C] dark:text-rose-200/75 font-medium">Student Portal:</span>
               {(['all', 'enabled', 'disabled'] as const).map((pf) => (
                 <button
                   key={pf}
@@ -870,8 +870,8 @@ export default function TutorStudentsPage() {
                   onClick={() => setPortalFilter(pf)}
                   className={`rounded-lg px-2.5 py-1 font-semibold capitalize cursor-pointer ${
                     portalFilter === pf
-                      ? 'bg-[#1D4ED8] dark:bg-[#3B82F6] text-white'
-                      : 'bg-zinc-100 dark:bg-zinc-800 text-[#52525B] dark:text-zinc-300'
+                      ? 'bg-[#BE123C] dark:bg-[#E11D48] text-white'
+                      : 'bg-[#FAF5F5] dark:bg-[#260912] text-[#5E454C] dark:text-rose-200/80 hover:bg-[#FFF1F2] dark:hover:bg-[#350D1A]'
                   }`}
                 >
                   {pf === 'all' ? 'All' : pf === 'enabled' ? 'Portal Active' : 'Parent Managed Only'}
@@ -880,7 +880,7 @@ export default function TutorStudentsPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[#52525B] dark:text-zinc-400 font-medium">Parent App Link:</span>
+              <span className="text-[#5E454C] dark:text-rose-200/75 font-medium">Parent App Link:</span>
               {([
                 { key: 'all', label: 'All' },
                 { key: 'linked', label: 'Linked ✓' },
@@ -895,7 +895,7 @@ export default function TutorStudentsPage() {
                       ? pl.key === 'unlinked'
                         ? 'bg-[#B45309] text-white'
                         : 'bg-[#059669] text-white'
-                      : 'bg-zinc-100 dark:bg-zinc-800 text-[#52525B] dark:text-zinc-300'
+                      : 'bg-[#FAF5F5] dark:bg-[#260912] text-[#5E454C] dark:text-rose-200/80 hover:bg-[#FFF1F2] dark:hover:bg-[#350D1A]'
                   }`}
                 >
                   {pl.label}
@@ -914,25 +914,25 @@ export default function TutorStudentsPage() {
         )}
 
         {students.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] p-12 text-center space-y-3">
-            <GraduationCap className="h-10 w-10 text-[#1D4ED8] mx-auto" />
-            <h2 className="text-lg font-bold text-[#09090B] dark:text-white">
+          <div className="rounded-2xl border border-dashed border-rose-950/20 dark:border-rose-200/20 bg-white dark:bg-[#19050B] p-12 text-center space-y-3">
+            <GraduationCap className="h-10 w-10 text-[#BE123C] dark:text-[#FDA4AF] mx-auto" />
+            <h2 className="text-lg font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
               No Students Enrolled Yet
             </h2>
-            <p className="text-sm text-[#52525B] dark:text-zinc-400 max-w-md mx-auto">
+            <p className="text-sm text-[#5E454C] dark:text-rose-200/75 max-w-md mx-auto">
               Add your first student or share your public mini-website to receive admission inquiries.
             </p>
             <button
               type="button"
               onClick={openAddModal}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] px-5 py-2.5 text-sm font-semibold text-white cursor-pointer"
             >
               <UserPlus className="h-4 w-4" /> Add First Student
             </button>
           </div>
         ) : filteredStudents.length === 0 ? (
-          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-10 text-center space-y-3">
-            <p className="text-sm font-semibold text-[#09090B] dark:text-white">
+          <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-10 text-center space-y-3">
+            <p className="text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
               No students match the current A–Z / search filters.
             </p>
             <button
@@ -946,7 +946,7 @@ export default function TutorStudentsPage() {
                 setPortalFilter('all');
                 setParentLinkFilter('all');
               }}
-              className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+              className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-4 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FFF1F2] dark:hover:bg-[#260912] cursor-pointer"
             >
               Reset All Filters
             </button>
@@ -954,9 +954,9 @@ export default function TutorStudentsPage() {
         ) : (
           <>
             {/* Desktop Table (A-Z Grouped with Alphabet Headers) */}
-            <div className="hidden md:block rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] overflow-hidden shadow-editorial">
+            <div className="hidden md:block rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] overflow-hidden shadow-editorial">
               <table className="w-full text-left text-sm">
-                <thead className="bg-[#F9F9FB] dark:bg-zinc-900/70 text-xs uppercase text-[#52525B] dark:text-zinc-400 border-b border-[#E4E4E7] dark:border-white/[0.06]">
+                <thead className="bg-[#FAF5F5] dark:bg-[#140409] text-xs uppercase text-[#5E454C] dark:text-rose-200/75 border-b border-rose-950/15 dark:border-rose-200/15">
                   <tr>
                     <th className="px-4 py-3 font-semibold">Student</th>
                     <th className="px-4 py-3 font-semibold">Level / Course</th>
@@ -967,21 +967,21 @@ export default function TutorStudentsPage() {
                     <th className="px-4 py-3 text-right font-semibold">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
+                <tbody className="divide-y divide-rose-950/10 dark:divide-rose-200/10">
                   {groupedStudents.map((group) => (
                     <React.Fragment key={`desktop-grp-${group.letter}`}>
-                      <tr className="bg-[#F8FAFC] dark:bg-white/[0.03] border-y border-[#E4E4E7] dark:border-white/[0.06]">
+                      <tr className="bg-[#FFF1F2]/65 dark:bg-[#260912]/70 border-y border-rose-950/10 dark:border-rose-200/10">
                         <td colSpan={canViewFees ? 7 : 5} className="px-4 py-2">
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2.5">
-                              <span className="h-6 w-6 rounded-lg bg-[#1D4ED8]/10 dark:bg-blue-500/15 border border-[#1D4ED8]/25 dark:border-blue-500/30 inline-flex items-center justify-center text-xs font-mono font-bold text-[#1D4ED8] dark:text-blue-400">
+                              <span className="h-6 w-6 rounded-lg bg-[#BE123C]/10 dark:bg-[#E11D48]/20 border border-[#FECDD3] dark:border-rose-300/20 inline-flex items-center justify-center text-xs font-mono font-bold text-[#BE123C] dark:text-[#FDA4AF]">
                                 {group.letter}
                               </span>
-                              <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                              <span className="text-xs font-semibold text-[#5E454C] dark:text-rose-200/80">
                                 Students starting with &ldquo;{group.letter}&rdquo;
                               </span>
                             </div>
-                            <span className="text-[11px] font-mono-num text-zinc-500 dark:text-zinc-400">
+                            <span className="text-[11px] font-mono-num text-[#765F66] dark:text-rose-200/60">
                               {group.items.length} {group.items.length === 1 ? 'student' : 'students'}
                             </span>
                           </div>
@@ -997,20 +997,20 @@ export default function TutorStudentsPage() {
                               setDrawerStudentId(stu.id);
                               setDrawerTab('overview');
                             }}
-                            className="hover:bg-[#F9F9FB] dark:hover:bg-zinc-900/50 cursor-pointer transition-colors"
+                            className="hover:bg-[#FAF5F5] dark:hover:bg-[#260912]/60 cursor-pointer transition-colors"
                           >
                             <td className="px-4 py-3">
-                              <div className="font-semibold text-[#09090B] dark:text-white">{stu.full_name}</div>
-                              <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#52525B] dark:text-zinc-400 font-mono-num mt-0.5">
+                              <div className="font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">{stu.full_name}</div>
+                              <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#5E454C] dark:text-rose-200/75 font-mono-num mt-0.5">
                                 <span>{stu.student_code}</span>
-                                <span className="text-[10px] font-sans text-zinc-400 dark:text-zinc-500">
+                                <span className="text-[10px] font-sans text-[#765F66] dark:text-rose-200/60">
                                   · Joined {formatJoinDateShort(stu.joined_at)}
                                 </span>
                                 <span className="rounded bg-[#FFFBEB] dark:bg-amber-950/50 border border-[#FDE68A] dark:border-amber-800 px-1.5 py-0.5 text-[10px] font-semibold text-[#B45309] dark:text-amber-300">
                                   ⭐ {xp.stars} · Lv {xp.level} ({xp.totalXp} XP)
                                 </span>
                                 {stu.student_portal_enabled && (
-                                  <span className="rounded bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 px-1.5 py-0.5 text-[10px] font-sans font-semibold text-[#0369A1] dark:text-sky-300">
+                                  <span className="rounded bg-[#FFF1F2] dark:bg-[#BE123C]/20 border border-[#FECDD3] dark:border-rose-300/20 px-1.5 py-0.5 text-[10px] font-sans font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                                     Portal ON
                                   </span>
                                 )}
@@ -1022,18 +1022,18 @@ export default function TutorStudentsPage() {
                               </div>
                             </td>
                         <td className="px-4 py-3">
-                          <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800/60 px-2.5 py-1 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
+                          <span className="rounded-lg bg-[#FFF1F2] dark:bg-[#BE123C]/20 border border-[#FECDD3] dark:border-rose-300/20 px-2.5 py-1 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                             {stu.level}
                           </span>
                           {stu.stream_or_board && (
-                            <span className="ml-1.5 text-xs text-[#52525B] dark:text-zinc-400">
+                            <span className="ml-1.5 text-xs text-[#5E454C] dark:text-rose-200/75">
                               {stu.stream_or_board}
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-xs font-medium">{stu.usual_slot}</td>
+                        <td className="px-4 py-3 text-xs font-medium text-[#1B0D11] dark:text-[#FDF2F4]">{stu.usual_slot}</td>
                         {canViewFees && (
-                          <td className="px-4 py-3 font-mono-num font-semibold">
+                          <td className="px-4 py-3 font-mono-num font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">
                             {formatINR(netFee)}
                             {stu.sibling_discount > 0 && (
                               <span className="block text-[10px] font-sans font-normal text-[#059669]">
@@ -1048,7 +1048,7 @@ export default function TutorStudentsPage() {
                           </td>
                         )}
                         <td className="px-4 py-3 text-xs">
-                          <div className="font-medium text-[#09090B] dark:text-zinc-200 flex flex-wrap items-center gap-1.5">
+                          <div className="font-medium text-[#1B0D11] dark:text-[#FDF2F4] flex flex-wrap items-center gap-1.5">
                             <span>{stu.parent_name || 'Self-Managed'}</span>
                             <span
                               className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
@@ -1075,7 +1075,7 @@ export default function TutorStudentsPage() {
                                   : 'Not Linked'}
                             </span>
                           </div>
-                          <div className="font-mono-num text-[#52525B] dark:text-zinc-400">
+                          <div className="font-mono-num text-[#5E454C] dark:text-rose-200/75">
                             {stu.parent_phone || stu.student_phone || '-'}
                             {stu.unlinked_by_parent_at && stu.unlinked_phone_snapshot && (
                               <span className="block text-[10px] font-sans text-[#BE123C]">
@@ -1109,7 +1109,7 @@ export default function TutorStudentsPage() {
                                     e.stopPropagation();
                                     openShareModal(stu);
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/50 px-2.5 py-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-sky-300 hover:bg-sky-100/70 cursor-pointer"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2] dark:bg-[#BE123C]/20 px-2.5 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:bg-[#FFE4E6] dark:hover:bg-[#BE123C]/30 cursor-pointer"
                                 >
                                   <Share2 className="h-3 w-3" /> Share Login
                                 </button>
@@ -1119,7 +1119,7 @@ export default function TutorStudentsPage() {
                                     e.stopPropagation();
                                     openEditModal(stu);
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1.5 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-rose-950/15 dark:border-rose-200/15 px-2.5 py-1.5 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FAF5F5] dark:hover:bg-[#260912] cursor-pointer"
                                 >
                                   <Edit2 className="h-3 w-3" /> Edit
                                 </button>
@@ -1162,18 +1162,18 @@ export default function TutorStudentsPage() {
                           setDrawerStudentId(stu.id);
                           setDrawerTab('overview');
                         }}
-                        className="rounded-2xl border border-[#E4E4E7] dark:border-white/[0.08] bg-white dark:bg-[#121215] p-4 space-y-2.5 shadow-editorial cursor-pointer"
+                        className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] p-4 space-y-2.5 shadow-editorial cursor-pointer"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <p className="font-semibold text-base text-[#09090B] dark:text-white">
+                            <p className="font-semibold text-base text-[#1B0D11] dark:text-[#FDF2F4]">
                               {stu.full_name}
                             </p>
-                            <p className="text-xs font-mono-num text-[#52525B] dark:text-zinc-400">
+                            <p className="text-xs font-mono-num text-[#5E454C] dark:text-rose-200/75">
                               {stu.student_code} · {stu.usual_slot} · Joined {formatJoinDateShort(stu.joined_at)}
                             </p>
                           </div>
-                      <span className="rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800/60 px-2.5 py-1 text-xs font-semibold text-[#0369A1] dark:text-sky-300">
+                      <span className="rounded-lg bg-[#FFF1F2] dark:bg-[#BE123C]/20 border border-[#FECDD3] dark:border-rose-300/20 px-2.5 py-1 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
                         {stu.level}
                       </span>
                     </div>
@@ -1206,7 +1206,7 @@ export default function TutorStudentsPage() {
                             : 'Parent Not Linked'}
                       </span>
                       {stu.student_portal_enabled && (
-                        <span className="text-[#0369A1] dark:text-sky-300">
+                        <span className="text-[#BE123C] dark:text-[#FDA4AF]">
                           Portal ON {stu.portal_shared_with_parent ? '· Shared to Parent' : ''}
                         </span>
                       )}
@@ -1214,11 +1214,11 @@ export default function TutorStudentsPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                       {canViewFees ? (
                         <div className="flex items-center gap-2">
-                          <span className="font-mono-num text-sm font-bold">{formatINR(netFee)}/mo</span>
+                          <span className="font-mono-num text-sm font-bold text-[#1B0D11] dark:text-[#FDF2F4]">{formatINR(netFee)}/mo</span>
                           <PaymentModeBadge mode={stu.preferred_payment_mode} />
                         </div>
                       ) : (
-                        <span className="text-xs text-[#52525B]">{stu.usual_slot}</span>
+                        <span className="text-xs text-[#5E454C] dark:text-rose-200/75">{stu.usual_slot}</span>
                       )}
                       <div className="flex items-center gap-1.5">
                         {isOwner && !stu.parent_id && (stu.parent_phone || stu.student_phone) && (
@@ -1243,7 +1243,7 @@ export default function TutorStudentsPage() {
                                 e.stopPropagation();
                                 openShareModal(stu);
                               }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-2.5 py-1 text-xs font-semibold text-[#1D4ED8]"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2] dark:bg-[#BE123C]/20 px-2.5 py-1 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF]"
                             >
                               <Share2 className="h-3 w-3" /> Share
                             </button>
@@ -1253,7 +1253,7 @@ export default function TutorStudentsPage() {
                                 e.stopPropagation();
                                 openEditModal(stu);
                               }}
-                              className="rounded-lg border border-[#E4E4E7] dark:border-white/10 px-2.5 py-1 text-xs font-semibold"
+                              className="rounded-lg border border-rose-950/15 dark:border-rose-200/15 px-2.5 py-1 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4]"
                             >
                               Edit
                             </button>
@@ -1292,24 +1292,24 @@ export default function TutorStudentsPage() {
         <form onSubmit={handleSaveStudent} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold mb-1">Student Full Name *</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Student Full Name *</label>
               <input
                 type="text"
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="e.g., Aarav Deshmukh"
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-semibold">Level / Standard / Course *</label>
+                <label className="text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">Level / Standard / Course *</label>
                 <button
                   type="button"
                   onClick={() => setShowInlineLevel(!showInlineLevel)}
-                  className="text-[11px] font-semibold text-[#1D4ED8] dark:text-[#3B82F6] hover:underline cursor-pointer"
+                  className="text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:underline cursor-pointer"
                 >
                   + Add New Level
                 </button>
@@ -1317,7 +1317,7 @@ export default function TutorStudentsPage() {
               <select
                 value={level}
                 onChange={(e) => setLevel(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               >
                 {Array.from(new Set([...levels, level].filter(Boolean))).map((lvl) => (
                   <option key={lvl} value={lvl}>
@@ -1329,18 +1329,18 @@ export default function TutorStudentsPage() {
           </div>
 
           {showInlineLevel && (
-            <div className="flex gap-2 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/40 p-2.5">
+            <div className="flex gap-2 rounded-xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2] dark:bg-[#BE123C]/15 p-2.5">
               <input
                 type="text"
                 value={inlineNewLevel}
                 onChange={(e) => setInlineNewLevel(e.target.value)}
                 placeholder="Enter new level e.g. 11th Arts or Spoken English"
-                className="flex-1 rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-1.5 text-xs outline-none"
+                className="flex-1 rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-3 py-1.5 text-xs text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
               <button
                 type="button"
                 onClick={handleAddInlineLevel}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" /> Save Level
               </button>
@@ -1349,21 +1349,21 @@ export default function TutorStudentsPage() {
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold mb-1">Stream / Board (Optional)</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Stream / Board (Optional)</label>
               <input
                 type="text"
                 value={streamOrBoard}
                 onChange={(e) => setStreamOrBoard(e.target.value)}
                 placeholder="CBSE / SSC / Science"
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Usual Slot</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Usual Slot</label>
               <select
                 value={usualSlot}
                 onChange={(e) => setUsualSlot(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               >
                 {[...sessions, 'Both'].map((s) => (
                   <option key={s} value={s}>
@@ -1373,11 +1373,11 @@ export default function TutorStudentsPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Preferred Pay Mode</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Preferred Pay Mode</label>
               <select
                 value={preferredPayMode}
                 onChange={(e) => setPreferredPayMode(e.target.value as PaymentPref)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               >
                 <option value="any">UPI or Cash</option>
                 <option value="upi">UPI</option>
@@ -1388,36 +1388,36 @@ export default function TutorStudentsPage() {
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold mb-1">Monthly Fee (₹) *</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Monthly Fee (₹) *</label>
               <input
                 type="number"
                 required
                 min={0}
                 value={monthlyFee}
                 onChange={(e) => setMonthlyFee(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm font-mono-num text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Sibling Discount (₹)</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Sibling Discount (₹)</label>
               <input
                 type="number"
                 min={0}
                 value={siblingDiscount}
                 onChange={(e) => setSiblingDiscount(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm font-mono-num text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Joining Date *</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Joining Date *</label>
               <input
                 type="date"
                 required
                 value={joinedAt}
                 onChange={(e) => setJoinedAt(e.target.value)}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm font-mono-num text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
-              <p className="mt-1 text-[10px] text-[#52525B] dark:text-zinc-400">
+              <p className="mt-1 text-[10px] text-[#5E454C] dark:text-rose-200/75">
                 Monthly fees bill from this month onward.
               </p>
             </div>
@@ -1425,7 +1425,7 @@ export default function TutorStudentsPage() {
 
           {tuitionParents.length > 0 && (
             <div>
-              <label className="block text-xs font-semibold mb-1">
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">
                 Link to Registered Parent Account (Optional)
               </label>
               <select
@@ -1439,7 +1439,7 @@ export default function TutorStudentsPage() {
                     if (chosen.phone) setParentPhone(chosen.phone);
                   }
                 }}
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-xs sm:text-sm outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-xs sm:text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               >
                 <option value="">Auto-match by Parent Phone below</option>
                 {tuitionParents.map((p) => (
@@ -1453,17 +1453,17 @@ export default function TutorStudentsPage() {
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold mb-1">Parent Name (Optional)</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Parent Name (Optional)</label>
               <input
                 type="text"
                 value={parentName}
                 onChange={(e) => setParentName(e.target.value)}
                 placeholder="Parent / Guardian"
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Parent Phone (10 digits)</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Parent Phone (10 digits)</label>
               <input
                 type="tel"
                 inputMode="numeric"
@@ -1471,11 +1471,11 @@ export default function TutorStudentsPage() {
                 value={parentPhone}
                 onChange={(e) => setParentPhone(sanitizePhoneInput(e.target.value))}
                 placeholder="10-digit parent mobile"
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm font-mono-num text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Student Phone (Optional · 10 digits)</label>
+              <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] mb-1">Student Phone (Optional · 10 digits)</label>
               <input
                 type="tel"
                 inputMode="numeric"
@@ -1483,7 +1483,7 @@ export default function TutorStudentsPage() {
                 value={studentPhone}
                 onChange={(e) => setStudentPhone(sanitizePhoneInput(e.target.value))}
                 placeholder="10-digit WhatsApp"
-                className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 text-sm font-mono-num outline-none"
+                className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 text-sm font-mono-num text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
               />
             </div>
           </div>
@@ -1496,8 +1496,8 @@ export default function TutorStudentsPage() {
                   : livePhoneMatch.matchedParent
                     ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46] dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
                     : livePhoneMatch.matchedSiblings.length > 0
-                      ? 'border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200'
-                      : 'border-[#E4E4E7] bg-[#F9F9FB] text-[#52525B] dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-400'
+                      ? 'border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C] dark:border-rose-300/20 dark:bg-[#BE123C]/20 dark:text-[#FDA4AF]'
+                      : 'border-rose-950/15 bg-[#FAF5F5] text-[#5E454C] dark:border-rose-200/15 dark:bg-[#140409] dark:text-rose-200/75'
               }`}
             >
               {livePhoneMatch.nameMismatch ? (
@@ -1518,7 +1518,7 @@ export default function TutorStudentsPage() {
                 </>
               ) : livePhoneMatch.matchedSiblings.length > 0 ? (
                 <>
-                  <Check className="h-4 w-4 text-[#1D4ED8] shrink-0 mt-0.5" />
+                  <Check className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF] shrink-0 mt-0.5" />
                   <span>
                     Matches existing sibling family:{' '}
                     <strong>
@@ -1539,7 +1539,7 @@ export default function TutorStudentsPage() {
             !selectedParentAccountId &&
             !livePhoneMatch?.matchedParent &&
             (!editingStudent || !editingStudent.parent_id) && (
-              <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800/70 bg-[#F0F9FF]/70 dark:bg-sky-950/30 p-3.5 space-y-3">
+              <div className="rounded-2xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2]/70 dark:bg-[#BE123C]/15 p-3.5 space-y-3">
                 <SquashToggle
                   checked={createParentLogin}
                   onCheckedChange={setCreateParentLogin}
@@ -1551,7 +1551,7 @@ export default function TutorStudentsPage() {
                 {createParentLogin && (
                   <div className="grid gap-3 sm:grid-cols-2 pt-1">
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#0369A1] dark:text-sky-300 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF] mb-1">
                         24h Temporary 6-Digit Passcode *
                       </label>
                       <div className="flex items-center gap-2">
@@ -1564,20 +1564,20 @@ export default function TutorStudentsPage() {
                             setParentPasscodeInput(e.target.value.replace(/\D/g, '').slice(0, 6))
                           }
                           placeholder="6-digit passcode"
-                          className="w-full rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-1.5 text-sm font-mono-num tracking-widest outline-none focus:border-[#1D4ED8]"
+                          className="w-full rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-3 py-1.5 text-sm font-mono-num tracking-widest text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
                         />
                         <button
                           type="button"
                           onClick={() => setParentPasscodeInput(generateParentPasscode())}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-2.5 py-1.5 text-xs font-semibold hover:border-[#1D4ED8] shrink-0 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-2.5 py-1.5 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:border-[#BE123C] shrink-0 cursor-pointer"
                         >
-                          <RefreshCw className="h-3 w-3 text-[#1D4ED8]" /> New
+                          <RefreshCw className="h-3 w-3 text-[#BE123C] dark:text-[#FDA4AF]" /> New
                         </button>
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#52525B] dark:text-zinc-400 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#5E454C] dark:text-rose-200/75 mb-1">
                         Parent Recovery Email (Optional)
                       </label>
                       <input
@@ -1585,7 +1585,7 @@ export default function TutorStudentsPage() {
                         value={parentEmailInput}
                         onChange={(e) => setParentEmailInput(e.target.value)}
                         placeholder="Optional — leave empty for mobile-only"
-                        className="w-full rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-1.5 text-xs outline-none focus:border-[#1D4ED8]"
+                        className="w-full rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-3 py-1.5 text-xs text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
                       />
                     </div>
                   </div>
@@ -1593,7 +1593,7 @@ export default function TutorStudentsPage() {
               </div>
             )}
 
-          <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3.5 space-y-3">
+          <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] p-3.5 space-y-3">
             <SquashToggle
               checked={portalEnabled}
               onCheckedChange={setPortalEnabled}
@@ -1605,9 +1605,9 @@ export default function TutorStudentsPage() {
             {portalEnabled && (
               <div className="space-y-3 pt-1">
                 <div className="flex flex-wrap items-end gap-3">
-                  <KeyRound className="h-4 w-4 text-[#1D4ED8] shrink-0 mb-2" />
+                  <KeyRound className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF] shrink-0 mb-2" />
                   <div>
-                    <label className="block text-[11px] font-semibold text-[#52525B]">
+                    <label className="block text-[11px] font-semibold text-[#5E454C] dark:text-rose-200/75">
                       4-Digit Student PIN {editingStudent ? '(Enter new to reset or keep existing)' : ''}
                     </label>
                     <input
@@ -1616,15 +1616,15 @@ export default function TutorStudentsPage() {
                       value={pinInput}
                       onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
                       placeholder="e.g. 1234"
-                      className="mt-0.5 w-36 rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-1.5 text-sm font-mono-num tracking-widest outline-none"
+                      className="mt-0.5 w-36 rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-3 py-1.5 text-sm font-mono-num tracking-widest text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
                     />
                   </div>
                   <button
                     type="button"
                     onClick={() => setPinInput(generateRandomPin())}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-2.5 py-1.5 text-xs font-semibold hover:border-[#1D4ED8] cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-2.5 py-1.5 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:border-[#BE123C] cursor-pointer"
                   >
-                    <RefreshCw className="h-3 w-3 text-[#1D4ED8]" /> Generate PIN
+                    <RefreshCw className="h-3 w-3 text-[#BE123C] dark:text-[#FDA4AF]" /> Generate PIN
                   </button>
                 </div>
 
@@ -1642,14 +1642,14 @@ export default function TutorStudentsPage() {
             <button
               type="button"
               onClick={() => setFormOpen(false)}
-              className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-sm font-semibold cursor-pointer"
+              className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-4 py-2 text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FAF5F5] dark:hover:bg-[#260912] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={savingStudent}
-              className="rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-5 py-2 text-sm font-semibold text-white shadow-sm disabled:opacity-60 cursor-pointer"
+              className="rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-5 py-2 text-sm font-semibold text-white shadow-sm disabled:opacity-60 cursor-pointer"
             >
               {savingStudent
                 ? 'Saving...'
@@ -1694,14 +1694,14 @@ export default function TutorStudentsPage() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-xl bg-white dark:bg-[#121215] border border-[#E4E4E7] dark:border-white/10 p-2.5">
-                    <p className="text-[10px] text-[#52525B] dark:text-zinc-400">Parent Mobile (ID)</p>
-                    <p className="font-mono-num font-bold text-sm text-[#09090B] dark:text-white mt-0.5">
+                  <div className="rounded-xl bg-white dark:bg-[#19050B] border border-rose-950/15 dark:border-rose-200/15 p-2.5">
+                    <p className="text-[10px] text-[#5E454C] dark:text-rose-200/75">Parent Mobile (ID)</p>
+                    <p className="font-mono-num font-bold text-sm text-[#1B0D11] dark:text-[#FDF2F4] mt-0.5">
                       {credentialsSummary.parentPhone}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-white dark:bg-[#121215] border border-[#E4E4E7] dark:border-white/10 p-2.5">
-                    <p className="text-[10px] text-[#52525B] dark:text-zinc-400">
+                  <div className="rounded-xl bg-white dark:bg-[#19050B] border border-rose-950/15 dark:border-rose-200/15 p-2.5">
+                    <p className="text-[10px] text-[#5E454C] dark:text-rose-200/75">
                       {credentialsSummary.parentPasscode
                         ? '6-Digit Temp Passcode (24h)'
                         : '6-Digit Passcode'}
@@ -1744,7 +1744,7 @@ export default function TutorStudentsPage() {
                         toast.info('Copy the Parent Mobile & Passcode above manually.');
                       }
                     }}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-3 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] cursor-pointer"
                   >
                     {copiedSummaryKind === 'parent' ? (
                       <>
@@ -1787,27 +1787,27 @@ export default function TutorStudentsPage() {
 
             {/* Separate Student PIN Block */}
             {credentialsSummary.studentPin && (
-              <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF]/70 dark:bg-sky-950/30 p-4 space-y-3">
+              <div className="rounded-2xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2]/70 dark:bg-[#BE123C]/15 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#1D4ED8] dark:text-sky-300">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#BE123C] dark:text-[#FDA4AF]">
                     Student Portal (No Fees Shown)
                   </span>
-                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#1D4ED8] dark:text-sky-300">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#BE123C]" />
                     Separate PIN
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-xl bg-white dark:bg-[#121215] border border-[#E4E4E7] dark:border-white/10 p-2.5">
-                    <p className="text-[10px] text-[#52525B] dark:text-zinc-400">Student ID</p>
-                    <p className="font-mono-num font-bold text-sm text-[#09090B] dark:text-white mt-0.5">
+                  <div className="rounded-xl bg-white dark:bg-[#19050B] border border-rose-950/15 dark:border-rose-200/15 p-2.5">
+                    <p className="text-[10px] text-[#5E454C] dark:text-rose-200/75">Student ID</p>
+                    <p className="font-mono-num font-bold text-sm text-[#1B0D11] dark:text-[#FDF2F4] mt-0.5">
                       {credentialsSummary.student.student_code}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-white dark:bg-[#121215] border border-[#E4E4E7] dark:border-white/10 p-2.5">
-                    <p className="text-[10px] text-[#52525B] dark:text-zinc-400">4-Digit PIN</p>
-                    <p className="font-mono-num font-bold text-sm text-[#1D4ED8] dark:text-sky-300 mt-0.5 tracking-widest">
+                  <div className="rounded-xl bg-white dark:bg-[#19050B] border border-rose-950/15 dark:border-rose-200/15 p-2.5">
+                    <p className="text-[10px] text-[#5E454C] dark:text-rose-200/75">4-Digit PIN</p>
+                    <p className="font-mono-num font-bold text-sm text-[#BE123C] dark:text-[#FDA4AF] mt-0.5 tracking-widest">
                       {credentialsSummary.studentPin}
                     </p>
                   </div>
@@ -1824,7 +1824,7 @@ export default function TutorStudentsPage() {
                       setCopiedSummaryKind('student');
                       setTimeout(() => setCopiedSummaryKind(null), 1800);
                     }}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-white dark:bg-[#121215] px-3 py-2 text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-white dark:bg-[#19050B] px-3 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] cursor-pointer"
                   >
                     {copiedSummaryKind === 'student' ? (
                       <>
@@ -1853,7 +1853,7 @@ export default function TutorStudentsPage() {
                         },
                       })
                     }
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-3 py-2 text-xs font-semibold text-white cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-3 py-2 text-xs font-semibold text-white cursor-pointer"
                   >
                     <WhatsAppIcon className="h-3.5 w-3.5" /> WhatsApp Student
                   </button>
@@ -1867,7 +1867,7 @@ export default function TutorStudentsPage() {
                 setCredentialsSummary(null);
                 setCopiedSummaryKind(null);
               }}
-              className="w-full rounded-xl bg-[#09090B] dark:bg-white dark:text-[#09090B] py-2.5 text-xs font-semibold text-white cursor-pointer"
+              className="w-full rounded-xl bg-[#1B0D11] hover:bg-[#350D1A] dark:bg-[#FDF2F4] dark:text-[#1B0D11] py-2.5 text-xs font-semibold text-white cursor-pointer"
             >
               Done
             </button>
@@ -1885,15 +1885,15 @@ export default function TutorStudentsPage() {
       >
         {shareStudent && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 p-3.5 text-xs space-y-1.5">
+            <div className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] p-3.5 text-xs space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[#52525B] dark:text-zinc-400">Student ID</span>
-                <span className="font-mono-num font-bold text-sm text-[#09090B] dark:text-white">
+                <span className="text-[#5E454C] dark:text-rose-200/75">Student ID</span>
+                <span className="font-mono-num font-bold text-sm text-[#1B0D11] dark:text-[#FDF2F4]">
                   {shareStudent.student_code}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#52525B] dark:text-zinc-400">Parent Portal Status</span>
+                <span className="text-[#5E454C] dark:text-rose-200/75">Parent Portal Status</span>
                 <span
                   className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${
                     shareStudent.parent_id
@@ -1911,7 +1911,7 @@ export default function TutorStudentsPage() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3">
+            <div className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 p-3">
               <SquashToggle
                 checked={shareModalEnablePortal}
                 onCheckedChange={setShareModalEnablePortal}
@@ -1924,7 +1924,7 @@ export default function TutorStudentsPage() {
             {shareModalEnablePortal && (
               <>
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold">4-Digit Student Access PIN *</label>
+                  <label className="block text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">4-Digit Student Access PIN *</label>
                   <div className="flex items-center gap-2">
                     <div className="relative flex-1">
                       <input
@@ -1936,13 +1936,13 @@ export default function TutorStudentsPage() {
                           setShareModalPin(e.target.value.replace(/\D/g, '').slice(0, 4))
                         }
                         placeholder="Enter 4-digit PIN"
-                        className="w-full rounded-xl border border-[#E4E4E7] dark:border-white/10 bg-[#F9F9FB] dark:bg-zinc-900 px-3 py-2 pr-9 text-sm font-mono-num tracking-widest outline-none focus:border-[#1D4ED8]"
+                        className="w-full rounded-xl border border-rose-950/15 dark:border-rose-200/15 bg-[#FAF5F5] dark:bg-[#140409] px-3 py-2 pr-9 text-sm font-mono-num tracking-widest text-[#1B0D11] dark:text-[#FDF2F4] outline-none focus:border-[#BE123C] dark:focus:border-[#E11D48]"
                       />
                       <button
                         type="button"
                         onClick={() => setSharePinReveal(!sharePinReveal)}
                         aria-label={sharePinReveal ? 'Hide PIN' : 'Show PIN'}
-                        className="absolute right-2.5 top-2 text-zinc-400 hover:text-zinc-600 cursor-pointer"
+                        className="absolute right-2.5 top-2 text-[#765F66] hover:text-[#1B0D11] dark:text-rose-200/60 dark:hover:text-[#FDF2F4] cursor-pointer"
                       >
                         {sharePinReveal ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
@@ -1953,9 +1953,9 @@ export default function TutorStudentsPage() {
                         setShareModalPin(generateRandomPin());
                         setSharePinReveal(true);
                       }}
-                      className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] dark:border-white/10 px-3 py-2 text-xs font-semibold hover:border-[#1D4ED8] cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-3 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:border-[#BE123C] cursor-pointer"
                     >
-                      <RefreshCw className="h-3.5 w-3.5 text-[#1D4ED8]" /> Generate
+                      <RefreshCw className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" /> Generate
                     </button>
                   </div>
                   {!shareModalPin && shareStudent.student_portal_enabled && (
@@ -1965,7 +1965,7 @@ export default function TutorStudentsPage() {
                   )}
                 </div>
 
-                <div className="rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF]/60 dark:bg-sky-950/30 p-3">
+                <div className="rounded-xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2]/60 dark:bg-[#BE123C]/15 p-3">
                   <SquashToggle
                     checked={shareModalVisibleToParent}
                     onCheckedChange={setShareModalVisibleToParent}
@@ -1982,7 +1982,7 @@ export default function TutorStudentsPage() {
                 type="button"
                 disabled={shareSaving}
                 onClick={() => handleShareSave(false)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white disabled:opacity-60 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white disabled:opacity-60 cursor-pointer"
               >
                 <Share2 className="h-4 w-4" />
                 {shareSaving ? 'Saving...' : 'Save & Share to Parent'}
@@ -2001,7 +2001,7 @@ export default function TutorStudentsPage() {
             <button
               type="button"
               onClick={() => handleCopyCredentials(shareStudent, shareModalPin || undefined)}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] dark:border-white/10 py-2 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-900 cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-950/15 dark:border-rose-200/15 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FAF5F5] dark:hover:bg-[#260912] cursor-pointer"
             >
               {copiedId === shareStudent.id ? (
                 <>
@@ -2038,29 +2038,29 @@ export default function TutorStudentsPage() {
               radius={20}
               glare={theme === 'dark' ? 0.25 : 0.18}
               backContent={
-                <div className="h-full w-full bg-[#121215] border border-zinc-800 text-white p-5 flex flex-col justify-between">
+                <div className="h-full w-full bg-[#140409] border border-rose-200/20 text-[#FDF2F4] p-5 flex flex-col justify-between">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-widest text-sky-300">
+                    <span className="text-[11px] font-semibold uppercase tracking-widest text-[#FDA4AF]">
                       Parent Contact &amp; Attendance Summary
                     </span>
-                    <span className="text-[10px] text-sky-200/80">
+                    <span className="text-[10px] text-rose-200/75">
                       Tap card to flip ↻
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     <div className="rounded-xl bg-white/10 p-3">
-                      <p className="text-sky-200 text-[10px] uppercase">Parent / Guardian</p>
+                      <p className="text-rose-200/75 text-[10px] uppercase">Parent / Guardian</p>
                       <p className="font-semibold mt-0.5 truncate">
                         {drawerStudent.parent_name || 'Self-Managed'}
                       </p>
-                      <p className="font-mono-num text-sky-100 mt-0.5">
+                      <p className="font-mono-num text-[#FDF2F4] mt-0.5">
                         {drawerStudent.parent_phone || drawerStudent.student_phone || '-'}
                       </p>
                     </div>
                     <div className="rounded-xl bg-white/10 p-3">
-                      <p className="text-sky-200 text-[10px] uppercase">Attendance Summary</p>
+                      <p className="text-rose-200/75 text-[10px] uppercase">Attendance Summary</p>
                       <p className="font-mono-num text-lg font-bold mt-0.5">{drawerStats.attPct}%</p>
-                      <p className="text-sky-100 text-[11px]">
+                      <p className="text-rose-200/80 text-[11px]">
                         {drawerStats.attPresent}/{drawerStats.attTotal} sessions
                       </p>
                     </div>
@@ -2068,20 +2068,20 @@ export default function TutorStudentsPage() {
                 </div>
               }
             >
-              <div className="h-full w-full bg-[#09090B] border border-zinc-800 text-white p-5 flex flex-col justify-between shadow-editorial">
+              <div className="h-full w-full bg-[#19050B] border border-rose-200/20 text-[#FDF2F4] p-5 flex flex-col justify-between shadow-editorial">
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-widest text-sky-300">
+                    <p className="text-[11px] font-semibold uppercase tracking-widest text-[#FDA4AF]">
                       {activeTuition.name} · Digital ID Card
                     </p>
                     <h4 className="text-xl font-bold mt-1">{drawerStudent.full_name}</h4>
-                    <p className="text-xs text-sky-200 mt-0.5">
+                    <p className="text-xs text-rose-200/80 mt-0.5">
                       {drawerStudent.level}
                       {drawerStudent.stream_or_board ? ` (${drawerStudent.stream_or_board})` : ''} ·{' '}
                       {drawerStudent.usual_slot} Session
                     </p>
                   </div>
-                  <span className="rounded-xl bg-[#1D4ED8] px-3 py-1.5 font-mono-num text-sm font-semibold text-white">
+                  <span className="rounded-xl bg-[#BE123C] dark:bg-[#E11D48] px-3 py-1.5 font-mono-num text-sm font-semibold text-white">
                     {drawerStudent.student_code}
                   </span>
                 </div>
@@ -2098,7 +2098,7 @@ export default function TutorStudentsPage() {
                           <Star className="h-3.5 w-3.5 text-yellow-300" /> {xp.stars} Stars · Lv {xp.level} ({xp.totalXp} XP)
                         </span>
                         <span className="inline-flex items-center gap-1 font-semibold">
-                          <BookOpen className="h-3.5 w-3.5 text-sky-300" /> {drawerStats.hwDoneCount} HW Done
+                          <BookOpen className="h-3.5 w-3.5 text-[#FDA4AF]" /> {drawerStats.hwDoneCount} HW Done
                         </span>
                         <span className="inline-flex items-center gap-1 font-semibold">
                           <CalendarCheck2 className="h-3.5 w-3.5 text-emerald-400" /> {drawerStats.attPct}% Att.
@@ -2106,7 +2106,7 @@ export default function TutorStudentsPage() {
                       </div>
                     );
                   })()}
-                  <span className="text-[10px] text-sky-200/80">
+                  <span className="text-[10px] text-rose-200/75">
                     Tap card to flip ↻
                   </span>
                 </div>
@@ -2114,7 +2114,7 @@ export default function TutorStudentsPage() {
             </TiltedCard>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex gap-1 rounded-xl bg-zinc-100 dark:bg-zinc-900 p-1">
+              <div className="flex gap-1 rounded-xl bg-[#FAF5F5] dark:bg-[#140409] p-1">
                 {(['overview', ...(canViewFees ? ['fees'] : []), 'attendance', 'homework'] as const).map((t) => (
                   <button
                     key={t}
@@ -2122,8 +2122,8 @@ export default function TutorStudentsPage() {
                     onClick={() => setDrawerTab(t as 'overview' | 'fees' | 'attendance' | 'homework')}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize cursor-pointer ${
                       drawerTab === t
-                        ? 'bg-white dark:bg-[#121215] text-[#1D4ED8] dark:text-[#3B82F6] shadow-sm'
-                        : 'text-[#52525B] dark:text-zinc-400'
+                        ? 'bg-white dark:bg-[#260912] text-[#BE123C] dark:text-[#FDA4AF] shadow-sm'
+                        : 'text-[#5E454C] dark:text-rose-200/75'
                     }`}
                   >
                     {t}
@@ -2153,7 +2153,7 @@ export default function TutorStudentsPage() {
                     });
                     toast.success('Progress Report Card PDF downloaded!');
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] dark:border-sky-800 bg-[#F0F9FF] dark:bg-sky-950/60 px-3 py-1.5 text-xs font-semibold text-[#0369A1] dark:text-sky-300 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2] dark:bg-[#BE123C]/20 px-3 py-1.5 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF] cursor-pointer"
                 >
                   <FileDown className="h-3.5 w-3.5" /> Report Card PDF
                 </button>
@@ -2180,9 +2180,9 @@ export default function TutorStudentsPage() {
             {drawerTab === 'overview' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3 space-y-1.5">
+                  <div className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 p-3 space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-[#52525B] dark:text-zinc-400">Parent Account Link</p>
+                      <p className="text-[#5E454C] dark:text-rose-200/75">Parent Account Link</p>
                       <span
                         className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
                           drawerStudent.unlinked_by_parent_at
@@ -2199,8 +2199,8 @@ export default function TutorStudentsPage() {
                             : 'Not Linked'}
                       </span>
                     </div>
-                    <p className="font-semibold">{drawerStudent.parent_name || 'Self-Managed'}</p>
-                    <p className="font-mono-num text-[#52525B] dark:text-zinc-400 inline-flex items-center gap-1">
+                    <p className="font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">{drawerStudent.parent_name || 'Self-Managed'}</p>
+                    <p className="font-mono-num text-[#5E454C] dark:text-rose-200/75 inline-flex items-center gap-1">
                       <Phone className="h-3 w-3" /> {drawerStudent.parent_phone || drawerStudent.student_phone || '-'}
                     </p>
                     <div className="pt-1 flex flex-wrap gap-1.5">
@@ -2233,9 +2233,9 @@ export default function TutorStudentsPage() {
                     </div>
                   </div>
                   {canViewFees ? (
-                    <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3">
-                      <p className="text-[#52525B] dark:text-zinc-400">Fee Profile</p>
-                      <p className="font-mono-num font-bold text-sm mt-1">
+                    <div className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 p-3">
+                      <p className="text-[#5E454C] dark:text-rose-200/75">Fee Profile</p>
+                      <p className="font-mono-num font-bold text-sm text-[#1B0D11] dark:text-[#FDF2F4] mt-1">
                         {formatINR(computeNetMonthlyFee(drawerStudent.monthly_fee, drawerStudent.sibling_discount))}/mo
                       </p>
                       <div className="mt-1">
@@ -2243,10 +2243,10 @@ export default function TutorStudentsPage() {
                       </div>
                     </div>
                   ) : (
-                    <div className="rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3">
-                      <p className="text-[#52525B] dark:text-zinc-400">Student ID</p>
-                      <p className="font-mono-num font-bold text-sm mt-1">{drawerStudent.student_code}</p>
-                      <p className="text-[11px] text-[#52525B]">
+                    <div className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 p-3">
+                      <p className="text-[#5E454C] dark:text-rose-200/75">Student ID</p>
+                      <p className="font-mono-num font-bold text-sm text-[#1B0D11] dark:text-[#FDF2F4] mt-1">{drawerStudent.student_code}</p>
+                      <p className="text-[11px] text-[#5E454C] dark:text-rose-200/75">
                         Live 20s Door QR available exclusively in Student Portal
                       </p>
                     </div>
@@ -2254,17 +2254,17 @@ export default function TutorStudentsPage() {
                 </div>
 
                 {/* Student Portal & Parent Portal Link Box */}
-                <div className="rounded-2xl border border-[#BAE6FD] dark:border-sky-800/70 bg-[#F0F9FF]/50 dark:bg-sky-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="rounded-2xl border border-[#FECDD3] dark:border-rose-300/20 bg-[#FFF1F2]/60 dark:bg-[#BE123C]/15 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1 text-xs">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-sm text-[#09090B] dark:text-white inline-flex items-center gap-1.5">
-                        <KeyRound className="h-4 w-4 text-[#1D4ED8]" /> Student Portal &amp; Parent Link
+                      <span className="font-semibold text-sm text-[#1B0D11] dark:text-[#FDF2F4] inline-flex items-center gap-1.5">
+                        <KeyRound className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" /> Student Portal &amp; Parent Link
                       </span>
                       <span
                         className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
                           drawerStudent.portal_shared_with_parent && drawerStudent.student_portal_enabled
                             ? 'text-[#059669] dark:text-emerald-300'
-                            : 'text-zinc-500 dark:text-zinc-400'
+                            : 'text-[#765F66] dark:text-rose-200/60'
                         }`}
                       >
                         {drawerStudent.student_portal_enabled
@@ -2274,9 +2274,9 @@ export default function TutorStudentsPage() {
                           : 'Portal Disabled'}
                       </span>
                     </div>
-                    <p className="text-[#52525B] dark:text-zinc-400">
-                      Student ID: <strong className="font-mono-num text-[#09090B] dark:text-white">{drawerStudent.student_code}</strong> · PIN:{' '}
-                      <strong className="font-mono-num text-[#09090B] dark:text-white">
+                    <p className="text-[#5E454C] dark:text-rose-200/75">
+                      Student ID: <strong className="font-mono-num text-[#1B0D11] dark:text-[#FDF2F4]">{drawerStudent.student_code}</strong> · PIN:{' '}
+                      <strong className="font-mono-num text-[#1B0D11] dark:text-[#FDF2F4]">
                         {canEditStudents
                           ? (drawerStudent.student_portal_pin || drawerStudent.portal_pin_display || 'Reset via Share Login')
                           : 'Restricted'}
@@ -2288,19 +2288,19 @@ export default function TutorStudentsPage() {
                     <button
                       type="button"
                       onClick={() => openShareModal(drawerStudent)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-2 text-xs font-semibold text-white shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE123C] hover:bg-[#9F1239] dark:bg-[#E11D48] dark:hover:bg-[#BE123C] px-3.5 py-2 text-xs font-semibold text-white shrink-0 cursor-pointer"
                     >
                       <Share2 className="h-3.5 w-3.5" /> Share / Manage Login
                     </button>
                   )}
                 </div>
 
-                <div className="rounded-2xl border border-[#E4E4E7] dark:border-white/10 p-4">
-                  <h5 className="text-xs font-semibold uppercase tracking-wider text-[#52525B] mb-3 flex items-center gap-1.5">
-                    <Award className="h-4 w-4 text-[#1D4ED8]" /> Test Performance (%)
+                <div className="rounded-2xl border border-rose-950/15 dark:border-rose-200/15 p-4">
+                  <h5 className="text-xs font-semibold uppercase tracking-wider text-[#5E454C] dark:text-rose-200/75 mb-3 flex items-center gap-1.5">
+                    <Award className="h-4 w-4 text-[#BE123C] dark:text-[#FDA4AF]" /> Test Performance (%)
                   </h5>
                   {drawerStats.chartData.length === 0 ? (
-                    <p className="text-xs text-[#52525B]">No graded tests recorded yet.</p>
+                    <p className="text-xs text-[#5E454C] dark:text-rose-200/75">No graded tests recorded yet.</p>
                   ) : (
                     <div className="h-44">
                       <ResponsiveContainer width="100%" height="100%">
@@ -2308,7 +2308,7 @@ export default function TutorStudentsPage() {
                           <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                           <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
                           <Tooltip />
-                          <Line type="monotone" dataKey="score" stroke="#1D4ED8" strokeWidth={2.5} />
+                          <Line type="monotone" dataKey="score" stroke="#BE123C" strokeWidth={2.5} />
                         </LineChart>
                       </ResponsiveContainer>
                     </div>
@@ -2320,15 +2320,15 @@ export default function TutorStudentsPage() {
             {drawerTab === 'fees' && (
               <div className="space-y-2.5">
                 {drawerStats.stuFees.length === 0 ? (
-                  <p className="text-xs text-[#52525B] py-4">No fee records yet for this student.</p>
+                  <p className="text-xs text-[#5E454C] dark:text-rose-200/75 py-4">No fee records yet for this student.</p>
                 ) : (
                   drawerStats.stuFees.map((f) => (
                     <div
                       key={f.id}
-                      className="flex items-center justify-between rounded-xl border border-[#E4E4E7] dark:border-white/10 p-3"
+                      className="flex items-center justify-between rounded-xl border border-rose-950/15 dark:border-rose-200/15 p-3"
                     >
                       <div>
-                        <p className="text-sm font-semibold">{formatBillingMonthLabel(f.billing_month)}</p>
+                        <p className="text-sm font-semibold text-[#1B0D11] dark:text-[#FDF2F4]">{formatBillingMonthLabel(f.billing_month)}</p>
                         <div className="flex items-center gap-2 mt-1">
                           <FeeStatusBadge status={f.status} paymentMode={f.payment_mode} />
                           {f.payment_mode && (
@@ -2337,7 +2337,7 @@ export default function TutorStudentsPage() {
                         </div>
                       </div>
                       <div className="text-right space-y-1">
-                        <p className="font-mono-num text-sm font-bold">
+                        <p className="font-mono-num text-sm font-bold text-[#1B0D11] dark:text-[#FDF2F4]">
                           {formatINR(f.amount_paid)} / {formatINR(f.amount_due)}
                         </p>
                         {f.amount_paid > 0 && (
@@ -2350,7 +2350,7 @@ export default function TutorStudentsPage() {
                                 fee: f,
                               })
                             }
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:underline cursor-pointer"
                           >
                             <FileDown className="h-3 w-3" /> Receipt PDF
                           </button>
@@ -2365,14 +2365,14 @@ export default function TutorStudentsPage() {
             {drawerTab === 'attendance' && (
               <div className="space-y-2">
                 {drawerStats.stuAtt.length === 0 ? (
-                  <p className="text-xs text-[#52525B]">No attendance history yet.</p>
+                  <p className="text-xs text-[#5E454C] dark:text-rose-200/75">No attendance history yet.</p>
                 ) : (
                   drawerStats.stuAtt.slice(0, 15).map((a) => (
                     <div
                       key={a.id}
-                      className="flex items-center justify-between rounded-xl border border-zinc-100 dark:border-white/[0.06] px-3 py-2 text-xs"
+                      className="flex items-center justify-between rounded-xl border border-rose-950/10 dark:border-rose-200/10 px-3 py-2 text-xs"
                     >
-                      <span className="font-mono-num font-medium">
+                      <span className="font-mono-num font-medium text-[#1B0D11] dark:text-[#FDF2F4]">
                         {a.attendance_date} · {a.session}
                         {a.notes === AUTO_ABSENT_NOTE && (
                           <span className="ml-1.5 font-sans text-[10px] text-[#BE123C]">
@@ -2409,7 +2409,7 @@ export default function TutorStudentsPage() {
             {drawerTab === 'homework' && (
               <div className="space-y-2.5">
                 {drawerStats.stuHw.length === 0 ? (
-                  <p className="text-xs text-[#52525B]">No homework assigned yet.</p>
+                  <p className="text-xs text-[#5E454C] dark:text-rose-200/75">No homework assigned yet.</p>
                 ) : (
                   drawerStats.stuHw.map((hw) => {
                     const st = homeworkStatus.find(
@@ -2427,12 +2427,12 @@ export default function TutorStudentsPage() {
                               ? 'border-[#FDBA74] bg-[#FFFBEB]/90 dark:border-amber-700 dark:bg-amber-950/30'
                               : isOverdue
                                 ? 'border-[#FDA4AF] bg-[#FFF1F2]/85 dark:border-rose-800 dark:bg-rose-950/30'
-                                : 'border-[#E4E4E7] dark:border-white/10'
+                                : 'border-rose-950/15 dark:border-rose-200/15'
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-semibold text-sm inline-flex items-center gap-1.5">
-                            <BookOpen className="h-3.5 w-3.5 text-[#1D4ED8]" /> {hw.title}
+                          <span className="font-semibold text-sm text-[#1B0D11] dark:text-[#FDF2F4] inline-flex items-center gap-1.5">
+                            <BookOpen className="h-3.5 w-3.5 text-[#BE123C] dark:text-[#FDA4AF]" /> {hw.title}
                           </span>
                           <span
                             className={`text-[11px] font-semibold ${
@@ -2443,8 +2443,8 @@ export default function TutorStudentsPage() {
                                   : isOverdue
                                     ? 'text-[#BE123C] dark:text-rose-300'
                                     : statusVal === 'submitted'
-                                      ? 'text-[#0369A1] dark:text-sky-300'
-                                      : 'text-[#52525B] dark:text-zinc-400'
+                                      ? 'text-[#BE123C] dark:text-[#FDA4AF]'
+                                      : 'text-[#5E454C] dark:text-rose-200/75'
                             }`}
                           >
                             {statusVal === 'checked'
@@ -2458,7 +2458,7 @@ export default function TutorStudentsPage() {
                                     : 'Pending'}
                           </span>
                         </div>
-                        <p className="text-[#52525B] dark:text-zinc-400">
+                        <p className="text-[#5E454C] dark:text-rose-200/75">
                           {hw.subject} · Due {hw.due_date}
                         </p>
                       </div>
@@ -2495,7 +2495,7 @@ export default function TutorStudentsPage() {
                 type="button"
                 disabled={removingStudent}
                 onClick={() => setRemoveTargetStudent(null)}
-                className="rounded-xl border border-[#E4E4E7] dark:border-white/10 px-4 py-2 text-xs font-semibold cursor-pointer"
+                className="rounded-xl border border-rose-950/15 dark:border-rose-200/15 px-4 py-2 text-xs font-semibold text-[#1B0D11] dark:text-[#FDF2F4] hover:bg-[#FAF5F5] dark:hover:bg-[#260912] cursor-pointer"
               >
                 Cancel
               </button>
