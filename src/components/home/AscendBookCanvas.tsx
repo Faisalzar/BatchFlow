@@ -311,7 +311,7 @@ function buildDeformablePage(
     for (let iy = 0; iy <= foreSegs; iy++) {
       const y = (iy / foreSegs - 0.5) * pageH;
       setV(cursor++, foreX, y, foreZTop);
-      setV(cursor++, foreX, y, 0);
+      setV(cursor++, foreX, y, 0.001);
     }
 
     // 2. Top edge (+Y = +pageH/2)
@@ -319,7 +319,7 @@ function buildDeformablePage(
       const u = ix / tbSegs;
       const x = s * (u * pageW - 0.055 * openAmt * Math.sin(u * Math.PI));
       setV(cursor++, x, pageH * 0.5, zCurve(u));
-      setV(cursor++, x, pageH * 0.5, 0);
+      setV(cursor++, x, pageH * 0.5, 0.001);
     }
 
     // 3. Bottom edge (-Y = -pageH/2)
@@ -327,7 +327,7 @@ function buildDeformablePage(
       const u = ix / tbSegs;
       const x = s * (u * pageW - 0.055 * openAmt * Math.sin(u * Math.PI));
       setV(cursor++, x, -pageH * 0.5, zCurve(u));
-      setV(cursor++, x, -pageH * 0.5, 0);
+      setV(cursor++, x, -pageH * 0.5, 0.001);
     }
 
     sAttr.needsUpdate = true;
@@ -338,8 +338,8 @@ function buildDeformablePage(
   return { topGeo, skirtGeo, update };
 }
 
-/** Single fluttering curved paper leaf inside the open book gutter. */
-function buildSingleLeaf(pageW: number, pageH: number, side: 'left' | 'right') {
+/** Single curved paper leaf hovering cleanly above the open book page surface. */
+function buildSingleLeaf(pageW: number, pageH: number, blockT: number, side: 'left' | 'right') {
   const s = side === 'right' ? 1 : -1;
   const nx = 18;
   const ny = 10;
@@ -375,23 +375,26 @@ function buildSingleLeaf(pageW: number, pageH: number, side: 'left' | 'right') {
   geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   geo.setIndex(indices);
 
-  const update = (lift: number, phase: number) => {
+  const update = (openAmt: number, lift: number) => {
     const attr = geo.getAttribute('position') as THREE.BufferAttribute;
     const arr = attr.array as Float32Array;
     for (let ix = 0; ix <= nx; ix++) {
       const u = ix / nx;
-      const arch = Math.sin(u * Math.PI * 0.92) * (0.28 * lift + 0.045 * Math.sin(phase + u * 2.2));
-      const x = s * u * (pageW - 0.03);
+      const gutterDip = lerp(1.0, 0.24 + 0.76 * Math.min(1, u * 3.8), openAmt);
+      const baseArch = Math.sin(Math.pow(u, 0.72) * Math.PI) * 0.22 * openAmt;
+      const pageTopZ = blockT * gutterDip + baseArch;
+      const floatHeight = 0.014 * openAmt + Math.sin(u * Math.PI * 0.9) * (0.16 * lift);
+      const x = s * (u * (pageW - 0.03) - 0.055 * openAmt * Math.sin(u * Math.PI));
       for (let iy = 0; iy <= ny; iy++) {
         const idx = (ix * (ny + 1) + iy) * 3;
         arr[idx] = x;
-        arr[idx + 2] = arch;
+        arr[idx + 2] = pageTopZ + floatHeight;
       }
     }
     attr.needsUpdate = true;
     geo.computeVertexNormals();
   };
-  update(0, 0);
+  update(1, 0);
   return { geo, update };
 }
 
@@ -416,9 +419,12 @@ export function AscendBookCanvas({
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const isCoarsePointer =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(pointer: coarse)').matches;
 
-    const width = window.innerWidth || 1280;
-    const height = window.innerHeight || 720;
+    const width = canvas.clientWidth || window.innerWidth || 1280;
+    const height = Math.max(1, canvas.clientHeight || window.innerHeight || 720);
 
     const renderer = new THREE.WebGLRenderer({
       canvas,
@@ -464,11 +470,15 @@ export function AscendBookCanvas({
     const halfW = Math.max(1, Math.floor(width * 0.5));
     const halfH = Math.max(1, Math.floor(height * 0.5));
 
+    const msaaSamples = renderer.capabilities.isWebGL2
+      ? Math.min(isCoarsePointer ? 2 : 4, renderer.capabilities.maxSamples || 4)
+      : 0;
     const sceneRT = new THREE.WebGLRenderTarget(rtW, rtH, {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
       depthBuffer: true,
+      samples: msaaSamples,
     });
 
     const bloomRT = new THREE.WebGLRenderTarget(halfW, halfH, {
@@ -483,7 +493,7 @@ export function AscendBookCanvas({
     bloomComposer.setSize(halfW, halfH);
     const bloomTexPass = new TexturePass(sceneRT.texture);
     bloomComposer.addPass(bloomTexPass);
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(halfW, halfH), 0.16, 0.42, 0.94);
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(halfW, halfH), 0.12, 0.52, 0.97);
     bloomComposer.addPass(bloomPass);
     bloomComposer.addPass(new ShaderPass(GammaCorrectionShader));
 
@@ -499,6 +509,17 @@ export function AscendBookCanvas({
 
     // Textures & Real Wider Multi-Part Hardbound Book Hierarchy
     const textures = createBookTextures();
+    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
+    for (const val of Object.values(textures)) {
+      if (val && typeof val === 'object' && 'isTexture' in val) {
+        const tex = val as THREE.Texture;
+        tex.anisotropy = maxAniso;
+        tex.generateMipmaps = true;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.needsUpdate = true;
+      }
+    }
     const PAGE_W = 1.72;
     const PAGE_H = 1.92;
     const BLOCK_T = 0.19;
@@ -602,18 +623,35 @@ export function AscendBookCanvas({
       roughness: 0.86,
       metalness: 0.0,
     });
-    const leafMat = new THREE.MeshStandardMaterial({
-      color: '#FAF1E7',
+    const leftLeafMat = new THREE.MeshStandardMaterial({
+      map: textures.leftPageMap,
       bumpMap: textures.paperBumpMap,
       bumpScale: 0.004,
-      roughness: 0.88,
+      roughness: 0.86,
       metalness: 0.0,
       side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    const rightLeafMat = new THREE.MeshStandardMaterial({
+      map: textures.rightPageMap,
+      bumpMap: textures.paperBumpMap,
+      bumpScale: 0.004,
+      roughness: 0.86,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     });
     const pageEdgeMat = new THREE.MeshStandardMaterial({
       map: textures.pageEdgeMap,
       roughness: 0.88,
       metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1,
     });
 
     // Left Wing Hierarchy (hinges around spine X -> -BLOCK_T when closed)
@@ -660,14 +698,14 @@ export function AscendBookCanvas({
     rightWing.add(rightPageSkirt);
 
     // 2 Fluttering Loose Paper Sheets near the open spine gutter
-    const leftLeaf = buildSingleLeaf(PAGE_W, PAGE_H, 'left');
-    const leftLeafMesh = new THREE.Mesh(leftLeaf.geo, leafMat);
-    leftLeafMesh.position.z = BLOCK_T * 0.34;
+    const leftLeaf = buildSingleLeaf(PAGE_W, PAGE_H, BLOCK_T, 'left');
+    const leftLeafMesh = new THREE.Mesh(leftLeaf.geo, leftLeafMat);
+    leftLeafMesh.position.z = 0;
     leftWing.add(leftLeafMesh);
 
-    const rightLeaf = buildSingleLeaf(PAGE_W, PAGE_H, 'right');
-    const rightLeafMesh = new THREE.Mesh(rightLeaf.geo, leafMat);
-    rightLeafMesh.position.z = BLOCK_T * 0.34;
+    const rightLeaf = buildSingleLeaf(PAGE_W, PAGE_H, BLOCK_T, 'right');
+    const rightLeafMesh = new THREE.Mesh(rightLeaf.geo, rightLeafMat);
+    rightLeafMesh.position.z = 0;
     rightWing.add(rightLeafMesh);
 
     // Raised Curved Leather Spine + 5 Gold-Trimmed Spine Cord Ribs
@@ -868,21 +906,33 @@ export function AscendBookCanvas({
     // Cached layout metrics (prevents forced synchronous scrollHeight reflows every frame)
     let viewW = width;
     let viewH = height;
-    let cachedMaxScroll = Math.max(
-      1,
-      (document.documentElement.scrollHeight || document.body.scrollHeight) - (viewH || 1)
-    );
+    const getMaxScroll = (fallbackH: number) =>
+      Math.max(
+        1,
+        (document.documentElement.scrollHeight || document.body.scrollHeight) -
+          Math.max(1, window.innerHeight || fallbackH)
+      );
+    let cachedMaxScroll = getMaxScroll(viewH);
 
     const refreshMaxScroll = () => {
-      cachedMaxScroll = Math.max(
-        1,
-        (document.documentElement.scrollHeight || document.body.scrollHeight) - (viewH || 1)
-      );
+      cachedMaxScroll = getMaxScroll(viewH);
     };
 
-    const handleResize = () => {
-      viewW = window.innerWidth || 1280;
-      viewH = Math.max(1, window.innerHeight || 720);
+    let pendingResizeRaf = 0;
+    const applyResize = () => {
+      pendingResizeRaf = 0;
+      const nextW = canvas.clientWidth || window.innerWidth || 1280;
+      const nextH = Math.max(1, canvas.clientHeight || window.innerHeight || 720);
+      refreshMaxScroll();
+
+      if (nextW === viewW && nextH === viewH) return;
+      // Ignore mobile browser toolbar collapse/expand jitter so MSAA FBO never flashes mid-scroll
+      if (isCoarsePointer && nextW === viewW && Math.abs(nextH - viewH) < 150) {
+        return;
+      }
+
+      viewW = nextW;
+      viewH = nextH;
       const nextDpr = getDpr();
       const nextRtW = Math.max(1, Math.floor(viewW * nextDpr));
       const nextRtH = Math.max(1, Math.floor(viewH * nextDpr));
@@ -900,7 +950,10 @@ export function AscendBookCanvas({
       finalComposer.setSize(viewW, viewH);
       starMat.uniforms.uRes.value.set(viewW, viewH);
       moteMat.uniforms.uRes.value.set(viewW, viewH);
-      refreshMaxScroll();
+    };
+    const handleResize = () => {
+      if (pendingResizeRaf) window.cancelAnimationFrame(pendingResizeRaf);
+      pendingResizeRaf = window.requestAnimationFrame(applyResize);
     };
     window.addEventListener('resize', handleResize, { passive: true });
     const ro = new ResizeObserver(() => refreshMaxScroll());
@@ -953,10 +1006,11 @@ export function AscendBookCanvas({
           rimLight.intensity = 1.42;
           leftPageTopMat.color.set('#E2D4CC');
           rightPageTopMat.color.set('#E2D4CC');
-          leafMat.color.set('#DFCFC6');
-          bloomPass.strength = 0.16;
-          bloomPass.radius = 0.42;
-          bloomPass.threshold = 0.94;
+          leftLeafMat.color.set('#DFCFC6');
+          rightLeafMat.color.set('#DFCFC6');
+          bloomPass.strength = 0.12;
+          bloomPass.radius = 0.52;
+          bloomPass.threshold = 0.97;
           stars.visible = true;
         } else {
           finalPass.uniforms.uBg.value.set(0.922, 0.890, 0.886); // #EBE3E2 warm cream ground
@@ -976,7 +1030,8 @@ export function AscendBookCanvas({
           rimLight.intensity = 1.12;
           leftPageTopMat.color.set('#FFFFFF');
           rightPageTopMat.color.set('#FFFFFF');
-          leafMat.color.set('#FAF1E7');
+          leftLeafMat.color.set('#FFFFFF');
+          rightLeafMat.color.set('#FFFFFF');
           bloomPass.strength = 0.08;
           bloomPass.radius = 0.4;
           bloomPass.threshold = 0.96;
@@ -988,18 +1043,18 @@ export function AscendBookCanvas({
       // Compute normalized scroll progress using cached maxScroll (zero reflow)
       const targetP = clamp((window.scrollY || window.pageYOffset || 0) / cachedMaxScroll, 0, 1);
 
-      // Frame-rate-independent exponential smoothing for silky book response
+      // Frame-rate-independent exponential smoothing tuned to pair crisply with Lenis
       if (prefersReduced) {
         curP = targetP;
       } else {
-        curP += (targetP - curP) * (1 - Math.exp(-8.5 * dt));
+        curP += (targetP - curP) * (1 - Math.exp(-16 * dt));
       }
 
       const visibleHalfH = camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
       const visibleHalfW = visibleHalfH * clamp(viewW / viewH, 0.45, 2.2);
-      const edgeMult = visibleHalfW * (viewW >= 768 ? 1.0 : 0.72);
+      const edgeMult = visibleHalfW * (viewW >= 768 ? 1.0 : 0.56);
       const aspectScale = clamp(viewW / viewH / 0.96, 0.48, 1.0);
-      const damp = prefersReduced ? 1 : 1 - Math.exp(-7.2 * dt);
+      const damp = prefersReduced ? 1 : 1 - Math.exp(-11 * dt);
 
       curX = lerp(curX, sampleStops(STOPS_X_EDGE, curP) * edgeMult, damp);
       curY = lerp(curY, sampleStops(STOPS_Y, curP) * lerp(0.84, 1.0, aspectScale), damp);
@@ -1038,36 +1093,41 @@ export function AscendBookCanvas({
         curRotZ
       );
 
-      // Hinge angles & dynamic sliding pivot spacing (0 = closed book, 1 = wide open spread)
-      const hingeX = lerp(BLOCK_T, 0.015, curOpen);
-      const wingAngle = lerp(Math.PI * 0.495, -0.18, curOpen);
+      // Hinge angles & dynamic sliding pivot spacing with closed clearance (no Z-fighting)
+      const hingeX = lerp(BLOCK_T + 0.014, 0.022, curOpen);
+      const wingAngle = lerp(Math.PI * 0.482, -0.18, curOpen);
       leftWing.position.set(-hingeX, 0, 0);
       leftWing.rotation.y = wingAngle;
       rightWing.position.set(hingeX, 0, 0);
       rightWing.rotation.y = -wingAngle;
 
-      // Adapt ribbed leather spine width smoothly as wings swing open & shut
-      spineGroup.scale.x = lerp(1.0, 0.24, curOpen);
-      spineGroup.position.z = lerp(0.0, -0.02, curOpen);
-      ribbonMesh.visible = curOpen > 0.05;
-      ribbonMesh.scale.y = lerp(0.4, 1.0, curOpen);
+      // Keep ribbed leather spine strictly behind board hinges while scaling smoothly
+      spineGroup.scale.x = lerp(1.0, 0.28, curOpen);
+      spineGroup.position.z = lerp(-0.022, -0.044, curOpen);
+      ribbonMesh.visible = curOpen > 0.015;
+      ribbonMesh.scale.y = clamp(lerp(0.05, 1.0, curOpen), 0.001, 1);
 
-      // Rebuild curved page geometry ONLY when open-progress actually changes (eliminates idle CPU spikes)
-      if (Math.abs(curOpen - lastPageOpen) > 0.002) {
+      // Pure open-driven deterministic deformation (eliminates velocity-threshold normal jumps)
+      if (Math.abs(curOpen - lastPageOpen) > 0.0001) {
         lastPageOpen = curOpen;
-        const pagePhase = prefersReduced ? 0 : elapsed * 1.25;
-        leftPageData.update(curOpen, pagePhase);
-        rightPageData.update(curOpen, pagePhase + 0.6);
+        leftPageData.update(curOpen, 0);
+        rightPageData.update(curOpen, 0);
 
-        const flutter = clamp(Math.sin(curOpen * Math.PI) * 1.0 + curOpen * 0.25, 0, 1);
-        leftLeafMesh.visible = curOpen > 0.04;
-        rightLeafMesh.visible = curOpen > 0.04;
-        leftLeaf.update(flutter, pagePhase + 0.4);
-        rightLeaf.update(flutter, pagePhase + 1.2);
-      } else if (!prefersReduced && curOpen > 0.04) {
-        // Lightweight GPU rotation micro-flutter on loose leaves (0 vertex uploads!)
-        leftLeafMesh.rotation.y = Math.sin(elapsed * 1.35) * 0.016;
-        rightLeafMesh.rotation.y = -Math.sin(elapsed * 1.35 + 0.8) * 0.016;
+        const flutter = clamp(Math.sin(curOpen * Math.PI) * 0.85 + curOpen * 0.2, 0, 1);
+        leftLeafMesh.visible = curOpen > 0.025;
+        rightLeafMesh.visible = curOpen > 0.025;
+        leftLeaf.update(curOpen, flutter);
+        rightLeaf.update(curOpen, flutter * 0.86);
+      }
+
+      // Continuous GPU-only micro-flutter scaling smoothly by open amount (zero vertex rebuilds)
+      if (!prefersReduced && curOpen > 0.025) {
+        const idleWeight = clamp((curOpen - 0.025) * 4, 0, 1);
+        leftLeafMesh.rotation.y = Math.sin(elapsed * 1.25) * 0.014 * idleWeight;
+        rightLeafMesh.rotation.y = -Math.sin(elapsed * 1.25 + 0.8) * 0.014 * idleWeight;
+      } else {
+        leftLeafMesh.rotation.y = 0;
+        rightLeafMesh.rotation.y = 0;
       }
 
       haloMesh.quaternion.copy(camera.quaternion);
@@ -1090,6 +1150,7 @@ export function AscendBookCanvas({
 
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
+      if (pendingResizeRaf) window.cancelAnimationFrame(pendingResizeRaf);
       ro.disconnect();
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('resize', handleResize);
@@ -1116,7 +1177,8 @@ export function AscendBookCanvas({
       spineMat.dispose();
       leftPageTopMat.dispose();
       rightPageTopMat.dispose();
-      leafMat.dispose();
+      leftLeafMat.dispose();
+      rightLeafMat.dispose();
       pageEdgeMat.dispose();
       ribbonMat.dispose();
       haloMat.dispose();

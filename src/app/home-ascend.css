@@ -155,12 +155,14 @@
   }
 }
 
-/* Fixed Full-Viewport WebGL Real Open/Close Book Canvas */
+/* Fixed Full-Viewport WebGL Real Open/Close Book Canvas (lvh prevents mobile toolbar resize flicker) */
 .ascend-book-canvas {
   position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100lvh;
+  min-height: 100vh;
   display: block;
   z-index: 0;
   pointer-events: none;
@@ -253,6 +255,25 @@
   box-shadow:
     0 24px 50px -20px rgba(0, 0, 0, 0.72),
     inset 0 1px 1px rgba(255, 255, 255, 0.1);
+}
+
+/* Avoid expensive per-frame backdrop blur over WebGL canvas on touch mobile GPUs */
+@media (pointer: coarse) {
+  .ruby-liquid-glass,
+  .dark .home-ascend .ruby-liquid-glass,
+  .ruby-liquid-glass--dark {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .ruby-liquid-glass {
+    background: rgba(255, 255, 255, 0.96);
+  }
+
+  .dark .home-ascend .ruby-liquid-glass,
+  .ruby-liquid-glass--dark {
+    background: rgba(24, 6, 12, 0.96);
+  }
 }
 
 /* Architectural Primary CTA */
